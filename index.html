@@ -16477,9 +16477,10 @@ var _sh=window.show;
   window.addEventListener("resize",function(){ try{ pkTabsSync(); }catch(e){} });
 
   /* ============================== LEGACY / PENDING ============================== */
+  function legacyHide(n){ n=String(n||"").toLowerCase().trim(); if(n==="old timmy space ii") return true; return LEVELS.some(function(l){ return String(l.name).toLowerCase().trim()===n; }); } /* v394: a removed level that is back on the list, or that was folded into another, is not Legacy */
   function legacyItems(){
     var seen={}, out=[];
-    (STATE.changelog||[]).slice().reverse().forEach(function(c){ if(c.k==="removed"&&!seen[c.n]&&!lv(c.id)){ seen[c.n]=1; out.push(c); } });
+    (STATE.changelog||[]).slice().reverse().forEach(function(c){ if(c.k==="removed"&&!seen[c.n]&&!lv(c.id)&&!legacyHide(c.n)){ seen[c.n]=1; out.push(c); } });
     return out;
   }
   function soonItems(){
@@ -18364,7 +18365,8 @@ var _sh=window.show;
   var MIN=1100, sel=0, fOpen=false, lastWide=null;
   function isWide(){ try{ return window.matchMedia?window.matchMedia("(min-width:"+MIN+"px)").matches:window.innerWidth>=MIN; }catch(e){ return false; } }
   function sv(d,w){ return '<svg viewBox="0 0 24 24" width="'+(w||18)+'" height="'+(w||18)+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>'; }
-  function legacyN(){ var seen={},n=0; (STATE.changelog||[]).slice().reverse().forEach(function(c){ if(c.k==="removed"&&!seen[c.n]&&!lv(c.id)){ seen[c.n]=1; n++; } }); return n; }
+  function legacyHide(n){ n=String(n||"").toLowerCase().trim(); if(n==="old timmy space ii") return true; return LEVELS.some(function(l){ return String(l.name).toLowerCase().trim()===n; }); }
+  function legacyN(){ var seen={},n=0; (STATE.changelog||[]).slice().reverse().forEach(function(c){ if(c.k==="removed"&&!seen[c.n]&&!lv(c.id)&&!legacyHide(c.n)){ seen[c.n]=1; n++; } }); return n; }
   function soonN(){ var seen={}, n=0; LEVELS.forEach(function(l){ if(l.unverified&&!seen[l.name]){ seen[l.name]=1; n++; } }); (STATE.soon||[]).forEach(function(s){ if(s&&s.name&&!seen[s.name]){ seen[s.name]=1; n++; } }); return n; }
   function copy(t,msg){ try{ navigator.clipboard.writeText(t).then(function(){ toast(msg); },function(){ toast("Copy blocked by browser"); }); }catch(e){ toast("Copy blocked by browser"); } }
 
@@ -18416,7 +18418,7 @@ var _sh=window.show;
     var qq=String(q||"").toLowerCase().trim();
     function hit(t){ return !qq||String(t||"").toLowerCase().indexOf(qq)>-1; }
     var seen={}, lg=[];
-    (STATE.changelog||[]).slice().reverse().forEach(function(c){ if(c.k==="removed"&&!seen[c.n]&&!lv(c.id)){ seen[c.n]=1; if(hit(c.n)) lg.push(c); } });
+    (STATE.changelog||[]).slice().reverse().forEach(function(c){ if(c.k==="removed"&&!seen[c.n]&&!lv(c.id)&&!legacyHide(c.n)){ seen[c.n]=1; if(hit(c.n)) lg.push(c); } });
     var pu=[], pseen={}; LEVELS.forEach(function(l){ if(l.unverified&&!pseen[l.name]&&hit(l.name)){ pseen[l.name]=1; pu.push(l); } });
     var pd=(STATE.soon||[]).filter(function(x){ return x&&x.name&&!pseen[x.name]&&hit(x.name); });
     function div(t){ return '<div class="l3sec" role="separator"><i></i><span>'+t+'</span><i></i></div>'; }
