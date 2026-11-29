@@ -13886,7 +13886,7 @@ html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not
 @media(max-width:700px){.s381ask{right:16px;left:16px;width:auto;bottom:auto;top:max(68px,calc(env(safe-area-inset-top) + 60px))}}
 </style>
 <style id="v385"></style>
-<style id="v392">@layer v392{.h84hh{color:#e6e6e6!important}}</style><style id="v391">
+<style id="v392">@layer v392{.h84hh{color:#e6e6e6!important}#app .l3l .l3sec{display:flex!important;align-items:center!important;gap:12px!important;padding:8px 0!important;margin:0!important;color:#99a1af!important}#app .l3l .l3sec i{flex:1 1 0!important;height:4px!important;background:currentColor!important;border-radius:0!important}#app .l3l .l3sec span{font:600 16px/24px Poppins,Inter,sans-serif!important;text-transform:uppercase!important;text-align:center!important;color:inherit!important;letter-spacing:0!important}#app .l3l .l3g{cursor:default!important}#app .l3l .l3gn{padding:6px 12px!important;color:#99a1af!important;font:400 16px/24px Poppins,Inter,sans-serif!important}#app .l3l .l3g span{color:#e6e6e6!important;font-weight:400!important}#app .l3l .l3g .l3gx{color:#99a1af!important;font:inherit!important}}</style><style id="v391">
 /* v391: chat, calls and the pages AREDL does not have are gone. This keeps the AREDL-style Unverified tag. */
 :root{--c3p:#1b1a1e;--c3pop:#1e1d20;--c3b:#404040;--c3cb:#616062;--c3tx:#e6e6e6;--c3mut:#a3a3a8;--c3a:#2e8cff;--c3ad:#1f74e0;--c3acl:rgba(46,140,255,.2);--c3red:#dc3b3b;--c3row:rgba(255,255,255,.03);--c3rowh:rgba(255,255,255,.07);--c3in:rgba(0,0,0,.17);--c3p2:#161518;--c3sh:0 8px 24px rgba(0,0,0,.45);}
 html[data-theme="light"]{--c3p:#ffffff;--c3pop:#ffffff;--c3b:#d3d6dd;--c3cb:#b4b9c4;--c3tx:#1b1a1e;--c3mut:#5d6470;--c3acl:rgba(46,140,255,.16);--c3row:rgba(0,0,0,.035);--c3rowh:rgba(0,0,0,.07);--c3in:rgba(0,0,0,.04);--c3p2:#f3f4f7;--c3sh:0 8px 24px rgba(20,30,60,.16);}
@@ -18403,10 +18403,26 @@ var _sh=window.show;
     var c=document.getElementById("l3clr"); if(c) c.onclick=function(){ q=""; vf="all"; ff="all"; vidF=false; sortBy="rank"; var qi=document.getElementById("q"); if(qi) qi.value=""; drawList(); drawFp(); };
     var fb=document.getElementById("l3fb"); if(fb){ fb.className=(fOpen?"on ":"")+(filtersOn()?"has":""); fb.setAttribute("aria-expanded",fOpen?"true":"false"); }
   }
+  /* v392: AREDL-style Legacy and Pending sections at the bottom of the list */
+  function secH(){
+    if(vf!=="all"||ff!=="all"||vidF) return "";
+    var qq=String(q||"").toLowerCase().trim();
+    function hit(t){ return !qq||String(t||"").toLowerCase().indexOf(qq)>-1; }
+    var seen={}, lg=[];
+    (STATE.changelog||[]).slice().reverse().forEach(function(c){ if(c.k==="removed"&&!seen[c.n]&&!lv(c.id)){ seen[c.n]=1; if(hit(c.n)) lg.push(c); } });
+    var pd=(STATE.soon||[]).filter(function(x){ return x&&x.name&&hit(x.name); });
+    function div(t){ return '<div class="l3sec" role="separator"><i></i><span>'+t+'</span><i></i></div>'; }
+    function row(n,x){ return '<div class="l3r l3g"><b>-</b><span>'+esc(n)+(x?' <small class="l3gx">('+esc(x)+')</small>':'')+'</span></div>'; }
+    var o="";
+    function none(t){ return qq?"":'<div class="l3gn">'+t+'</div>'; }
+    if(lg.length||!qq) o+=div("Legacy")+(lg.length?lg.map(function(c){ return row(c.n,c.d?"Removed "+c.d:""); }).join(""):none("No levels have been moved to Legacy yet."));
+    if(pd.length||!qq) o+=div("Pending")+(pd.length?pd.map(function(x){ return row(x.name,x.by?"by "+x.by:""); }).join(""):none("No levels are pending right now."));
+    return o;
+  }
   function drawList(keepScroll){
     var el=document.getElementById("rows"); if(!el) return;
     var items=filt(), top=el.scrollTop;
-    el.innerHTML=items.length?items.map(rowH).join(""):'<div class="l3e"><b>No levels match</b><span>Try a different search or filter.</span></div>';
+    el.innerHTML=(items.length?items.map(rowH).join(""):'<div class="l3e"><b>No levels match</b><span>Try a different search or filter.</span></div>')+secH();
     var n=document.getElementById("l3n"); if(n) n.textContent=items.length+" of "+LEVELS.length+" levels";
     if(keepScroll) el.scrollTop=top; else { var on=el.querySelector(".l3r.on"); if(on){ var t=on.offsetTop-el.offsetTop-(el.clientHeight-on.offsetHeight)/2; el.scrollTop=Math.max(0,t); } }
   }
@@ -18494,7 +18510,7 @@ var _sh=window.show;
     rw.onclick=function(e){ var t=e.target.closest&&e.target.closest("[data-l3]"); if(t) pick(+t.getAttribute("data-l3")); };
     rw.onkeydown=function(e){
       if(e.key!=="ArrowDown"&&e.key!=="ArrowUp") return;
-      var cs=[].slice.call(rw.querySelectorAll(".l3r")), k=cs.indexOf(document.activeElement); if(k<0) return;
+      var cs=[].slice.call(rw.querySelectorAll(".l3r[data-l3]")), k=cs.indexOf(document.activeElement); if(k<0) return;
       var nx=cs[k+(e.key==="ArrowDown"?1:-1)]; if(!nx) return; e.preventDefault(); nx.focus(); pick(+nx.getAttribute("data-l3"));
     };
     drawList(); drawFp(); drawCenter();
