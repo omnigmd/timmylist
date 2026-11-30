@@ -14019,7 +14019,19 @@ html:not(#t1):not(#t2) body #app .h84bounty .h84bsw>a:nth-child(3)>.h84tro{font-
   #app .adm-main .panel>h2{font-size:24px!important}
 }
 }
-</style><style id="v391">
+</style><style id="v398">@layer v398{
+#app~* #h88np .h88nl,#h88np .h88nl{padding:16px!important;gap:12px!important;min-height:0!important;max-height:min(60vh,520px)!important}
+#h88np .h88nl:has(.h88ne){min-height:258px!important;padding:4px!important}
+#h88np .h88nc{display:flex!important;flex-direction:column!important;gap:2px!important;padding:8px 16px!important;border-radius:6px!important;border:.8px solid #2f6b36!important;background:#1d3a22!important;text-decoration:none!important;cursor:default}
+#h88np .h88nc.no{border-color:#7a2f33!important;background:#3a1d20!important}
+#h88np .h88nc small{font:500 12px/16px Poppins,Inter,sans-serif!important;color:#9fc4a3!important;letter-spacing:0!important}
+#h88np .h88nc.no small{color:#d1a3a6!important}
+#h88np .h88nc p{margin:0!important;font:500 16px/24px Poppins,Inter,sans-serif!important;color:#fff!important}
+#h88np .h88nc em{font:400 14px/20px Poppins,Inter,sans-serif!important;font-style:normal!important;color:#e6c5c7!important}
+#h88np .h88clr{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;height:40px!important;margin-top:4px!important;padding:8px 16px!important;border:0!important;border-radius:6px!important;background:#2e8cff!important;color:#fff!important;font:500 16px/24px Poppins,Inter,sans-serif!important;cursor:pointer;box-shadow:none!important;text-transform:none!important}
+#h88np .h88clr:hover{filter:brightness(1.08)!important}
+html body #bellBtn #h88bn{background:#dc2626!important;border:0!important;top:-6px!important;right:-6px!important;min-width:20px!important;height:20px!important;box-shadow:none!important}
+}</style><style id="v391">
 /* v391: chat, calls and the pages AREDL does not have are gone. This keeps the AREDL-style Unverified tag. */
 :root{--c3p:#1b1a1e;--c3pop:#1e1d20;--c3b:#404040;--c3cb:#616062;--c3tx:#e6e6e6;--c3mut:#a3a3a8;--c3a:#2e8cff;--c3ad:#1f74e0;--c3acl:rgba(46,140,255,.2);--c3red:#dc3b3b;--c3row:rgba(255,255,255,.03);--c3rowh:rgba(255,255,255,.07);--c3in:rgba(0,0,0,.17);--c3p2:#161518;--c3sh:0 8px 24px rgba(0,0,0,.45);}
 html[data-theme="light"]{--c3p:#ffffff;--c3pop:#ffffff;--c3b:#d3d6dd;--c3cb:#b4b9c4;--c3tx:#1b1a1e;--c3mut:#5d6470;--c3acl:rgba(46,140,255,.16);--c3row:rgba(0,0,0,.035);--c3rowh:rgba(0,0,0,.07);--c3in:rgba(0,0,0,.04);--c3p2:#f3f4f7;--c3sh:0 8px 24px rgba(20,30,60,.16);}
@@ -22700,8 +22712,9 @@ var _sh=window.show;
   function header(){ var s=$('cmdBtn'); if(s&&!s.hidden){ s.hidden=true; s.classList.add('h88gone'); } }
 
   /* ================= notifications like AREDL ================= */
-  function items(){ var st=window.TML234rs&&TML234rs._st; if(!st||!signed()) return []; return (st.items||[]).filter(function(i){ return i.s==='accepted'||i.s==='declined'; }).sort(function(a,b){ return (b.ts||0)-(a.ts||0); }).slice(0,50); }
-  function unseen(){ try{ return signed()&&window.TML234rs?TML234rs.unseen():0; }catch(e){ return 0; } }
+  function cleared(){ try{ return +localStorage.getItem('tml_nclr')||0; }catch(e){ return 0; } }
+  function items(){ var st=window.TML234rs&&TML234rs._st; if(!st||!signed()) return []; return (st.items||[]).filter(function(i){ return (i.s==='accepted'||i.s==='declined')&&(i.ts||0)>cleared(); }).sort(function(a,b){ return (b.ts||0)-(a.ts||0); }).slice(0,50); }
+  function unseen(){ try{ return signed()&&window.TML234rs?Math.min(TML234rs.unseen(),items().length):0; }catch(e){ return 0; } }
   function lvName(it){ try{ var l=lv(+it.lvl); if(l) return l.name; }catch(e){} return it.ln||'a level'; }
   function badge(){
     var n=unseen(), bell=$('bellBtn'); if(!bell) return;
@@ -22710,18 +22723,17 @@ var _sh=window.show;
     bell.classList.toggle('has',!!n); bell.setAttribute('aria-label','Notifications'+(n?', '+n+' unread':''));
   }
   function render(p){
-    var list=items(), un=unseen();
-    p.innerHTML='<div class="h88nl">'+(list.length?list.map(function(it,i){
-      var ok=it.s==='accepted';
-      return '<a class="h88ni'+(i<un?' un':'')+'" href="#/level/'+E(it.lvl)+'"><span class="h88nic '+(ok?'ok':'no')+'">'+(ok?'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>':'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>')+'</span>'+
-        '<span class="h88nt"><b>Your record on '+E(lvName(it))+' has been '+(ok?'accepted':'denied')+'.</b>'+(!ok&&it.r?'<small>Reason: '+E(it.r)+'</small>':'')+'<em>'+E(ago(it.ts))+'</em></span></a>';
-    }).join(''):'<div class="h88ne"><p>You do not have any notifications.</p></div>')+'</div>';
+    var list=items();
+    p.innerHTML='<div class="h88nl">'+(list.length?list.map(function(it){
+      var ok=it.s==='accepted', t=''; try{ t=new Date(it.ts).toLocaleString('en-US'); }catch(e){}
+      return '<div class="h88nc '+(ok?'ok':'no')+'"><small>'+E(t)+'</small><p>Your submission for "'+E(lvName(it))+'" has been '+(ok?'accepted!':'denied.')+'</p>'+(!ok&&it.r?'<em>Reason: '+E(it.r)+'</em>':'')+'</div>';
+    }).join('')+'<button type="button" class="h88clr">Clear all</button>':'<div class="h88ne"><p>You do not have any notifications.</p></div>')+'</div>';
   }
   function place(p){ var bell=$('bellBtn'), r=bell.getBoundingClientRect(), w=p.offsetWidth; p.style.top=(r.bottom+12+scrollY)+'px'; p.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right+4-w))+'px'; }
   function toggle(){
     var p=$('h88np'); if(p){ close(); return; }
     p=D.createElement('div'); p.id='h88np'; p.className='h88np'; p.setAttribute('role','dialog'); p.setAttribute('aria-label','Notifications');
-    render(p); D.body.appendChild(p); place(p); $('bellBtn').setAttribute('aria-expanded','true');
+    render(p); p.addEventListener('click',function(e){ if(!(e.target.closest&&e.target.closest('.h88clr'))) return; try{ localStorage.setItem('tml_nclr',String(Date.now())); }catch(x){} try{ if(window.TML234rs) TML234rs.markSeen(); }catch(x){} render(p); place(p); badge(); }); D.body.appendChild(p); place(p); $('bellBtn').setAttribute('aria-expanded','true');
     if(window.TML234rs&&TML234rs.load) TML234rs.load({lite:true}).then(function(){ if(p.isConnected) render(p); });
     setTimeout(function(){ if(!p.isConnected) return; try{ if(window.TML234rs) TML234rs.markSeen(); }catch(e){} badge(); },1500);
     setTimeout(function(){ D.addEventListener('mousedown',off,true); },0);
