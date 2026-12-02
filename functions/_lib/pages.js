@@ -1,0 +1,65 @@
+// The two link-preview pages ("embeds"): a player's profile and a level.
+// Crawlers (Discord, Twitter, Google ...) get a small page with Open Graph tags; people get sent on to the app.
+import { SITE, esc, lower, ytId, BOT, loadModel, loadPts, ptsOf, profileOf, fingerprint } from "./data.js";
+
+const THEME = "#1a56c8";
+const NOTE = "This user hasn't provided a description yet.";
+
+function shell({ title, desc, image, card, canon, go, heading }) {
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    "<title>" + esc(title) + "</title>" +
+    '<meta name="description" content="' + esc(desc) + '"><link rel="canonical" href="' + esc(canon) + '">' +
+    '<meta property="og:type" content="website"><meta property="og:site_name" content="The Timmylist"><meta property="og:title" content="' + esc(title) + '"><meta property="og:description" content="' + esc(desc) + '"><meta property="og:url" content="' + esc(canon) + '"><meta property="og:image" content="' + esc(image) + '">' +
+    (card === "summary_large_image" ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/png">' : "") +
+    '<meta name="twitter:card" content="' + card + '"><meta name="twitter:title" content="' + esc(title) + '"><meta name="twitter:description" content="' + esc(desc) + '"><meta name="twitter:image" content="' + esc(image) + '">' +
+    '<meta name="theme-color" content="' + THEME + '"><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0c4492;color:#fff;font:600 17px/1.4 system-ui,sans-serif;text-align:center}a{color:#9fd0ff}</style></head><body>' +
+    "<p>" + esc(heading) + '<br><a href="' + esc(go) + '">Open it on The Timmylist</a></p>' +
+    "<script>location.replace(" + JSON.stringify(go).replace(/</g, "\\u003c") + ")</script></body></html>";
+}
+const html = (body, ttl) => new Response(body, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=" + (ttl || 300), vary: "user-agent" } });
+const hop = (go) => new Response(null, { status: 302, headers: { location: go, "cache-control": "no-store", vary: "user-agent" } });
+
+export async function profilePage({ request, env, params }) {
+  const url = new URL(request.url), origin = url.origin;
+  let raw = String(params.name || ""); try { raw = decodeURIComponent(raw); } catch (e) { /* keep as is */ }
+  raw = raw.replace(/\.png$/i, "").slice(0, 40);
+  const go = "/#/player/" + encodeURIComponent(raw);
+  if (!BOT.test(request.headers.get("user-agent") || "")) return hop(go);
+  let title = raw + "'s Profile", image = SITE + "/icon-512.png", card = "summary", canon = SITE + "/profile/user/" + encodeURIComponent(raw);
+  try {
+    const P = await profileOf(env, origin, raw);
+    title = P.name + "'s Profile";
+    canon = SITE + "/profile/user/" + encodeURIComponent(P.name);
+    const fp = fingerprint(JSON.stringify([P.name, P.tag, P.cc, P.rank, P.crank, P.done, P.packs, P.made, P.doneLevels.slice(0, 4).map((l) => [l.id, l.name, l.rank])]));
+    image = SITE + "/og/profile/" + encodeURIComponent(P.name) + ".png?v=" + fp + "." + Math.floor(Date.now() / 21600000);
+    card = "summary_large_image";
+  } catch (e) { /* plain preview */ }
+  return html(shell({ title, desc: NOTE, image, card, canon, go, heading: title }));
+}
+
+export async function levelPage({ request, env, params }) {
+  const url = new URL(request.url), origin = url.origin;
+  const id = String(params.id || "").replace(/[^0-9-]/g, "").slice(0, 12);
+  const go = "/#/level/" + id;
+  if (!BOT.test(request.headers.get("user-agent") || "")) return hop(go);
+  let title = "The Timmylist | Hardest Timmy Levels in Geometry Dash, Ranked", desc = "The Timmylist is a ranked list of the hardest Timmy levels in Geometry Dash, with records, verifiers and a points leaderboard.", image = SITE + "/icon-512.png", card = "summary", heading = "Opening the list";
+  try {
+    const M = await loadModel(env, origin), tbl = await loadPts(env, origin);
+    const l = M.LEVELS.find((x) => String(x.id) === id);
+    if (l) {
+      const rank = l.rank, pts = ptsOf(tbl, rank);
+      title = (rank > 0 ? "#" + rank + " - " : "Pending - ") + l.name;
+      heading = title;
+      desc = String(l.desc || "").trim() ||
+        l.name + (rank > 0 ? " is #" + rank + " on The Timmylist, the ranked list of the hardest Timmy levels in Geometry Dash" + (pts ? ", worth " + pts + " points" : "") + "." : " is waiting to be placed on The Timmylist.") +
+        (l.verifier ? " Verified by " + l.verifier + "." : "") + (Number(id) > 0 ? " Level ID: " + id + "." : "");
+      if (l.img && l.img[0] === "/") image = SITE + l.img;
+      else if (/^https:\/\//.test(l.img || "")) image = l.img;
+      else {
+        const rec = M.BASE.find((r) => r.lvl === l.id && lower(r.user) === lower(l.verifier) && ytId(r.video)) || M.BASE.find((r) => r.lvl === l.id && ytId(r.video));
+        if (rec) image = "https://i.ytimg.com/vi/" + ytId(rec.video) + "/hqdefault.jpg";
+      }
+    }
+  } catch (e) { /* generic preview */ }
+  return html(shell({ title, desc, image, card, canon: SITE + "/list/" + id, go, heading }));
+}

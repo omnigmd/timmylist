@@ -14175,7 +14175,7 @@ STATE.faces={}; /* v357: no demon faces anywhere on the list */
   var N=window.TMLNET={on:false,configured:false,user:null,prof:null,isAdmin:false,auth:null,db:null};
   var V="10.12.5", CDN="https://www.gstatic.com/firebasejs/"+V+"/";
   function loadJS(src){ return new Promise(function(res,rej){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=function(){ rej(new Error("load "+src)); }; document.head.appendChild(s); }); }
-  var ready=loadJS("firebase-config.js").then(function(){
+  var ready=loadJS("/firebase-config.js").then(function(){
     var C=window.TML_FIREBASE; if(!C||!C.apiKey||!C.projectId) throw new Error("no config"); N.configured=true;
     return loadJS(CDN+"firebase-app-compat.js").then(function(){ return loadJS(CDN+"firebase-auth-compat.js"); }).then(function(){ return loadJS(CDN+"firebase-firestore-compat.js"); }).then(function(){
       firebase.initializeApp(C); N.auth=firebase.auth(); N.db=firebase.firestore(); N.on=true; N.discord=!!C.discord;
@@ -16283,7 +16283,7 @@ var PS_TAB="profile";
 
 var r0=route(); show(r0.v,r0.a,true);
 </script>
-<script>try{if("serviceWorker" in navigator&&/^https?:/.test(location.protocol)&&location.hostname!=="claude.ai"&&!/claudeusercontent|artifact/.test(location.hostname)){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}}catch(e){}</script><script>(function(){try{
+<script>try{if("serviceWorker" in navigator&&/^https?:/.test(location.protocol)&&location.hostname!=="claude.ai"&&!/claudeusercontent|artifact/.test(location.hostname)){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){});});}}catch(e){}</script><script>(function(){try{
 var h=location.hostname; if(!/^https?:/.test(location.protocol)||h==="claude.ai"||/claudeusercontent|artifact/.test(h)) return;
 if(matchMedia("(display-mode:standalone)").matches||navigator.standalone||/Electron/i.test(navigator.userAgent)) return;
 var ua=navigator.userAgent, ios=/iphone|ipad|ipod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1), dp=null;
@@ -18762,11 +18762,11 @@ var _sh=window.show;
   function myRecs(){ var n=me().toLowerCase(); return n?BASE.filter(function(r){ return String(r.user).toLowerCase()===n; }):[]; }
 
   /* ---------------------------------------------------------------- real level links */
-  // On the live site a level has a real link (https://www.timmylist.org/level/<id>) that shows a preview in Discord and Google.
+  // On the live site a level has a real link (https://www.timmylist.org/list/<id>) that shows a preview in Discord and Google.
   // Anywhere else (a preview, a copy on another host) the hash link keeps working as before.
   window.levelLink=function(id){
     id=+id;
-    try{ if(/(^|\.)(timmylist\.pages\.dev|timmylist\.org)$/i.test(location.hostname)) return location.origin+'/level/'+id; }catch(e){}
+    try{ if(/(^|\.)(timmylist\.pages\.dev|timmylist\.org)$/i.test(location.hostname)) return location.origin+'/list/'+id; }catch(e){}
     return location.href.split('#')[0]+'#/level/'+id;
   };
 
@@ -19139,7 +19139,7 @@ var _sh=window.show;
 /* ===== v250: cleaner home page + trailer player ===== */
 (function(){
   'use strict';
-  var D=document, TRAILER='a/trailer-db49dd7453.mp4', POSTER='a/poster-7b7f20bea6.jpg';
+  var D=document, TRAILER='/a/trailer-db49dd7453.mp4', POSTER='/a/poster-7b7f20bea6.jpg';
   var lastFocus=null;
 
   function heroHtml(){
@@ -19628,7 +19628,7 @@ var _sh=window.show;
       return cv;
     });
   }
-  function cardUrl(kind,id){ return LIVE+'/#/'+(kind==='level'?'level/'+id:'player/'+encodeURIComponent(id)); }
+  function cardUrl(kind,id){ return LIVE+(kind==='level'?'/list/'+id:'/profile/user/'+encodeURIComponent(id)); }
   function cardText(kind,id){
     if(kind==='level'){ var l=lv(id); return '#'+rk(id)+' '+l.name+' on The Timmylist'; }
     var all=scores(), rank=all.map(function(x){ return x.u; }).indexOf(id)+1; return id+(rank?' is #'+rank+' on The Timmylist leaderboard':' on The Timmylist');
@@ -20255,7 +20255,7 @@ var _sh=window.show;
   /* =====================================================================
      PRESS KIT
      ===================================================================== */
-  var PRESS={"logo":{"url":"a/press/timmylist-logo-02b1ef28d0.png","file":"timmylist-logo.png","title":"Logo","note":"Transparent PNG, 1239 x 660","size":"232 KB","img":true,"alt":"The Timmylist TML logo"},"icon":{"url":"a/press/timmylist-icon-1024-c553d94ee6.png","file":"timmylist-icon-1024.png","title":"Icon, 1024 px","note":"Square PNG, 1024 x 1024","size":"459 KB","img":true,"alt":"The Timmylist icon"},"icon512":{"url":"a/press/timmylist-icon-512-c7e800e815.png","file":"timmylist-icon-512.png","title":"Icon, 512 px","note":"Square PNG, 512 x 512","size":"119 KB","img":true,"alt":"The Timmylist icon"},"shots":[{"url":"a/press/timmylist-home-a25d4ca8fa.jpg","file":"timmylist-home.jpg","title":"Home page","note":"JPG, 1600 x 1000","size":"149 KB","img":true,"alt":"Screenshot of the home page"},{"url":"a/press/timmylist-list-b47b0a3101.jpg","file":"timmylist-list.jpg","title":"The list","note":"JPG, 1600 x 1000","size":"126 KB","img":true,"alt":"Screenshot of the the list"},{"url":"a/press/timmylist-leaderboard-745a752a27.jpg","file":"timmylist-leaderboard.jpg","title":"Leaderboard","note":"JPG, 1600 x 1000","size":"128 KB","img":true,"alt":"Screenshot of the leaderboard"},{"url":"a/press/timmylist-timeline-b5e4b87df8.jpg","file":"timmylist-timeline.jpg","title":"Timeline","note":"JPG, 1600 x 1000","size":"114 KB","img":true,"alt":"Screenshot of the timeline"}],"zip":{"url":"a/press/timmylist-press-kit-8e893fd701.zip","file":"timmylist-press-kit.zip","size":"1.2 MB"},"trailer":{"url":"a/trailer-db49dd7453.mp4","file":"timmylist-trailer.mp4","size":"7.2 MB"}};
+  var PRESS={"logo":{"url":"/a/press/timmylist-logo-02b1ef28d0.png","file":"timmylist-logo.png","title":"Logo","note":"Transparent PNG, 1239 x 660","size":"232 KB","img":true,"alt":"The Timmylist TML logo"},"icon":{"url":"/a/press/timmylist-icon-1024-c553d94ee6.png","file":"timmylist-icon-1024.png","title":"Icon, 1024 px","note":"Square PNG, 1024 x 1024","size":"459 KB","img":true,"alt":"The Timmylist icon"},"icon512":{"url":"/a/press/timmylist-icon-512-c7e800e815.png","file":"timmylist-icon-512.png","title":"Icon, 512 px","note":"Square PNG, 512 x 512","size":"119 KB","img":true,"alt":"The Timmylist icon"},"shots":[{"url":"/a/press/timmylist-home-a25d4ca8fa.jpg","file":"timmylist-home.jpg","title":"Home page","note":"JPG, 1600 x 1000","size":"149 KB","img":true,"alt":"Screenshot of the home page"},{"url":"/a/press/timmylist-list-b47b0a3101.jpg","file":"timmylist-list.jpg","title":"The list","note":"JPG, 1600 x 1000","size":"126 KB","img":true,"alt":"Screenshot of the the list"},{"url":"/a/press/timmylist-leaderboard-745a752a27.jpg","file":"timmylist-leaderboard.jpg","title":"Leaderboard","note":"JPG, 1600 x 1000","size":"128 KB","img":true,"alt":"Screenshot of the leaderboard"},{"url":"/a/press/timmylist-timeline-b5e4b87df8.jpg","file":"timmylist-timeline.jpg","title":"Timeline","note":"JPG, 1600 x 1000","size":"114 KB","img":true,"alt":"Screenshot of the timeline"}],"zip":{"url":"/a/press/timmylist-press-kit-8e893fd701.zip","file":"timmylist-press-kit.zip","size":"1.2 MB"},"trailer":{"url":"/a/trailer-db49dd7453.mp4","file":"timmylist-trailer.mp4","size":"7.2 MB"}};
   function pf(o){ return o&&o.url?o:null; }
   function swatch(n,hex,use){ return '<button type="button" class="x5sw" data-copy="'+hex+'" aria-label="Copy '+n+' '+hex+'"><i style="background:'+hex+'"></i><b>'+n+'</b><code>'+hex+'</code><small>'+use+'</small></button>'; }
   function asset(o,cls){
@@ -22578,7 +22578,7 @@ var _sh=window.show;
      packs, levels made, filmed records, bounties, clans, staff). The best one sits on the corner of their picture like on
      AREDL, and the profile shows all of them. The art is the badge set the owner provided, stored in a/badges/. */
   'use strict';
-  var D=document, BASE='a/badges/';
+  var D=document, BASE='/a/badges/';
   function $(id){ return D.getElementById(id); }
   function E(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function low(s){ return String(s||'').trim().toLowerCase(); }
@@ -23287,7 +23287,7 @@ var _sh=window.show;
      - On your own profile you can pick the badge that sits on your picture, and sync your badges.
      - Leaderboard badges show the badge name and what it's for on hover, like AREDL. */
   'use strict';
-  var D=document, BASE='a/badges/', ART2='a/bdg/';
+  var D=document, BASE='/a/badges/', ART2='/a/bdg/';
   function $(id){ return D.getElementById(id); }
   function E(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function low(s){ return String(s||'').trim().toLowerCase(); }
@@ -25543,6 +25543,15 @@ var _sh=window.show;
     if(t&&location.hash!==t){ try{ location.replace(location.pathname+location.search+t); }catch(e){ location.hash=t; } }
   }
   addEventListener('hashchange',fix); fix();
+})();
+
+/* v406: while a level or a player is open the address bar shows the real link (/list/<id>, /profile/user/<name>), like AREDL, so pasting it in Discord shows the preview.
+   The page itself still runs on the # route, so nothing else changes. */
+(function(){
+  try{ if(!/(^|\.)(timmylist\.pages\.dev|timmylist\.org)$/i.test(location.hostname)||!history.replaceState) return; }catch(e){ return; }
+  function want(){ var m=/^#\/(level|player)\/([^\/?#]+)/.exec(location.hash); if(!m) return '/'; return m[1]==='level'?'/list/'+m[2]:'/profile/user/'+m[2]; }
+  function sync(){ try{ var w=want(); if(location.pathname!==w) history.replaceState(history.state,'',w+location.search+location.hash); }catch(e){} }
+  addEventListener('hashchange',sync); sync(); setTimeout(sync,400); setTimeout(sync,1500);
 })();
 
 </script>

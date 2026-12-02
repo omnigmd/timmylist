@@ -1,0 +1,1 @@
+{ "name": "tml-og", "private": true, "description": "Build tooling for the profile card renderer", "dependencies": { "@fontsource/poppins": "^5.3.0", "@resvg/resvg-wasm": "^2.6.2", "esbuild": "^0.28.2", "satori": "0.10.14", "yoga-wasm-web": "0.3.3" } }
