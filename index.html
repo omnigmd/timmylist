@@ -15473,7 +15473,7 @@ function rAdmin(){
   }).join("");
   var lvlOpts='<option value="">All levels</option>'+LEVELS.map(function(l,i){return '<option value="'+l.id+'">#'+(i+1)+' '+esc(l.name)+'</option>';}).join("");
   var avRows=Object.keys(STATE.avatars||{}).map(function(k){var nm=(BASE.filter(function(r){return r.user.toLowerCase()===k;})[0]||{user:k}).user; return '<div class="adm-row">'+av(nm,"sm","margin:0")+'<div class="adm-lm"><div class="adm-ln">'+esc(nm)+'</div></div><div class="adm-ac"><button class="adm-b dng" data-act="rmav" data-k="'+esc(k)+'">Remove</button></div></div>';}).join("");
-  var tabs=[["overview","Overview",""],["review","Review","bd"],["levels","Levels","ct:"+LEVELS.length],["records","Records","ct:"+BASE.length],["players","Players",""],["team","Team",""],["packs","Packs",""],["badges","Badges",""],["soon","Soon",""],["clans","Clans",""],["wheel","Live wheel",""],["sessions","Sessions",""],["backup","Backup",""]];
+  var tabs=[["overview","Overview",""],["review","Review","bd"],["levels","Levels","ct:"+LEVELS.length],["records","Records","ct:"+BASE.length],["players","Players",""],["team","Team",""],["packs","Packs",""],["badges","Badges",""],["soon","Soon",""],["clans","Clans",""],["backup","Backup",""]];
   var nav=tabs.map(function(t){
     var x=t[2]; var extra=x==="bd"?'<span class="bd" id="adm-bd-review"'+(PEND.length?'':' hidden')+'>'+PEND.length+'</span>':(x.indexOf("ct:")===0?'<span class="ct">'+x.slice(3)+'</span>':'');
     return '<button data-t="'+t[0]+'" class="'+(admTab===t[0]?"on":"")+'">'+ADMI[t[0]]+'<span>'+t[1]+'</span>'+extra+'</button>';
@@ -15507,8 +15507,6 @@ function rAdmin(){
     pane("packs","Packs","Themed groups of levels shown on the Packs page.",packsHtml)+pane("badges","Badges","Give players badges or take them away. Admins have every badge.",'<div id="h300adm" class="h300adm"></div>')+
     pane("soon","Soon","Levels being verified, shown in the Pending tab of the list.",soonHtml)+
     pane("clans","Clans","Groups of players. Tags show next to member names.",clansHtml)+
-    pane("wheel","Live wheel","See who is on the Wheel Spinner right now, set the winner and add levels back.",wheelHtml)+
-    pane("sessions","Sessions","Guide a signed-in player's tab: open pages, scroll, and send a message. They always see a banner and can stop it.",sessHtml)+
     pane("backup","Backup","Download a copy of the whole list, or restore one.",bkHtml)+'</div></div>';
   renderPend();
   (function(){
@@ -25916,7 +25914,7 @@ var _sh=window.show;
   /* ---------- search anything ---------- */
   var palSel=0, palItems=[];
   function palData(){
-    var out=[], panes=[["overview","Overview"],["review","Review submissions"],["levels","Levels"],["records","Records"],["players","Players"],["team","Team"],["packs","Packs"],["badges","Badges"],["soon","Soon"],["clans","Clans"],["wheel","Live wheel"],["sessions","Sessions"],["backup","Backup"]];
+    var out=[], panes=[["overview","Overview"],["review","Review submissions"],["levels","Levels"],["records","Records"],["players","Players"],["team","Team"],["packs","Packs"],["badges","Badges"],["soon","Soon"],["clans","Clans"],["backup","Backup"]];
     panes.forEach(function(p){ out.push({k:"Page",t:p[1],s:"",f:function(){ admGo(p[0]); }}); });
     out.push({k:"Action",t:"Add a level",s:"Put a new level on the list",f:function(){ adminAct("newlvl",null,null); openDrawer(); }});
     out.push({k:"Action",t:"Add a record",s:"Give a player a completion",f:function(){ admGo("records"); setTimeout(function(){ var x=$("#rp"); if(x) x.focus(); },60); }});
