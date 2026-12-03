@@ -2090,7 +2090,7 @@ export async function onRequestPost(context) {
       if (!rate(uid, "myrec", 40, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
       const ru = (await fsGet(sa, "recuser/" + uid)) || {}, seen = Number(ru.seen) || 0;
       const done = Object.keys(ru.d || {}).map((id) => Object.assign({ id }, ru.d[id]));
-      const waiting = body.lite ? [] : (await fsList(sa, "pending", 400)).filter((p) => p.uid === uid && !(ru.d && ru.d[p._id])).map((p) => ({ id: p._id, lvl: Number(p.lvl), ln: "", u: String(p.user || "").slice(0, 30), v: okVideo(p.video), s: "pending", r: "", ts: Number(p.ts) || 0 }));
+      const waiting = body.lite ? [] : (await fsList(sa, "pending", 400)).filter((p) => p.uid === uid && !(ru.d && ru.d[p._id])).map((p) => ({ id: p._id, lvl: Number(p.lvl), ln: "", u: String(p.user || "").slice(0, 30), v: okVideo(p.video), s: "pending", r: "", ts: Number(p.ts) || 0, dev: oneLine(p.dev, 30), mod: oneLine(p.mod, 40), cid: String(p.cid || "").replace(/\D/g, "").slice(0, 12), raw: /^https?:\/\//.test(String(p.raw || "")) ? String(p.raw).slice(0, 300) : "", n: oneLine(p.notes, 300) }));
       const unseen = done.filter((i) => (i.ts || 0) > seen).length;
       if (body.mark && unseen) await fsSet(sa, "recuser/" + uid, [[["seen"], Date.now()]]);
       const items = done.concat(waiting).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, REC_KEEP);
@@ -2337,7 +2337,7 @@ export async function onRequestPost(context) {
       if (!tuid) return json({ ok: true, skipped: "no account" });
       const lvl = Number(src.lvl != null ? src.lvl : body.lvl);
       if (!Number.isFinite(lvl)) return json({ error: "bad request" }, 400);
-      const rec = { lvl, ln: oneLine(body.ln, 80), u: oneLine(src.user != null ? src.user : body.user, 30), v: okVideo(src.video != null ? src.video : body.video), s: dec, r: dec === "declined" ? oneLine(body.reason, 200) : "", ts: Date.now(), by: name };
+      const rec = { lvl, ln: oneLine(body.ln, 80), u: oneLine(src.user != null ? src.user : body.user, 30), v: okVideo(src.video != null ? src.video : body.video), s: dec, r: dec === "declined" ? oneLine(body.reason, 200) : "", ts: Date.now(), by: name, sts: Number(src.ts) || 0, dev: oneLine(src.dev, 30), mod: oneLine(src.mod, 40), cid: String(src.cid || "").replace(/\D/g, "").slice(0, 12), raw: /^https?:\/\//.test(String(src.raw || "")) ? String(src.raw).slice(0, 300) : "", n: oneLine(src.notes, 300) };
       const ru = (await fsGet(sa, "recuser/" + tuid)) || {}, ents = [[["d", body.id], rec]];
       const old = Object.keys(ru.d || {}).filter((k) => k !== body.id).sort((x, y) => ((ru.d[y] || {}).ts || 0) - ((ru.d[x] || {}).ts || 0));
       for (const k of old.slice(REC_KEEP - 1)) ents.push([["d", k], undefined]);
