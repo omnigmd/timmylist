@@ -53,6 +53,7 @@ const fail = (c, error, message) => { const e = new Error(error); e.http = c; e.
 
 // ---- small caches that live as long as the worker instance ----
 let GTOK = { t: "", exp: 0 }, JWKS = { keys: null, exp: 0 };
+const OWNSYNC = new Set();
 const IDC = new Map(), ADM = new Map(), NAMES = new Map(), MUTE = new Map(), RATE = new Map();
 let VC = { t: 0, v: null }, CFG = { t: 0, v: null };
 
@@ -1051,6 +1052,12 @@ export async function onRequestPost(context) {
     if (!name) return json({ error: "profile", message: "Finish creating your account first." }, 403);
     const cfg = await settings(sa);
     const admin = await isAdmin(sa, uid);
+    // v429: the owner always has an admins/<uid> entry, so the site's database rules (which look for it) agree with this server
+    if (admin && !OWNSYNC.has(uid) && (await isOwnerUid(sa, uid))) {
+      OWNSYNC.add(uid);
+      try { if (!(await fsGet(sa, "admins/" + uid))) await fsSet(sa, "admins/" + uid, [[["n"], name], [["t"], Date.now()], [["owner"], true]]); } catch (e) { OWNSYNC.delete(uid); }
+    }
+    if (a === "adminCheck") return json({ ok: true, admin, owner: await isOwnerUid(sa, uid) });
 
     // ---------- chat ----------
     if (a === "inbox") {
@@ -2286,6 +2293,25 @@ export async function onRequestPost(context) {
 
     // ---------- admin only ----------
     if (!admin) return json({ error: "admin", message: "Only admins can use this." }, 403);
+    if (a === "adminList") {
+      const adms = await fsList(sa, "admins", 100), own = await ownerUid(sa);
+      const rows = await Promise.all(adms.map(async (x) => ({ uid: x._id, name: (await userName(sa, x._id)) || String(x.n || ""), t: x.t || 0, owner: x._id === own })));
+      if (own && !rows.some((r) => r.uid === own)) rows.unshift({ uid: own, name: (await userName(sa, own)) || OWNER_NAME, t: 0, owner: true });
+      rows.sort((p, q) => (q.owner ? 1 : 0) - (p.owner ? 1 : 0) || String(p.name).toLowerCase().localeCompare(String(q.name).toLowerCase()));
+      return json({ ok: true, admins: rows, canEdit: await isOwnerUid(sa, uid) });
+    }
+    if (a === "adminSet") {
+      if (!(await isOwnerUid(sa, uid))) return json({ error: "owner", message: "Only the owner can add or remove admins." }, 403);
+      const target = body.uid ? String(body.uid) : await uidOf(sa, body.name);
+      if (!target || !okUid(target)) return json({ error: "nouser", message: "No player with that name. They need to make an account first." }, 404);
+      const tname = (await userName(sa, target)) || "", on = !!body.on;
+      if (!on && (await isOwnerUid(sa, target))) return json({ error: "owner", message: "The owner can't be removed as an admin." }, 400);
+      if (on) await fsSet(sa, "admins/" + target, [[["n"], tname], [["t"], Date.now()], [["by"], name]]);
+      else await fsDelete(sa, "admins/" + target);
+      ADM.delete(target);
+      await modLog(sa, name, on ? "adminAdd" : "adminRemove", tname, "");
+      return json({ ok: true });
+    }
     if (a === "setLock") {
       await fsSet(sa, "chatcfg/main", [[["lock"], !!body.on]]); CFG.t = 0;
       await modLog(sa, name, body.on ? "lockOn" : "lockOff", "", "");

@@ -14182,6 +14182,7 @@ STATE.faces={}; /* v357: no demon faces anywhere on the list */
   window.TML_WAIT=true; setTimeout(function(){ window.TML_WAIT=false; },3000);
   var _rel=function(){ window.TML_WAIT=false; try{ document.documentElement.classList.remove('tmlhold'); }catch(e){} };
   window.TML_RELEASE=_rel; setTimeout(_rel,3200);
+  window.TMLcfgSet=function(ref,d){ /* shared settings can't be overwritten in place (the rules only allow create and delete), so replace the document */ return ref.delete().catch(function(){}).then(function(){ return ref.set(d); }); };
   var N=window.TMLNET={on:false,configured:false,user:null,prof:null,isAdmin:false,auth:null,db:null};
   var V="10.12.5", CDN="https://www.gstatic.com/firebasejs/"+V+"/";
   function loadJS(src){ return new Promise(function(res,rej){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=function(){ rej(new Error("load "+src)); }; document.head.appendChild(s); }); }
@@ -14200,7 +14201,9 @@ STATE.faces={}; /* v357: no demon faces anywhere on the list */
     var ck="tml_prof_"+u.uid, ak="tml_adm_"+u.uid;
     function tryGet(path){ return N.db.doc(path).get().catch(function(){ return new Promise(function(r){ setTimeout(r,1200); }).then(function(){ return N.db.doc(path).get(); }); }); }
     return tryGet("users/"+u.uid).then(function(d){ if(d.exists){ N.prof=d.data(); try{ localStorage.setItem(ck,JSON.stringify(N.prof)); }catch(e){} } },function(){ try{ var c=JSON.parse(localStorage.getItem(ck)||"null"); if(c&&c.username) N.prof=c; }catch(e){} })
-      .then(function(){ return tryGet("admins/"+u.uid).then(function(d){ N.isAdmin=!!d.exists; try{ localStorage.setItem(ak,d.exists?"1":"0"); }catch(e){} },function(){ try{ N.isAdmin=localStorage.getItem(ak)==="1"; }catch(e){} }); });
+      .then(function(){ return tryGet("admins/"+u.uid).then(function(d){ N.isAdmin=!!d.exists; try{ localStorage.setItem(ak,d.exists?"1":"0"); }catch(e){} },function(){ try{ N.isAdmin=localStorage.getItem(ak)==="1"; }catch(e){} }); })
+      /* v429: the server also knows who the owner is, and creates the owner's admin entry the database rules look for */
+      .then(function(){ if(N.isAdmin||!N.prof) return; return u.getIdToken().then(function(t){ return fetch("/api/social",{method:"POST",headers:{"content-type":"application/json",Authorization:"Bearer "+t},body:JSON.stringify({a:"adminCheck"})}); }).then(function(r){ return r.json(); }).then(function(j){ if(j&&j.admin){ N.isAdmin=true; try{ localStorage.setItem(ak,"1"); }catch(e){} } }).catch(function(){}); });
   }).catch(function(){ });
   N.ready=ready;
   var api={
@@ -15494,7 +15497,7 @@ function rAdmin(){
   var players=locPanel()+'<div class="panel"><h2>Player pictures</h2><form id="af" class="fgrid"><label>Player name<input id="apn" required maxlength="30"></label><label>Picture<input id="apf" type="file" accept="image/*" required></label><button class="btn" type="submit" style="align-self:end">Save picture</button></form><div style="margin-top:14px">'+avRows+'</div></div>';
   var packsHtml=window.TML203?TML203.adminPacks():'', soonHtml=window.TML203?TML203.adminSoon():'', clansHtml=window.TML203?TML203.adminClans():'', wheelHtml=window.TML218?TML218.adminWheel():'', chatHtml=window.TML220?TML220.adminChat():'', sessHtml=window.TML223?TML223.adminSessions():'', bkHtml=window.TML234bk?TML234bk.admin():'';
   var team='<div class="panel"><h2>List team</h2><form id="tf"><label>One role per line, like  Owner: name1, name2<textarea id="tm" rows="6" class="adm-ta">'+esc((STATE.team||[]).map(function(t){return t.role+": "+t.names.join(", ");}).join("\n"))+'</textarea></label><button class="btn" type="submit">Save team</button></form></div>';
-  app.innerHTML='<div class="adm" id="admwrap"><aside class="adm-side"><div class="adm-who"><i></i><div><b>Admin panel</b><small>Owner only</small></div></div><div class="adm-nav" id="admnav">'+nav+'</div></aside><div class="adm-main">'+
+  app.innerHTML='<div class="adm" id="admwrap"><aside class="adm-side"><div class="adm-who"><i></i><div><b>Admin panel</b><small>Admins</small></div></div><div class="adm-nav" id="admnav">'+nav+'</div></aside><div class="adm-main">'+
     pane("overview","Overview","What needs your attention right now.",overview)+
     pane("review","Review","Records that players submitted, waiting for you.",review)+
     pane("levels","Levels","Reorder, edit, tag or remove levels on the list.",levels)+
@@ -19089,6 +19092,8 @@ var _sh=window.show;
       case 'lvlRemove': return by+' removed '+w+' from the list';
       case 'sugPromote': return by+' moved the suggestion '+nb+' (by '+w+') to Pending';
       case 'sugRemove': return by+' removed the suggestion '+nb+' (by '+w+')';
+      case 'adminAdd': return by+' made '+w+' an admin';
+      case 'adminRemove': return by+' removed '+w+' as an admin';
     }
     return null;
   }
@@ -21865,7 +21870,7 @@ var _sh=window.show;
   /* ---- saving ---- */
   function save(){
     var db=net(); if(!db) return Promise.reject(new Error('offline'));
-    return db.collection('approved').doc('cfg_bans').set({cfg:'bans',names:JSON.parse(JSON.stringify(BAN.names)),ts:Date.now()});
+    return window.TMLcfgSet(db.collection('approved').doc('cfg_bans'),{cfg:'bans',names:JSON.parse(JSON.stringify(BAN.names)),ts:Date.now()});
   }
   function audit(act,name){ try{ var c=window.TML221&&TML221._x; if(c) c.call('audit',{act:act,w:name,n:''}); }catch(e){} }
   function setBan(name,on){
@@ -22091,7 +22096,7 @@ var _sh=window.show;
     var db=net(); if(!db){ BNT.loaded=true; return Promise.resolve(); }
     return db.collection('approved').doc('cfg_bounties').get().then(function(d){ var o=d&&d.exists?(typeof d.data==='function'?d.data():d.data)||{}:{}; BNT.list=Array.isArray(o.list)?o.list:[]; BNT.loaded=true; },function(){ BNT.loaded=true; });
   }
-  function bountySave(){ var db=net(); if(!db) return Promise.reject(new Error('Sign in on the live site')); return db.collection('approved').doc('cfg_bounties').set({cfg:'bounties',list:JSON.parse(JSON.stringify(BNT.list)),ts:Date.now()}); }
+  function bountySave(){ var db=net(); if(!db) return Promise.reject(new Error('Sign in on the live site')); return window.TMLcfgSet(db.collection('approved').doc('cfg_bounties'),{cfg:'bounties',list:JSON.parse(JSON.stringify(BNT.list)),ts:Date.now()}); }
   function endsIn(t){ var s=Math.max(0,Math.round((t-Date.now())/1000)), d=Math.floor(s/86400), w=Math.floor(d/7), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60), p=[];
     if(w) p.push(w+' week'+(w>1?'s':'')); if(d%7) p.push(d%7+' day'+(d%7>1?'s':'')); if(h) p.push(h+' hour'+(h>1?'s':'')); p.push(m+' minute'+(m!==1?'s':''));
     return s?'Ends in '+(p.length>1?p.slice(0,-1).join(' ')+' and '+p[p.length-1]:p[0]):'Ended'; }
@@ -23525,7 +23530,7 @@ var _sh=window.show;
     var db=window.TMLNET&&TMLNET.on&&TMLNET.db, data=JSON.parse(JSON.stringify(GR.map));
     GR.t=Date.now(); MEMO.k='';
     if(!db){ try{ localStorage.setItem('tml_badge_grants',JSON.stringify(data)); }catch(e){} return Promise.resolve(); }
-    return db.collection('approved').doc('cfg_badges').set({cfg:'badges',grants:data,ts:Date.now()});
+    return window.TMLcfgSet(db.collection('approved').doc('cfg_badges'),{cfg:'badges',grants:data,ts:Date.now()});
   }
   function admins(){
     var s={};
@@ -26304,6 +26309,62 @@ var _sh=window.show;
   },true);
 
   W.TMLU={modal:modal,pick:pick,esc:esc,menu:menu};
+})();
+</script>
+<script id="v429adm">(function(){
+  if(window.__v429adm) return; window.__v429adm=1;
+  var D=document, API=window.TML_SOCIAL_API||'/api/social';
+  function $(i){ return D.getElementById(i); }
+  function E(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function NT(){ return window.TMLNET; }
+  function call(a,body){
+    var n=NT(), tp=(n&&n.user&&n.user.getIdToken)?n.user.getIdToken().catch(function(){ return ''; }):Promise.resolve('');
+    return tp.then(function(t){ var h={'content-type':'application/json'}; if(t) h.Authorization='Bearer '+t; return fetch(API,{method:'POST',headers:h,body:JSON.stringify(Object.assign({a:a},body||{}))}); })
+      .then(function(r){ return r.json().catch(function(){ return {error:'bad response'}; }); });
+  }
+  function toastMsg(m){ try{ if(typeof toast==='function') return toast(m); }catch(e){} }
+  var ST={rows:null,can:false,busy:false,err:''};
+  function paint(){
+    var b=$('adm429'); if(!b) return;
+    var h='';
+    if(ST.err) h+='<div class="adm-alert"><b>'+E(ST.err)+'</b></div>';
+    if(ST.rows===null&&!ST.err) h+='<div class="adm-empty"><b>Loading…</b></div>';
+    else if(ST.rows){
+      h+='<div class="adm-list">'+ST.rows.map(function(r){
+        return '<div class="adm-row"><div style="flex:1;min-width:0"><b>'+E(r.name||'Unknown')+'</b><small style="display:block;opacity:.65">'+(r.owner?'Owner':'Admin')+'</small></div>'+
+          (ST.can&&!r.owner?'<button class="btn" data-a429="del" data-u="'+E(r.uid)+'" data-n="'+E(r.name)+'" type="button">Remove</button>':'')+'</div>';
+      }).join('')+'</div>';
+    }
+    if(ST.can) h+='<form id="f429" class="fgrid" style="margin-top:14px"><label>Make this player an admin<input id="n429" required maxlength="20" autocomplete="off" placeholder="Their account username"></label><button class="btn" type="submit" style="align-self:end">Add admin</button></form>';
+    else if(ST.rows) h+='<p class="note" style="margin:12px 0 0">Only the owner can add or remove admins.</p>';
+    b.innerHTML=h;
+  }
+  function load(){
+    if(ST.busy) return; ST.busy=true; ST.err='';
+    call('adminList').then(function(r){ ST.busy=false; if(r&&r.ok){ ST.rows=r.admins||[]; ST.can=!!r.canEdit; } else { ST.err=(r&&r.message)||'Could not load the admins'; } paint(); });
+  }
+  function extras(){
+    var nav=$('admnav'), main=D.querySelector('#app .adm-main'); if(!nav||!main||$('adm429')) return;
+    var n=NT(); if(!(n&&n.on&&n.isAdmin)) return;
+    nav.insertAdjacentHTML('beforeend','<button data-t="admins" class=""><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Admins</span></button>');
+    main.insertAdjacentHTML('beforeend','<section class="adm-pane" data-pane="admins" hidden><div class="adm-ph"><h1>Admins</h1><p>Everyone who can review records, edit the list and moderate. Admins are saved to the live site right away.</p></div><div class="panel"><div id="adm429"></div></div></section>');
+    nav.addEventListener('click',function(e){ var t=e.target.closest&&e.target.closest('button[data-t="admins"]'); if(t){ ST.rows=null; paint(); load(); } });
+    var box=$('adm429');
+    box.addEventListener('click',function(e){
+      var b=e.target.closest&&e.target.closest('[data-a429="del"]'); if(!b) return;
+      if(b.getAttribute('data-sure')!=='1'){ b.setAttribute('data-sure','1'); b.textContent='Tap again to remove'; setTimeout(function(){ try{ b.removeAttribute('data-sure'); b.textContent='Remove'; }catch(x){} },3500); return; }
+      b.disabled=true;
+      call('adminSet',{uid:b.getAttribute('data-u'),on:false}).then(function(r){ if(r&&r.ok){ toastMsg((b.getAttribute('data-n')||'Player')+' is no longer an admin'); ST.rows=null; paint(); load(); } else { b.disabled=false; toastMsg((r&&r.message)||'Could not remove them'); } });
+    });
+    box.addEventListener('submit',function(e){
+      if(!e.target||e.target.id!=='f429') return; e.preventDefault();
+      var nm=$('n429').value.trim(); if(!nm) return;
+      call('adminSet',{name:nm,on:true}).then(function(r){ if(r&&r.ok){ toastMsg(nm+' is now an admin'); ST.rows=null; paint(); load(); } else toastMsg((r&&r.message)||'Could not add them'); });
+    });
+    paint();
+  }
+  var _r=window.rAdmin;
+  if(typeof _r==='function'){ window.rAdmin=rAdmin=function(){ var r=_r.apply(this,arguments); try{ extras(); }catch(e){ try{ console.error('v429 admin',e); }catch(x){} } return r; }; }
 })();
 </script>
 <script id="v426info">
