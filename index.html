@@ -22051,7 +22051,7 @@ var _sh=window.show;
   function watchPanel(){ var b=$('l3b'); if(!b||b.__h84) return; b.__h84=1; panel(); PO=new MutationObserver(function(){ panel(); }); PO.observe(b,{childList:true}); }
 
   /* ================= CHALLENGES/GAMES menu like AREDL: games first ================= */
-  var GAMES=[['#/bounty','Bounty Board'],['#/roulette','Roulette'],['#/alphabet','Alphabet'],['#/daily','Timmydle'],['#/hol','Higher or Lower'],['#/wheel','Wheel Spinner'],['#/connections','Connections'],['#/guess','Guess the Level']];
+  var GAMES=[['#/bounty','Bounty Board'],['#/roulette','Roulette'],['#/alphabet','Alphabet'],['#/daily','Timmydle'],['#/hol','Higher or Lower'],['#/wheel','Wheel Spinner'],['#/guess','Guess the Level']];
   var MORE=[['#/games','All games'],['#/community','Community'],['#/clips','Clips'],['#/watch','Watch'],['#/stats','Stats'],['#/timeline','Timeline'],['#/top5','Top 5 maker'],['#/wrapped','Wrapped'],['#/progress','My progress'],['#/compare','Compare players'],['#/friends','Friends'],['#/clans','Clans'],['#/creators','Creators'],['#/team','Team'],['#/press','Press kit']];
   function menu(){
     var m=$('h12mw'); if(!m||m.__h84) return; m.__h84=1;
@@ -22814,9 +22814,9 @@ var _sh=window.show;
 
   /* ================= games menu like AREDL ================= */
   function menu(){
-    var m=$('h12mw'); if(!m||m.querySelector('.h88sep')&&m.querySelectorAll('a').length===7) return;
+    var m=$('h12mw'); if(!m||m.querySelector('.h88sep')&&m.querySelectorAll('a').length===6) return;
     var g=function(h,t){ return '<a role="menuitem" href="'+h+'" data-nomodal>'+t+'</a>'; };
-    m.innerHTML=g('#/bounty','Bounty Board')+'<hr class="h88sep">'+g('#/roulette','Roulette')+g('#/alphabet','Alphabet')+'<hr class="h88sep">'+g('#/daily','Timmydle')+g('#/hol','Higher or Lower')+g('#/wheel','Wheel Spinner')+g('#/connections','Connections');
+    m.innerHTML=g('#/bounty','Bounty Board')+'<hr class="h88sep">'+g('#/roulette','Roulette')+g('#/alphabet','Alphabet')+'<hr class="h88sep">'+g('#/daily','Timmydle')+g('#/hol','Higher or Lower')+g('#/wheel','Wheel Spinner');
   }
   /* the phone menu and anything else that links to a removed page */
   function links(){
@@ -23098,7 +23098,7 @@ var _sh=window.show;
   var D=document;
   function $(id){ return D.getElementById(id); }
   function low(s){ return String(s||'').trim().toLowerCase(); }
-  var GAMES=['bounty','roulette','alphabet','daily','hol','wheel','connections'];
+  var GAMES=['bounty','roulette','alphabet','daily','hol','wheel'];
   function page(){ var m=/^#\/([a-z0-9]+)/.exec(location.hash); return m?m[1]:''; }
 
   /* ---------- menu: nothing highlighted on game pages ---------- */
@@ -24067,7 +24067,7 @@ var _sh=window.show;
   window.addEventListener('hashchange',closeAcc); window.addEventListener('scroll',closeAcc,{passive:true});
 
   /* ---------- phone menu: games submenu like the desktop one ---------- */
-  var GAMES=[['Bounty Board','#/bounty'],0,['Roulette','#/roulette'],['Alphabet','#/alphabet'],0,['Timmydle','#/daily'],['Higher or Lower','#/hol'],['Wheel Spinner','#/wheel'],['Connections','#/connections']];
+  var GAMES=[['Bounty Board','#/bounty'],0,['Roulette','#/roulette'],['Alphabet','#/alphabet'],0,['Timmydle','#/daily'],['Higher or Lower','#/hol'],['Wheel Spinner','#/wheel']];
   function phoneMenu(){
     var sub=document.querySelector('#h19m .h19sub:not([data-wipsub])'); if(!sub||sub.dataset.r310) return;
     sub.dataset.r310='1';
@@ -26524,136 +26524,6 @@ var _sh=window.show;
   }
   D.addEventListener('click',hit,true);
   D.addEventListener('keydown',function(e){ if(e.key!=='Enter'&&e.key!==' ') return; var r=e.target.closest&&e.target.closest('.v412sr[data-rid]'); if(r&&e.target===r) hit(e); },true);
-})();
-</script>
-<script id="v419con">
-(function(){
-  /* Connections: group the levels by the pack they belong to. Daily puzzle plus practice. Reads the live packs, so it follows the admin's pack list. */
-  'use strict';
-  var D=document, MAXMIS=4;
-  var DEFAULTS=[
-    {id:"top-3",name:"Top 3 Pack",levels:[149250574,148610891,150579680]},
-    {id:"hard",name:"Hard Pack",levels:[151371019,148056777,-9]},
-    {id:"classic",name:"Classic Pack",levels:[145410317,147791692,145410325,-8]},
-    {id:"starter",name:"Starter Pack",levels:[145429777,147389028,148612833]}];
-  var SQ=['🟦','⬜','🔷','🔹'];
-  var S=null, MODE='daily', NOTE='', BAD=false;
-  function app(){ return D.getElementById('app'); }
-  function E(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-  function today(){ var d=new Date(); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); }
-  function lget(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
-  function lset(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
-  function hstr(s){ var h=2166136261; for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
-  function rng(seed){ return function(){ seed|=0; seed=seed+0x6D2B79F5|0; var t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
-  function shuffle(a,r){ a=a.slice(); for(var i=a.length-1;i>0;i--){ var j=Math.floor(r()*(i+1)), t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
-  function packs(){
-    var p=null; try{ p=STATE.packs; }catch(e){}
-    if(!Array.isArray(p)) p=DEFAULTS;
-    return p.map(function(k){ return {id:k.id||k.name,name:k.name,levels:(k.levels||[]).filter(function(i){ return !!lv(i); })}; }).filter(function(k){ return k.name&&k.levels.length>=3; });
-  }
-  function build(seedStr){
-    var r=rng(hstr('tml-con-'+seedStr)), P=shuffle(packs(),r), pick=P.slice(0,4);
-    function cand(k){ return k.levels.filter(function(id){ return !pick.some(function(o){ return o!==k&&o.levels.indexOf(id)>=0; }); }); }
-    var groups=[], used={};
-    pick.forEach(function(k){
-      var c=shuffle(cand(k).filter(function(id){ return !used[id]; }),r).slice(0,4);
-      if(c.length<3) return;
-      c.forEach(function(id){ used[id]=1; });
-      groups.push({name:k.name,ids:c.slice().sort(function(a,b){ return a-b; })});
-    });
-    if(groups.length<3) return null;
-    var tiles=shuffle([].concat.apply([],groups.map(function(g){ return g.ids; })),r);
-    return {key:seedStr,groups:groups,order:tiles,sel:[],solved:[],mis:0,hist:[],over:false,won:false,sig:JSON.stringify(groups.map(function(g){ return g.ids; }))};
-  }
-  function saveKey(){ return 'tml_con_'+S.key; }
-  function save(){ if(MODE!=='daily'||!S) return; lset(saveKey(),JSON.stringify({sig:S.sig,order:S.order,solved:S.solved,mis:S.mis,hist:S.hist,over:S.over,won:S.won})); }
-  function start(mode){
-    MODE=mode; NOTE=''; BAD=false;
-    var key=mode==='daily'?today():('p'+Date.now().toString(36)+Math.floor(Math.random()*1e6));
-    S=build(key); if(!S) return;
-    if(mode==='daily'){
-      try{ var v=JSON.parse(lget(saveKey())||'null'); if(v&&v.sig===S.sig){ S.order=v.order; S.solved=v.solved||[]; S.mis=v.mis||0; S.hist=v.hist||[]; S.over=!!v.over; S.won=!!v.won; } }catch(e){}
-    }
-  }
-  function gOf(id){ for(var i=0;i<S.groups.length;i++) if(S.groups[i].ids.indexOf(id)>=0) return i; return -1; }
-  function remaining(){ return S.order.filter(function(id){ return S.solved.indexOf(gOf(id))<0; }); }
-  function sizes(){ var o={}; S.groups.forEach(function(g,i){ if(S.solved.indexOf(i)<0) o[g.ids.length]=1; }); return o; }
-  function submit(){
-    if(!S||S.over) return;
-    var sel=S.sel.slice().sort(function(a,b){ return a-b; }), key=sel.join(',');
-    if(!sizes()[sel.length]) return;
-    if(S.hist.some(function(h){ return h.join(',')===key; })){ NOTE='Already guessed!'; BAD=false; return render(); }
-    S.hist.push(sel);
-    var hit=-1;
-    S.groups.forEach(function(g,i){ if(S.solved.indexOf(i)<0&&g.ids.length===sel.length&&g.ids.every(function(id){ return sel.indexOf(id)>=0; })) hit=i; });
-    if(hit>=0){ S.solved.push(hit); S.sel=[]; NOTE=''; BAD=false; if(S.solved.length===S.groups.length){ S.over=true; S.won=true; } }
-    else {
-      S.mis++; BAD=true;
-      var one=S.groups.some(function(g,i){ if(S.solved.indexOf(i)>=0) return false; var n=g.ids.filter(function(id){ return sel.indexOf(id)>=0; }).length; return sel.length===g.ids.length&&n===g.ids.length-1; });
-      NOTE=one?'One away!':'Not quite.';
-      if(S.mis>=MAXMIS){ S.over=true; S.won=false; S.groups.forEach(function(g,i){ if(S.solved.indexOf(i)<0) S.solved.push(i); }); S.sel=[]; NOTE=''; BAD=false; }
-    }
-    save(); render();
-    if(BAD) setTimeout(function(){ BAD=false; var b=D.querySelector('.v419b'); if(b) [].forEach.call(b.querySelectorAll('.bad'),function(x){ x.classList.remove('bad'); }); },600);
-  }
-  function shareText(){
-    var rows=S.hist.map(function(h){ return h.map(function(id){ return SQ[gOf(id)%SQ.length]; }).join(''); }).join('\n');
-    return 'Timmylist Connections '+(MODE==='daily'?S.key:'(practice)')+'\n'+(S.won?'Solved with ':'Missed with ')+S.mis+' mistake'+(S.mis===1?'':'s')+'\n'+rows+'\n'+location.href.split('#')[0]+'#/connections';
-  }
-  function tile(id){
-    var l=lv(id), on=S.sel.indexOf(id)>=0, img=l&&l.img?l.img:'';
-    return '<button type="button" class="v419t'+(on?' on':'')+(on&&BAD?' bad':'')+'" data-id="'+id+'" aria-pressed="'+on+'"'+(img?' style="--cv:url(\''+E(img).replace(/'/g,'%27')+'\')"':'')+'><span>'+E(l?l.name:'?')+'</span></button>';
-  }
-  function render(){
-    var a=app(); if(!a) return;
-    var h='<div class="v419c"><div class="v419h"><h1>Connections</h1><p>Group the levels by the pack they belong to.</p></div>'+
-      '<div class="v419tabs"><button type="button" class="v419btn'+(MODE==='daily'?' pri':'')+'" data-mode="daily">Daily</button><button type="button" class="v419btn'+(MODE==='practice'?' pri':'')+'" data-mode="practice">Practice</button></div>';
-    if(!S){ h+='<p class="v419n">Connections needs at least three packs with three levels each. Add them in the admin panel and it will appear here.</p></div>'; a.innerHTML=h; return bind(a); }
-    var done=S.solved.map(function(i){ var g=S.groups[i]; return '<div class="v419g" data-c="'+(i%4)+'"><b>'+E(g.name)+'</b><span>'+g.ids.map(function(id){ var l=lv(id); return E(l?l.name:'?'); }).join(', ')+'</span></div>'; }).join('');
-    h+=done;
-    if(!S.over){
-      var rem=remaining(), n=S.groups.length-S.solved.length, sz=sizes();
-      h+='<div class="v419b">'+rem.map(tile).join('')+'</div>';
-      h+='<p class="v419n">'+E(NOTE||('Find the '+n+' group'+(n===1?'':'s')+'. Pick '+Object.keys(sz).join(' or ')+' levels that share a pack.'))+'</p>';
-      h+='<div class="v419m" aria-label="Mistakes remaining">Mistakes remaining: '+Array(MAXMIS+1).join('x').split('').map(function(_,i){ return '<i class="'+(i<MAXMIS-S.mis?'on':'')+'"></i>'; }).join('')+'</div>';
-      h+='<div class="v419a"><button type="button" class="v419btn" data-act="shuffle">Shuffle</button><button type="button" class="v419btn" data-act="clear"'+(S.sel.length?'':' disabled')+'>Deselect all</button><button type="button" class="v419btn pri" data-act="submit"'+(sz[S.sel.length]?'':' disabled')+'>Submit</button></div>';
-    } else {
-      h+='<div class="v419r"><h2>'+(S.won?'You solved it!':'Better luck next time')+'</h2><p>'+(S.won?'Mistakes: '+S.mis+' of '+MAXMIS:'Out of mistakes. The groups are shown above.')+'</p><div class="v419a"><button type="button" class="v419btn pri" data-act="copy">Copy result</button><button type="button" class="v419btn" data-act="practice">'+(MODE==='daily'?'Play practice':'New puzzle')+'</button></div></div>';
-    }
-    h+='</div>'; a.innerHTML=h; bind(a);
-  }
-  function bind(a){
-    var c=a.querySelector('.v419c'); if(!c) return;
-    c.onclick=function(e){
-      var m=e.target.closest('[data-mode]'); if(m){ var md=m.getAttribute('data-mode'); if(md!==MODE||!S){ start(md); } render(); return; }
-      var t=e.target.closest('.v419t'); if(t&&S&&!S.over){ var id=+t.getAttribute('data-id'), i=S.sel.indexOf(id); if(i>=0) S.sel.splice(i,1); else if(S.sel.length<4) S.sel.push(id); NOTE=''; BAD=false; return render(); }
-      var b=e.target.closest('[data-act]'); if(!b||b.disabled) return; var act=b.getAttribute('data-act');
-      if(act==='shuffle'){ S.order=shuffle(S.order,Math.random); save(); render(); }
-      else if(act==='clear'){ S.sel=[]; NOTE=''; render(); }
-      else if(act==='submit') submit();
-      else if(act==='practice'){ start('practice'); render(); }
-      else if(act==='copy'){ var tx=shareText(); try{ navigator.clipboard.writeText(tx).then(function(){ try{ toast('Result copied. Paste it anywhere.'); }catch(x){} },function(){ try{ toast('Copy blocked by browser'); }catch(x){} }); }catch(x){ try{ toast('Copy blocked by browser'); }catch(y){} } }
-    };
-  }
-  function page(){ if(!S||MODE!=='daily') start('daily'); render(); }
-  var _route=route, _show=show;
-  route=function(){
-    var p=location.hash.replace(/^#\/?/,'').split('/');
-    if(p[0]==='connections') return {v:'connections',a:null};
-    return _route.apply(this,arguments);
-  };
-  show=function(v,a,fromHash){
-    if(v==='connections'){
-      window.curId=null; var ap=app(); ap.style.removeProperty('--tint'); ap.style.animation='none'; void ap.offsetWidth; ap.style.animation='';
-      page(); cur={v:'connections',a:null}; D.title='Connections · The Timmylist'; window.scrollTo(0,0);
-      var nb=D.querySelectorAll('#nav button, #tabbar button'); for(var i=0;i<nb.length;i++) nb[i].className='';
-      if(!fromHash){ try{ if(location.hash!=='#/connections') location.hash='#/connections'; }catch(e){} }
-      return;
-    }
-    return _show.apply(this,arguments);
-  };
-  window.TMLcon={state:function(){ return S; },start:start,render:render};
-  try{ if(/^#\/connections/.test(location.hash)){ var r0=route(); show(r0.v,r0.a,true); } }catch(e){}
 })();
 </script>
 </body>
