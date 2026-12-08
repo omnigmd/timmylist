@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><style>@layer v410{}</style><style>@layer v409{}</style><style>@layer v408{}</style><style>@layer v405{}</style><style>@layer v404{}</style><script>window.NLW_TIERS=["Merciless", "Excruciating", "Inexorable", "Catastrophic", "Terrifying", "Relentless", "Remorseless", "Extreme", "Insane", "Very Hard", "Hard", "Medium", "Easy", "Beginner"];window.TMLTAGS=["2.2", "2.1", "2.0", "1.9PS", "1.9", "1.8", "1.7", "1.6PS", "1.6", "1.5", "Medium", "Long", "XL", "XXL", "XXL+", "NONG", "2P", "Circles", "Clicksync", "Fast-Paced", "Timings", "Chokepoints", "Unbalanced", "Learny", "Memory", "High CPS", "Gimmicky", "Flow", "Slow-Paced", "Bossfight", "Mirror", "Nerve Control", "Cube", "Ship", "Ball", "UFO", "Wave", "Robot", "Spider", "Old Swing", "New Swing", "Duals", "Overall"];window.TMLF={nlw:{},grp:false,redraw:function(){}};</script>
+<head><style>@layer v454{}</style><style>@layer v410{}</style><style>@layer v409{}</style><style>@layer v408{}</style><style>@layer v405{}</style><style>@layer v404{}</style><script>window.NLW_TIERS=["Merciless", "Excruciating", "Inexorable", "Catastrophic", "Terrifying", "Relentless", "Remorseless", "Extreme", "Insane", "Very Hard", "Hard", "Medium", "Easy", "Beginner"];window.TMLTAGS=["2.2", "2.1", "2.0", "1.9PS", "1.9", "1.8", "1.7", "1.6PS", "1.6", "1.5", "Medium", "Long", "XL", "XXL", "XXL+", "NONG", "2P", "Circles", "Clicksync", "Fast-Paced", "Timings", "Chokepoints", "Unbalanced", "Learny", "Memory", "High CPS", "Gimmicky", "Flow", "Slow-Paced", "Bossfight", "Mirror", "Nerve Control", "Cube", "Ship", "Ball", "UFO", "Wave", "Robot", "Spider", "Old Swing", "New Swing", "Duals", "Overall"];window.TMLF={nlw:{},grp:false,redraw:function(){}};</script>
 <style id="tmlhold-css">html.tmlhold #app,html.tmlhold header,html.tmlhold footer,html.tmlhold #tabbar{visibility:hidden!important}</style><script id="tmlhold">try{ if(!window.claude){ document.documentElement.classList.add("tmlhold"); setTimeout(function(){ document.documentElement.classList.remove("tmlhold"); },3600); } }catch(e){}</script>
 
 <meta charset="utf-8">
@@ -26355,5 +26355,83 @@ var _sh=window.show;
 @media(prefers-reduced-motion:reduce){#app .l3r::after,.l3r.t1 .l3rglow{animation:none!important}}
 @media(max-width:700px){.face.l3fc{height:16px;margin-right:5px;vertical-align:-4px}.l3rvid{width:17px;height:17px;right:6px}.l3rvid svg{width:9px;height:9px}}
 </style>
+<style id="v454">@layer v454{
+/* v454: Staff Portal laid out like AREDL's two-card pages (aredl.net/guidelines): a fixed-height menu card on the left with
+   bold underlined section headings and bulleted underlined links, a content card on the right with a centered accent heading.
+   Sizes copied from AREDL's computed styles. This layer is registered first in <head>, so its !important rules outrank
+   the older portal skins (v306/v397/v408/v410) without editing them. */
+#app #admwrap.adm{display:flex!important;flex-direction:row!important;align-items:flex-start!important;gap:36px!important;grid-template-columns:none!important;width:calc((100% + 3px)*.875)!important;max-width:none!important;margin:0 auto!important;padding:0!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;box-sizing:border-box!important}
+#app #admwrap.adm .adm-side{flex:0 0 24.6%!important;width:auto!important;max-width:none!important;position:sticky!important;top:101px!important;height:calc(100vh - 150px)!important;min-height:480px!important;max-height:none!important;overflow:auto!important;box-sizing:border-box!important;margin:0!important;padding:19px 27px!important;background:rgba(0,0,0,.136)!important;border:1px solid #1e2939!important;border-radius:12px!important;box-shadow:0 4px 6px -1px rgba(0,0,0,.1),0 2px 4px -2px rgba(0,0,0,.1)!important;-webkit-backdrop-filter:blur(12px)!important;backdrop-filter:blur(12px)!important;scrollbar-width:thin}
+#app #admwrap.adm .adm-main{flex:1 1 0!important;min-width:0!important;box-sizing:border-box!important;margin:0 12px!important;padding:20px 5vw!important;min-height:calc(100vh - 150px)!important;background:rgba(0,0,0,.136)!important;border:1px solid #1e2939!important;border-radius:12px!important;box-shadow:0 4px 6px -1px rgba(0,0,0,.1),0 2px 4px -2px rgba(0,0,0,.1)!important;-webkit-backdrop-filter:blur(12px)!important;backdrop-filter:blur(12px)!important}
+
+/* menu card header: one AREDL tab ("CLASSIC" style) */
+#app #admwrap.adm .adm-who{display:flex!important;align-items:flex-end!important;gap:0!important;margin:0 0 16px!important;padding:0!important;border:0!important;background:none!important}
+#app #admwrap.adm .adm-who i,#app #admwrap.adm .adm-who small{display:none!important}
+#app #admwrap.adm .adm-who>div{display:block!important;min-width:0!important}
+#app #admwrap.adm .adm-who b{display:inline-block!important;padding:8px 16px!important;border-bottom:4px solid var(--acc,#3478f6)!important;color:#fff!important;font:600 clamp(15.6px,1.2153vw,20px)/1.5 Poppins,sans-serif!important;letter-spacing:0!important;text-transform:uppercase!important;white-space:nowrap!important}
+
+/* the menu: section headings + bulleted links */
+#app #admwrap.adm .adm-nav{display:block!important;overflow:visible!important;padding:0!important;margin:0!important;gap:0!important}
+#app #admwrap.adm .adm-nav .sp-g{display:block!important;margin:0 0 12px!important;color:#fff!important;font:700 16px/24px Poppins,sans-serif!important;letter-spacing:.4px!important;text-decoration:underline!important;text-transform:none!important}
+#app #admwrap.adm .adm-nav .sp-g:not(:first-child){margin-top:24px!important}
+#app #admwrap.adm .adm-nav>button{all:unset;display:flex!important;align-items:center!important;gap:8px!important;width:auto!important;height:auto!important;min-height:0!important;margin:0 0 8px 20px!important;padding:0!important;order:0!important;position:static!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;cursor:pointer!important;color:#99a1af!important;font:700 16px/24px Poppins,sans-serif!important;letter-spacing:0!important;text-transform:none!important;transition:color .2s!important}
+#app #admwrap.adm .adm-nav>button::before{content:""!important;display:block!important;flex:none!important;width:8px!important;height:8px!important;margin:8px 0!important;border-radius:50%!important;background:var(--acc,#3478f6)!important;position:static!important;opacity:1!important;font-size:0!important;line-height:0!important;padding:0!important;border:0!important;letter-spacing:0!important}
+#app #admwrap.adm .adm-nav>button::after{display:none!important;content:none!important}
+#app #admwrap.adm .adm-nav>button svg{display:none!important}
+#app #admwrap.adm .adm-nav>button>span:not(.ct):not(.bd){text-decoration:underline!important;color:inherit!important;font:inherit!important}
+#app #admwrap.adm .adm-nav>button:hover,#app #admwrap.adm .adm-nav>button.on{color:var(--acc,#3478f6)!important;background:none!important}
+#app #admwrap.adm .adm-nav>button:focus-visible{outline:2px solid var(--acc,#3478f6)!important;outline-offset:2px!important;border-radius:4px!important}
+#app #admwrap.adm .adm-nav>button .ct,#app #admwrap.adm .adm-nav>button .bd{all:unset;display:inline!important;margin:0!important;padding:0!important;min-width:0!important;height:auto!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:#616062!important;font:500 14px/24px Poppins,sans-serif!important;text-decoration:none!important}
+#app #admwrap.adm .adm-nav>button .ct::before,#app #admwrap.adm .adm-nav>button .bd::before{content:"("}
+#app #admwrap.adm .adm-nav>button .ct::after,#app #admwrap.adm .adm-nav>button .bd::after{content:")"}
+#app #admwrap.adm .adm-nav>button .bd{color:var(--acc,#3478f6)!important}
+#app #admwrap.adm .adm-nav>button .bd[hidden]{display:none!important}
+
+/* content card: AREDL's centered accent heading with a rule under it */
+#app #admwrap.adm .a7-top,#app #admwrap.adm #a7top{position:static!important;margin:0 0 4px!important}
+#app #admwrap.adm .adm-ph{display:block!important;text-align:center!important;margin:0 0 24px!important;padding:0!important}
+#app #admwrap.adm .adm-ph h1{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:16px 0!important;border-bottom:1px solid #364153!important;color:var(--acc,#3478f6)!important;font:700 28px/28px Poppins,sans-serif!important;letter-spacing:.7px!important;text-align:center!important}
+#app #admwrap.adm .adm-ph p{margin:16px 0 0!important;padding:0!important;color:#d1d5dc!important;font:400 16px/26px Poppins,sans-serif!important;text-align:center!important}
+#app #admwrap.adm .adm-ph>:not(h1):not(p){margin-top:12px!important}
+
+/* phones and narrow screens: the two cards stack, like AREDL */
+@media (max-width:1023px){
+  #app #admwrap.adm{flex-direction:column!important;align-items:stretch!important;gap:24px!important;width:100%!important;margin:0!important}
+  #app #admwrap.adm .adm-side{flex:none!important;position:static!important;height:auto!important;min-height:0!important;overflow:visible!important;padding:20px 16px!important}
+  #app #admwrap.adm .adm-main{flex:none!important;width:auto!important;margin:0!important;padding:20px 16px!important;min-height:0!important}
+  #app #admwrap.adm .adm-nav{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;column-gap:12px!important;flex-direction:initial!important}
+  #app #admwrap.adm .adm-nav .sp-g{grid-column:1 / -1!important}
+  #app #admwrap.adm .adm-nav>button{margin:0 0 8px 8px!important;white-space:nowrap!important}
+}
+}</style>
+<script id="v454js">
+/* v454: rebuild the Staff Portal menu as AREDL's section list - no icons, three headed sections, after every draw of the portal */
+(function(){
+  var GROUPS=[['List',['overview','review','levels','records','packs','soon']],['People',['players','team','badges','clans']],['Site',['backup','activity','admins']]];
+  function tidy(){
+    var nav=document.getElementById('admnav'); if(!nav) return;
+    var btns={}, extra=[];
+    [].forEach.call(nav.querySelectorAll('button[data-t]'),function(b){
+      [].forEach.call(b.querySelectorAll('svg'),function(s){ s.remove(); });
+      btns[b.getAttribute('data-t')]=b;
+    });
+    var known={}; GROUPS.forEach(function(g){ g[1].forEach(function(t){ known[t]=1; }); });
+    Object.keys(btns).forEach(function(t){ if(!known[t]) extra.push(btns[t]); });
+    var sig=Object.keys(btns).sort().join(',');
+    if(nav.__sp===sig) return; nav.__sp=sig;
+    [].forEach.call(nav.querySelectorAll('.sp-g'),function(h){ h.remove(); });
+    GROUPS.forEach(function(g,i){
+      var have=g[1].filter(function(t){ return btns[t]; }); if(!have.length) return;
+      var h=document.createElement('div'); h.className='sp-g'; h.textContent=g[0]; nav.appendChild(h);
+      have.forEach(function(t){ nav.appendChild(btns[t]); });
+      if(i===GROUPS.length-1) extra.forEach(function(b){ nav.appendChild(b); });
+    });
+  }
+  var _r=window.rAdmin;
+  if(typeof _r==='function'){ window.rAdmin=rAdmin=function(){ var r=_r.apply(this,arguments); try{ tidy(); }catch(e){ try{ console.error('v454',e); }catch(x){} } return r; }; }
+  // buttons added a moment later (some sections arrive after the first draw) get tidied too
+  new MutationObserver(function(){ if(document.getElementById('admnav')){ clearTimeout(tidy.t); tidy.t=setTimeout(tidy,30); } }).observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
+})();
+</script>
 </body>
 </html>
