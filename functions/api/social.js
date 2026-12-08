@@ -33,7 +33,8 @@
 //   pollGet {} (no sign-in) / pollVote { id, i } / pollSet { q, o } (admin) / pollEnd { clear? } (admin)   one community poll at a time
 //   frOnline {} / frHide { on } / frFeed {}   which friends are on the site now, hide yourself, friends' newest videos
 //   frList {} / frReq { to | uid } / frAccept { uid } / frDecline { uid } / frCancel { uid } / frRemove { uid }   friends
-//   sugGet {} (no sign-in) / sugAdd { n, l?, u?, t? } / sugVote { id, on } / sugDel { id }   suggested levels with votes
+//   sugGet {} (no sign-in) / sugAdd { n, l?, u?, t? } / sugVote { id, on } / sugDel { id } / sugPromote { id } (admin)   suggested levels with votes; an admin promotes a winner to the Pending tab
+//   audit { act, w?, n? } / auditList {}   admin only: a log of record and list changes (who did what, and when)
 //   ctlStop {}              a player ends any session an admin has opened on them
 //   admin only: mod, modDel, repimg, dismiss, mute, unmute, settings, ctlList, ctlStart { uid }, ctlSend { uid, cmd }, ctlEnd { uid }
 //   inbox also takes { pr: {r,sc,th,vw} } (which page the player is on) and { ca: sessionId } (the player's tab joined a session)
@@ -365,7 +366,7 @@ const REC_KEEP = 40; // decided submissions kept per player
 // ---- chat moderation: report reasons and a short log of what admins did ----
 const REP_WHY = { spam: "Spam", harass: "Harassment or bullying", inappropriate: "Inappropriate content", scam: "Scam or suspicious link", other: "Something else" };
 const REP_MAXRS = 30, MODLOG_KEEP = 300;
-const SUG_MAX = 60;
+const SUG_MAX = 60, AUDIT_ACTS = new Set(["recAccept", "recDecline", "recAdd", "recRemove", "lvlAdd", "lvlMove", "lvlRemove", "lvlEdit", "sugPromote", "listEdit", "recDate"]);
 
 // ---------- Discord posts: records and list changes, sent to a channel webhook ----------
 // Set DISCORD_WEBHOOK_URL (Cloudflare Pages > Settings > Variables and Secrets). Without it nothing is posted.
@@ -1608,16 +1609,40 @@ export async function onRequestPost(context) {
       await fsSet(sa, "sug/main", [[["e", id, "v", uid], body.on ? 1 : undefined]]);
       return json({ ok: true });
     }
-    if (a === "sugDel") {
+    if (a === "sugDel" || a === "sugPromote") {
       if (!rate(uid, "sugdel", 40, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
       const id = String(body.id || ""), x = (((await fsGet(sa, "sug/main")) || {}).e || {})[id];
       if (!x || !x.n) return json({ ok: true, gone: true });
+      if (a === "sugPromote" && !admin) return json({ error: "forbidden", message: "Admins only." }, 403);
       if (a === "sugDel" && x.uid !== uid && !admin) return json({ error: "forbidden", message: "Only the person who suggested it, or an admin, can remove this." }, 403);
       await fsSet(sa, "sug/main", [[["e", id], undefined]]);
+      if (a === "sugPromote") { await modLog(sa, name, "sugPromote", x.by, x.n); return json({ ok: true, item: { n: String(x.n), by: String(x.by || ""), l: String(x.l || ""), u: String(x.u || ""), t: String(x.t || ""), c: Object.keys(x.v || {}).length } }); }
       if (admin && x.uid !== uid) await modLog(sa, name, "sugRemove", x.by, x.n);
       return json({ ok: true });
     }
     // ---------- audit log: record and list changes made by admins ----------
+    if (a === "audit") {
+      if (!admin) return json({ error: "forbidden", message: "Admins only." }, 403);
+      if (!rate(uid, "audit", 200, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
+      const act = String(body.act || "");
+      if (!AUDIT_ACTS.has(act)) return json({ error: "bad request" }, 400);
+      await modLog(sa, name, act, tidy(body.w, 30), tidy(body.n, 80));
+      defer(discordPost(env, act, tidy(body.w, 30), tidy(body.n, 80)));
+      if (DC_POST[act]) {
+        try {
+          const ts = Date.now(), w = tidy(body.w, 30), n = tidy(body.n, 80), line = luLine(act, w, n);
+          await fsSet(sa, "chat/main/m/" + mkId(), [[["k"], "lu"], [["act"], act], [["w"], w], [["n"], n], [["text"], line], [["from"], "list"], [["name"], "The Timmylist"], [["ts"], ts]]);
+          await fsSet(sa, "chatmeta/main", [[["ts"], ts], [["last"], line.slice(0, 60)], [["name"], "The Timmylist"], [["from"], "list"]]);
+        } catch (e) {}
+      }
+      return json({ ok: true });
+    }
+    if (a === "auditList") {
+      if (!admin) return json({ error: "forbidden", message: "Admins only." }, 403);
+      const ml = (await fsGet(sa, "modlog/main")) || {}, e = ml.e || {};
+      const log = Object.keys(e).sort().reverse().slice(0, Math.max(10, Math.min(200, Number(body.n) || 150))).map((k) => Object.assign({ id: k }, e[k]));
+      return json({ ok: true, log });
+    }
 
     // ---------- friends: who is on the site, and what they posted ----------
     if (a === "frOnline" || a === "frHide" || a === "frFeed") {
@@ -2148,6 +2173,19 @@ export async function onRequestPost(context) {
       const d = await fsGet(sa, "mergereq/" + uid);
       return json({ ok: true, req: d ? { target: d.target || "", ts: d.ts || 0, st: d.st || "pending" } : null });
     }
+    if (a === "mergeList") {
+      if (!admin) return json({ error: "forbidden" }, 403);
+      const list = (await fsList(sa, "mergereq", 200)).map((x) => ({ uid: x._id, name: x.name || "", target: x.target || "", ts: x.ts || 0, st: x.st || "pending" })).sort((p, q) => q.ts - p.ts);
+      return json({ ok: true, list });
+    }
+    if (a === "mergeSet") {
+      if (!admin) return json({ error: "forbidden" }, 403);
+      if (!/^[A-Za-z0-9_-]{4,64}$/.test(String(body.id || ""))) return json({ error: "bad request" }, 400);
+      const st = body.st === "done" ? "done" : body.st === "declined" ? "declined" : "";
+      if (!st) { await fsDelete(sa, "mergereq/" + body.id); return json({ ok: true }); }
+      await fsSet(sa, "mergereq/" + body.id, [[["st"], st]]);
+      return json({ ok: true });
+    }
     // ---------- v315: a clan's leader manages the clan (save details, invite, remove a member, delete); invited players accept or decline ----------
     if (a === "clanLead") {
       if (!rate(uid, "clanlead", 12, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
@@ -2255,6 +2293,25 @@ export async function onRequestPost(context) {
 
     // ---------- admin only ----------
     if (!admin) return json({ error: "admin", message: "Only admins can use this." }, 403);
+    if (a === "adminList") {
+      const adms = await fsList(sa, "admins", 100), own = await ownerUid(sa);
+      const rows = await Promise.all(adms.map(async (x) => ({ uid: x._id, name: (await userName(sa, x._id)) || String(x.n || ""), t: x.t || 0, owner: x._id === own })));
+      if (own && !rows.some((r) => r.uid === own)) rows.unshift({ uid: own, name: (await userName(sa, own)) || OWNER_NAME, t: 0, owner: true });
+      rows.sort((p, q) => (q.owner ? 1 : 0) - (p.owner ? 1 : 0) || String(p.name).toLowerCase().localeCompare(String(q.name).toLowerCase()));
+      return json({ ok: true, admins: rows, canEdit: await isOwnerUid(sa, uid) });
+    }
+    if (a === "adminSet") {
+      if (!(await isOwnerUid(sa, uid))) return json({ error: "owner", message: "Only the owner can add or remove admins." }, 403);
+      const target = body.uid ? String(body.uid) : await uidOf(sa, body.name);
+      if (!target || !okUid(target)) return json({ error: "nouser", message: "No player with that name. They need to make an account first." }, 404);
+      const tname = (await userName(sa, target)) || "", on = !!body.on;
+      if (!on && (await isOwnerUid(sa, target))) return json({ error: "owner", message: "The owner can't be removed as an admin." }, 400);
+      if (on) await fsSet(sa, "admins/" + target, [[["n"], tname], [["t"], Date.now()], [["by"], name]]);
+      else await fsDelete(sa, "admins/" + target);
+      ADM.delete(target);
+      await modLog(sa, name, on ? "adminAdd" : "adminRemove", tname, "");
+      return json({ ok: true });
+    }
     if (a === "setLock") {
       await fsSet(sa, "chatcfg/main", [[["lock"], !!body.on]]); CFG.t = 0;
       await modLog(sa, name, body.on ? "lockOn" : "lockOff", "", "");
@@ -2293,6 +2350,29 @@ export async function onRequestPost(context) {
       if (body.lift) { await fsDelete(sa, "chatmod/" + target); MUTE.delete(target); }
       await fsDelete(sa, "chatappeal/" + target);
       await modLog(sa, name, body.lift ? "appealLift" : "appealKeep", (ap && ap.n) || "", "");
+      return json({ ok: true });
+    }
+    if (a === "recDecide") {
+      if (!okPid(body.id)) return json({ error: "bad request" }, 400);
+      const dec = body.decision === "accepted" ? "accepted" : body.decision === "declined" ? "declined" : "";
+      if (!dec) return json({ error: "bad request" }, 400);
+      const pend = await fsGet(sa, "pending/" + body.id), src = pend || {};
+      let tuid = okUid(src.uid) ? String(src.uid) : okUid(body.uid) ? String(body.uid) : "";
+      const by = String(src.by || body.by || "");
+      if (!tuid && by) tuid = (await uidOf(sa, by)) || "";
+      if (!tuid) return json({ ok: true, skipped: "no account" });
+      const lvl = Number(src.lvl != null ? src.lvl : body.lvl);
+      if (!Number.isFinite(lvl)) return json({ error: "bad request" }, 400);
+      const rec = { lvl, ln: oneLine(body.ln, 80), u: oneLine(src.user != null ? src.user : body.user, 30), v: okVideo(src.video != null ? src.video : body.video), s: dec, r: dec === "declined" ? oneLine(body.reason, 200) : "", ts: Date.now(), by: name, sts: Number(src.ts) || 0, dev: oneLine(src.dev, 30), mod: oneLine(src.mod, 40), cid: String(src.cid || "").replace(/\D/g, "").slice(0, 12), raw: /^https?:\/\//.test(String(src.raw || "")) ? String(src.raw).slice(0, 300) : "", n: oneLine(src.notes, 300) };
+      const ru = (await fsGet(sa, "recuser/" + tuid)) || {}, ents = [[["d", body.id], rec]];
+      const old = Object.keys(ru.d || {}).filter((k) => k !== body.id).sort((x, y) => ((ru.d[y] || {}).ts || 0) - ((ru.d[x] || {}).ts || 0));
+      for (const k of old.slice(REC_KEEP - 1)) ents.push([["d", k], undefined]);
+      await fsSet(sa, "recuser/" + tuid, ents);
+      if (dec === "declined") {
+        const cm = /#\/clip\/(c[a-z0-9]{11})(?![a-z0-9])/.exec(String(src.video != null ? src.video : body.video || ""));
+        if (cm) { try { const cc = await fsGet(sa, "clips/" + cm[1]); if (cc && cc.o === tuid) await clipWipe(sa, cm[1], cc, cc.o); } catch (e) {} }
+      }
+      try { await defer(notifyUser(sa, tuid, { kind: "rec", title: dec === "accepted" ? "Record accepted" : "Record declined", body: (dec === "accepted" ? "Your record on " : "Your record on ") + (rec.ln || "a level") + (dec === "accepted" ? " was accepted." : " was declined" + (rec.r ? ": " + rec.r : ".")), url: "#/sub", tag: "rec-" + body.id })); } catch (e) {}
       return json({ ok: true });
     }
     if (a === "clipReports") {
@@ -2357,6 +2437,19 @@ export async function onRequestPost(context) {
       return json({ ok: true });
     }
     // ---------- v319: remove a player from the list (or bring them back). approved/cfg_bans: { cfg, names: { key: { n, t, by } }, ts } ----------
+    if (a === "banSet") {
+      const nm = oneLine(body.name, 30), key = String(body.key || nm).trim().toLowerCase().slice(0, 40), on = !!body.on;
+      if (!nm || !key || /[.`]/.test(key)) return json({ error: "bad request", message: "Type a player name." }, 400);
+      if (!rate(uid, "banset", 30, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
+      if (on) {
+        const tu = await uidOf(sa, nm);
+        if (key === OWNER_NAME || nm.toLowerCase() === OWNER_NAME || (tu && (await isOwnerUid(sa, tu)))) return json({ error: "owner", message: "You can't remove the owner from the list." }, 403);
+        if (tu && (await isAdmin(sa, tu)) && !(await isOwnerUid(sa, uid))) return json({ error: "admin", message: "Only the owner can remove an admin from the list." }, 403);
+      }
+      await fsSet(sa, "approved/cfg_bans", [[["cfg"], "bans"], [["names", key], on ? { n: nm, t: Date.now(), by: name } : undefined], [["ts"], Date.now()]]);
+      await modLog(sa, name, on ? "banAdd" : "banRemove", nm, "");
+      return json({ ok: true, key, on });
+    }
     if (a === "mute") {
       const target = body.uid ? String(body.uid) : await uidOf(sa, body.name);
       if (!target || !okUid(target)) return json({ error: "nouser", message: "No player with that name." }, 404);
