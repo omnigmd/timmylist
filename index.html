@@ -14211,7 +14211,7 @@ function route(){
   if(p[0]==="level"&&lv(+p[1])) return {v:"level",a:+p[1]};
   if(p[0]==="player"&&p[1]) return {v:"player",a:decodeURIComponent(p[1])};
   if(p[0]==="lb"||p[0]==="sub"||p[0]==="wheel") return {v:p[0],a:null};
-  if((p[0]==="staff"||p[0]==="admin")&&IS_OWNER) return {v:"admin",a:null};
+  if((p[0]==="staff"||p[0]==="admin")&&(IS_OWNER||window.IS_STAFF)) return {v:"admin",a:null};
   if(p[0]==="list") return {v:"list",a:null};
   return {v:"home",a:null};
 }
@@ -15426,7 +15426,7 @@ function renderPend(){
   }).join(""):'<div class="adm-empty"><b>All caught up</b><span>'+(DB?'No submissions are waiting for review.':'Live submissions are not available on this view.')+'</span></div>';
 }
 function rAdmin(){
-  if(!IS_OWNER){ show("list"); return; }
+  if(!IS_OWNER&&!window.IS_STAFF){ show("list"); return; }
   var opts=LEVELS.map(function(l,i){return '<option value="'+i+'">#'+(i+1)+' '+esc(l.name)+'</option>';}).join("");
   var nMiss=0, nUnv=0;
   var missRows=LEVELS.map(function(l,i){
@@ -26407,7 +26407,7 @@ var _sh=window.show;
 <script id="v454js">
 /* v454: rebuild the Staff Portal menu as AREDL's section list - no icons, three headed sections, after every draw of the portal */
 (function(){
-  var GROUPS=[['List',['overview','review','levels','records','packs','soon']],['People',['players','team','badges','clans']],['Site',['backup','activity','admins']]];
+  var GROUPS=[['List',['overview','review','levels','records','packs','soon','levelinfo','mutual']],['People',['players','team','badges','clans']],['Staff',['shifts','stats','roles','admins']],['Site',['backup','activity']]];
   function tidy(){
     var nav=document.getElementById('admnav'); if(!nav) return;
     var btns={}, extra=[];
@@ -26431,6 +26431,449 @@ var _sh=window.show;
   if(typeof _r==='function'){ window.rAdmin=rAdmin=function(){ var r=_r.apply(this,arguments); try{ tidy(); }catch(e){ try{ console.error('v454',e); }catch(x){} } return r; }; }
   // buttons added a moment later (some sections arrive after the first draw) get tidied too
   new MutationObserver(function(){ if(document.getElementById('admnav')){ clearTimeout(tidy.t); tidy.t=setTimeout(tidy,30); } }).observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
+})();
+</script>
+<style id="v455">@layer v454{
+/* v455: AREDL staff tools in the Staff Portal - review claims, statuses and staff notes, the submissions switch, level updates
+   and notes, mutual victors, roles and permissions, shifts and reviewer statistics. Same flat AREDL look as the rest of the portal. */
+#app #admwrap .sq-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin:0 0 16px;padding:14px 16px;border:1px solid #1e2939;border-radius:8px;background:rgba(0,0,0,.136)}
+#app #admwrap .sq-sw{display:inline-flex;align-items:center;gap:8px;font:600 14px/20px Poppins,sans-serif;color:#e6e6e6}
+#app #admwrap .sq-sw i{width:10px;height:10px;border-radius:50%;background:#3478f6;flex:none}
+#app #admwrap .sq-sw.off i{background:#616062}
+#app #admwrap .sq-sw small{font-weight:400;color:#99a1af}
+#app #admwrap .sq-bar .sq-sp{flex:1 1 auto}
+#app #admwrap .sq-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 0}
+#app #admwrap .sq-st{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;border:1px solid #404040;color:#99a1af;font:600 12px/1 Poppins,sans-serif;letter-spacing:.2px;white-space:nowrap}
+#app #admwrap .sq-st.claimed{border-color:#3478f6;color:#8db6ff}
+#app #admwrap .sq-st.consider{border-color:#3478f6;background:rgba(52,120,246,.14);color:#cfe0ff}
+#app #admwrap .sq-st.review{border-color:#3478f6;background:#3478f6;color:#fff}
+#app #admwrap .sq-st.mine{box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+#app #admwrap .sq-tools .adm-b{height:28px!important;min-height:0!important;padding:0 10px!important;font-size:12px!important}
+#app #admwrap .sq-more{width:100%;margin:8px 0 0;padding:12px;border:1px solid #1e2939;border-radius:8px;background:rgba(0,0,0,.2)}
+#app #admwrap .sq-more textarea{width:100%;box-sizing:border-box;min-height:70px;resize:vertical}
+#app #admwrap .sq-more h4{margin:0 0 6px;color:#e6e6e6;font:600 13px/18px Poppins,sans-serif}
+#app #admwrap .sq-more ol{margin:0;padding:0 0 0 18px;color:#99a1af;font:400 13px/20px Poppins,sans-serif}
+#app #admwrap .sq-more .sq-pnb{margin:6px 0 0;color:#616062;font:400 12px/16px Poppins,sans-serif}
+#app #admwrap .adm-pend.sq-locked [data-act="accept"],#app #admwrap .adm-pend.sq-locked [data-act="decline"]{opacity:.45;cursor:not-allowed}
+#app #admwrap .sp-lab{display:flex;flex-direction:column;gap:6px;color:#e6e6e6;font:500 14px/20px Poppins,sans-serif;max-width:520px}
+#app #admwrap .sp-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#app #admwrap .sp-ul{list-style:none;margin:0 0 16px;padding:0;display:flex;flex-direction:column;gap:8px}
+#app #admwrap .sp-ul>li{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid #1e2939;border-radius:8px;background:rgba(0,0,0,.136)}
+#app #admwrap .sp-ul>li>div{flex:1 1 auto;min-width:0}
+#app #admwrap .sp-ul b{color:#e6e6e6;font:600 14px/20px Poppins,sans-serif}
+#app #admwrap .sp-ul p{margin:2px 0 0;color:#d1d5dc;font:400 14px/22px Poppins,sans-serif;overflow-wrap:anywhere}
+#app #admwrap .sp-ul small{display:block;margin:2px 0 0;color:#616062;font:400 12px/16px Poppins,sans-serif}
+#app #admwrap .sp-ty{display:inline-block;margin:0 8px 0 0;padding:2px 8px;border-radius:4px;background:rgba(52,120,246,.16);color:#8db6ff;font:700 11px/16px Poppins,sans-serif;letter-spacing:.4px;text-transform:uppercase;vertical-align:1px}
+#app #admwrap .sp-ty.nerf,#app #admwrap .sp-ty.reviewer{background:rgba(255,255,255,.08);color:#d1d5dc}
+#app #admwrap .sp-dot{width:12px;height:12px;border-radius:50%;flex:none;margin:4px 0 0}
+#app #admwrap .sp-perms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;margin:4px 0 0}
+#app #admwrap .sp-perms label{display:flex!important;flex-direction:row!important;align-items:flex-start;gap:8px;color:#d1d5dc!important;font:400 13px/18px Poppins,sans-serif!important}
+#app #admwrap .sp-perms input{flex:none!important;width:16px!important;height:16px!important;min-height:0!important;margin:1px 0 0!important;padding:0!important;accent-color:#3478f6}
+#app #admwrap .sp-add{display:flex!important;flex-direction:row!important;align-items:center!important;gap:8px!important;max-width:420px;margin:10px 0 0!important}
+#app #admwrap .sp-add .adm-b{flex:none!important;width:auto!important}
+#app #admwrap .sp-add input{flex:1 1 auto;min-width:0;height:34px!important;min-height:0!important;padding:0 12px!important}
+#app #admwrap .sp-add .adm-b{height:34px!important;min-height:0!important}
+#app #admwrap .sp-mem{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+#app #admwrap .sp-mem span{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 4px 0 10px;border:1px solid #404040;border-radius:999px;color:#e6e6e6;font:500 12px/1 Poppins,sans-serif}
+#app #admwrap .sp-mem button{all:unset;cursor:pointer;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;color:#99a1af;font:700 12px/1 Poppins,sans-serif}
+#app #admwrap .sp-mem button:hover{background:rgba(255,255,255,.1);color:#fff}
+#app #admwrap .sp-tbl{width:100%;border-collapse:collapse;font:400 14px/20px Poppins,sans-serif;color:#d1d5dc}
+#app #admwrap .sp-tbl th{text-align:left;padding:10px 12px;border-bottom:1px solid #364153;color:#99a1af;font:600 12px/16px Poppins,sans-serif;letter-spacing:.4px;text-transform:uppercase;white-space:nowrap}
+#app #admwrap .sp-tbl td{padding:10px 12px;border-bottom:1px solid #1e2939;white-space:nowrap}
+#app #admwrap .sp-tbl td.n{font-variant-numeric:tabular-nums;text-align:right}
+#app #admwrap .sp-tbl th.n{text-align:right}
+#app #admwrap .sp-tbl tr.me td{color:#fff;background:rgba(52,120,246,.08)}
+#app #admwrap .sp-scroll{overflow-x:auto}
+#app #admwrap .sp-chart{width:100%;height:auto;display:block}
+#app #admwrap .sp-chart rect.b{fill:#3478f6}
+#app #admwrap .sp-chart rect.b:hover{fill:#6aa0ff}
+#app #admwrap .sp-chart text{fill:#99a1af;font:400 11px Poppins,sans-serif}
+#app #admwrap .sp-chart line{stroke:#1e2939}
+#app #admwrap .sp-muted{color:#99a1af;font:400 14px/22px Poppins,sans-serif;margin:0 0 12px}
+#app #admwrap .sp-run{color:#8db6ff;font-weight:600}
+#app #admwrap .sp-mv{display:flex;flex-wrap:wrap;gap:8px}
+#app #admwrap .sp-mv a{display:inline-flex;align-items:center;height:32px;padding:0 12px;border:1px solid #404040;border-radius:6px;color:#e6e6e6;text-decoration:none;font:500 14px/1 Poppins,sans-serif}
+#app #admwrap .sp-mv a:hover{border-color:#3478f6;color:#fff}
+@media (max-width:767px){#app #admwrap .sp-two,#app #admwrap .sp-perms{grid-template-columns:minmax(0,1fr)}}
+/* public: a level's updates and notes, under its placement history (same look as that block) */
+#app .sp-li h3{margin:24px 0 10px}
+#app .sp-li .sp-lu{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid #1e2939;color:#d1d5dc;font:400 14px/22px Poppins,sans-serif}
+#app .sp-li .sp-lu:last-child{border-bottom:0}
+#app .sp-li .sp-lu em{flex:none;font-style:normal;color:#616062;font-size:13px;min-width:86px}
+#app .sp-li .sp-lu b{flex:none;padding:1px 8px;border-radius:4px;background:rgba(52,120,246,.16);color:#8db6ff;font:700 11px/18px Poppins,sans-serif;letter-spacing:.4px;text-transform:uppercase}
+#app .sp-li .sp-lu b.nerf,#app .sp-li .sp-lu b.rv{background:rgba(255,255,255,.08);color:#d1d5dc}
+#app .sp-li .sp-lu span{min-width:0;overflow-wrap:anywhere}
+:root[data-theme="light"] #app .sp-li .sp-lu{color:#1f2937;border-color:#e5e7eb}
+/* public: submissions closed */
+#app .sp-closed{margin:0 0 20px;padding:16px 20px;border:1px solid #3478f6;border-radius:12px;background:rgba(52,120,246,.1);color:#e6e6e6;font:400 15px/24px Poppins,sans-serif}
+#app .sp-closed b{display:block;color:#fff;font:700 18px/26px Poppins,sans-serif}
+#app .sp-closedform{opacity:.5;pointer-events:none}
+:root[data-theme="light"] #app .sp-closed{color:#1f2937}:root[data-theme="light"] #app .sp-closed b{color:#0b1f4a}
+}</style>
+<script id="v455js">
+/* v455: the AREDL staff tools (see the server's /api/social v455 actions). Permissions come from roles; admins have them all.
+   Players with a staff role but no admin rights get a reduced portal with only the tools their roles allow. */
+(function(){
+  var D=document, W=window, $=function(id){ return D.getElementById(id); };
+  function E(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function N(){ return W.TMLNET; }
+  function signedIn(){ var n=N(); return !!(n&&n.on&&n.user); }
+  function call(a,b){
+    var n=N(); if(!signedIn()) return Promise.reject(new Error('Sign in first.'));
+    return n.user.getIdToken().then(function(t){ return fetch('/api/social',{method:'POST',headers:{'content-type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify(Object.assign({},b||{},{a:a}))}); })
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok||j.error) throw new Error(j.message||j.error||('Error '+r.status)); return j; }); });
+  }
+  function pubCall(a,b){
+    if(signedIn()) return call(a,b);
+    return fetch('/api/social',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({},b||{},{a:a}))}).then(function(r){ return r.json(); });
+  }
+  function say(m){ try{ toast(m); }catch(e){} }
+  function oops(e){ say((e&&e.message)||'Something went wrong.'); }
+  var ST={loaded:false,admin:false,rank:0,perms:{},roles:[],all:[]};
+  W.TML455={st:ST,call:call,reload:function(){ return loadMe(); }};
+  function can(p){ return !!ST.perms[p]; }
+  function lvOpts(sel){ return (W.LEVELS||[]).map(function(l,i){ return '<option value="'+E(l.id)+'"'+(String(sel)===String(l.id)?' selected':'')+'>#'+(i+1)+' '+E(l.name)+'</option>'; }).join(''); }
+  function lvByIdName(id){ var l=(typeof lv==='function')?lv(Number(id)):null; return l?l.name:('Level '+id); }
+  function when(t){ try{ return new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); }catch(e){ return ''; } }
+  function day(t){ try{ return new Date(t).toLocaleDateString([], {year:'numeric',month:'short',day:'numeric'}); }catch(e){ return ''; } }
+
+  /* ---------------- who am I (staff-wise) ---------------- */
+  function loadMe(){
+    return call('staffMe').then(function(j){
+      ST.loaded=true; ST.admin=!!j.admin; ST.rank=j.rank||0; ST.roles=j.roles||[]; ST.all=j.all||[]; ST.perms={};
+      (j.perms||[]).forEach(function(p){ ST.perms[p]=1; });
+      var any=(j.perms||[]).length>0;
+      W.IS_STAFF=any;
+      if(any){ var a=$('navAdmin'), b=$('tabAdmin'); if(a) a.hidden=false; if(b) b.hidden=false; }
+      if(any&&!IS_OWNER&&/^#\/(staff|admin)(\/|$)/.test(location.hash)) show('admin',null,true);
+      if(typeof cur!=='undefined'&&cur&&cur.v==='admin') try{ rAdmin(); }catch(e){}
+    }).catch(function(){});
+  }
+  function boot(){ var n=N(); if(!n||!n.ready){ return; } n.ready.then(function(){ if(signedIn()) loadMe(); }); }
+  boot();
+
+  /* ---------------- review queue: claims, statuses, staff notes ---------------- */
+  var Q={q:{},sw:{open:true,log:[]},me:'',t:0,busy:false,open:{}};
+  var LBL={pending:'Pending',claimed:'Claimed',consider:'Under consideration',review:'Under review'};
+  function qLoad(force){
+    if(!can('submission_review')) return Promise.resolve();
+    if(Q.busy||(!force&&Date.now()-Q.t<15000)) return Promise.resolve();
+    Q.busy=true;
+    var limited=!IS_OWNER;
+    return call('sqList',limited?{pend:1}:{}).then(function(j){
+      Q.q=j.q||{}; Q.sw=j.sw||Q.sw; Q.me=j.me||''; Q.t=Date.now();
+      if(limited&&j.pend){ PEND=j.pend; try{ renderPend(); }catch(e){} }
+      decorate();
+    }).catch(function(){}).then(function(){ Q.busy=false; });
+  }
+  function pendAt(i){ return (typeof PEND!=='undefined'&&PEND)?PEND[i]:null; }
+  function locked(q){ return !!(q&&q.by&&q.by!==Q.me&&!can('submission_edit_non_self_claimed')); }
+  function bar(){
+    var box=$('pendbox'); if(!box) return;
+    var b=$('sqbar');
+    if(!b){ b=D.createElement('div'); b.id='sqbar'; b.className='sq-bar'; box.parentNode.insertBefore(b,box); }
+    var sw=Q.sw||{}, open=sw.open!==false;
+    b.innerHTML='<span class="sq-sw'+(open?'':' off')+'"><i></i>Submissions are '+(open?'open':'closed')+(open?'':(sw.why?' <small>&middot; '+E(sw.why)+'</small>':''))+'</span><span class="sq-sp"></span>'+
+      (can('submission_status_manage')?'<button type="button" class="adm-b" data-sq="sw">'+(open?'Close submissions':'Open submissions')+'</button>':'')+
+      '<button type="button" class="adm-b ok" data-sq="next">Claim next</button><button type="button" class="adm-b" data-sq="refresh">Refresh</button>';
+  }
+  function decorate(){
+    if(!can('submission_review')) return;
+    bar();
+    var cards=D.querySelectorAll('#pendbox .adm-pend');
+    [].forEach.call(cards,function(card){
+      var btn=card.querySelector('[data-act="accept"],[data-act="decline"]'); if(!btn) return;
+      var p=pendAt(Number(btn.getAttribute('data-i'))); if(!p||!p.id) return;
+      var q=Q.q[p.id]||null, s=(q&&q.s)||'pending', mine=q&&q.by&&q.by===Q.me, lk=locked(q);
+      card.classList.toggle('sq-locked',lk);
+      [].forEach.call(card.querySelectorAll('[data-act="accept"],[data-act="decline"]'),function(x){ x.title=lk?((q.bn||'Someone')+' has claimed this submission'):''; });
+      var host=card.querySelector('.adm-pm')||card, t=host.querySelector(':scope > .sq-tools');
+      if(!t){ t=D.createElement('div'); t.className='sq-tools'; host.appendChild(t); }
+      t.setAttribute('data-id',p.id);
+      var who=q&&q.by?' &middot; '+E(q.bn||'?'):'';
+      var h='<span class="sq-st '+(s==='pending'&&q&&q.by?'claimed':s)+(mine?' mine':'')+'">'+E(LBL[s]||s)+(s==='pending'?'':who)+'</span>';
+      if(!lk){
+        h+=(q&&q.by)?(mine||can('submission_edit_non_self_claimed')?'<button type="button" class="adm-b" data-sq="unclaim">Unclaim</button>':''):'<button type="button" class="adm-b" data-sq="claim">Claim</button>';
+        if(q&&q.by&&!mine) h+='<button type="button" class="adm-b" data-sq="claim">Take over</button>';
+        h+=s==='consider'?'<button type="button" class="adm-b" data-sq="st" data-s="claimed">End consideration</button>':'<button type="button" class="adm-b" data-sq="st" data-s="consider">Under consideration</button>';
+        h+=s==='review'?'':'<button type="button" class="adm-b" data-sq="st" data-s="review">Under review</button>';
+      }
+      h+='<button type="button" class="adm-b" data-sq="more" aria-expanded="'+(Q.open[p.id]?'true':'false')+'">Staff notes'+(q&&q.pn?' (1)':'')+'</button>';
+      if(Q.open[p.id]){
+        h+='<div class="sq-more"><h4>Staff notes <span style="color:#616062;font-weight:400">(only staff can see these)</span></h4>'+
+          '<textarea data-sq-note maxlength="1000" placeholder="Notes for other reviewers"'+(lk?' disabled':'')+'>'+E(q&&q.pn||'')+'</textarea>'+
+          (q&&q.pnb?'<p class="sq-pnb">Last edited by '+E(q.pnb)+'</p>':'')+
+          (lk?'':'<div style="margin:8px 0 12px"><button type="button" class="adm-b ok" data-sq="note">Save notes</button></div>')+
+          '<h4>History</h4>'+((q&&q.h&&q.h.length)?'<ol>'+q.h.slice().reverse().map(function(x){ return '<li><b style="color:#e6e6e6">'+E(x.bn||'?')+'</b> '+E(x.x||'')+' &middot; '+E(when(x.t))+'</li>'; }).join('')+'</ol>':'<p class="sp-muted" style="margin:0">Nothing yet.</p>')+'</div>';
+      }
+      if(t.__h!==h){ t.innerHTML=h; t.__h=h; }
+    });
+  }
+  function act(fn,ok){ return fn().then(function(r){ if(ok) say(ok); return qLoad(true).then(function(){ return r; }); }).catch(function(e){ oops(e); qLoad(true); }); }
+  D.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('[data-sq]'); if(!b||!$('admwrap')) return;
+    var k=b.getAttribute('data-sq'), t=b.closest('.sq-tools'), id=t&&t.getAttribute('data-id');
+    if(k==='refresh') return void qLoad(true);
+    if(k==='next') return void call('sqNext').then(function(j){ if(!j.id){ say('Nothing left to claim'); return qLoad(true); } say(j.already?'You already have one claimed':'Claimed the next submission'); Q.open={}; return qLoad(true).then(function(){ var tt=D.querySelector('.sq-tools[data-id="'+j.id+'"]'); if(tt) tt.closest('.adm-pend').scrollIntoView({behavior:'smooth',block:'center'}); }); }).catch(oops);
+    if(k==='sw') return void swDialog(!(Q.sw&&Q.sw.open!==false));
+    if(!id) return;
+    if(k==='claim') return void act(function(){ return call('sqClaim',{id:id}); },'Claimed');
+    if(k==='unclaim') return void act(function(){ return call('sqClaim',{id:id,off:1}); },'Unclaimed');
+    if(k==='st') return void act(function(){ return call('sqStatus',{id:id,s:b.getAttribute('data-s')}); });
+    if(k==='more'){ Q.open[id]=!Q.open[id]; decorate(); return; }
+    if(k==='note'){ var ta=t.querySelector('[data-sq-note]'); return void act(function(){ return call('sqNote',{id:id,text:ta?ta.value:''}); },'Notes saved'); }
+  });
+  // the open / close switch: an inline box instead of a browser prompt
+  function swDialog(open){
+    var b=$('sqbar'); if(!b) return;
+    if(open){ act(function(){ return call('subSet',{open:true}); },'Submissions are open'); return; }
+    if($('sqwhy')) return;
+    b.insertAdjacentHTML('beforeend','<form id="sqwhy" class="fgrid" style="width:100%;margin:6px 0 0"><label style="grid-column:1/-1">Why are submissions closing? (shown on the submit page)<input id="sqwhyt" maxlength="200" placeholder="e.g. Back on Monday, we\'re catching up on the queue"></label><button class="btn" type="submit">Close submissions</button><button class="adm-b" type="button" id="sqwhyx">Cancel</button></form>');
+    $('sqwhyx').onclick=function(){ $('sqwhy').remove(); };
+    $('sqwhy').onsubmit=function(ev){ ev.preventDefault(); var w=$('sqwhyt').value; act(function(){ return call('subSet',{open:false,why:w}); },'Submissions are closed'); };
+    try{ $('sqwhyt').focus(); }catch(e){}
+  }
+  // reviewers without admin rights accept / deny through the server (admins keep the page's own buttons)
+  D.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('#pendbox [data-act="accept"],#pendbox [data-act="decline"]'); if(!b) return;
+    var p=pendAt(Number(b.getAttribute('data-i'))), q=p&&Q.q[p.id];
+    if(locked(q)){ e.stopPropagation(); e.preventDefault(); say((q.bn||'Someone')+' has claimed this submission'); return; }
+    if(IS_OWNER||!p) return;
+    e.stopPropagation(); e.preventDefault();
+    if(b.getAttribute('data-act')==='accept'){ b.disabled=true; call('sqDecide',{id:p.id,decision:'accepted',ln:lvByIdName(p.lvl)}).then(function(){ say('Accepted'); return qLoad(true); }).catch(function(x){ b.disabled=false; oops(x); }); return; }
+    declineBox(p);
+  },true);
+  function declineBox(p){
+    if($('rsmodal')) return;
+    var R=['The video is private or unavailable','The video does not show the whole completion','The run is not allowed on the list','This is the wrong level','This record was already submitted'];
+    var m=D.createElement('div'); m.id='rsmodal'; m.className='rsmodal';
+    m.innerHTML='<div class="rsbox" role="dialog" aria-modal="true" aria-labelledby="rsmt"><h3 id="rsmt">Decline this record?</h3><p class="rswho">'+E(p.user||'?')+' &middot; '+E(lvByIdName(p.lvl))+'</p><label>Reason shown to the player<select id="rsqs"><option value="">Pick a reason (optional)</option>'+R.map(function(r){ return '<option>'+E(r)+'</option>'; }).join('')+'</select></label><label>Note<textarea id="rsrt" maxlength="200" rows="3" placeholder="Add a short note for the player (optional)"></textarea></label><div class="rsbtns"><button type="button" class="adm-b" id="rsno">Cancel</button><button type="button" class="adm-b rsdanger" id="rsyes">Decline record</button></div></div>';
+    D.body.appendChild(m);
+    var sel=$('rsqs'), ta=$('rsrt'); sel.onchange=function(){ if(sel.value) ta.value=sel.value; };
+    function close(){ m.remove(); }
+    m.addEventListener('mousedown',function(e){ if(e.target===m) close(); });
+    $('rsno').onclick=close;
+    $('rsyes').onclick=function(){ var y=$('rsyes'); y.disabled=true; y.textContent='Declining...'; call('sqDecide',{id:p.id,decision:'declined',reason:ta.value.trim(),ln:lvByIdName(p.lvl)}).then(function(){ close(); say('Declined'); qLoad(true); }).catch(function(e){ y.disabled=false; y.textContent='Decline record'; oops(e); }); };
+  }
+  if(typeof W.renderPend==='function'){ var _rp=W.renderPend; W.renderPend=renderPend=function(){ var r=_rp.apply(this,arguments); try{ decorate(); }catch(e){} return r; }; }
+  setInterval(function(){ if($('pendbox')&&!D.hidden&&admTabIs('review')) qLoad(false); },20000);
+  function admTabIs(t){ try{ return admTab===t; }catch(e){ return false; } }
+
+  /* ---------------- the new portal sections ---------------- */
+  var PANES=[
+    ['levelinfo','Level info',function(){ return can('level_updates_modify')||can('level_notes_modify'); }],
+    ['mutual','Mutual victors',function(){ return true; }],
+    ['shifts','Shifts',function(){ return can('submission_review')||can('shift_manage')||can('shift_create_own'); }],
+    ['stats','Statistics',function(){ return can('submission_see_statistics'); }],
+    ['roles','Roles',function(){ return can('role_assign')||can('role_modify'); }]
+  ];
+  var HEAD={
+    levelinfo:['Level info','Updates (buffs, nerfs, balances, bug fixes) and notes for each level. Updates and public notes show on the level page; reviewer notes are for staff only.'],
+    mutual:['Mutual victors','Players who have beaten both levels. Leave the second level empty to see everyone who beat the first.'],
+    shifts:['Shifts','Who is reviewing and when. Times are shown in your time zone.'],
+    stats:['Statistics','How many submissions each reviewer has handled.'],
+    roles:['Roles','Roles give staff permissions. You can only give out or edit roles ranked below your own. Admins have every permission.']
+  };
+  function mount(){
+    var nav=$('admnav'), main=D.querySelector('#admwrap .adm-main'); if(!nav||!main||!ST.loaded) return;
+    PANES.forEach(function(p){
+      var ok=p[2]();
+      var btn=nav.querySelector('button[data-t="'+p[0]+'"]'), pane=main.querySelector('.adm-pane[data-pane="'+p[0]+'"]');
+      if(!ok){ if(btn) btn.remove(); if(pane) pane.remove(); return; }
+      if(!btn) nav.insertAdjacentHTML('beforeend','<button type="button" data-t="'+p[0]+'" class=""><span>'+E(p[1])+'</span></button>');
+      if(!pane){ main.insertAdjacentHTML('beforeend','<section class="adm-pane" data-pane="'+p[0]+'" hidden><div class="adm-ph"><h1>'+E(HEAD[p[0]][0])+'</h1><p>'+E(HEAD[p[0]][1])+'</p></div><div class="sp-body" data-sp="'+p[0]+'"></div></section>'); paint(p[0]); }
+    });
+    // staff without admin rights only see the tools their roles allow
+    var wrap=$('admwrap');
+    if(!IS_OWNER&&wrap){
+      var allow={}; if(can('submission_review')) allow.review=1; PANES.forEach(function(p){ if(p[2]()) allow[p[0]]=1; });
+      [].forEach.call(nav.querySelectorAll('button[data-t]'),function(b){ if(!allow[b.getAttribute('data-t')]) b.remove(); });
+      [].forEach.call(main.querySelectorAll('.adm-pane[data-pane]'),function(s){ if(!allow[s.getAttribute('data-pane')]) s.remove(); });
+      [].forEach.call(main.querySelectorAll('.adm-kpis,.adm-qa'),function(s){ if(!s.closest('.adm-pane')) s.remove(); });
+      var first=nav.querySelector('button[data-t]');
+      if(first&&!allow[admTab]) admGo(first.getAttribute('data-t'));
+      if(allow.review) qLoad(true);
+    }
+    if(can('submission_review')&&IS_OWNER) qLoad(false);
+  }
+  D.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('#admnav button[data-t]'); if(!b) return; var t=b.getAttribute('data-t'); if(t==='review') qLoad(true); if(PANES.some(function(p){ return p[0]===t; })) paint(t,true); });
+  function body(k){ return D.querySelector('.sp-body[data-sp="'+k+'"]'); }
+  function paint(k,refresh){ try{ ({levelinfo:pLevel,mutual:pMutual,shifts:pShifts,stats:pStats,roles:pRoles})[k](refresh); }catch(e){ try{ console.error('v455',k,e); }catch(x){} } }
+
+  /* --- level info --- */
+  var LI={lv:null,d:null};
+  function pLevel(){
+    var el=body('levelinfo'); if(!el) return;
+    if(LI.lv==null&&W.LEVELS&&LEVELS[0]) LI.lv=LEVELS[0].id;
+    el.innerHTML='<div class="panel"><label class="sp-lab">Level<select id="sliLv">'+lvOpts(LI.lv)+'</select></label></div>'+
+      '<div class="panel"><h2>Updates</h2><div id="sliU"><p class="sp-muted">Loading...</p></div>'+
+      (can('level_updates_modify')?'<form id="sliUf" class="fgrid"><label>Type<select id="sliUt"><option value="buff">Buff</option><option value="nerf">Nerf</option><option value="balance">Balance</option><option value="bugfix">Bug fix</option><option value="other">Other</option></select></label><label>Date<input id="sliUd" type="date" value="'+new Date().toISOString().slice(0,10)+'"></label><label style="grid-column:1/-1">What changed?<input id="sliUx" maxlength="600" required placeholder="e.g. The ship part at 62% was made easier"></label><button class="btn" type="submit">Add update</button></form>':'')+'</div>'+
+      '<div class="panel"><h2>Notes</h2><div id="sliN"><p class="sp-muted">Loading...</p></div>'+
+      (can('level_notes_modify')?'<form id="sliNf" class="fgrid"><label>Who can see it<select id="sliNk"><option value="public">Public (shown on the level page)</option><option value="reviewer">Reviewers only</option><option value="other">Other (staff only)</option></select></label><label style="grid-column:1/-1">Note<input id="sliNx" maxlength="600" required placeholder="e.g. Records on the LDM copy are allowed"></label><button class="btn" type="submit">Add note</button></form>':'')+'</div>';
+    $('sliLv').onchange=function(){ LI.lv=this.value; liLoad(); };
+    var uf=$('sliUf'); if(uf) uf.onsubmit=function(e){ e.preventDefault(); call('lvlUpd',{lv:LI.lv,t:$('sliUt').value,d:$('sliUd').value,x:$('sliUx').value}).then(function(){ $('sliUx').value=''; say('Update added'); liLoad(); }).catch(oops); };
+    var nf=$('sliNf'); if(nf) nf.onsubmit=function(e){ e.preventDefault(); call('lvlNote',{lv:LI.lv,k:$('sliNk').value,x:$('sliNx').value}).then(function(){ $('sliNx').value=''; say('Note added'); liLoad(); }).catch(oops); };
+    liLoad();
+  }
+  var UT={buff:'Buff',nerf:'Nerf',balance:'Balance',bugfix:'Bug fix',other:'Other'}, NK={public:'Public',reviewer:'Reviewers',other:'Other'};
+  function liLoad(){
+    var lvId=LI.lv; call('lvlInfo',{lv:lvId}).then(function(j){
+      if(String(lvId)!==String(LI.lv)) return;
+      var u=$('sliU'), n=$('sliN'); if(!u||!n) return;
+      u.innerHTML=j.updates.length?'<ul class="sp-ul">'+j.updates.map(function(x){ return '<li><div><span class="sp-ty '+E(x.t)+'">'+E(UT[x.t]||x.t)+'</span><b>'+E(x.d||'')+'</b><p>'+E(x.x)+'</p><small>'+(x.bn?'Added by '+E(x.bn)+' &middot; ':'')+E(day(x.at))+'</small></div>'+(can('level_updates_modify')?'<button type="button" class="adm-b" data-li="u" data-id="'+E(x.id)+'">Delete</button>':'')+'</li>'; }).join('')+'</ul>':'<p class="sp-muted">No updates for this level yet.</p>';
+      n.innerHTML=j.notes.length?'<ul class="sp-ul">'+j.notes.map(function(x){ return '<li><div><span class="sp-ty '+E(x.k)+'">'+E(NK[x.k]||x.k)+'</span><p>'+E(x.x)+'</p><small>'+(x.bn?'Added by '+E(x.bn)+' &middot; ':'')+E(day(x.at))+'</small></div>'+(can('level_notes_modify')?'<button type="button" class="adm-b" data-li="n" data-id="'+E(x.id)+'">Delete</button>':'')+'</li>'; }).join('')+'</ul>':'<p class="sp-muted">No notes for this level yet.</p>';
+    }).catch(oops);
+  }
+  D.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-li]'); if(!b) return; var k=b.getAttribute('data-li'); call(k==='u'?'lvlUpd':'lvlNote',{lv:LI.lv,id:b.getAttribute('data-id'),del:1}).then(function(){ say('Deleted'); liLoad(); LVC={}; }).catch(oops); });
+
+  /* --- mutual victors (from the list's own records; the verifier counts as a victor, like AREDL) --- */
+  var MV={a:null,b:''};
+  function victors(id){ var l=(typeof lv==='function')?lv(Number(id)):null, s={}; (W.BASE||[]).forEach(function(r){ if(String(r.lvl)===String(id)&&r.user) s[String(r.user).toLowerCase()]=r.user; }); if(l&&l.verifier) s[String(l.verifier).toLowerCase()]=l.verifier; return s; }
+  function pMutual(){
+    var el=body('mutual'); if(!el) return;
+    if(MV.a==null&&W.LEVELS&&LEVELS[0]) MV.a=LEVELS[0].id;
+    el.innerHTML='<div class="panel"><div class="sp-two"><label class="sp-lab">First level<select id="smvA">'+lvOpts(MV.a)+'</select></label><label class="sp-lab">Second level<select id="smvB"><option value="">(none)</option>'+lvOpts(MV.b)+'</select></label></div></div><div class="panel"><h2 id="smvH">Victors</h2><div id="smvR"></div></div>';
+    $('smvA').onchange=function(){ MV.a=this.value; mvPaint(); }; $('smvB').onchange=function(){ MV.b=this.value; mvPaint(); };
+    mvPaint();
+  }
+  function mvPaint(){
+    var a=victors(MV.a), names;
+    if(MV.b){ var b=victors(MV.b); names=Object.keys(a).filter(function(k){ return b[k]; }).map(function(k){ return a[k]; }); }
+    else names=Object.keys(a).map(function(k){ return a[k]; });
+    names.sort(function(x,y){ return String(x).toLowerCase().localeCompare(String(y).toLowerCase()); });
+    $('smvH').textContent=(MV.b?'Beat both':'Victors')+' ('+names.length+')';
+    $('smvR').innerHTML=names.length?'<div class="sp-mv">'+names.map(function(n){ return '<a href="#/player/'+encodeURIComponent(n)+'">'+E(n)+'</a>'; }).join('')+'</div>':'<p class="sp-muted">Nobody yet.</p>';
+  }
+
+  /* --- shifts --- */
+  var DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  function occ(w,now){ // the next 7 days of a weekly shift (stored in UTC)
+    var out=[], base=new Date(now); base.setUTCHours(0,0,0,0);
+    for(var i=-1;i<8;i++){ var d=new Date(base.getTime()+i*86400000); if(d.getUTCDay()!==w.d) continue; var a=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),w.h,w.m||0), b=a+w.len*3600000; if(b>now-86400000&&a<now+7*86400000) out.push({u:w.u,n:w.n,a:a,b:b,rec:1}); }
+    return out;
+  }
+  function pShifts(){
+    var el=body('shifts'); if(!el) return;
+    el.innerHTML='<p class="sp-muted">Loading...</p>';
+    call('shiftsGet').then(function(j){
+      var now=Date.now(), all=j.shifts.concat([].concat.apply([],j.recur.map(function(w){ return occ(w,now); }))).sort(function(x,y){ return x.a-y.a; });
+      var run=all.filter(function(s){ return s.a<=now&&s.b>now; }), up=all.filter(function(s){ return s.a>now; }), past=all.filter(function(s){ return s.b<=now&&!s.rec; }).reverse().slice(0,20);
+      function row(s,state){ var mine=s.u===j.me; return '<li><div><b>'+E(s.n||'?')+'</b>'+(state==='run'?' <span class="sp-run">&middot; reviewing now</span>':'')+(s.rec?' <span class="sp-ty">Weekly</span>':'')+'<small>'+E(when(s.a))+' &ndash; '+E(when(s.b))+'</small></div>'+
+        (!s.rec&&state==='run'&&(mine||can('shift_manage'))?'<button type="button" class="adm-b" data-sh="end" data-id="'+E(s.id)+'">End shift</button>':'')+(!s.rec&&can('shift_manage')?'<button type="button" class="adm-b" data-sh="del" data-id="'+E(s.id)+'">Delete</button>':'')+'</li>'; }
+      var h='';
+      if(can('submission_review')) h+='<div class="panel"><h2>Start a shift</h2><form id="shS" class="fgrid"><label>For how long?<select id="shSh"><option value="0.5">30 minutes</option><option value="1" selected>1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option><option value="4">4 hours</option><option value="6">6 hours</option><option value="8">8 hours</option></select></label><button class="btn" type="submit" style="align-self:end">I\'m reviewing now</button></form></div>';
+      h+='<div class="panel"><h2>Reviewing now</h2>'+(run.length?'<ul class="sp-ul">'+run.map(function(s){ return row(s,'run'); }).join('')+'</ul>':'<p class="sp-muted">Nobody is on a shift right now.</p>')+'</div>';
+      h+='<div class="panel"><h2>Coming up (next 7 days)</h2>'+(up.length?'<ul class="sp-ul">'+up.map(function(s){ return row(s,'up'); }).join('')+'</ul>':'<p class="sp-muted">No shifts are planned.</p>')+'</div>';
+      if(can('shift_manage')) h+='<div class="panel"><h2>Plan a shift</h2><form id="shP" class="fgrid"><label>Player<input id="shPn" required maxlength="30" placeholder="Their name"></label><label>Starts<input id="shPa" type="datetime-local" required></label><label>Length (hours)<input id="shPh" type="number" min="0.5" max="12" step="0.5" value="2"></label><button class="btn" type="submit" style="align-self:end">Add shift</button></form></div>';
+      h+='<div class="panel"><h2>Weekly shifts</h2>'+(j.recur.length?'<ul class="sp-ul">'+j.recur.map(function(w){ var o=occ(w,Date.now())[0]; var lab=o?new Date(o.a).toLocaleDateString([], {weekday:'long'})+' '+new Date(o.a).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):DAYS[w.d]; return '<li><div><b>'+E(w.n||'?')+'</b><small>Every '+E(lab)+' for '+E(w.len)+' hour'+(w.len===1?'':'s')+'</small></div>'+((can('shift_manage')||(w.u===j.me&&can('shift_create_own')))?'<button type="button" class="adm-b" data-sh="wdel" data-id="'+E(w.id)+'">Delete</button>':'')+'</li>'; }).join('')+'</ul>':'<p class="sp-muted">No weekly shifts yet.</p>')+
+        ((can('shift_manage')||can('shift_create_own'))?'<form id="shW" class="fgrid">'+(can('shift_manage')?'<label>Player (empty = you)<input id="shWn" maxlength="30" placeholder="Their name"></label>':'')+'<label>Day<select id="shWd">'+DAYS.map(function(d,i){ return '<option value="'+i+'">'+d+'</option>'; }).join('')+'</select></label><label>Starts at<input id="shWt" type="time" value="18:00" required></label><label>Length (hours)<input id="shWl" type="number" min="0.5" max="12" step="0.5" value="2"></label><button class="btn" type="submit" style="align-self:end">Add weekly shift</button></form>':'')+'</div>';
+      if(past.length) h+='<div class="panel"><h2>Recent shifts</h2><ul class="sp-ul">'+past.map(function(s){ return row(s,'past'); }).join('')+'</ul></div>';
+      el.innerHTML=h;
+      var f=$('shS'); if(f) f.onsubmit=function(e){ e.preventDefault(); call('shiftStart',{hours:Number($('shSh').value)}).then(function(){ say('Shift started'); pShifts(); }).catch(oops); };
+      f=$('shP'); if(f) f.onsubmit=function(e){ e.preventDefault(); var t=new Date($('shPa').value).getTime(); call('shiftSave',{name:$('shPn').value,at:t,hours:Number($('shPh').value)}).then(function(){ say('Shift added'); pShifts(); }).catch(oops); };
+      f=$('shW'); if(f) f.onsubmit=function(e){ e.preventDefault();
+        // the form is in your time zone; weekly shifts are stored in UTC
+        var tm=($('shWt').value||'18:00').split(':'), now=new Date(), d=Number($('shWd').value), dt=new Date(now.getFullYear(),now.getMonth(),now.getDate()+((d-now.getDay()+7)%7),Number(tm[0]),Number(tm[1]||0));
+        var nm=$('shWn')?$('shWn').value.trim():'';
+        call('recurSave',{name:nm,d:dt.getUTCDay(),h:dt.getUTCHours(),m:dt.getUTCMinutes(),len:Number($('shWl').value)}).then(function(){ say('Weekly shift added'); pShifts(); }).catch(oops); };
+    }).catch(function(e){ el.innerHTML='<p class="sp-muted">'+E(e.message)+'</p>'; });
+  }
+  D.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-sh]'); if(!b) return; var k=b.getAttribute('data-sh'), id=b.getAttribute('data-id');
+    var a={end:'shiftEnd',del:'shiftDel',wdel:'recurDel'}[k]; call(a,{id:id}).then(function(){ say(k==='end'?'Shift ended':'Deleted'); pShifts(); }).catch(oops); });
+
+  /* --- statistics --- */
+  function pStats(){
+    var el=body('stats'); if(!el) return;
+    el.innerHTML='<p class="sp-muted">Loading...</p>';
+    call('statsGet').then(function(j){
+      var days=[], now=new Date(); for(var i=29;i>=0;i--){ var d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()-i)); var k=d.toISOString().slice(0,10), v=j.days[k]||{acc:0,dec:0}; days.push({k:k,acc:v.acc,dec:v.dec,t:v.acc+v.dec}); }
+      var tot30=days.reduce(function(s,d){ return s+d.t; },0), acc30=days.reduce(function(s,d){ return s+d.acc; },0), max=Math.max(1,Math.max.apply(null,days.map(function(d){ return d.t; })));
+      var w=600,hgt=160,pad=24,bw=(w-pad)/days.length;
+      var svg='<svg class="sp-chart" viewBox="0 0 '+w+' '+(hgt+22)+'" role="img" aria-label="Submissions handled per day, last 30 days"><line x1="'+pad+'" x2="'+w+'" y1="'+hgt+'" y2="'+hgt+'"/>'+
+        '<text x="0" y="12">'+max+'</text><text x="0" y="'+hgt+'">0</text>'+
+        days.map(function(d,i){ var h=Math.round(d.t/max*(hgt-14)); return '<rect class="b" x="'+(pad+i*bw+1).toFixed(1)+'" y="'+(hgt-h)+'" width="'+Math.max(2,bw-3).toFixed(1)+'" height="'+Math.max(h,d.t?2:0)+'" rx="2"><title>'+E(d.k)+': '+d.t+' handled ('+d.acc+' accepted, '+d.dec+' declined)</title></rect>'; }).join('')+
+        '<text x="'+pad+'" y="'+(hgt+18)+'">'+E(days[0].k.slice(5))+'</text><text x="'+(w-34)+'" y="'+(hgt+18)+'">'+E(days[29].k.slice(5))+'</text></svg>';
+      el.innerHTML='<div class="adm-kpis"><div class="adm-kpi"><small>Handled (30 days)</small><b>'+tot30+'</b></div><div class="adm-kpi"><small>Accepted (30 days)</small><b>'+acc30+'</b></div><div class="adm-kpi"><small>Declined (30 days)</small><b>'+(tot30-acc30)+'</b></div><div class="adm-kpi"><small>Waiting now</small><b>'+j.pend+'</b></div></div>'+
+        '<div class="panel"><h2>'+(j.all?'Every reviewer, per day':'You, per day')+'</h2>'+svg+'</div>'+
+        '<div class="panel"><h2>'+(j.all?'Reviewer leaderboard':'Your numbers')+'</h2>'+(j.rows.length?'<div class="sp-scroll"><table class="sp-tbl"><thead><tr><th class="n">#</th><th>Reviewer</th><th class="n">Handled</th><th class="n">Accepted</th><th class="n">Declined</th><th class="n">Last 30 days</th><th>Last one</th></tr></thead><tbody>'+
+        j.rows.map(function(r){ return '<tr class="'+(N()&&N().user&&r.uid===N().user.uid?'me':'')+'"><td class="n">'+r.pos+'</td><td>'+E(r.name||'?')+'</td><td class="n">'+r.total+'</td><td class="n">'+r.acc+'</td><td class="n">'+r.dec+'</td><td class="n">'+r.d30+'</td><td>'+E(day(r.last))+'</td></tr>'; }).join('')+'</tbody></table></div>':'<p class="sp-muted">No submissions have been handled since statistics started.</p>')+'</div>';
+    }).catch(function(e){ el.innerHTML='<p class="sp-muted">'+E(e.message)+'</p>'; });
+  }
+
+  /* --- roles and permissions --- */
+  var RL={edit:null,data:null};
+  function pRoles(){
+    var el=body('roles'); if(!el) return;
+    el.innerHTML='<p class="sp-muted">Loading...</p>';
+    call('rolesGet').then(function(j){
+      RL.data=j; var mine={}; (j.perms||[]).forEach(function(p){ mine[p]=1; });
+      var h='<div class="panel"><h2>Roles</h2>'+(j.roles.length?'<ul class="sp-ul">'+j.roles.map(function(r){ var mayEdit=(r.k||1)<j.rank;
+        return '<li><i class="sp-dot" style="background:'+E(r.c||'#3478f6')+'"></i><div><b>'+E(r.n)+'</b> <span class="sp-ty">Rank '+E(r.k)+'</span>'+(r.hide?' <span class="sp-ty reviewer">Hidden</span>':'')+
+          '<small>'+((r.p||[]).length?(r.p||[]).map(function(p){ var d=(j.all.filter(function(x){ return x[0]===p; })[0]||[p,p])[1]; return E(d); }).join(' &middot; '):'No permissions')+'</small>'+
+          '<div class="sp-mem">'+(r.members.length?r.members.map(function(m){ return '<span>'+E(m.name||'?')+(mayEdit&&mine.role_assign?'<button type="button" data-rl="rm" data-id="'+E(r.id)+'" data-u="'+E(m.uid)+'" aria-label="Take the role from '+E(m.name)+'">&times;</button>':'')+'</span>'; }).join(''):'<span style="padding:0 10px;color:#616062">No members</span>')+'</div>'+
+          (mayEdit&&mine.role_assign?'<form class="sp-add" data-rl-add="'+E(r.id)+'"><input maxlength="30" required placeholder="Give this role to a player" aria-label="Give this role to a player"><button class="adm-b" type="submit">Add</button></form>':'')+
+          '</div>'+(mayEdit&&mine.role_modify?'<button type="button" class="adm-b" data-rl="edit" data-id="'+E(r.id)+'">Edit</button><button type="button" class="adm-b" data-rl="del" data-id="'+E(r.id)+'">Delete</button>':'')+'</li>'; }).join('')+'</ul>':'<p class="sp-muted">No roles yet.</p>')+'</div>';
+      if(mine.role_modify){
+        var r=RL.edit?(j.roles.filter(function(x){ return x.id===RL.edit; })[0]||null):null, rp={}; ((r&&r.p)||[]).forEach(function(p){ rp[p]=1; });
+        h+='<div class="panel"><h2>'+(r?'Edit '+E(r.n):'New role')+'</h2><form id="rlF" class="fgrid"><label>Name<input id="rlN" maxlength="30" required value="'+E(r?r.n:'')+'" placeholder="e.g. List Helper"></label><label>Color<input id="rlC" type="color" value="'+E(r?r.c:'#3478f6')+'"></label><label>Rank (1 - '+Math.min(99,j.rank-1)+')<input id="rlK" type="number" min="1" max="'+Math.min(99,j.rank-1)+'" value="'+E(r?r.k:1)+'"></label>'+
+          '<div class="sp-perms" style="grid-column:1/-1"><label><input id="rlH" type="checkbox"'+(r&&r.hide?' checked':'')+'> Hidden role (not listed publicly)</label></div>'+
+          '<div style="grid-column:1/-1"><b style="color:#e6e6e6;font:600 14px Poppins,sans-serif">Permissions</b><div class="sp-perms">'+j.all.map(function(p){ var ok=j.rank>=1000||mine[p[0]]; return '<label><input type="checkbox" value="'+E(p[0])+'"'+(rp[p[0]]?' checked':'')+(ok?'':' disabled')+'> '+E(p[1])+'</label>'; }).join('')+'</div></div>'+
+          '<button class="btn" type="submit">'+(r?'Save role':'Create role')+'</button>'+(r?'<button class="adm-b" type="button" data-rl="new">Cancel</button>':'')+'</form></div>';
+      }
+      h+='<div class="panel"><h2>Admins</h2><p class="sp-muted">Admins have every permission. Manage them in the Admins section.</p><div class="sp-mem">'+j.admins.map(function(a){ return '<span style="padding-right:10px">'+E(a.name||'?')+(a.owner?' (owner)':'')+'</span>'; }).join('')+'</div></div>';
+      el.innerHTML=h;
+      var f=$('rlF'); if(f) f.onsubmit=function(e){ e.preventDefault(); var ps=[].map.call(f.querySelectorAll('.sp-perms input:checked'),function(x){ return x.value; });
+        call('roleSave',{id:RL.edit||'',n:$('rlN').value,c:$('rlC').value,k:Number($('rlK').value),hide:$('rlH').checked,p:ps}).then(function(){ say(RL.edit?'Role saved':'Role created'); RL.edit=null; pRoles(); loadMe(); }).catch(oops); };
+      [].forEach.call(el.querySelectorAll('[data-rl-add]'),function(fm){ fm.onsubmit=function(e){ e.preventDefault(); var inp=fm.querySelector('input'); call('roleMember',{id:fm.getAttribute('data-rl-add'),name:inp.value,on:true}).then(function(){ say('Role given'); pRoles(); }).catch(oops); }; });
+    }).catch(function(e){ el.innerHTML='<p class="sp-muted">'+E(e.message)+'</p>'; });
+  }
+  D.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-rl]'); if(!b) return; var k=b.getAttribute('data-rl'), id=b.getAttribute('data-id');
+    if(k==='edit'){ RL.edit=id; pRoles(); return; } if(k==='new'){ RL.edit=null; pRoles(); return; }
+    if(k==='del'){ if(b.getAttribute('data-sure')!=='1'){ b.setAttribute('data-sure','1'); b.textContent='Click again to delete'; return; } call('roleDel',{id:id}).then(function(){ say('Role deleted'); pRoles(); loadMe(); }).catch(oops); return; }
+    if(k==='rm') call('roleMember',{id:id,uid:b.getAttribute('data-u'),on:false}).then(function(){ say('Role taken away'); pRoles(); loadMe(); }).catch(oops); });
+
+  /* ---------------- hook the portal: every draw ---------------- */
+  var _ra=W.rAdmin;
+  if(typeof _ra==='function'){ W.rAdmin=rAdmin=function(){ var r=_ra.apply(this,arguments); try{ mount(); decorate(); }catch(e){ try{ console.error('v455',e); }catch(x){} } return r; }; }
+
+  /* ---------------- public: a level's updates and notes on its page ---------------- */
+  var LVC={};
+  function curLevel(){ var m=/^#\/level\/(-?\d+)/.exec(location.hash); if(m) return m[1]; var r=D.querySelector('#app .l3r.on[data-l3]'); return r?r.getAttribute('data-l3'):null; }
+  function lvPaint(){
+    var id=curLevel(), h=D.querySelector('#app .l3h'); if(id==null||!h) return;
+    var host=h.parentNode, have=host.querySelector('.sp-li');
+    if(have&&have.getAttribute('data-lv')===String(id)) return;
+    if(have) have.remove();
+    var c=LVC[id];
+    if(!c||c.t<Date.now()-60000){ if(!c||!c.p){ LVC[id]={t:Date.now(),p:1,d:c&&c.d}; pubCall('lvlInfo',{lv:id}).then(function(j){ LVC[id]={t:Date.now(),d:j&&j.ok?j:null}; lvPaint(); },function(){ LVC[id]={t:Date.now(),d:null}; }); } if(!c||!c.d) return; }
+    var d=c.d; if(!d||(!d.updates.length&&!d.notes.length)) return;
+    var div=D.createElement('div'); div.className='sp-li'; div.setAttribute('data-lv',String(id));
+    var out='';
+    if(d.updates.length) out+='<h3>Updates</h3>'+d.updates.map(function(x){ return '<div class="sp-lu"><em>'+E(x.d||'')+'</em><b class="'+E(x.t)+'">'+E(UT[x.t]||x.t)+'</b><span>'+E(x.x)+'</span></div>'; }).join('');
+    if(d.notes.length) out+='<h3>Notes</h3>'+d.notes.map(function(x){ return '<div class="sp-lu">'+(x.k!=='public'?'<b class="rv">'+E(NK[x.k]||x.k)+'</b>':'')+'<span>'+E(x.x)+'</span></div>'; }).join('');
+    div.innerHTML=out;
+    host.appendChild(div);
+  }
+
+  /* ---------------- public: submissions closed ---------------- */
+  var SUB={t:0,open:true,why:''};
+  function subState(){ if(Date.now()-SUB.t<60000) return; SUB.t=Date.now(); pubCall('subOpen').then(function(j){ if(j&&j.ok){ SUB.open=j.open!==false; SUB.why=j.why||''; subPaint(); } }).catch(function(){}); }
+  function onSub(){ return /^#\/sub(\/|$|\?)/.test(location.hash)||D.documentElement.getAttribute('data-h12')==='sub'; }
+  function subPaint(){
+    var app=$('app'); if(!app) return;
+    var ban=app.querySelector('.sp-closed');
+    if(!onSub()||SUB.open){ if(ban) ban.remove(); [].forEach.call(app.querySelectorAll('.sp-closedform'),function(f){ f.classList.remove('sp-closedform'); }); return; }
+    if(!ban){ ban=D.createElement('div'); ban.className='sp-closed'; ban.setAttribute('role','status'); app.insertBefore(ban,app.firstChild); }
+    var txt='<b>Submissions are closed right now</b>'+(SUB.why?E(SUB.why):'The list team will open them again soon.');
+    if(ban.__t!==txt){ ban.innerHTML=txt; ban.__t=txt; }
+    [].forEach.call(app.querySelectorAll('form'),function(f){ f.classList.add('sp-closedform'); });
+  }
+  D.addEventListener('submit',function(e){ if(onSub()&&!SUB.open&&e.target&&e.target.closest&&e.target.closest('#app')&&!e.target.closest('#admwrap')){ e.preventDefault(); e.stopPropagation(); say('Submissions are closed right now'); } },true);
+
+  /* ---------------- keep the public parts painted ---------------- */
+  var tk=null;
+  new MutationObserver(function(){ clearTimeout(tk); tk=setTimeout(function(){ try{ lvPaint(); }catch(e){} try{ if(onSub()){ subState(); subPaint(); } }catch(e){} },60); }).observe($('app')||D.body,{childList:true,subtree:true});
+  W.addEventListener('hashchange',function(){ setTimeout(function(){ if(onSub()){ SUB.t=0; subState(); } subPaint(); },50); });
 })();
 </script>
 </body>

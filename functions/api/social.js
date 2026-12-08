@@ -36,6 +36,11 @@
 //   sugGet {} (no sign-in) / sugAdd { n, l?, u?, t? } / sugVote { id, on } / sugDel { id } / sugPromote { id } (admin)   suggested levels with votes; an admin promotes a winner to the Pending tab
 //   audit { act, w?, n? } / auditList {}   admin only: a log of record and list changes (who did what, and when)
 //   ctlStop {}              a player ends any session an admin has opened on them
+//   v455 Staff Portal (permissions from roles; admins have them all): subOpen {} / lvlInfo { lv } (no sign-in)
+//     staffMe {} / sqList { pend? } / sqClaim { id, off? } / sqStatus { id, s } / sqNote { id, text } / sqNext {} / sqDecide { id, decision, reason? }
+//     subSet { open, why? } / statsGet {} / rolesGet {} / roleSave { id?, n, c, k, hide, p } / roleDel { id } / roleMember { id, uid | name, on }
+//     shiftsGet {} / shiftStart { hours } / shiftEnd { id } / shiftSave { id?, uid | name, at, hours } / shiftDel { id } / recurSave { name?, d, h, m, len } / recurDel { id }
+//     lvlUpd { lv, id?, t, d, x, del? } / lvlNote { lv, id?, k, x, del? }
 //   admin only: mod, modDel, repimg, dismiss, mute, unmute, settings, ctlList, ctlStart { uid }, ctlSend { uid, cmd }, ctlEnd { uid }
 //   inbox also takes { pr: {r,sc,th,vw} } (which page the player is on) and { ca: sessionId } (the player's tab joined a session)
 // Secrets (already set for Discord linking): FIREBASE_SERVICE_ACCOUNT, FIREBASE_API_KEY
@@ -811,6 +816,92 @@ async function gdIds(env, origin, sa) {
   return ids;
 }
 
+
+// ---------- v455: Staff Portal tools, modelled on AREDL's backend (github.com/All-Rated-Extreme-Demon-List/aredl-backend-v2) ----------
+// Roles carry permissions; admins (and the owner) always have every permission. Everything here is written by this
+// server with the service account, so the site's database rules don't need to change.
+//   staff/roles      { r: { <rid>: { n, c, k (rank 1-99), hide, p: [perm] } }, m: { <uid>: { <rid>: 1 } }, nm: { <uid>: name } }
+//   staff/queue      { q: { <pending id>: { s: "claimed"|"consider"|"review", by, bn, at, pn, pnb, h: [ { t, bn, x } ] } } }
+//   staff/switch     { open, why, by, at, log: { <ts>: { o, bn, w } } }
+//   staff/decisions  { d: { <pending id>: { u, n, s, t, l } } }
+//   staff/shifts     { s: { <sid>: { u, n, a, b } }, w: { <wid>: { u, n, d, h, m, len } } }   times in ms (UTC); recurring: weekday d (0 = Sunday, UTC), h:m start, len hours
+//   levelinfo/<lvl>  { u: { <id>: { t, d, x, bn, at } }, n: { <id>: { k, x, bn, at } } }
+const STAFF_PERMS = [
+  ["submission_review", "Review submissions: claim, notes, accept and deny"],
+  ["submission_edit_non_self_claimed", "Act on submissions someone else has claimed"],
+  ["submission_status_manage", "Open and close submissions"],
+  ["submission_see_statistics", "See reviewer statistics"],
+  ["submission_see_other_reviewer_statistics", "See other reviewers' statistics"],
+  ["level_updates_modify", "Edit level updates (buffs, nerfs, balances, bug fixes)"],
+  ["level_notes_modify", "Edit public and reviewer notes on levels"],
+  ["shift_manage", "Create and edit everyone's shifts"],
+  ["shift_create_own", "Create your own recurring shifts"],
+  ["role_assign", "Give and take roles ranked below your own"],
+  ["role_modify", "Create and edit roles ranked below your own"],
+];
+const STAFF_PERM_IDS = STAFF_PERMS.map((p) => p[0]);
+const UPD_TYPES = ["buff", "nerf", "balance", "bugfix", "other"], NOTE_KINDS = ["public", "reviewer", "other"];
+let ROLES = { t: 0, v: null };
+async function rolesDoc(sa, fresh) {
+  if (!fresh && ROLES.v && ROLES.t > Date.now()) return ROLES.v;
+  const v = (await fsGet(sa, "staff/roles")) || {};
+  v.r = v.r || {}; v.m = v.m || {}; v.nm = v.nm || {};
+  ROLES = { t: Date.now() + 20000, v };
+  return v;
+}
+// { admin, owner, rank, perms: Set, roles: [{ id, n, c, k }] }
+async function staffOf(sa, uid, admin) {
+  if (!uid) return { admin: false, owner: false, rank: 0, perms: new Set(), roles: [] };
+  const owner = admin ? await isOwnerUid(sa, uid) : false, rd = await rolesDoc(sa), mine = Object.keys(rd.m[uid] || {}).filter((id) => rd.r[id]);
+  const roles = mine.map((id) => ({ id, n: rd.r[id].n || "", c: rd.r[id].c || "", k: Number(rd.r[id].k) || 1 }));
+  const perms = new Set(admin ? STAFF_PERM_IDS : []);
+  for (const id of mine) for (const p of rd.r[id].p || []) if (STAFF_PERM_IDS.includes(p)) perms.add(p);
+  const rank = admin ? (owner ? 1000 : 100) : roles.reduce((m, r) => Math.max(m, r.k), 0);
+  return { admin, owner, rank, perms, roles };
+}
+const sid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function needPerm(st, p) { if (!st.perms.has(p)) throw fail(403, "perm", "You don't have permission to do that."); }
+// one decided submission, kept for reviewer statistics (the newest 3000)
+async function logDecision(sa, id, uid, name, dec, lvl) {
+  const doc = (await fsGet(sa, "staff/decisions")) || {}, d = doc.d || {}, ents = [[["d", id], { u: uid, n: name, s: dec, t: Date.now(), l: Number(lvl) || 0 }]];
+  const keys = Object.keys(d).filter((k) => k !== id);
+  if (keys.length >= 3000) keys.sort((x, y) => (d[x].t || 0) - (d[y].t || 0)).slice(0, keys.length - 2999).forEach((k) => ents.push([["d", k], undefined]));
+  await fsSet(sa, "staff/decisions", ents);
+  try { await fsSet(sa, "staff/queue", [[["q", id], undefined]]); } catch (e) {}
+}
+// the shared part of accepting or declining a submission: the player's record status, their alert, and the stats log
+async function recDecideCore(sa, body, uid, name, defer) {
+  if (!okPid(body.id)) throw fail(400, "bad request");
+  const dec = body.decision === "accepted" ? "accepted" : body.decision === "declined" ? "declined" : "";
+  if (!dec) throw fail(400, "bad request");
+  const pend = await fsGet(sa, "pending/" + body.id), src = pend || {};
+  const lvl = Number(src.lvl != null ? src.lvl : body.lvl);
+  try { await logDecision(sa, body.id, uid, name, dec, lvl); } catch (e) {}
+  let tuid = okUid(src.uid) ? String(src.uid) : okUid(body.uid) ? String(body.uid) : "";
+  const by = String(src.by || body.by || "");
+  if (!tuid && by) tuid = (await uidOf(sa, by)) || "";
+  if (!tuid) return { ok: true, skipped: "no account" };
+  if (!Number.isFinite(lvl)) throw fail(400, "bad request");
+  const rec = { lvl, ln: oneLine(body.ln, 80), u: oneLine(src.user != null ? src.user : body.user, 30), v: okVideo(src.video != null ? src.video : body.video), s: dec, r: dec === "declined" ? oneLine(body.reason, 200) : "", ts: Date.now(), by: name, sts: Number(src.ts) || 0, dev: oneLine(src.dev, 30), mod: oneLine(src.mod, 40), cid: String(src.cid || "").replace(/\D/g, "").slice(0, 12), raw: /^https?:\/\//.test(String(src.raw || "")) ? String(src.raw).slice(0, 300) : "", n: oneLine(src.notes, 300) };
+  const ru = (await fsGet(sa, "recuser/" + tuid)) || {}, ents = [[["d", body.id], rec]];
+  const old = Object.keys(ru.d || {}).filter((k) => k !== body.id).sort((x, y) => ((ru.d[y] || {}).ts || 0) - ((ru.d[x] || {}).ts || 0));
+  for (const k of old.slice(REC_KEEP - 1)) ents.push([["d", k], undefined]);
+  await fsSet(sa, "recuser/" + tuid, ents);
+  if (dec === "declined") {
+    const cm = /#\/clip\/(c[a-z0-9]{11})(?![a-z0-9])/.exec(String(src.video != null ? src.video : body.video || ""));
+    if (cm) { try { const cc = await fsGet(sa, "clips/" + cm[1]); if (cc && cc.o === tuid) await clipWipe(sa, cm[1], cc, cc.o); } catch (e) {} }
+  }
+  try { await defer(notifyUser(sa, tuid, { kind: "rec", title: dec === "accepted" ? "Record accepted" : "Record declined", body: "Your record on " + (rec.ln || "a level") + (dec === "accepted" ? " was accepted." : " was declined" + (rec.r ? ": " + rec.r : ".")), url: "#/sub", tag: "rec-" + body.id })); } catch (e) {}
+  return { ok: true };
+}
+// public level info: updates + public notes (reviewers also get reviewer notes)
+function lvlInfoPub(d, staffView) {
+  const u = Object.keys(d.u || {}).map((id) => Object.assign({ id }, d.u[id])).sort((x, y) => String(y.d || "").localeCompare(String(x.d || "")) || (y.at || 0) - (x.at || 0));
+  const n = Object.keys(d.n || {}).map((id) => Object.assign({ id }, d.n[id])).filter((x) => staffView || x.k === "public").sort((x, y) => (y.at || 0) - (x.at || 0));
+  if (!staffView) { u.forEach((x) => { delete x.bn; }); n.forEach((x) => { delete x.bn; }); }
+  return { updates: u, notes: n };
+}
+
 export async function onRequestPost(context) {
   const { request, env } = context;
   // alerts finish after the reply when the platform allows it; otherwise (tests, local runs) they are awaited
@@ -1025,6 +1116,19 @@ export async function onRequestPost(context) {
       return json({ ok: true, applied: ents.length, user: nm, prog, c: cc, t: ids.size, pt: Math.round(ptn * 100) / 100, ptt: Math.round(ptt * 100) / 100 });
     }
 
+    // ---------- v455: are submissions open? and a level's updates + notes (anyone can look) ----------
+    if (a === "subOpen") {
+      const sw = (await fsGet(sa, "staff/switch")) || {};
+      return json({ ok: true, open: sw.open !== false, why: sw.open === false ? String(sw.why || "") : "" });
+    }
+    if (a === "lvlInfo") {
+      const lv = String(body.lv == null ? "" : body.lv);
+      if (!/^-?\d{1,10}$/.test(lv)) return json({ error: "bad request" }, 400);
+      const d = (await fsGet(sa, "levelinfo/" + lv)) || {};
+      let staffView = false;
+      if (uid) { try { const st = await staffOf(sa, uid, await isAdmin(sa, uid)); staffView = st.perms.has("submission_review") || st.perms.has("level_notes_modify"); } catch (e) {} }
+      return json(Object.assign({ ok: true, staff: staffView }, lvlInfoPub(d, staffView)));
+    }
     if (!uid) return json({ error: "auth", message: "Please sign in again." }, 401);
 
     // ---------- health check ----------
@@ -1058,6 +1162,223 @@ export async function onRequestPost(context) {
       try { if (!(await fsGet(sa, "admins/" + uid))) await fsSet(sa, "admins/" + uid, [[["n"], name], [["t"], Date.now()], [["owner"], true]]); } catch (e) { OWNSYNC.delete(uid); }
     }
     if (a === "adminCheck") return json({ ok: true, admin, owner: await isOwnerUid(sa, uid) });
+
+    // ---------- v455: Staff Portal (roles + permissions, review queue, submissions switch, stats, shifts, level info) ----------
+    if (/^(staffMe|sq[A-Z]\w*|subSet|statsGet|rolesGet|role[A-Z]\w*|shifts?[A-Z]\w*|recur[A-Z]\w*|lvlUpd|lvlNote)$/.test(String(a || ""))) {
+      const st = await staffOf(sa, uid, admin);
+      const lim = (s, n) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, n);
+      if (a === "staffMe") return json({ ok: true, admin, owner: st.owner, rank: st.rank, perms: [...st.perms], roles: st.roles, all: STAFF_PERMS });
+
+      // --- review queue: claims, statuses, private notes ---
+      const qMine = (q) => q && q.by === uid;
+      const canTouch = (q) => !q || !q.by || qMine(q) || st.perms.has("submission_edit_non_self_claimed");
+      const qHist = (q, x) => ((q && q.h) || []).concat([{ t: Date.now(), bn: name, x }]).slice(-20);
+      if (a === "sqList") {
+        needPerm(st, "submission_review");
+        const qd = (await fsGet(sa, "staff/queue")) || {}, sw = (await fsGet(sa, "staff/switch")) || {};
+        const out = { ok: true, q: qd.q || {}, sw: { open: sw.open !== false, why: sw.why || "", bn: sw.bn || "", at: sw.at || 0, log: Object.keys(sw.log || {}).sort().reverse().slice(0, 15).map((k) => sw.log[k]) }, me: uid };
+        if (body.pend) out.pend = (await fsList(sa, "pending", 300)).map((p) => Object.assign({}, p, { id: p._id })).sort((x, y) => (x.ts || 0) - (y.ts || 0));
+        return json(out);
+      }
+      if (a === "sqClaim" || a === "sqStatus" || a === "sqNote") {
+        needPerm(st, "submission_review");
+        if (!okPid(body.id)) return json({ error: "bad request" }, 400);
+        if (!(await fsGet(sa, "pending/" + body.id))) { try { await fsSet(sa, "staff/queue", [[["q", body.id], undefined]]); } catch (e) {} return json({ error: "gone", message: "That submission was already handled." }, 404); }
+        const qd = (await fsGet(sa, "staff/queue")) || {}, q = (qd.q || {})[body.id] || null;
+        if (a === "sqNote") {
+          if (!canTouch(q)) return json({ error: "claimed", message: "Someone else has claimed this submission." }, 409);
+          const pn = lim(body.text, 1000);
+          await fsSet(sa, "staff/queue", [[["q", body.id, "pn"], pn], [["q", body.id, "pnb"], name], [["q", body.id, "h"], qHist(q, pn ? "edited the staff notes" : "cleared the staff notes")]]);
+          return json({ ok: true });
+        }
+        if (a === "sqClaim") {
+          if (body.off) {
+            if (!q || !q.by) return json({ ok: true });
+            if (!canTouch(q)) return json({ error: "claimed", message: "Someone else has claimed this submission." }, 409);
+            await fsSet(sa, "staff/queue", [[["q", body.id, "s"], "pending"], [["q", body.id, "by"], ""], [["q", body.id, "bn"], ""], [["q", body.id, "at"], Date.now()], [["q", body.id, "h"], qHist(q, "unclaimed it")]]);
+            return json({ ok: true });
+          }
+          if (q && q.by && !qMine(q) && !st.perms.has("submission_edit_non_self_claimed")) return json({ error: "claimed", message: (q.bn || "Someone") + " already claimed this submission." }, 409);
+          await fsSet(sa, "staff/queue", [[["q", body.id, "s"], "claimed"], [["q", body.id, "by"], uid], [["q", body.id, "bn"], name], [["q", body.id, "at"], Date.now()], [["q", body.id, "h"], qHist(q, "claimed it")]]);
+          return json({ ok: true });
+        }
+        const s = ["pending", "claimed", "consider", "review"].includes(body.s) ? body.s : "";
+        if (!s) return json({ error: "bad request" }, 400);
+        if (!canTouch(q)) return json({ error: "claimed", message: "Someone else has claimed this submission." }, 409);
+        const label = { pending: "moved it back to Pending", claimed: "set it to Claimed", consider: "put it Under Consideration", review: "put it Under Review" }[s];
+        const ents = [[["q", body.id, "s"], s], [["q", body.id, "at"], Date.now()], [["q", body.id, "h"], qHist(q, label)]];
+        if (s === "pending") ents.push([["q", body.id, "by"], ""], [["q", body.id, "bn"], ""]);
+        else if (!q || !q.by) ents.push([["q", body.id, "by"], uid], [["q", body.id, "bn"], name]);
+        await fsSet(sa, "staff/queue", ents);
+        return json({ ok: true });
+      }
+      if (a === "sqNext") {
+        needPerm(st, "submission_review");
+        const qd = (await fsGet(sa, "staff/queue")) || {}, qq = qd.q || {};
+        const pend = (await fsList(sa, "pending", 300)).sort((x, y) => (x.ts || 0) - (y.ts || 0));
+        const mineOpen = pend.find((p) => qq[p._id] && qq[p._id].by === uid);
+        if (mineOpen) return json({ ok: true, id: mineOpen._id, already: true });
+        const next = pend.find((p) => !qq[p._id] || !qq[p._id].by);
+        if (!next) return json({ ok: true, id: "" });
+        await fsSet(sa, "staff/queue", [[["q", next._id, "s"], "claimed"], [["q", next._id, "by"], uid], [["q", next._id, "bn"], name], [["q", next._id, "at"], Date.now()], [["q", next._id, "h"], qHist(qq[next._id], "claimed it")]]);
+        return json({ ok: true, id: next._id });
+      }
+      if (a === "sqDecide") { // reviewers who aren't admins accept / deny through here (admins use the page's own buttons)
+        needPerm(st, "submission_review");
+        if (!okPid(body.id)) return json({ error: "bad request" }, 400);
+        const pend = await fsGet(sa, "pending/" + body.id);
+        if (!pend) return json({ error: "gone", message: "That submission was already handled." }, 404);
+        const qd = (await fsGet(sa, "staff/queue")) || {}, q = (qd.q || {})[body.id] || null;
+        if (!canTouch(q)) return json({ error: "claimed", message: "Someone else has claimed this submission." }, 409);
+        const dec = body.decision === "accepted" ? "accepted" : "declined";
+        if (dec === "accepted") await fsSet(sa, "approved/" + "s" + sid(), [[["lvl"], Number(pend.lvl)], [["user"], oneLine(pend.user, 30)], [["video"], okVideo(pend.video)], [["ts"], Date.now()], [["by"], name]]);
+        const r = await recDecideCore(sa, Object.assign({}, body, { decision: dec, lvl: pend.lvl, user: pend.user, video: pend.video }), uid, name, defer);
+        await fsDelete(sa, "pending/" + body.id);
+        return json(Object.assign({}, r, { decision: dec }));
+      }
+
+      // --- submissions open / closed ---
+      if (a === "subSet") {
+        needPerm(st, "submission_status_manage");
+        const open = !!body.open, why = open ? "" : lim(body.why, 200), t = Date.now();
+        await fsSet(sa, "staff/switch", [[["open"], open], [["why"], why], [["by"], uid], [["bn"], name], [["at"], t], [["log", String(t)], { o: open, bn: name, w: why, t }]]);
+        return json({ ok: true, open, why });
+      }
+
+      // --- reviewer statistics ---
+      if (a === "statsGet") {
+        needPerm(st, "submission_see_statistics");
+        const all = st.perms.has("submission_see_other_reviewer_statistics");
+        const d = ((await fsGet(sa, "staff/decisions")) || {}).d || {}, now = Date.now(), DAY = 86400000, by = {}, days = {};
+        for (const k in d) {
+          const x = d[k]; if (!x || !x.t) continue;
+          const r = by[x.u] = by[x.u] || { uid: x.u, name: x.n || "", total: 0, acc: 0, dec: 0, d30: 0, last: 0 };
+          r.total++; if (x.s === "accepted") r.acc++; else r.dec++; if (now - x.t < 30 * DAY) r.d30++; if (x.t > r.last) { r.last = x.t; if (x.n) r.name = x.n; }
+          if (now - x.t < 30 * DAY && (all || x.u === uid)) { const day = new Date(x.t).toISOString().slice(0, 10); const dd = days[day] = days[day] || { acc: 0, dec: 0 }; if (x.s === "accepted") dd.acc++; else dd.dec++; }
+        }
+        let rows = Object.values(by).sort((p, q) => q.total - p.total || q.d30 - p.d30);
+        rows.forEach((r, i) => { r.pos = i + 1; });
+        if (!all) rows = rows.filter((r) => r.uid === uid);
+        const pend = (await fsList(sa, "pending", 300)).length;
+        return json({ ok: true, all, rows, days, pend, total: Object.keys(d).length });
+      }
+
+      // --- roles and permissions ---
+      if (a === "rolesGet") {
+        if (!st.perms.has("role_assign") && !st.perms.has("role_modify")) needPerm(st, "role_modify");
+        const rd = await rolesDoc(sa, true), adms = await fsList(sa, "admins", 100), own = await ownerUid(sa);
+        const roles = Object.keys(rd.r).map((id) => Object.assign({ id, members: Object.keys(rd.m).filter((u) => rd.m[u][id]).map((u) => ({ uid: u, name: rd.nm[u] || "" })) }, rd.r[id])).sort((p, q) => (q.k || 0) - (p.k || 0) || String(p.n).localeCompare(String(q.n)));
+        const admins = await Promise.all(adms.map(async (x) => ({ uid: x._id, name: (await userName(sa, x._id)) || String(x.n || ""), owner: x._id === own })));
+        return json({ ok: true, roles, admins, all: STAFF_PERMS, rank: st.rank, perms: [...st.perms] });
+      }
+      if (a === "roleSave") {
+        needPerm(st, "role_modify");
+        const rd = await rolesDoc(sa, true), id = body.id && rd.r[body.id] ? String(body.id) : "", cur = id ? rd.r[id] : null;
+        if (cur && (Number(cur.k) || 1) >= st.rank) return json({ error: "rank", message: "You can only edit roles ranked below your own." }, 403);
+        const n = lim(body.n, 30), c = /^#[0-9a-f]{6}$/i.test(String(body.c || "")) ? String(body.c) : "#3478f6", k = Math.max(1, Math.min(99, Math.floor(Number(body.k) || 1)));
+        if (!n) return json({ error: "bad request", message: "Give the role a name." }, 400);
+        if (k >= st.rank) return json({ error: "rank", message: "The rank has to be below your own (" + Math.min(st.rank - 1, 99) + " or lower)." }, 403);
+        const p = (Array.isArray(body.p) ? body.p : []).filter((x) => STAFF_PERM_IDS.includes(x) && (st.admin || st.perms.has(x)));
+        const rid = id || "r" + sid();
+        await fsSet(sa, "staff/roles", [[["r", rid], { n, c, k, hide: !!body.hide, p }]]);
+        ROLES.t = 0;
+        return json({ ok: true, id: rid });
+      }
+      if (a === "roleDel") {
+        needPerm(st, "role_modify");
+        const rd = await rolesDoc(sa, true), r = rd.r[body.id];
+        if (!r) return json({ error: "gone", message: "That role is already gone." }, 404);
+        if ((Number(r.k) || 1) >= st.rank) return json({ error: "rank", message: "You can only delete roles ranked below your own." }, 403);
+        const ents = [[["r", String(body.id)], undefined]];
+        for (const u in rd.m) if (rd.m[u][body.id]) ents.push([["m", u, String(body.id)], undefined]);
+        await fsSet(sa, "staff/roles", ents);
+        ROLES.t = 0;
+        return json({ ok: true });
+      }
+      if (a === "roleMember") {
+        needPerm(st, "role_assign");
+        const rd = await rolesDoc(sa, true), r = rd.r[body.id];
+        if (!r) return json({ error: "gone", message: "That role is gone." }, 404);
+        if ((Number(r.k) || 1) >= st.rank) return json({ error: "rank", message: "You can only give out roles ranked below your own." }, 403);
+        const target = okUid(body.uid) ? String(body.uid) : await uidOf(sa, body.name);
+        if (!target) return json({ error: "nouser", message: "No player with that name has an account." }, 404);
+        const tname = (await userName(sa, target)) || lim(body.name, 30);
+        await fsSet(sa, "staff/roles", [[["m", target, String(body.id)], body.on === false ? undefined : 1], [["nm", target], tname]]);
+        ROLES.t = 0;
+        return json({ ok: true });
+      }
+
+      // --- shifts ---
+      if (a === "shiftsGet") {
+        if (!st.perms.has("shift_manage") && !st.perms.has("shift_create_own")) needPerm(st, "submission_review");
+        const sd = (await fsGet(sa, "staff/shifts")) || {}, now = Date.now();
+        const shifts = Object.keys(sd.s || {}).map((id) => Object.assign({ id }, sd.s[id])).filter((x) => x.b > now - 14 * 86400000).sort((x, y) => x.a - y.a);
+        const recur = Object.keys(sd.w || {}).map((id) => Object.assign({ id }, sd.w[id])).sort((x, y) => x.d - y.d || x.h - y.h || x.m - y.m);
+        return json({ ok: true, shifts, recur, me: uid, now });
+      }
+      if (a === "shiftStart") { // "I'm reviewing now"
+        needPerm(st, "submission_review");
+        const hrs = Math.max(0.5, Math.min(8, Number(body.hours) || 1)), t = Date.now();
+        await fsSet(sa, "staff/shifts", [[["s", "s" + sid()], { u: uid, n: name, a: t, b: t + hrs * 3600000 }]]);
+        return json({ ok: true });
+      }
+      if (a === "shiftEnd") { // finish your own running shift early
+        const sd = (await fsGet(sa, "staff/shifts")) || {}, s = (sd.s || {})[body.id];
+        if (!s) return json({ error: "gone", message: "That shift is gone." }, 404);
+        if (s.u !== uid) needPerm(st, "shift_manage");
+        await fsSet(sa, "staff/shifts", [[["s", String(body.id), "b"], Math.max(s.a, Date.now())]]);
+        return json({ ok: true });
+      }
+      if (a === "shiftSave" || a === "shiftDel") {
+        needPerm(st, "shift_manage");
+        if (a === "shiftDel") { await fsSet(sa, "staff/shifts", [[["s", String(body.id)], undefined]]); return json({ ok: true }); }
+        const target = okUid(body.uid) ? String(body.uid) : await uidOf(sa, body.name);
+        if (!target) return json({ error: "nouser", message: "No player with that name has an account." }, 404);
+        const s0 = Number(body.at), hrs = Math.max(0.5, Math.min(12, Number(body.hours) || 1));
+        if (!Number.isFinite(s0) || s0 < Date.now() - 30 * 86400000) return json({ error: "bad request", message: "Pick when the shift starts." }, 400);
+        const id = /^s[a-z0-9]{6,20}$/.test(String(body.id || "")) ? String(body.id) : "s" + sid();
+        await fsSet(sa, "staff/shifts", [[["s", id], { u: target, n: (await userName(sa, target)) || lim(body.name, 30), a: s0, b: s0 + hrs * 3600000 }]]);
+        return json({ ok: true, id });
+      }
+      if (a === "recurSave" || a === "recurDel") {
+        const sd = (await fsGet(sa, "staff/shifts")) || {};
+        if (a === "recurDel") {
+          const w = (sd.w || {})[body.id];
+          if (!w) return json({ ok: true });
+          if (w.u !== uid || !st.perms.has("shift_create_own")) needPerm(st, "shift_manage");
+          await fsSet(sa, "staff/shifts", [[["w", String(body.id)], undefined]]);
+          return json({ ok: true });
+        }
+        let target = uid;
+        if (body.name && String(body.name).toLowerCase() !== String(name).toLowerCase()) { needPerm(st, "shift_manage"); target = await uidOf(sa, body.name); if (!target) return json({ error: "nouser", message: "No player with that name has an account." }, 404); }
+        else if (!st.perms.has("shift_create_own")) needPerm(st, "shift_manage");
+        const d = Math.floor(Number(body.d)), h = Math.floor(Number(body.h)), m = Math.floor(Number(body.m) || 0), len = Math.max(0.5, Math.min(12, Number(body.len) || 1));
+        if (!(d >= 0 && d <= 6 && h >= 0 && h <= 23 && m >= 0 && m <= 59)) return json({ error: "bad request" }, 400);
+        const id = "w" + sid();
+        await fsSet(sa, "staff/shifts", [[["w", id], { u: target, n: (await userName(sa, target)) || name, d, h, m, len }]]);
+        return json({ ok: true, id });
+      }
+
+      // --- level updates (buff / nerf / balance / bug fix / other) and notes (public / reviewer / other) ---
+      if (a === "lvlUpd" || a === "lvlNote") {
+        needPerm(st, a === "lvlUpd" ? "level_updates_modify" : "level_notes_modify");
+        const lv = String(body.lv == null ? "" : body.lv);
+        if (!/^-?\d{1,10}$/.test(lv)) return json({ error: "bad request" }, 400);
+        const key = a === "lvlUpd" ? "u" : "n", id = /^[a-z0-9]{6,24}$/.test(String(body.id || "")) ? String(body.id) : "";
+        if (body.del) { if (id) await fsSet(sa, "levelinfo/" + lv, [[[key, id], undefined]]); return json({ ok: true }); }
+        const x = lim(body.x, 600);
+        if (!x) return json({ error: "bad request", message: "Write something first." }, 400);
+        let v;
+        if (a === "lvlUpd") {
+          const t = UPD_TYPES.includes(body.t) ? body.t : "other", dd = /^\d{4}-\d{2}-\d{2}$/.test(String(body.d || "")) ? String(body.d) : new Date().toISOString().slice(0, 10);
+          v = { t, d: dd, x, bn: name, at: Date.now() };
+        } else v = { k: NOTE_KINDS.includes(body.k) ? body.k : "public", x, bn: name, at: Date.now() };
+        const nid = id || sid();
+        await fsSet(sa, "levelinfo/" + lv, [[[key, nid], v]]);
+        return json({ ok: true, id: nid });
+      }
+      return json({ error: "bad request" }, 400);
+    }
 
     // ---------- chat ----------
     if (a === "inbox") {
@@ -2352,29 +2673,7 @@ export async function onRequestPost(context) {
       await modLog(sa, name, body.lift ? "appealLift" : "appealKeep", (ap && ap.n) || "", "");
       return json({ ok: true });
     }
-    if (a === "recDecide") {
-      if (!okPid(body.id)) return json({ error: "bad request" }, 400);
-      const dec = body.decision === "accepted" ? "accepted" : body.decision === "declined" ? "declined" : "";
-      if (!dec) return json({ error: "bad request" }, 400);
-      const pend = await fsGet(sa, "pending/" + body.id), src = pend || {};
-      let tuid = okUid(src.uid) ? String(src.uid) : okUid(body.uid) ? String(body.uid) : "";
-      const by = String(src.by || body.by || "");
-      if (!tuid && by) tuid = (await uidOf(sa, by)) || "";
-      if (!tuid) return json({ ok: true, skipped: "no account" });
-      const lvl = Number(src.lvl != null ? src.lvl : body.lvl);
-      if (!Number.isFinite(lvl)) return json({ error: "bad request" }, 400);
-      const rec = { lvl, ln: oneLine(body.ln, 80), u: oneLine(src.user != null ? src.user : body.user, 30), v: okVideo(src.video != null ? src.video : body.video), s: dec, r: dec === "declined" ? oneLine(body.reason, 200) : "", ts: Date.now(), by: name, sts: Number(src.ts) || 0, dev: oneLine(src.dev, 30), mod: oneLine(src.mod, 40), cid: String(src.cid || "").replace(/\D/g, "").slice(0, 12), raw: /^https?:\/\//.test(String(src.raw || "")) ? String(src.raw).slice(0, 300) : "", n: oneLine(src.notes, 300) };
-      const ru = (await fsGet(sa, "recuser/" + tuid)) || {}, ents = [[["d", body.id], rec]];
-      const old = Object.keys(ru.d || {}).filter((k) => k !== body.id).sort((x, y) => ((ru.d[y] || {}).ts || 0) - ((ru.d[x] || {}).ts || 0));
-      for (const k of old.slice(REC_KEEP - 1)) ents.push([["d", k], undefined]);
-      await fsSet(sa, "recuser/" + tuid, ents);
-      if (dec === "declined") {
-        const cm = /#\/clip\/(c[a-z0-9]{11})(?![a-z0-9])/.exec(String(src.video != null ? src.video : body.video || ""));
-        if (cm) { try { const cc = await fsGet(sa, "clips/" + cm[1]); if (cc && cc.o === tuid) await clipWipe(sa, cm[1], cc, cc.o); } catch (e) {} }
-      }
-      try { await defer(notifyUser(sa, tuid, { kind: "rec", title: dec === "accepted" ? "Record accepted" : "Record declined", body: (dec === "accepted" ? "Your record on " : "Your record on ") + (rec.ln || "a level") + (dec === "accepted" ? " was accepted." : " was declined" + (rec.r ? ": " + rec.r : ".")), url: "#/sub", tag: "rec-" + body.id })); } catch (e) {}
-      return json({ ok: true });
-    }
+    if (a === "recDecide") return json(await recDecideCore(sa, body, uid, name, defer));
     if (a === "clipReports") {
       const raw = await fsList(sa, "clipreports", 200);
       if (body.lite) return json({ ok: true, open: raw.length });
