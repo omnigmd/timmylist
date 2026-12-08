@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><style>@layer v454{}</style><style>@layer v410{}</style><style>@layer v409{}</style><style>@layer v408{}</style><style>@layer v405{}</style><style>@layer v404{}</style><script>window.NLW_TIERS=["Merciless", "Excruciating", "Inexorable", "Catastrophic", "Terrifying", "Relentless", "Remorseless", "Extreme", "Insane", "Very Hard", "Hard", "Medium", "Easy", "Beginner"];window.TMLTAGS=["2.2", "2.1", "2.0", "1.9PS", "1.9", "1.8", "1.7", "1.6PS", "1.6", "1.5", "Medium", "Long", "XL", "XXL", "XXL+", "NONG", "2P", "Circles", "Clicksync", "Fast-Paced", "Timings", "Chokepoints", "Unbalanced", "Learny", "Memory", "High CPS", "Gimmicky", "Flow", "Slow-Paced", "Bossfight", "Mirror", "Nerve Control", "Cube", "Ship", "Ball", "UFO", "Wave", "Robot", "Spider", "Old Swing", "New Swing", "Duals", "Overall"];window.TMLF={nlw:{},grp:false,redraw:function(){}};</script>
+<head><style>@layer v456{}</style><style>@layer v454{}</style><style>@layer v410{}</style><style>@layer v409{}</style><style>@layer v408{}</style><style>@layer v405{}</style><style>@layer v404{}</style><script>window.NLW_TIERS=["Merciless", "Excruciating", "Inexorable", "Catastrophic", "Terrifying", "Relentless", "Remorseless", "Extreme", "Insane", "Very Hard", "Hard", "Medium", "Easy", "Beginner"];window.TMLTAGS=["2.2", "2.1", "2.0", "1.9PS", "1.9", "1.8", "1.7", "1.6PS", "1.6", "1.5", "Medium", "Long", "XL", "XXL", "XXL+", "NONG", "2P", "Circles", "Clicksync", "Fast-Paced", "Timings", "Chokepoints", "Unbalanced", "Learny", "Memory", "High CPS", "Gimmicky", "Flow", "Slow-Paced", "Bossfight", "Mirror", "Nerve Control", "Cube", "Ship", "Ball", "UFO", "Wave", "Robot", "Spider", "Old Swing", "New Swing", "Duals", "Overall"];window.TMLF={nlw:{},grp:false,redraw:function(){}};</script>
 <style id="tmlhold-css">html.tmlhold #app,html.tmlhold header,html.tmlhold footer,html.tmlhold #tabbar{visibility:hidden!important}</style><script id="tmlhold">try{ if(!window.claude){ document.documentElement.classList.add("tmlhold"); setTimeout(function(){ document.documentElement.classList.remove("tmlhold"); },3600); } }catch(e){}</script>
 
 <meta charset="utf-8">
@@ -23815,7 +23815,7 @@ var _sh=window.show;
     document.body.appendChild(m);
     function place(){ if(!m.isConnected) return; var r=lb.getBoundingClientRect(), mr=m.getBoundingClientRect(); m.style.setProperty('top',r.bottom+'px','important'); m.style.setProperty('left',Math.max(8,r.right-mr.width)+'px','important'); } place(); requestAnimationFrame(place); setTimeout(place,200);
     m.addEventListener('click',function(ev){ var a=ev.target.closest('a'); if(!a) return; closeAcc();
-      if(a.getAttribute('data-adm')){ ev.preventDefault(); var nb2=$('navAdmin'); if(nb2) nb2.click(); return; }
+      if(a.getAttribute('data-adm')){ ev.preventDefault(); if(location.hash==='#/staff'){ try{ show('admin'); }catch(x){} } else location.hash='#/staff'; return; }
       if(a.getAttribute('data-out')){ ev.preventDefault(); try{ openAcct(); }catch(er){} setTimeout(function(){ var so=$('signout'); if(so) so.click(); },350); } });
   },true);
   document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeAcc(); });
@@ -26532,6 +26532,7 @@ var _sh=window.show;
   var ST={loaded:false,admin:false,rank:0,perms:{},roles:[],all:[]};
   W.TML455={st:ST,call:call,reload:function(){ return loadMe(); }};
   function can(p){ return !!ST.perms[p]; }
+  W.TML455.can=can;
   function lvOpts(sel){ return (W.LEVELS||[]).map(function(l,i){ return '<option value="'+E(l.id)+'"'+(String(sel)===String(l.id)?' selected':'')+'>#'+(i+1)+' '+E(l.name)+'</option>'; }).join(''); }
   function lvByIdName(id){ var l=(typeof lv==='function')?lv(Number(id)):null; return l?l.name:('Level '+id); }
   function when(t){ try{ return new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); }catch(e){ return ''; } }
@@ -26567,6 +26568,7 @@ var _sh=window.show;
     }).catch(function(){}).then(function(){ Q.busy=false; });
   }
   function pendAt(i){ return (typeof PEND!=='undefined'&&PEND)?PEND[i]:null; }
+  W.TML455.Q=Q; W.TML455.qLoad=qLoad; W.TML455.LBL=LBL; W.TML455.locked=function(q){ return locked(q); }; W.TML455.declineBox=function(p){ return declineBox(p); };
   function locked(q){ return !!(q&&q.by&&q.by!==Q.me&&!can('submission_edit_non_self_claimed')); }
   function bar(){
     var box=$('pendbox'); if(!box) return;
@@ -26608,6 +26610,7 @@ var _sh=window.show;
       }
       if(t.__h!==h){ t.innerHTML=h; t.__h=h; }
     });
+    try{ D.dispatchEvent(new Event('tml455q')); }catch(e){}
   }
   function act(fn,ok){ return fn().then(function(r){ if(ok) say(ok); return qLoad(true).then(function(){ return r; }); }).catch(function(e){ oops(e); qLoad(true); }); }
   D.addEventListener('click',function(e){
@@ -26686,7 +26689,7 @@ var _sh=window.show;
     // staff without admin rights only see the tools their roles allow
     var wrap=$('admwrap');
     if(!IS_OWNER&&wrap){
-      var allow={}; if(can('submission_review')) allow.review=1; PANES.forEach(function(p){ if(p[2]()) allow[p[0]]=1; });
+      var allow={home:1,sub:1}; if(can('submission_review')) allow.review=1; PANES.forEach(function(p){ if(p[2]()) allow[p[0]]=1; });
       [].forEach.call(nav.querySelectorAll('button[data-t]'),function(b){ if(!allow[b.getAttribute('data-t')]) b.remove(); });
       [].forEach.call(main.querySelectorAll('.adm-pane[data-pane]'),function(s){ if(!allow[s.getAttribute('data-pane')]) s.remove(); });
       [].forEach.call(main.querySelectorAll('.adm-kpis,.adm-qa'),function(s){ if(!s.closest('.adm-pane')) s.remove(); });
@@ -26752,6 +26755,23 @@ var _sh=window.show;
     for(var i=-1;i<8;i++){ var d=new Date(base.getTime()+i*86400000); if(d.getUTCDay()!==w.d) continue; var a=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),w.h,w.m||0), b=a+w.len*3600000; if(b>now-86400000&&a<now+7*86400000) out.push({u:w.u,n:w.n,a:a,b:b,rec:1}); }
     return out;
   }
+  /* AREDL's weekly planning grid: a name column, then the week as 168 hour columns (6-hour guides), shifts drawn as bars */
+  function timeline(j){
+    var now=new Date(), ws=new Date(now.getFullYear(),now.getMonth(),now.getDate()-((now.getDay()+6)%7)).getTime(), we=ws+7*86400000, H=3600000;
+    var items=[];
+    (j.shifts||[]).forEach(function(s){ if(s.b>ws&&s.a<we) items.push({n:s.n,a:s.a,b:s.b,rec:0}); });
+    (j.recur||[]).forEach(function(w){ for(var t=ws-86400000;t<we+86400000;t+=86400000){ var d=new Date(t); if(d.getUTCDay()!==w.d) continue; var a=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),w.h,w.m||0), b=a+w.len*H; if(b>ws&&a<we) items.push({n:w.n,a:a,b:b,rec:1}); } });
+    var names=[]; items.forEach(function(x){ var n=x.n||'?'; if(names.indexOf(n)<0) names.push(n); }); names.sort(function(a,b){ return a.localeCompare(b); });
+    var nowc=Math.floor((Date.now()-ws)/H)+1;
+    var head='<div class="sp-tl-row sp-tl-head"><div></div><div class="sp-tl-days">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(function(d,i){ var dt=new Date(ws+i*86400000); return '<span style="grid-column:'+(i*24+1)+' / span 24">'+d+' '+dt.getDate()+'</span>'; }).join('')+'</div></div>';
+    var rows=names.map(function(n){
+      var bars=items.filter(function(x){ return (x.n||'?')===n; }).map(function(x){ var c1=Math.max(1,Math.floor((x.a-ws)/H)+1), c2=Math.min(169,Math.ceil((x.b-ws)/H)+1); if(c2<=c1) c2=c1+1; var live=x.a<=Date.now()&&x.b>Date.now();
+        return '<div class="sp-tl-bar'+(live?' live':'')+(x.rec?' rec':'')+'" style="grid-column:'+c1+' / '+c2+'" title="'+E(n)+': '+E(when(x.a))+' - '+E(when(x.b))+'">'+E(new Date(x.a).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))+'</div>'; }).join('');
+      return '<div class="sp-tl-row"><div class="sp-tl-n">'+E(n)+'</div><div class="sp-tl-g">'+bars+'</div></div>';
+    }).join('');
+    return '<div class="panel sp-tl"><h2>This week</h2><div class="sp-tl-scroll"><div class="sp-tl-in">'+head+(rows||'<div class="sp-tl-row"><div class="sp-tl-n" style="color:#616062">Nobody</div><div class="sp-tl-g"></div></div>')+
+      '<div class="sp-tl-guides" aria-hidden="true">'+(nowc>0&&nowc<=168?'<i class="sp-tl-now" style="grid-column:'+nowc+'"></i>':'')+'</div></div></div></div>';
+  }
   function pShifts(){
     var el=body('shifts'); if(!el) return;
     el.innerHTML='<p class="sp-muted">Loading...</p>';
@@ -26760,7 +26780,7 @@ var _sh=window.show;
       var run=all.filter(function(s){ return s.a<=now&&s.b>now; }), up=all.filter(function(s){ return s.a>now; }), past=all.filter(function(s){ return s.b<=now&&!s.rec; }).reverse().slice(0,20);
       function row(s,state){ var mine=s.u===j.me; return '<li><div><b>'+E(s.n||'?')+'</b>'+(state==='run'?' <span class="sp-run">&middot; reviewing now</span>':'')+(s.rec?' <span class="sp-ty">Weekly</span>':'')+'<small>'+E(when(s.a))+' &ndash; '+E(when(s.b))+'</small></div>'+
         (!s.rec&&state==='run'&&(mine||can('shift_manage'))?'<button type="button" class="adm-b" data-sh="end" data-id="'+E(s.id)+'">End shift</button>':'')+(!s.rec&&can('shift_manage')?'<button type="button" class="adm-b" data-sh="del" data-id="'+E(s.id)+'">Delete</button>':'')+'</li>'; }
-      var h='';
+      var h=timeline(j);
       if(can('submission_review')) h+='<div class="panel"><h2>Start a shift</h2><form id="shS" class="fgrid"><label>For how long?<select id="shSh"><option value="0.5">30 minutes</option><option value="1" selected>1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option><option value="4">4 hours</option><option value="6">6 hours</option><option value="8">8 hours</option></select></label><button class="btn" type="submit" style="align-self:end">I\'m reviewing now</button></form></div>';
       h+='<div class="panel"><h2>Reviewing now</h2>'+(run.length?'<ul class="sp-ul">'+run.map(function(s){ return row(s,'run'); }).join('')+'</ul>':'<p class="sp-muted">Nobody is on a shift right now.</p>')+'</div>';
       h+='<div class="panel"><h2>Coming up (next 7 days)</h2>'+(up.length?'<ul class="sp-ul">'+up.map(function(s){ return row(s,'up'); }).join('')+'</ul>':'<p class="sp-muted">No shifts are planned.</p>')+'</div>';
@@ -26791,10 +26811,11 @@ var _sh=window.show;
       var w=600,hgt=160,pad=24,bw=(w-pad)/days.length;
       var svg='<svg class="sp-chart" viewBox="0 0 '+w+' '+(hgt+22)+'" role="img" aria-label="Submissions handled per day, last 30 days"><line x1="'+pad+'" x2="'+w+'" y1="'+hgt+'" y2="'+hgt+'"/>'+
         '<text x="0" y="12">'+max+'</text><text x="0" y="'+hgt+'">0</text>'+
-        days.map(function(d,i){ var h=Math.round(d.t/max*(hgt-14)); return '<rect class="b" x="'+(pad+i*bw+1).toFixed(1)+'" y="'+(hgt-h)+'" width="'+Math.max(2,bw-3).toFixed(1)+'" height="'+Math.max(h,d.t?2:0)+'" rx="2"><title>'+E(d.k)+': '+d.t+' handled ('+d.acc+' accepted, '+d.dec+' declined)</title></rect>'; }).join('')+
+        days.map(function(d,i){ var ha=Math.round(d.acc/max*(hgt-14)), hd=Math.round(d.dec/max*(hgt-14)), x=(pad+i*bw+1).toFixed(1), wd=Math.max(2,bw-3).toFixed(1), tt='<title>'+E(d.k)+': '+d.t+' handled ('+d.acc+' accepted, '+d.dec+' declined)</title>';
+          return '<g class="sp-day">'+(d.acc?'<rect class="b acc" x="'+x+'" y="'+(hgt-ha)+'" width="'+wd+'" height="'+Math.max(ha,2)+'" rx="2">'+tt+'</rect>':'')+(d.dec?'<rect class="b dec" x="'+x+'" y="'+(hgt-ha-hd-(d.acc?2:0))+'" width="'+wd+'" height="'+Math.max(hd,2)+'" rx="2">'+tt+'</rect>':'')+'<rect class="hit" x="'+x+'" y="0" width="'+wd+'" height="'+hgt+'" fill="transparent">'+tt+'</rect></g>'; }).join('')+
         '<text x="'+pad+'" y="'+(hgt+18)+'">'+E(days[0].k.slice(5))+'</text><text x="'+(w-34)+'" y="'+(hgt+18)+'">'+E(days[29].k.slice(5))+'</text></svg>';
       el.innerHTML='<div class="adm-kpis"><div class="adm-kpi"><small>Handled (30 days)</small><b>'+tot30+'</b></div><div class="adm-kpi"><small>Accepted (30 days)</small><b>'+acc30+'</b></div><div class="adm-kpi"><small>Declined (30 days)</small><b>'+(tot30-acc30)+'</b></div><div class="adm-kpi"><small>Waiting now</small><b>'+j.pend+'</b></div></div>'+
-        '<div class="panel"><h2>'+(j.all?'Every reviewer, per day':'You, per day')+'</h2>'+svg+'</div>'+
+        '<div class="panel"><h2>'+(j.all?'Every reviewer, per day':'You, per day')+'</h2>'+svg+'<div class="sp-leg"><span><i class="acc"></i>Accepted</span><span><i class="dec"></i>Denied</span></div></div>'+
         '<div class="panel"><h2>'+(j.all?'Reviewer leaderboard':'Your numbers')+'</h2>'+(j.rows.length?'<div class="sp-scroll"><table class="sp-tbl"><thead><tr><th class="n">#</th><th>Reviewer</th><th class="n">Handled</th><th class="n">Accepted</th><th class="n">Declined</th><th class="n">Last 30 days</th><th>Last one</th></tr></thead><tbody>'+
         j.rows.map(function(r){ return '<tr class="'+(N()&&N().user&&r.uid===N().user.uid?'me':'')+'"><td class="n">'+r.pos+'</td><td>'+E(r.name||'?')+'</td><td class="n">'+r.total+'</td><td class="n">'+r.acc+'</td><td class="n">'+r.dec+'</td><td class="n">'+r.d30+'</td><td>'+E(day(r.last))+'</td></tr>'; }).join('')+'</tbody></table></div>':'<p class="sp-muted">No submissions have been handled since statistics started.</p>')+'</div>';
     }).catch(function(e){ el.innerHTML='<p class="sp-muted">'+E(e.message)+'</p>'; });
@@ -26874,6 +26895,446 @@ var _sh=window.show;
   var tk=null;
   new MutationObserver(function(){ clearTimeout(tk); tk=setTimeout(function(){ try{ lvPaint(); }catch(e){} try{ if(onSub()){ subState(); subPaint(); } }catch(e){} },60); }).observe($('app')||D.body,{childList:true,subtree:true});
   W.addEventListener('hashchange',function(){ setTimeout(function(){ if(onSub()){ SUB.t=0; subState(); } subPaint(); },50); });
+})();
+</script>
+<style id="v456">@layer v456{
+/* v456: the Staff Portal rebuilt from AREDL's own staff pages - STAFF menu in the top bar, one full page per tool, no side menu */
+:root{--s6-ok:#006600;--s6-okt:rgba(0,102,0,.3);--s6-pe:#6284b7;--s6-pet:rgba(98,132,183,.19);--s6-no:#e01010;--s6-not:rgba(102,0,0,.3);--s6-card:#1b1a1e;--s6-sec:#262626;--s6-lite:#616062}
+:root[data-theme="light"],html.light{--s6-card:#fff;--s6-sec:#f1f1f3;--s6-lite:#a1a1aa}
+
+/* STAFF menu in the top bar (AREDL's nav dropdown) */
+#nav #navAdmin{display:inline-flex !important;align-items:center !important;gap:4px !important}
+#nav #navAdmin[hidden]{display:none!important}
+#nav #navAdmin .s6chev{display:inline-flex !important;transition:transform .2s !important}
+#nav #navAdmin[aria-expanded="true"] .s6chev{transform:rotate(180deg) !important}
+#s6menu{position:absolute !important;z-index:90 !important;width:220px !important;box-sizing:border-box !important;padding:8px !important;border-radius:12px !important;border:.8px solid var(--a-bd,#404040) !important;background:var(--s6-card) !important;box-shadow:0 4px 6px -1px rgba(0,0,0,.1),0 2px 4px -2px rgba(0,0,0,.1) !important;display:flex !important;flex-direction:column !important;font-family:Poppins,sans-serif !important;animation:s6in .15s ease-out !important}
+#s6menu[hidden]{display:none!important}
+@keyframes s6in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+#s6menu a{display:flex !important;align-items:center !important;height:40px !important;padding:8px 16px !important;box-sizing:border-box !important;border-radius:6px !important;color:var(--s6-lite) !important;font:600 16px/24px Poppins,sans-serif !important;text-decoration:none !important;white-space:nowrap !important;transition:all .15s !important}
+#s6menu a:hover,#s6menu a:focus-visible{transform:scale(1.05) !important;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1) !important;color:var(--a-h,#fff) !important;outline:0 !important}
+#s6menu a.on{background:var(--a-pri,#3478f6) !important;color:#fff !important}
+#s6menu .s6sep{flex:none !important;height:2px !important;margin:1px 0 !important;background:var(--a-bd,#404040) !important}
+
+/* one page per tool: no side menu, the content card takes the full width */
+#app #admwrap.adm .adm-side{display:none!important}
+#app #admwrap.adm{display:block!important}
+#app #admwrap.adm .adm-main{width:100%!important;margin:0!important;box-sizing:border-box!important}
+html[data-s6] #app #admwrap .a7-top{display:none!important}
+#app #admwrap .adm-pane[data-pane="review"] #sqbar,#app #admwrap .adm-pane[data-pane="review"] #pendbox,#app #admwrap .adm-pane[data-pane="review"] .panel:has(#pendbox),#app #admwrap .adm-pane[data-pane="review"] .adm-ph p{display:none!important}
+
+/* AREDL buttons */
+#app #admwrap .s6b{display:inline-flex !important;align-items:center !important;justify-content:center !important;gap:0 !important;height:40px !important;padding:8px 16px !important;box-sizing:border-box !important;border:0 !important;border-radius:6px !important;font:500 14px/20px Poppins,sans-serif !important;white-space:nowrap !important;cursor:pointer !important;transition:all .15s !important;text-decoration:none !important;color:#fff !important;background:var(--a-pri,#3478f6) !important}
+#app #admwrap .s6b:hover:not(:disabled){transform:scale(1.05) !important;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1) !important}
+#app #admwrap .s6b:disabled{opacity:.5 !important;pointer-events:none !important}
+#app #admwrap .s6b.ok{background:var(--s6-ok) !important;color:#e6e6e6 !important}
+#app #admwrap .s6b.ok:hover{background:rgba(0,102,0,.9) !important}
+#app #admwrap .s6b.no{background:var(--s6-no) !important;color:#fff !important}
+#app #admwrap .s6b.pe{background:var(--s6-pe) !important;color:#fff !important}
+#app #admwrap .s6b.pe:hover{background:rgba(98,132,183,.95) !important}
+#app #admwrap .s6b.sec{background:var(--s6-sec) !important;color:var(--a-h,#fff) !important}
+#app #admwrap .s6b.out{background:transparent !important;border:.8px solid var(--a-bd,#404040) !important;color:var(--a-fg,#e6e6e6) !important}
+#app #admwrap .s6b.sm{height:32px !important;padding:0 10px !important;font-size:12px !important;border-radius:4px !important}
+#app #admwrap .s6b.ic{width:40px !important;padding:0 !important}
+#app #admwrap .s6b svg{flex:none !important}
+#app #admwrap .s6b .s6i{width:24px !important;height:24px !important;margin-right:8px !important}
+
+/* staff home (AREDL /staff) */
+#app #admwrap .s6home{display:flex !important;flex-direction:column !important;align-items:center !important;gap:32px !important;padding:8px 0 24px !important}
+#app #admwrap .s6shift{position:relative !important;display:flex !important;flex-direction:column !important;gap:8px !important;width:100% !important;max-width:640px !important;box-sizing:border-box !important;padding:8px 12px !important;border:2px solid var(--s6-pe) !important;border-radius:8px !important;background:var(--s6-pet) !important;color:var(--a-fg,#e6e6e6) !important;font:400 16px/24px Poppins,sans-serif !important}
+#app #admwrap .s6shift.on{border-color:var(--s6-ok) !important;background:var(--s6-okt) !important}
+#app #admwrap .s6shift h3{margin:8px 0 0!important;font:600 18px/28px Poppins,sans-serif!important;color:var(--a-h,#fff)!important}
+#app #admwrap .s6shift .s6row{display:flex !important;justify-content:space-between !important;align-items:center !important;gap:8px !important;flex-wrap:wrap !important}
+#app #admwrap .s6shift .s6row>div{display:flex !important;flex-direction:column !important;gap:8px !important}
+#app #admwrap .s6review{display:flex !important;flex-direction:column !important;align-items:center !important;gap:16px !important;margin:16px 0 0 !important;text-align:center !important}
+#app #admwrap .s6review h2{margin:0!important;font:600 24px/32px Poppins,sans-serif!important;color:var(--a-h,#fff)!important}
+#app #admwrap .s6review p{margin:0 !important;font:400 16px/24px Poppins,sans-serif !important;color:var(--a-fg,#e6e6e6) !important}
+#app #admwrap .s6review b.ok{color:#1fbf3b !important}
+#app #admwrap .s6review b.no{color:var(--s6-no) !important}
+#app #admwrap .s6review small{display:block !important;color:var(--a-mut,#616062) !important;font:400 14px/20px Poppins,sans-serif !important}
+#app #admwrap .s6why{display:flex !important;flex-direction:column !important;gap:8px !important;width:min(480px,100%) !important;text-align:left !important}
+#app #admwrap .s6why input{height:40px !important;box-sizing:border-box !important;padding:0 12px !important;border-radius:6px !important;border:.8px solid var(--a-bd,#404040) !important;background:var(--a-in,#232227) !important;color:var(--a-fg,#e6e6e6) !important;font:400 14px/20px Poppins,sans-serif !important}
+#app #admwrap .s6why div{display:flex !important;gap:8px !important;justify-content:flex-end !important}
+#app #admwrap .s6links{display:flex !important;flex-wrap:wrap !important;justify-content:center !important;gap:12px !important}
+
+/* filters row (AREDL submissions-filters) */
+#app #admwrap .s6filters{display:flex !important;flex-direction:column !important;gap:16px !important;margin:0 0 16px !important}
+@media (min-width:768px){#app #admwrap .s6filters{flex-direction:row !important;justify-content:space-between !important;align-items:flex-end !important}}
+#app #admwrap .s6fl,#app #admwrap .s6fr{display:flex !important;flex-wrap:wrap !important;gap:16px 24px !important;justify-content:center !important}
+#app #admwrap .s6fr{gap:16px 8px !important}
+@media (min-width:768px){#app #admwrap .s6fl{justify-content:flex-start !important;flex-wrap:nowrap !important}#app #admwrap .s6fr{justify-content:flex-end !important;flex-wrap:nowrap !important}}
+#app #admwrap .s6f{display:flex !important;flex-direction:column !important;gap:6px !important;flex:1 1 140px !important;min-width:140px !important;max-width:240px !important}
+#app #admwrap .s6tools{display:flex !important;justify-content:flex-end !important;flex-wrap:wrap !important;gap:8px !important;margin:0 0 16px !important}
+#app #admwrap .adm-pane[data-pane="sub"]>.adm-ph{display:none !important}
+#app #admwrap .s6f select,#app #admwrap .s6why input{min-height:40px !important;max-height:40px !important;line-height:normal !important}
+#app #admwrap .s6f span{font:500 14px/20px Poppins,sans-serif !important;color:var(--a-fg,#e6e6e6) !important}
+#app #admwrap .s6f select{height:40px !important;box-sizing:border-box !important;padding:0 12px !important;border-radius:6px !important;border:.8px solid var(--a-bd,#404040)!important;background:var(--a-in,#232227)!important;color:var(--a-fg,#e6e6e6) !important;font:400 14px/20px Poppins,sans-serif !important;cursor:pointer !important}
+
+/* AREDL DataTable */
+#app #admwrap .s6tw{position:relative !important;width:100% !important;overflow:auto !important}
+#app #admwrap table.s6t{width:100% !important;border-collapse:collapse !important;caption-side:bottom !important;font:400 14px/20px Poppins,sans-serif !important;color:var(--a-fg,#e6e6e6) !important}
+#app #admwrap table.s6t th{text-transform:none !important;letter-spacing:normal !important;height:48px !important;padding:0 8px !important;text-align:left !important;vertical-align:middle !important;font:500 14px/20px Poppins,sans-serif !important;color:var(--a-mut,#616062) !important;border-bottom:.8px solid var(--a-bd,#404040) !important;white-space:nowrap !important}
+#app #admwrap table.s6t td{padding:8px !important;vertical-align:middle !important;border-bottom:.8px solid var(--a-bd,#404040) !important}
+#app #admwrap table.s6t tbody tr{cursor:pointer !important;transition:background-color .15s !important}
+#app #admwrap table.s6t tbody tr:hover{background:rgba(51,51,51,.5) !important}
+#app #admwrap table.s6t tbody tr:last-child td{border-bottom:0 !important}
+#app #admwrap table.s6t td.s6lvl b{display:block !important;font-weight:600 !important;color:var(--a-h,#fff) !important}
+#app #admwrap table.s6t td.s6lvl small{color:var(--a-mut,#616062) !important}
+#app #admwrap table.s6t td.s6empty{height:96px !important;text-align:center !important;color:var(--a-mut,#616062) !important;cursor:default !important}
+#app #admwrap table.s6t tr.s6none{cursor:default !important}
+#app #admwrap table.s6t tr.s6none:hover{background:none !important}
+#app #admwrap .s6cap{margin-top:16px !important;font:400 14px/20px Poppins,sans-serif !important;color:var(--a-mut,#616062) !important}
+
+/* status tags (AREDL Tags) */
+#app #admwrap .s6tag{display:inline-flex !important;align-items:center !important;gap:4px !important;padding:0 8px !important;border-radius:4px !important;border:1px solid !important;font:500 12px/20px Poppins,sans-serif !important;white-space:nowrap !important}
+#app #admwrap .s6tag.pending{background:#dbeafe !important;border-color:#3b82f6 !important;color:#1d4ed8 !important}
+#app #admwrap .s6tag.claimed{background:#fef9c3 !important;border-color:#eab308 !important;color:#a16207 !important}
+#app #admwrap .s6tag.consider{background:#cffafe !important;border-color:#06b6d4 !important;color:#0e7490 !important}
+#app #admwrap .s6tag.review{background:#ffedd5 !important;border-color:#f97316 !important;color:#c2410c !important}
+#app #admwrap .s6tag.accepted{background:#dcfce7 !important;border-color:#22c55e !important;color:#15803d !important}
+#app #admwrap .s6tag.denied{background:#fee2e2 !important;border-color:#ef4444 !important;color:#b91c1c !important}
+
+/* one submission (AREDL /submissions/$id) */
+#app #admwrap .s6sub{display:flex !important;flex-direction:column !important;gap:16px !important}
+#app #admwrap .s6top{display:flex !important;align-items:center !important;justify-content:space-between !important;gap:12px !important;flex-wrap:wrap !important}
+#app #admwrap .s6back{display:inline-flex !important;align-items:center !important;gap:6px !important;color:var(--a-mut,#616062) !important;font:500 14px/20px Poppins,sans-serif !important;text-decoration:none !important;cursor:pointer !important;background:none !important;border:0 !important;padding:0 !important}
+#app #admwrap .s6back:hover{color:var(--a-h,#fff) !important}
+#app #admwrap .s6nav{display:flex !important;align-items:center !important;gap:8px !important;color:var(--a-mut,#616062) !important;font:500 14px/20px Poppins,sans-serif !important}
+#app #admwrap .s6nav button{display:inline-grid !important;place-items:center !important;width:40px !important;height:40px !important;border:0 !important;border-radius:6px !important;background:none !important;color:var(--a-fg,#e6e6e6) !important;cursor:pointer !important;transition:color .15s !important}
+#app #admwrap .s6nav button:hover:not(:disabled){color:var(--s6-lite) !important}
+#app #admwrap .s6nav button:disabled{opacity:.35 !important;cursor:default !important}
+#app #admwrap .s6cols{display:flex !important;flex-direction:column !important;gap:16px !important}
+@media (min-width:1280px){#app #admwrap .s6cols{flex-direction:row !important;justify-content:space-between !important}}
+#app #admwrap .s6left{flex:1 1 0 !important;min-width:0 !important;display:flex !important;flex-direction:column !important;gap:16px !important}
+#app #admwrap .s6right{width:100% !important;box-sizing:border-box !important;padding:8px !important;display:flex !important;flex-direction:column !important;gap:16px !important}
+@media (min-width:1280px){#app #admwrap .s6right{width:33.333% !important;flex:none !important;border-left:2px solid var(--s6-lite) !important;padding:8px 8px 8px 24px !important;margin-left:24px !important}}
+#app #admwrap .s6sub h1.s6title{margin:0!important;padding:0!important;border:0!important;font:600 30px/36px Poppins,sans-serif!important;color:var(--a-h,#fff)!important;text-align:left!important;letter-spacing:0!important;background:none!important}
+#app #admwrap .s6sub h1.s6title::after,#app #admwrap .s6sub h1.s6title::before{display:none!important}
+#app #admwrap .s6sub h3{margin:0!important;font:600 18px/28px Poppins,sans-serif!important;color:var(--a-h,#fff)!important}
+#app #admwrap dl.s6dl{display:grid !important;grid-template-columns:max-content minmax(0,1fr) !important;gap:6px 16px !important;margin:0 !important;font:400 16px/24px Poppins,sans-serif !important}
+#app #admwrap dl.s6dl dt{font-weight:700 !important;color:var(--a-h,#fff) !important}
+#app #admwrap dl.s6dl dd{margin:0 !important;min-width:0 !important;color:var(--a-fg,#e6e6e6) !important;overflow-wrap:anywhere !important}
+#app #admwrap .s6sub a.s6a{color:#3b82f6 !important;text-decoration:underline !important;word-break:break-all !important}
+#app #admwrap .s6sub a.s6a:hover{color:#1d4ed8 !important}
+#app #admwrap .s6vid{position:relative !important;width:100% !important;max-width:768px !important;aspect-ratio:16/9 !important;border-radius:8px !important;overflow:hidden !important;background:#000 !important;border:.8px solid var(--a-bd,#404040) !important}
+#app #admwrap .s6vid iframe{position:absolute !important;inset:0 !important;width:100% !important;height:100% !important;border:0 !important}
+#app #admwrap .s6warn{padding:8px !important;border:1px solid var(--s6-no) !important;border-radius:4px !important;background:var(--s6-not) !important;color:var(--a-fg,#e6e6e6) !important;font:400 14px/20px Poppins,sans-serif !important}
+#app #admwrap .s6lock{display:flex !important;align-items:center !important;gap:8px !important;color:var(--s6-pe) !important;font:500 14px/20px Poppins,sans-serif !important}
+#app #admwrap .s6acts{display:flex !important;flex-direction:column !important;gap:8px !important}
+#app #admwrap .s6acts .s6b{width:100% !important}
+#app #admwrap .s6note{border-left:1px solid var(--s6-pe) !important;padding-left:8px !important;margin:8px 0 !important;color:var(--a-fg,#e6e6e6) !important;font:400 14px/20px Poppins,sans-serif !important;white-space:pre-wrap !important}
+#app #admwrap .s6right textarea{width:100% !important;min-height:96px !important;box-sizing:border-box !important;padding:8px 12px !important;border-radius:6px !important;border:.8px solid var(--a-bd,#404040) !important;background:var(--a-in,#232227) !important;color:var(--a-fg,#e6e6e6) !important;font:400 14px/20px Poppins,sans-serif !important;resize:vertical !important}
+#app #admwrap .s6hist{display:flex !important;flex-direction:column !important;gap:4px !important;padding:8px !important;border-radius:6px !important;background:rgba(0,0,0,.25) !important}
+#app #admwrap .s6hist div{display:flex !important;justify-content:space-between !important;gap:12px !important;font:400 13px/20px Poppins,sans-serif !important;color:var(--a-fg,#e6e6e6) !important}
+#app #admwrap .s6hist div span:last-child{color:var(--s6-lite) !important;white-space:nowrap !important}
+#app #admwrap .s6muted{color:var(--a-mut,#616062) !important;font:400 14px/20px Poppins,sans-serif !important;margin:0 !important}
+
+/* shifts: AREDL's week grid */
+#app #admwrap .sp-tl-scroll{margin:0 -16px !important;padding:16px !important;overflow-x:auto !important;position:relative !important}
+#app #admwrap .sp-tl-in{position:relative !important;min-width:1200px !important}
+#app #admwrap .sp-tl-row{display:grid !important;grid-template-columns:10rem minmax(0,1fr) !important}
+#app #admwrap .sp-tl-n{padding-right:8px !important;text-align:right !important;margin:auto 0 !important;font:500 14px/20px Poppins,sans-serif !important;color:var(--a-fg,#e6e6e6) !important;overflow:hidden !important;text-overflow:ellipsis !important;white-space:nowrap !important}
+#app #admwrap .sp-tl-g{display:grid !important;grid-template-columns:repeat(168,minmax(0,1fr)) !important;position:relative !important;border-radius:4px !important;min-height:44px !important;align-items:center !important}
+#app #admwrap .sp-tl-days{display:grid !important;grid-template-columns:repeat(168,minmax(0,1fr)) !important}
+#app #admwrap .sp-tl-days span{display:flex !important;align-items:center !important;height:24px !important;padding-left:4px !important;border-left:2px solid #9ca3af !important;font:500 12px/16px Poppins,sans-serif !important;color:var(--a-mut,#616062) !important;white-space:nowrap !important}
+#app #admwrap .sp-tl-bar{grid-row:1 !important;margin:4px 0 !important;padding:8px !important;min-height:44px !important;box-sizing:border-box !important;border-radius:4px !important;border-left:2px solid var(--s6-pe) !important;background:var(--s6-pet) !important;color:var(--a-fg,#e6e6e6) !important;font:400 12px/16px Poppins,sans-serif !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important;z-index:1 !important}
+#app #admwrap .sp-tl-bar.live{border-left-color:#22c55e !important;background:var(--s6-okt) !important}
+#app #admwrap .sp-tl-guides{position:absolute !important;top:0 !important;bottom:0 !important;left:10rem !important;right:0 !important;display:grid !important;grid-template-columns:repeat(168,minmax(0,1fr)) !important;pointer-events:none !important;background:repeating-linear-gradient(to right,rgba(75,85,99,.6) 0 1px,transparent 1px calc(100%/28)) !important}
+#app #admwrap .sp-tl-now{grid-row:1 !important;border-left:2px solid var(--a-pri,#3478f6) !important}
+
+/* statistics: accepted / denied stacks like AREDL */
+#app #admwrap .sp-chart rect.b.acc{fill:#22c55e !important}
+#app #admwrap .sp-chart rect.b.dec{fill:#ef4444 !important}
+#app #admwrap .sp-chart g.sp-day:hover rect.b{opacity:.8 !important}
+#app #admwrap .sp-leg{display:flex !important;gap:16px !important;margin-top:8px !important;font:500 12px/16px Poppins,sans-serif !important;color:var(--a-mut,#616062) !important}
+#app #admwrap .sp-leg span{display:inline-flex !important;align-items:center !important;gap:6px !important}
+#app #admwrap .sp-leg i{width:10px !important;height:10px !important;border-radius:2px !important;display:inline-block !important}
+#app #admwrap .sp-leg i.acc{background:#22c55e !important}
+#app #admwrap .sp-leg i.dec{background:#ef4444 !important}
+}</style>
+<script id="v456js">
+/* v456: the Staff Portal laid out like AREDL's real staff pages (read from aredl.net's public site code):
+   a STAFF menu in the top bar, a staff home with the current shift and the open/close switch,
+   the submission queue as a table, and one page per submission. Each tool has its own address: #/staff/<tool>. */
+(function(){
+  var D=document, W=window, $=function(id){ return D.getElementById(id); };
+  function E(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function T(){ return W.TML455||null; }
+  function can(p){ if(typeof IS_OWNER!=='undefined'&&IS_OWNER) return true; var t=T(); return !!(t&&t.can&&t.can(p)); }
+  function say(m){ try{ toast(m); }catch(e){} }
+  function sv(d,s){ return '<svg viewBox="0 0 24 24" width="'+(s||16)+'" height="'+(s||16)+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>'; }
+  var IC={down:'<path d="m6 9 6 6 6-6"/>',left:'<path d="m15 18-6-6 6-6"/>',right:'<path d="m9 18 6-6-6-6"/>',back:'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',lock:'<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',open:'<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',refresh:'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',ext:'<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'};
+
+  /* tool <-> address. AREDL names first (submissions, users), Timmylist-only tools after. */
+  var SLUG={review:'submissions',players:'users'}, PANE={submissions:'review',users:'players'};
+  var MENU=[
+    [['review','Submissions'],['records','Records'],['shifts','Shifts']],
+    [['players','Users'],['clans','Clans'],['roles','Roles'],['team','Team'],['badges','Badges']],
+    [['levels','Levels'],['packs','Packs'],['soon','Upcoming'],['levelinfo','Level info'],['mutual','Mutual victors']],
+    [['stats','Stats'],['overview','Overview'],['activity','Activity'],['backup','Backup']]
+  ];
+  function owner(){ return typeof IS_OWNER!=='undefined'&&!!IS_OWNER; }
+  function allowed(t){
+    var nav=$('admnav'); if(nav) return !!nav.querySelector('button[data-t="'+t+'"]');
+    if(owner()) return ['levelinfo','mutual','shifts','stats','roles'].indexOf(t)<0||!!(T()&&T().st&&T().st.loaded);
+    return {review:can('submission_review'),shifts:can('submission_review')||can('shift_manage')||can('shift_create_own'),stats:can('submission_see_statistics'),roles:can('role_assign')||can('role_modify'),levelinfo:can('level_updates_modify')||can('level_notes_modify'),mutual:!!(T()&&T().st&&T().st.loaded)}[t]||false;
+  }
+  function parse(){
+    var m=/^#\/(?:staff|admin)(?:\/([^\/?#]+))?(?:\/([^\/?#]+))?/.exec(location.hash||''); if(!m) return null;
+    var a=m[1]?decodeURIComponent(m[1]):'', b=m[2]?decodeURIComponent(m[2]):'';
+    if(!a) return {pane:'home'};
+    if(a==='submission'&&b) return {pane:'sub',id:b};
+    return {pane:PANE[a]||a};
+  }
+  function addr(pane,id){ return pane==='home'?'#/staff':(pane==='sub'?'#/staff/submission/'+encodeURIComponent(id):'#/staff/'+(SLUG[pane]||pane)); }
+
+  /* ---------------- STAFF menu in the top bar ---------------- */
+  function menu(){
+    var g=$('navAdmin'); if(!g||g.__s6) return; g.__s6=1;
+    if(!g.querySelector('.s6chev')) g.insertAdjacentHTML('beforeend','<i class="s6chev">'+sv(IC.down,14)+'</i>');
+    g.setAttribute('aria-haspopup','true'); g.setAttribute('aria-expanded','false');
+    var m=D.createElement('div'); m.id='s6menu'; m.setAttribute('role','menu'); m.hidden=true; D.body.appendChild(m);
+    function fill(){
+      var cur=parse(), html=[], first=true;
+      MENU.forEach(function(grp){
+        var items=grp.filter(function(x){ return allowed(x[0]); }); if(!items.length) return;
+        if(!first) html.push('<div class="s6sep" role="separator"></div>'); first=false;
+        items.forEach(function(x){ html.push('<a role="menuitem" href="'+addr(x[0])+'" class="'+(cur&&(cur.pane===x[0]||(cur.pane==='sub'&&x[0]==='review'))?'on':'')+'">'+E(x[1].toUpperCase())+'</a>'); });
+      });
+      m.innerHTML=html.join('');
+    }
+    function place(){ var r=g.getBoundingClientRect(); m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,r.right-m.offsetWidth))+'px'; m.style.top=(r.bottom+8+scrollY)+'px'; }
+    function open(on){ if(on) fill(); m.hidden=!on; g.setAttribute('aria-expanded',on?'true':'false'); if(on) place(); }
+    g.addEventListener('click',function(e){ e.preventDefault(); e.stopImmediatePropagation();
+      // from the phone menu (the top bar button is hidden there) it opens the staff home instead
+      if(!g.offsetParent){ if(location.hash==='#/staff'){ try{ show('admin'); }catch(x){} } else location.hash='#/staff'; return; }
+      open(m.hidden); },true);
+    m.addEventListener('click',function(e){ if(e.target.closest('a')) open(false); });
+    D.addEventListener('click',function(e){ if(!m.hidden&&!m.contains(e.target)&&!g.contains(e.target)) open(false); });
+    D.addEventListener('keydown',function(e){ if(e.key==='Escape'&&!m.hidden){ open(false); g.focus(); } });
+    addEventListener('resize',function(){ if(!m.hidden) place(); });
+    addEventListener('hashchange',function(){ open(false); });
+  }
+
+  /* ---------------- pages ---------------- */
+  function main(){ return D.querySelector('#admwrap .adm-main'); }
+  function ensurePane(k,title){
+    var mn=main(); if(!mn) return null;
+    var p=mn.querySelector('.adm-pane[data-pane="'+k+'"]');
+    if(!p){ mn.insertAdjacentHTML('beforeend','<section class="adm-pane" data-pane="'+k+'" hidden><div class="adm-ph"><h1>'+E(title)+'</h1></div><div class="s6body"></div></section>'); p=mn.querySelector('.adm-pane[data-pane="'+k+'"]'); }
+    return p;
+  }
+  var busy=false;
+  function apply(){
+    var r=parse(); if(!r||!$('admwrap')) return;
+    var pane=r.pane;
+    if(pane!=='home'&&pane!=='sub'&&!allowed(pane)) pane='home';
+    if(pane==='sub'&&!allowed('review')) pane='home';
+    ensurePane('home','Staff Portal');
+    ensurePane('sub','Submission');
+    busy=true; try{ admGo(pane); }catch(e){} busy=false;
+    var rv=D.querySelector('#admwrap .adm-pane[data-pane="review"] .adm-ph h1'); if(rv) rv.textContent='Submissions';
+    D.documentElement.setAttribute('data-s6',pane);
+    if(pane==='home') paintHome();
+    if(pane==='review') paintQueue();
+    if(pane==='sub') paintSub(r.id);
+    var g=$('navAdmin'); if(g) g.classList.add('on');
+    var ttl=(pane==='home'?'Staff Portal':pane==='sub'?'Submission':pane==='review'?'Submissions':(((D.querySelector('#admwrap .adm-pane[data-pane="'+pane+'"] .adm-ph h1')||{}).textContent)||'Staff'));
+    D.title=ttl;
+    try{ scrollTo(0,0); }catch(e){}
+  }
+  // inside the portal, every tool switch gets its own address (no extra history step)
+  if(typeof W.admGo==='function'){
+    var _go=W.admGo;
+    W.admGo=admGo=function(t){ var r=_go.apply(this,arguments); if(!busy&&/^#\/(staff|admin)/.test(location.hash)){ var cur=parse(), h=addr(t); if(cur&&cur.pane!==t&&location.hash!==h){ try{ history.replaceState(history.state,'',h); }catch(e){} D.documentElement.setAttribute('data-s6',t); if(t==='review') paintQueue(); } } return r; };
+  }
+  if(typeof W.rAdmin==='function'){
+    var _ra=W.rAdmin;
+    W.rAdmin=rAdmin=function(){ var r=_ra.apply(this,arguments); try{ apply(); }catch(e){ try{ console.error('v456',e); }catch(x){} } return r; };
+  }
+  addEventListener('hashchange',function(){
+    if(/^#\/(staff|admin)/.test(location.hash)){ if($('admwrap')&&typeof cur!=='undefined'&&cur.v==='admin') apply(); }
+    else { D.documentElement.removeAttribute('data-s6'); var g=$('navAdmin'); if(g) g.classList.remove('on'); }
+  });
+  D.addEventListener('tml455q',function(){ var r=parse(); if(!r||!$('admwrap')) return; if(r.pane==='review') paintQueue(); if(r.pane==='sub') paintSub(r.id,true); if(r.pane==='home') paintHome(true); });
+
+  /* --- staff home (AREDL /staff: Current Shift + Submissions Review) --- */
+  var HS={shift:null,t:0};
+  function paintHome(soft){
+    var p=ensurePane('home','Staff Portal'); if(!p) return; var b=p.querySelector('.s6body');
+    var t=T(), Q=t&&t.Q, sw=(Q&&Q.sw)||{open:true}, open=sw.open!==false;
+    var me=HS.shift, h='<div class="s6home">';
+    if(can('submission_review')||can('shift_manage')){
+      h+='<div class="s6shift'+(me?' on':'')+'"><h3>Current Shift</h3><div class="s6row"><div>'+(me?'<span>Ends '+E(new Date(me.b).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'}))+'</span>':'<span>You are not on a shift right now.</span>')+'</div>'+
+        '<div><a class="s6b pe" href="#/staff/shifts">Check shifts planning</a></div></div></div>';
+    }
+    h+='<div class="s6review"><h2>Submissions Review</h2><p>Submissions are currently <b class="'+(open?'ok':'no')+'">'+(open?'OPEN':'CLOSED')+'</b>'+(!open&&sw.why?'<small>'+E(sw.why)+'</small>':'')+(sw.bn?'<small>Last updated by '+E(sw.bn)+(sw.at?' · '+E(new Date(sw.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})):'')+'</small>':'')+'</p>';
+    if(can('submission_status_manage')) h+='<button type="button" class="s6b '+(open?'no':'ok')+'" data-s6="sw" style="height:44px;padding:0 32px">'+sv(open?IC.lock:IC.open,24).replace('<svg','<svg class="s6i"')+(open?'Close submissions':'Open submissions')+'</button>';
+    h+='<div id="s6why"></div>';
+    var n=(typeof PEND!=='undefined'&&PEND)?PEND.length:0;
+    h+='<div class="s6links">'+(allowed('review')?'<a class="s6b" href="#/staff/submissions">Review submissions ('+n+')</a>':'')+(allowed('stats')?'<a class="s6b sec" href="#/staff/stats">Statistics</a>':'')+(allowed('records')?'<a class="s6b sec" href="#/staff/records">Records</a>':'')+'</div></div></div>';
+    if(b.__h!==h){ var keep=$('s6whyf'); b.innerHTML=h; b.__h=h; if(keep) $('s6why').appendChild(keep); }
+    if(!soft&&t&&t.call&&Date.now()-HS.t>30000&&(can('submission_review')||can('shift_manage')||can('shift_create_own'))){
+      HS.t=Date.now();
+      t.call('shiftsGet').then(function(j){ var now=Date.now(); HS.shift=(j.shifts||[]).filter(function(s){ return s.u===j.me&&s.a<=now&&s.b>now; })[0]||null; paintHome(true); }).catch(function(){});
+      if(t.qLoad) t.qLoad(true);
+    }
+  }
+  D.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('[data-s6="sw"]'); if(!b) return;
+    var t=T(); if(!t) return; var open=!(t.Q&&t.Q.sw&&t.Q.sw.open===false);
+    if(!open){ b.disabled=true; t.call('subSet',{open:true}).then(function(){ say('Submissions are open'); return t.qLoad(true); }).catch(function(x){ say(x.message); }).then(function(){ b.disabled=false; paintHome(true); }); return; }
+    if($('s6whyf')) return;
+    $('s6why').innerHTML='<form id="s6whyf" class="s6why"><label class="s6f" style="min-width:0"><span>Why are submissions closing? (shown on the submit page)</span><input id="s6whyt" maxlength="200" placeholder="e.g. Back on Monday, we\'re catching up on the queue"></label><div><button type="button" class="s6b out" id="s6whyx">Cancel</button><button class="s6b no" type="submit">Close submissions</button></div></form>';
+    $('s6whyx').onclick=function(){ $('s6whyf').remove(); };
+    $('s6whyf').onsubmit=function(ev){ ev.preventDefault(); var w=$('s6whyt').value; t.call('subSet',{open:false,why:w}).then(function(){ say('Submissions are closed'); var f=$('s6whyf'); if(f) f.remove(); return t.qLoad(true); }).catch(function(x){ say(x.message); }).then(function(){ paintHome(true); }); };
+    try{ $('s6whyt').focus(); }catch(x){}
+  });
+
+  /* --- submissions queue (AREDL /staff/submissions: filters + DataTable) --- */
+  var F={lvl:'all',st:'all',sort:'ts',rev:false};
+  function stOf(p){ var t=T(), q=t&&t.Q&&t.Q.q&&t.Q.q[p.id]; var s=(q&&q.s)||'pending'; if(s==='pending'&&q&&q.by) s='claimed'; return {s:s,q:q}; }
+  var LBL={pending:'Pending',claimed:'Claimed',consider:'Under consideration',review:'Under review'};
+  function tag(s){ return '<span class="s6tag '+E(s)+'">'+E(LBL[s]||s)+'</span>'; }
+  function list(){
+    var P=(typeof PEND!=='undefined'&&PEND)?PEND.slice():[];
+    var out=P.filter(function(p){ return (F.lvl==='all'||String(p.lvl)===F.lvl)&&(F.st==='all'||stOf(p).s===F.st); });
+    out.sort(function(a,b){ return ((a.ts||0)-(b.ts||0))*(F.rev?-1:1); });
+    return out;
+  }
+  function lname(id){ try{ var l=lv(+id); if(l) return l.name; }catch(e){} return 'Level '+id; }
+  function lrank(id){ try{ return rk(+id); }catch(e){ return 0; } }
+  function ago(t){ if(!t) return ''; var s=Math.max(0,(Date.now()-t)/1000); if(s<60) return 'just now'; if(s<3600) return Math.floor(s/60)+'m ago'; if(s<86400) return Math.floor(s/3600)+'h ago'; return Math.floor(s/86400)+'d ago'; }
+  function paintQueue(){
+    var pane=D.querySelector('#admwrap .adm-pane[data-pane="review"]'); if(!pane) return;
+    var box=$('s6q'); if(!box){ box=D.createElement('div'); box.id='s6q'; var ph=pane.querySelector('.adm-ph'); if(ph&&ph.nextSibling) pane.insertBefore(box,ph.nextSibling); else pane.appendChild(box); }
+    var P=(typeof PEND!=='undefined'&&PEND)?PEND:[], seen={}, lv0=[];
+    P.forEach(function(p){ if(!seen[p.lvl]){ seen[p.lvl]=1; lv0.push(p.lvl); } });
+    lv0.sort(function(a,b){ return (lrank(a)||1e9)-(lrank(b)||1e9); });
+    var t=T(), claimOk=can('submission_review')&&t&&t.call;
+    var rows=list();
+    var h='<div class="s6filters"><div class="s6fl">'+
+      '<label class="s6f"><span>Level</span><select data-s6f="lvl"><option value="all">All</option>'+lv0.map(function(id){ return '<option value="'+E(id)+'"'+(String(id)===F.lvl?' selected':'')+'>'+E(lname(id))+'</option>'; }).join('')+'</select></label>'+
+      '<label class="s6f"><span>Status</span><select data-s6f="st"><option value="all">All</option>'+['pending','claimed','consider','review'].map(function(s){ return '<option value="'+s+'"'+(F.st===s?' selected':'')+'>'+LBL[s]+'</option>'; }).join('')+'</select></label>'+
+      '</div><div class="s6fr">'+
+      '<label class="s6f"><span>Sort by</span><select data-s6f="sort"><option value="ts" selected>Creation date</option></select></label>'+
+      '<label class="s6f"><span>Sort order</span><select data-s6f="rev"><option value="0"'+(F.rev?'':' selected')+'>Oldest first</option><option value="1"'+(F.rev?' selected':'')+'>Newest first</option></select></label>'+
+      '</div></div>'+
+      '<div class="s6tools">'+(claimOk?'<button type="button" class="s6b ok" data-s6="next">Claim next</button>':'')+'<button type="button" class="s6b sec ic" data-s6="refresh" aria-label="Refresh" title="Refresh">'+sv(IC.refresh,16)+'</button></div>'+
+      '<div class="s6tw"><table class="s6t"><thead><tr><th>Level</th><th>Player</th><th>Status</th><th>Reviewer</th><th>Submitted</th><th></th></tr></thead><tbody>'+
+      (rows.length?rows.map(function(p){ var x=stOf(p), r=lrank(p.lvl);
+        return '<tr data-s6id="'+E(p.id)+'" tabindex="0"><td class="s6lvl"><b>'+E(lname(p.lvl))+'</b><small>'+(r?'#'+r:'')+'</small></td><td>'+E(p.user||'?')+'</td><td>'+tag(x.s)+'</td><td>'+(x.q&&x.q.by?E(x.q.bn||'?'):'<span style="color:var(--a-mut,#616062)">None</span>')+'</td><td title="'+E(p.ts?new Date(p.ts).toLocaleString():'')+'">'+E(ago(p.ts))+'</td><td style="text-align:right;color:var(--a-mut,#616062)">'+sv(IC.right,16)+'</td></tr>'; }).join(''):
+        '<tr class="s6none"><td colspan="6" class="s6empty">'+(P.length?'No submissions match these filters.':'No results.')+'</td></tr>')+
+      '</tbody></table></div><p class="s6cap">'+rows.length+' of '+P.length+' submission'+(P.length===1?'':'s')+'</p>';
+    if(box.__h!==h){ box.innerHTML=h; box.__h=h; }
+  }
+  D.addEventListener('change',function(e){ var s=e.target.closest&&e.target.closest('[data-s6f]'); if(!s) return; var k=s.getAttribute('data-s6f'); F[k]=k==='rev'?s.value==='1':s.value; paintQueue(); });
+  D.addEventListener('click',function(e){
+    var tr=e.target.closest&&e.target.closest('#s6q tr[data-s6id]'); if(tr){ location.hash=addr('sub',tr.getAttribute('data-s6id')); return; }
+    var b=e.target.closest&&e.target.closest('#s6q [data-s6]'); if(!b) return;
+    var t=T(), k=b.getAttribute('data-s6');
+    if(k==='refresh'){ if(t&&t.qLoad) t.qLoad(true); paintQueue(); return; }
+    if(k==='next'&&t){ b.disabled=true; t.call('sqNext').then(function(j){ if(!j.id){ say('Nothing left to claim'); return t.qLoad(true); } say(j.already?'You already have one claimed':'Claimed the next submission'); return t.qLoad(true).then(function(){ location.hash=addr('sub',j.id); }); }).catch(function(x){ say(x.message); }).then(function(){ b.disabled=false; }); }
+  });
+  D.addEventListener('keydown',function(e){ if(e.key!=='Enter') return; var tr=e.target.closest&&e.target.closest('#s6q tr[data-s6id]'); if(tr) location.hash=addr('sub',tr.getAttribute('data-s6id')); });
+
+  /* --- one submission (AREDL /submissions/$id) --- */
+  function ytId(u){ var m=/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/.exec(String(u||'')); return m?m[1]:''; }
+  function okLink(u){ return /^https?:\/\//i.test(String(u||'')); }
+  function link(u){ return okLink(u)?'<a class="s6a" href="'+E(u)+'" target="_blank" rel="noopener">'+E(u)+'</a>':'N/A'; }
+  function when(t){ try{ return new Date(t).toLocaleString([], {year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); }catch(e){ return ''; } }
+  var SUBH={};
+  function paintSub(id,soft){
+    var p0=ensurePane('sub','Submission'); if(!p0) return; var b=p0.querySelector('.s6body');
+    var ph=p0.querySelector('.adm-ph'); if(ph) ph.hidden=true;
+    var P=(typeof PEND!=='undefined'&&PEND)?PEND:[], order=list(), i=-1, k;
+    for(k=0;k<order.length;k++) if(String(order[k].id)===String(id)){ i=k; break; }
+    var p=null; for(k=0;k<P.length;k++) if(String(P[k].id)===String(id)){ p=P[k]; break; }
+    var t=T();
+    if(!p){
+      var hh='<div class="s6sub"><div class="s6top"><a class="s6back" href="#/staff/submissions">'+sv(IC.back,16)+'Submissions</a></div><h1 class="s6title">Submission not found</h1><p class="s6muted">It may already have been accepted or denied. <a class="s6a" href="#/staff/submissions">Back to the queue</a></p></div>';
+      if(b.__h!==hh){ b.innerHTML=hh; b.__h=hh; }
+      return;
+    }
+    var x=stOf(p), q=x.q, me=t&&t.Q&&t.Q.me, mine=!!(q&&q.by&&q.by===me), lk=!!(t&&t.locked&&t.locked(q)), rank=lrank(p.lvl), yt=ytId(p.video);
+    var prevId=i>0?order[i-1].id:null, nextId=i>=0&&i<order.length-1?order[i+1].id:null;
+    var h='<div class="s6sub"><div class="s6top"><a class="s6back" href="#/staff/submissions">'+sv(IC.back,16)+'Submissions</a>'+
+      '<div class="s6nav"><button type="button" data-s6go="'+E(prevId||'')+'" aria-label="Previous Entry" title="Previous Entry"'+(prevId?'':' disabled')+'>'+sv(IC.left,24)+'</button><span>Entry '+(i>=0?(i+1)+' of '+order.length:'')+'</span><button type="button" data-s6go="'+E(nextId||'')+'" aria-label="Next Entry" title="Next Entry"'+(nextId?'':' disabled')+'>'+sv(IC.right,24)+'</button></div></div>'+
+      '<div class="s6cols"><div class="s6left">'+
+      '<h1 class="s6title">'+E(lname(p.lvl))+(rank?' <span style="color:var(--a-mut,#616062);font-weight:500">#'+rank+'</span>':'')+'</h1>'+
+      (lk?'<div class="s6lock">'+sv(IC.lock,16)+E(q.bn||'Someone')+' has claimed this submission</div>':'')+
+      (yt?'<div class="s6vid"><iframe src="https://www.youtube-nocookie.com/embed/'+yt+'" title="Completion video" allow="encrypted-media; picture-in-picture; fullscreen" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>':'')+
+      '<dl class="s6dl"><dt>Submitted by:</dt><dd><a class="s6a" href="#/player/'+encodeURIComponent(p.user||'')+'" style="color:inherit">'+E(p.user||'?')+'</a></dd>'+
+      '<dt>Level:</dt><dd>'+E(lname(p.lvl))+' <span style="color:var(--a-mut,#616062)">('+E(p.lvl)+')</span></dd>'+
+      '<dt>Device:</dt><dd>'+E(p.dev?({pc:'PC',mobile:'Mobile'}[String(p.dev).toLowerCase()]||p.dev):'N/A')+'</dd>'+
+      '<dt>Mod menu:</dt><dd>'+E(p.mod||'N/A')+'</dd>'+
+      '<dt>Custom Copy ID:</dt><dd>'+E(p.cid||'N/A')+'</dd>'+
+      '<dt>Completion link:</dt><dd>'+link(p.video)+'</dd>'+
+      '<dt>Raw footage link:</dt><dd>'+link(p.raw)+'</dd>'+
+      '<dt>Status:</dt><dd>'+tag(x.s)+'</dd>'+
+      '<dt>Reviewer:</dt><dd>'+(q&&q.by?E(q.bn||'?'):'None')+'</dd>'+
+      '<dt>Submitted:</dt><dd>'+E(p.ts?when(p.ts):'N/A')+'</dd>'+
+      '<dt>User notes:</dt><dd>'+(p.notes?E(p.notes):'None')+'</dd></dl>'+
+      '</div><div class="s6right">';
+    // review buttons
+    var revOk=can('submission_review');
+    if(revOk){
+      h+='<h3>Review</h3><div class="s6acts">';
+      if(!lk){
+        if(q&&q.by){ if(mine||can('submission_edit_non_self_claimed')) h+='<button type="button" class="s6b sec" data-s6a="unclaim">Unclaim</button>'; if(!mine) h+='<button type="button" class="s6b sec" data-s6a="claim">Take over</button>'; }
+        else h+='<button type="button" class="s6b sec" data-s6a="claim">Claim</button>';
+        h+='<button type="button" class="s6b ok" data-s6a="accept">Accept</button>';
+        h+=x.s==='consider'?'<button type="button" class="s6b pe" data-s6a="st" data-s="claimed">End consideration</button>':'<button type="button" class="s6b pe" data-s6a="st" data-s="consider">Under consideration</button>';
+        if(x.s!=='review') h+='<button type="button" class="s6b out" data-s6a="st" data-s="review">Under review</button>';
+        h+='<button type="button" class="s6b no" data-s6a="decline">Deny</button>';
+      } else h+='<p class="s6muted">Only '+E(q.bn||'the reviewer who claimed it')+' can review this one.</p>';
+      h+='</div>';
+    } else if(owner()){
+      h+='<h3>Review</h3><div class="s6acts"><button type="button" class="s6b ok" data-s6a="accept">Accept</button><button type="button" class="s6b no" data-s6a="decline">Deny</button></div>';
+    }
+    if(revOk&&t){
+      var draft=SUBH[p.id]!=null?SUBH[p.id]:(q&&q.pn||'');
+      h+='<h3>Notes</h3><p class="s6muted">Private notes, only staff can see these.</p><textarea id="s6pn" maxlength="1000" placeholder="Notes for other reviewers"'+(lk?' disabled':'')+'>'+E(draft)+'</textarea>'+(q&&q.pnb?'<p class="s6muted">Last edited by '+E(q.pnb)+'</p>':'')+(lk?'':'<button type="button" class="s6b sec" data-s6a="note" style="align-self:flex-start">Save notes</button>');
+      h+='<h3>History</h3>'+((q&&q.h&&q.h.length)?'<div class="s6hist">'+q.h.slice().reverse().map(function(z){ return '<div><span><b>'+E(z.bn||'?')+'</b> '+E(z.x||'')+'</span><span>'+E(when(z.t))+'</span></div>'; }).join('')+'</div>':'<p class="s6muted">No changes yet.</p>');
+    }
+    h+='</div></div></div>';
+    if(b.__h!==h){ var ta=$('s6pn'), keepFocus=ta&&D.activeElement===ta; if(soft&&keepFocus) return; b.innerHTML=h; b.__h=h; }
+    if(!soft&&t&&t.qLoad) t.qLoad(false);
+  }
+  D.addEventListener('input',function(e){ if(e.target&&e.target.id==='s6pn'){ var r=parse(); if(r&&r.id) SUBH[r.id]=e.target.value; } });
+  D.addEventListener('click',function(e){
+    var nb=e.target.closest&&e.target.closest('[data-s6go]'); if(nb){ var id=nb.getAttribute('data-s6go'); if(id) location.hash=addr('sub',id); return; }
+    var b=e.target.closest&&e.target.closest('[data-s6a]'); if(!b) return;
+    var r=parse(); if(!r||!r.id) return;
+    var P=(typeof PEND!=='undefined'&&PEND)?PEND:[], i=-1, k; for(k=0;k<P.length;k++) if(String(P[k].id)===String(r.id)){ i=k; break; }
+    if(i<0) return;
+    var t=T(), a=b.getAttribute('data-s6a'), id=r.id;
+    function done(m){ if(m) say(m); return t&&t.qLoad?t.qLoad(true):null; }
+    function bad(x){ say((x&&x.message)||'Something went wrong.'); }
+    if(a==='accept'||a==='decline'){
+      // the original queue cards still do the work (admins write directly, reviewers go through the server)
+      try{ renderPend(); }catch(x){}
+      var orig=D.querySelector('#pendbox [data-act="'+a+'"][data-i="'+i+'"]');
+      if(orig){
+        var nextAfter=(function(){ var o=list(), j; for(j=0;j<o.length;j++) if(String(o[j].id)===String(id)) return (o[j+1]||o[j-1]||{}).id||null; return null; })();
+        orig.click();
+        // once the submission leaves the queue, move on to the next one (like AREDL's Next Entry)
+        var tries=0, iv=setInterval(function(){ tries++; var still=(typeof PEND!=='undefined'&&PEND||[]).some(function(x){ return String(x.id)===String(id); }); var rr=parse();
+          if(!rr||rr.id!==id||tries>40){ clearInterval(iv); return; }
+          if(!still){ clearInterval(iv); location.hash=nextAfter?addr('sub',nextAfter):'#/staff/submissions'; } },500);
+      } else say('Reload the page and try again.');
+      return;
+    }
+    if(!t) return;
+    if(a==='claim') return void t.call('sqClaim',{id:id}).then(function(){ return done('Claimed'); }).catch(bad);
+    if(a==='unclaim') return void t.call('sqClaim',{id:id,off:1}).then(function(){ return done('Unclaimed'); }).catch(bad);
+    if(a==='st') return void t.call('sqStatus',{id:id,s:b.getAttribute('data-s')}).then(function(){ return done(); }).catch(bad);
+    if(a==='note'){ var ta=$('s6pn'); return void t.call('sqNote',{id:id,text:ta?ta.value:''}).then(function(){ delete SUBH[id]; return done('Notes saved'); }).catch(bad); }
+  });
+  // when a decision removes the submission, leave its page for the queue
+  setInterval(function(){ var r=parse(); if(!r||r.pane!=='sub'||!$('admwrap')) return; var P=(typeof PEND!=='undefined'&&PEND)?PEND:[]; var p0=D.querySelector('#admwrap .adm-pane[data-pane="sub"]'); if(p0&&!p0.hidden) paintSub(r.id,true); },2500);
+
+  function boot(){ try{ menu(); }catch(e){} }
+  if(D.readyState==='loading') D.addEventListener('DOMContentLoaded',boot); else boot();
 })();
 </script>
 </body>
