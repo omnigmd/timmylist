@@ -3,7 +3,7 @@
    2) Offline: the page you last loaded still opens without a connection.
    It never caches /api/ calls, and the page itself is always fetched fresh when you are online,
    so an update is never held back by this file. */
-const VER = "v439", SHELL = "tml-shell-" + VER, ASSETS = "tml-assets";
+const VER = "v439", SHELL = "tml-shell-" + VER, ASSETS = "tml-assets-v2";
 const APPLE = /iPhone|iPad|iPod|Macintosh/.test(self.navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(self.navigator.userAgent);
 
 self.addEventListener("install", () => { self.skipWaiting(); });
@@ -28,7 +28,9 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (u.pathname.startsWith("/a/")) { // hashed files never change, so the first copy is the right one
-    e.respondWith(caches.open(ASSETS).then((ca) => ca.match(r).then((hit) => hit || fetch(r).then((res) => { if (res && res.ok) ca.put(r, res.clone()).catch(() => {}); return res; }))));
+    // guard: a request for a missing /a/ file can land on the SPA's index.html fallback (status 200, text/html) -
+    // never cache that under the real filename, or that file is "broken" forever until this cache is next busted.
+    e.respondWith(caches.open(ASSETS).then((ca) => ca.match(r).then((hit) => hit || fetch(r).then((res) => { if (res && res.ok && !/text\/html/i.test(res.headers.get("content-type") || "")) ca.put(r, res.clone()).catch(() => {}); return res; }))));
   }
 });
 
