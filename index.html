@@ -13846,7 +13846,7 @@ html:not(#t1):not(#t2) body #app .h84bounty .h84bsw>a:nth-child(3)>.h84tro{font-
 #app .adm{display:grid!important;grid-template-columns:264px minmax(0,1fr)!important;gap:32px!important;align-items:start!important;font-family:Poppins,sans-serif!important}
 #app .adm-side{padding:16px!important;border-radius:8px!important;background:transparent!important;border:.8px solid var(--a-bd)!important;box-shadow:none!important;backdrop-filter:none!important;top:94px!important;max-height:calc(100vh - 110px)!important;overflow:auto!important;scrollbar-width:thin}
 #app .adm-who{display:flex!important;align-items:center!important;gap:12px!important;padding:0 4px 16px!important;margin:0 0 12px!important;border-bottom:.8px solid var(--a-bd)!important}
-#app .adm-who i{width:36px!important;height:36px!important;border-radius:8px!important;background:rgba(52,120,246,.14) url(a/admin-tools.png) center/58% no-repeat!important;box-shadow:none!important}
+#app .adm-who i{width:36px!important;height:36px!important;border-radius:6px!important;background:var(--a-pri)!important;box-shadow:none!important}
 #app .adm-who b{font:600 16px/1.2 Poppins,sans-serif!important;letter-spacing:0!important;color:var(--a-h)!important}
 #app .adm-who small{font:500 12px/1.4 Poppins,sans-serif!important;letter-spacing:.08em!important;color:var(--a-mut)!important;text-transform:uppercase!important}
 #app .adm-nav{display:grid!important;gap:2px!important}
@@ -14211,11 +14211,11 @@ function route(){
   if(p[0]==="level"&&lv(+p[1])) return {v:"level",a:+p[1]};
   if(p[0]==="player"&&p[1]) return {v:"player",a:decodeURIComponent(p[1])};
   if(p[0]==="lb"||p[0]==="sub"||p[0]==="wheel") return {v:p[0],a:null};
+  if(p[0]==="admin"&&IS_OWNER) return {v:"admin",a:null};
   if(p[0]==="list") return {v:"list",a:null};
   return {v:"home",a:null};
 }
 function show(v,a,fromHash){
-  if(v==="admin") v="list"; // v450: the admin panel is gone - every path that used to reach it bounces to the list instead
   var b=document.querySelectorAll("#nav button");
   for(var i=0;i<b.length;i++){var k=b[i].getAttribute("data-v"); b[i].className=k===(v==="level"?"list":(v==="player"?"lb":v))?"on":"";}
   var tb=document.querySelectorAll("#tabbar button"); for(var j=0;j<tb.length;j++) tb[j].className=tb[j].getAttribute("data-v")===(v==="level"?"list":(v==="player"?"lb":v))?"on":"";
@@ -14629,7 +14629,7 @@ function openAcct(){
       '<ul class="aper"><li class="ok">Submit records for owner review</li><li class="'+(ME.isOwner?'ok':'no')+'">'+(ME.isOwner?'Edit the list and publish changes':'List editing is owner-only')+'</li></ul>'+
       (myPlayer()?'<p class="note" style="margin:0 0 12px">Your player on the list: <b>'+esc(myPlayer())+'</b></p>':'')+
       '<p class="note" style="margin:0 0 14px">You are signed in with your Claude account. To switch accounts, sign in to a different one at claude.ai.</p>'+
-      '<div class="abtns"><button class="btn" id="goSub">Submit a record</button><button class="ib" id="goSet">Settings</button>'+'<button class="ib" id="closeM">Close</button></div>';
+      '<div class="abtns">'+(ME.isOwner?'<button class="btn" id="goAdmin">Open Admin</button>':'<button class="btn" id="goSub">Submit a record</button>')+'<button class="ib" id="goSet">Settings</button>'+'<button class="ib" id="closeM">Close</button></div>';
     el.querySelector(".aav").src=myPic(); el.querySelector(".anm").textContent=myPlayer()||ME.name||"Signed in"; var r=el.querySelector(".arole"); r.textContent=role(); r.className="arole "+role().toLowerCase();
   } else {
     el.innerHTML='<h2 style="margin:0 0 8px">Sign in</h2><p class="note" style="margin:0 0 16px">Sign in with your Claude account to submit records under your name. Your sign-in is handled by claude.ai, so there is no password to make here.</p>'+
@@ -14638,6 +14638,7 @@ function openAcct(){
   document.getElementById("modal").className="modal on";
   var c=document.getElementById("closeM"); if(c) c.onclick=closeAcct;
   var mp=document.getElementById("mePick"); if(mp) mp.onchange=function(){ try{ if(this.value) localStorage.setItem("timmylist_me",this.value); else localStorage.removeItem("timmylist_me"); }catch(e){} paintLogin(); el.querySelector(".aav").src=myPic(); el.querySelector(".anm").textContent=myPlayer()||ME.name||"Signed in"; };
+  var ga=document.getElementById("goAdmin"); if(ga) ga.onclick=function(){ closeAcct(); show("admin"); };
   var gset=document.getElementById("goSet"); if(gset) gset.onclick=function(){ closeAcct(); openProfile(); };
   var gs=document.getElementById("goSub"); if(gs) gs.onclick=function(){ closeAcct(); show("sub"); };
   var f=el.querySelector("button,a"); if(f) f.focus();
@@ -15624,10 +15625,12 @@ addEventListener("beforeunload",function(e){ if(DIRTY){ e.preventDefault(); e.re
     return u.isOwner().then(function(own){
       if(!own) return;
       IS_OWNER=true;
+      document.getElementById("navAdmin").hidden=false; document.getElementById("tabAdmin").hidden=false;
       if(DB) DB.collection("pending").onSnapshot(function(s){
         PEND=s.docs.map(function(d){ var o=d.data()||{}; o.id=d.id; return o; });
         renderPend();
       },function(){});
+      if(location.hash.indexOf("#/admin")===0) show("admin",null,true);
     });
   }).catch(function(){});
 })();
