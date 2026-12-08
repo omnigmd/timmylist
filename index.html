@@ -11869,6 +11869,17 @@ html:not(#f1):not(#f2):not(#f3):not(#f4):not(#f5):not(#f6):not(#f7):not(#f8):not
 html:not(#f1):not(#f2):not(#f3):not(#f4):not(#f5):not(#f6):not(#f7):not(#f8):not(#f9):not(#f10):not(#f11):not(#f12) body .h84fs{display:flex!important;justify-content:center!important;gap:10px!important}
 html:not(#f1):not(#f2):not(#f3):not(#f4):not(#f5):not(#f6):not(#f7):not(#f8):not(#f9):not(#f10):not(#f11):not(#f12) body .h84fs a{color:#8f8e93!important}
 html:not(#f1):not(#f2):not(#f3):not(#f4):not(#f5):not(#f6):not(#f7):not(#f8):not(#f9):not(#f10):not(#f11):not(#f12) body .h84fs a:hover{color:#fff!important}</style>
+<style id="v411">
+/* v411: AREDL-style hover card for the role/badge icon next to a player's name
+   (AREDL shows a dark bordered popover with the badge name + description on hover;
+   this replaces the plain OS title tooltip the role icon used before) */
+.tml-rtip{display:none;position:fixed;z-index:9999;max-width:260px;padding:8px 10px;box-sizing:border-box;background:#1b1a1e;border:.8px solid #404040;border-radius:6px;box-shadow:0 10px 24px -6px rgba(0,0,0,.5);font-family:Poppins,Poppins,sans-serif;pointer-events:none}
+.tml-rtip b{display:block;font:500 14px/18px Poppins,Poppins,sans-serif;color:#e6e6e6;margin:0 0 2px}
+.tml-rtip span{display:block;font:400 12px/16px Poppins,Poppins,sans-serif;color:#99a1af}
+:root[data-theme="light"] .tml-rtip{background:#fff;border-color:#d8dee8}
+:root[data-theme="light"] .tml-rtip b{color:#0b2457}
+:root[data-theme="light"] .tml-rtip span{color:#5b6b85}
+</style>
 <style id="v293">html:not(#e1):not(#e2):not(#e3):not(#e4):not(#e5):not(#e6):not(#e7):not(#e8):not(#e9):not(#e10):not(#e11):not(#e12) body.h86g #app>.h93gp{background:rgba(0,0,0,.17)!important;border-radius:12px!important;padding:32px!important;margin:12px auto 24px!important;box-sizing:border-box!important}
 html:not(#e1):not(#e2):not(#e3):not(#e4):not(#e5):not(#e6):not(#e7):not(#e8):not(#e9):not(#e10):not(#e11):not(#e12) body.h86g #app>.h93gp>.shead{margin:0 0 24px!important;display:flex!important;flex-direction:column!important;align-items:center!important;text-align:center!important;max-width:none!important;border:0!important;padding:0!important}
 html:not(#e1):not(#e2):not(#e3):not(#e4):not(#e5):not(#e6):not(#e7):not(#e8):not(#e9):not(#e10):not(#e11):not(#e12) body.h86g #app>.h93gp>.shead h2{font:700 36px/36px Poppins,Poppins,sans-serif!important;text-transform:uppercase!important;color:#fff!important;margin:0!important}
@@ -21680,6 +21691,39 @@ var _sh=window.show;
   try{ rPlayer=window.rPlayer; }catch(e){}
   try{ if(window.cur&&cur.v==='player') rPlayer(cur.a); }catch(e){}
 })();</script>
+<script id="v411js">
+(function(){
+  // v411: AREDL-style hover/focus card for the .h92role badge icon (name + description),
+  // in place of the plain OS title tooltip it used to rely on.
+  var tip=null;
+  function ensure(){
+    if(tip) return tip;
+    tip=document.createElement('div');
+    tip.className='tml-rtip';
+    tip.innerHTML='<b></b><span></span>';
+    document.body.appendChild(tip);
+    return tip;
+  }
+  function place(el){
+    var t=ensure();
+    t.querySelector('b').textContent=el.getAttribute('data-rn')||'';
+    t.querySelector('span').textContent=el.getAttribute('data-rd')||'';
+    t.style.display='block';
+    var r=el.getBoundingClientRect(), tw=t.offsetWidth||220, th=t.offsetHeight||40;
+    var left=r.left+r.width/2-tw/2;
+    left=Math.max(8,Math.min(left,innerWidth-tw-8));
+    var top=r.bottom+8;
+    if(top+th>innerHeight-8) top=r.top-th-8;
+    t.style.left=left+'px'; t.style.top=top+'px';
+  }
+  function hide(){ if(tip) tip.style.display='none'; }
+  document.addEventListener('mouseover',function(e){ var el=e.target.closest&&e.target.closest('.h92role'); if(el) place(el); });
+  document.addEventListener('mouseout',function(e){ var el=e.target.closest&&e.target.closest('.h92role'); if(el&&(!e.relatedTarget||!el.contains(e.relatedTarget))) hide(); });
+  document.addEventListener('focusin',function(e){ var el=e.target.closest&&e.target.closest('.h92role'); if(el) place(el); });
+  document.addEventListener('focusout',function(e){ var el=e.target.closest&&e.target.closest('.h92role'); if(el) hide(); });
+  addEventListener('scroll',hide,true);
+  addEventListener('hashchange',hide);
+})();</script>
 <script id="v265js">
 /* v265: chat restyled in the AREDL look (CSS only); v264 polish reverted */
 </script>
@@ -23064,7 +23108,7 @@ var _sh=window.show;
     if(!chips.length){ if(box) box.remove(); return; }
     if(!box){ box=D.createElement('span'); box.className='h92roles'; h.appendChild(box); }
     box.__k=key;
-    box.innerHTML=[].map.call(chips,function(c){ var t=c.getAttribute('title')||c.textContent.trim(), m=/mod/i.test(t); return '<span class="h92role" tabindex="0" title="'+E(t)+'" aria-label="'+E(t)+'">'+svg(m?I.mod:I.star,20)+'</span>'; }).join('');
+    box.innerHTML=[].map.call(chips,function(c){ var t=c.getAttribute('title')||c.textContent.trim(), m=/mod/i.test(t), sp=t.indexOf(' - '), rn=sp>-1?t.slice(0,sp):t, rd=sp>-1?t.slice(sp+3):''; return '<span class="h92role" tabindex="0" aria-label="'+E(t)+'" data-rn="'+E(rn)+'" data-rd="'+E(rd)+'">'+svg(m?I.mod:I.star,20)+'</span>'; }).join('');
   }
 
   /* ---------- footer icons ---------- */
