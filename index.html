@@ -15196,6 +15196,29 @@ setTimeout(function(){
   function unconfigured(){
     acct().innerHTML='<h2 style="margin:0 0 8px">Accounts aren\'t set up yet</h2><p class="note" style="margin:0 0 16px">The site owner needs to finish the one-time setup (see SETUP.txt) before people can create accounts here.</p><div class="abtns"><button class="ib" id="closeM">Close</button></div>'; open();
   }
+  /* v445: forgot-password - only works for an account that has set a recovery email (see the "Recovery email"
+     row in the signed-in Account panel below); accounts normally sign in with a fake @users.timmylist.app
+     address that nobody can receive mail at, so there's nothing to email a reset link to until one is set. */
+  function forgotForm(){
+    acct().innerHTML='<div class="ahead"><img class="alogo" alt="" src="'+(typeof LOGO_BIG!=="undefined"?LOGO_BIG:"")+'"><h2>Reset your password</h2><p>Enter the recovery email on your account and we\'ll send a reset link to it.</p></div>'+
+      '<form id="af" class="aform"><label>Recovery email<input name="e" type="email" required placeholder="you@example.com"></label>'+
+      '<div class="aerr" id="aerr" role="alert"></div><button class="btn" type="submit">Send reset link</button></form>'+
+      '<div class="abtns" style="margin-top:12px"><button type="button" class="ib" id="afback">Back to sign in</button><button class="ib" id="closeM">Close</button></div>';
+    open();
+    document.getElementById("afback").onclick=function(){ authForm("in"); };
+    document.getElementById("af").onsubmit=function(ev){
+      ev.preventDefault(); var email=ev.target.e.value.trim(); setErr(""); busy(true);
+      var sent=function(){
+        busy(false);
+        acct().innerHTML='<h2 style="margin:0 0 8px">Check your email</h2><p class="note" style="margin:0 0 16px">If '+esc(email)+' has a recovery email set up on a Timmylist account, a reset link is on its way.</p><div class="abtns"><button class="ib" id="closeM">Close</button></div>';
+        open();
+      };
+      N.auth.sendPasswordResetEmail(email).then(sent).catch(function(e){
+        if(e&&/user-not-found|invalid-email/.test(e.code||"")){ sent(); return; }
+        busy(false); setErr(errText(e));
+      });
+    };
+  }
   function authForm(mode,sw){
     mode=mode||"in"; var up=mode==="up";
     acct().innerHTML='<div class="ahead"><img class="alogo" alt="" src="'+(typeof LOGO_BIG!=="undefined"?LOGO_BIG:"")+'"><h2>'+(up?"Create your account":"Welcome back")+'</h2><p>'+(up?"Join The Timmylist to submit records and get your own profile.":"Sign in to submit records and manage your profile.")+'</p></div>'+
@@ -15204,9 +15227,10 @@ setTimeout(function(){
       '<form id="af" class="aform"><label>Username<input name="u" autocomplete="username" maxlength="20" required placeholder="3-20 letters, numbers, _ or -"></label>'+
       '<label>Password<input name="p" type="password" autocomplete="'+(up?"new-password":"current-password")+'" required minlength="'+(up?8:1)+'" placeholder="'+(up?"At least 8 characters":"Your password")+'"></label>'+
       (up?'<label>Confirm password<input name="p2" type="password" autocomplete="new-password" required></label>':"")+
-      '<div class="aerr" id="aerr" role="alert"></div><button class="btn" type="submit">'+(up?"Create account":"Sign in")+'</button></form>'+
+      '<div class="aerr" id="aerr" role="alert"></div><button class="btn" type="submit">'+(up?"Create account":"Sign in")+'</button>'+(up?"":'<button type="button" class="link" id="afgp" style="margin-top:4px;font-size:12.5px">Forgot password?</button>')+'</form>'+
       '<div class="abtns" style="margin-top:12px"><button class="ib" id="closeM">Close</button></div>';
     open();
+    var fgp=document.getElementById("afgp"); if(fgp) fgp.onclick=function(){ forgotForm(); };
     [].forEach.call(acct().querySelectorAll(".atabs button"),function(b){ b.onclick=function(){ authForm(b.getAttribute("data-m"),true); }; });
     var ssb=document.getElementById("ssign"); if(ssb) ssb.onclick=function(){ busy(true); location.href="/api/steam?a=login"; }; var dsb=document.getElementById("dsign"); if(dsb) dsb.onclick=function(){ busy(true); location.href=(window.TML_DISCORD_AUTH||"/.netlify/functions/discord-auth"); };
     document.getElementById("gsign").onclick=function(){
@@ -15259,6 +15283,24 @@ setTimeout(function(){
       if(N.user&&N.prof){
         _open(); var el=acct(), n=el.querySelector(".note"); if(n) n.textContent="Signed in as "+N.prof.username+(String(N.user.uid).indexOf("steam_")===0?" with Steam.":String(N.user.uid).indexOf("discord_")===0?" with Discord.":(N.user.providerData&&N.user.providerData[0]&&N.user.providerData[0].providerId==="google.com"?" with Google.":"."));
         var bt=el.querySelector(".abtns"); if(bt){ var so=document.createElement("button"); so.className="ib"; so.id="signout"; so.textContent="Sign out"; bt.insertBefore(so,bt.firstChild); so.onclick=function(){ N.auth.signOut().then(done); }; }
+        /* v445: let a password-login user set a real recovery email, so "Forgot password?" has somewhere to send a reset link */
+        { var hasPw=false; try{ hasPw=(N.user.providerData||[]).some(function(p){ return p&&p.providerId==="password"; }); }catch(e){}
+          if(hasPw){
+            var curEmail=N.user.email||"", isFake=/@users\.timmylist\.app$/i.test(curEmail);
+            var rd=document.createElement("div"); rd.style.cssText="margin-top:14px;padding-top:14px;border-top:1px solid var(--line)";
+            rd.innerHTML='<p class="note" style="margin:0 0 8px">'+(isFake?"No recovery email set yet. Add one so you can reset your password if you ever forget it.":"Recovery email: "+esc(curEmail))+'</p>'+
+              '<form id="rcf" style="display:flex;gap:8px;flex-wrap:wrap"><input name="re" type="email" required placeholder="you@example.com" style="flex:1;min-width:160px"><button class="ib" type="submit">'+(isFake?"Save":"Update")+'</button></form>'+
+              '<div class="aerr" id="rcerr" role="alert" style="margin-top:6px"></div>';
+            el.appendChild(rd);
+            document.getElementById("rcf").onsubmit=function(ev){
+              ev.preventDefault(); var v=ev.target.re.value.trim(), ee=document.getElementById("rcerr"); ee.textContent="";
+              N.user.updateEmail(v).then(function(){ toast("Recovery email saved."); openAcct(); }).catch(function(e){
+                var c=e&&e.code||"";
+                ee.textContent=c==="auth/requires-recent-login"?"For security, sign out, sign back in, then try this again right away.":c==="auth/email-already-in-use"?"That email is already used as a recovery email on another account.":errText(e);
+              });
+            };
+          }
+        }
         { var d=document.createElement("p"); d.className="note"; d.style.cssText="margin:12px 0 0;word-break:break-all"; d.textContent="Account ID (needed to make an owner): "+N.user.uid; el.appendChild(d); }
         return;
       }
