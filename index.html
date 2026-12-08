@@ -23853,14 +23853,14 @@ var _sh=window.show;
     var b=e.target.closest&&e.target.closest('.h99b'); if(!b) return;
     e.preventDefault(); e.stopPropagation();
     if(b.tagName!=='BUTTON') return;
-    var n=b.getAttribute('data-n'); open(n,parseKey(b.getAttribute('data-bk')));
+    var n=b.getAttribute('data-n'); hideTip(); open(n,parseKey(b.getAttribute('data-bk')));
   },true);
 
-  /* ---- hover card on small badges (leaderboard etc.) ---- */
+  /* ---- hover card on badges (AREDL: shows on every badge, small or the big one on a profile) ---- */
   var TIP={t:0,b:null};
   function hideTip(){ clearTimeout(TIP.t); TIP.b=null; var t=$('h99tip'); if(t) t.remove(); }
   D.addEventListener('mouseover',function(e){
-    var b=e.target.closest&&e.target.closest('span.h99b'); if(!b){ if(TIP.b&&!(e.target.closest&&e.target.closest('#h99tip'))) hideTip(); return; }
+    var b=e.target.closest&&e.target.closest('.h99b'); if(!b){ if(TIP.b&&!(e.target.closest&&e.target.closest('#h99tip'))) hideTip(); return; }
     if(TIP.b===b) return; hideTip(); TIP.b=b;
     TIP.t=setTimeout(function(){
       var p=parseKey(b.getAttribute('data-bk')); if(!p||!b.isConnected) return; var f=info(p.k,p.i);
