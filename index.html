@@ -25363,5 +25363,128 @@ img.fst{display:none !important}
   dark(); new MutationObserver(dark).observe(R,{attributes:true,attributeFilter:['data-theme']});
 })();
 </script>
+<style id="v459">@layer v456{
+/* v459: AREDL's scroll areas. Every scrollbar on AREDL is thin and in the accent colour; the big panels use a
+   10px bar (faint track, rounded accent thumb) that shows while the pointer is over them. */
+*{scrollbar-width:thin !important;scrollbar-color:#3478f6 rgba(255,255,255,.03) !important}
+html,body{scrollbar-width:none !important}
+html::-webkit-scrollbar,body::-webkit-scrollbar{width:0 !important;height:0 !important;display:none !important}
+.v459vp{scrollbar-width:none !important}
+.v459vp::-webkit-scrollbar{display:none !important}
+.v459sb{position:absolute !important;z-index:30 !important;width:10px !important;box-sizing:border-box !important;background:rgba(255,255,255,.03) !important;touch-action:none !important;user-select:none !important;transition:background-color .15s cubic-bezier(.4,0,.2,1) !important;pointer-events:auto !important;margin:0 !important;padding:0 !important;border:0 !important}
+.v459sb[data-state="hidden"]{display:none !important}
+.v459th{position:absolute !important;left:0 !important;top:0 !important;width:10px !important;min-height:18px !important;border-radius:9999px !important;background:#3478f6 !important;transition:background-color .15s cubic-bezier(.4,0,.2,1) !important;margin:0 !important;padding:0 !important;border:0 !important}
+.v459drag,.v459drag *{user-select:none !important}
+
+/* leaderboard: like AREDL the title stays put and everything under it (filters, table, pages) scrolls in its own box */
+@media (min-width:1024px){
+  #app>.ulx{height:calc(100vh - 230px) !important;max-height:none !important;overflow-y:auto !important;overflow-x:hidden !important;margin-left:-12px !important;margin-right:-12px !important;padding-left:12px !important;padding-right:12px !important;box-sizing:border-box !important;align-content:flex-start !important}
+  #app>.shead.lbh{position:relative !important}
+  #app>.shead.lbh>.ulupd{position:absolute !important;right:16px !important;bottom:0 !important;top:auto !important;left:auto !important;margin:0 !important;display:flex !important;font:400 16px/24px Poppins,sans-serif !important;color:#e6e6e6 !important;white-space:nowrap !important}
+  /* profile: the right panel itself doesn't scroll, only the list in it */
+  #app section.h12pr{overflow:hidden !important}
+  #app aside.h12pl{height:calc(100vh - 170px) !important;max-height:none !important}
+}
+/* AREDL table header and row lines */
+#app .ultbl .ulh{background:#3478f6 !important}
+#app .ultbl .ulr{border-bottom:.8px solid #404040 !important}
+#app .ultbl .ulr:hover{background:#262626 !important}
+#app .ultbl .ulr,#app .ultbl .ulr:hover{box-shadow:none !important;transition:color .15s cubic-bezier(.4,0,.2,1),background-color .15s cubic-bezier(.4,0,.2,1),border-color .15s cubic-bezier(.4,0,.2,1) !important}
+/* leaderboard row links: clan tag and hardest level light up like AREDL's chips, the flag grows 10% */
+#app #ulrows .ulr .ctag{padding:4px !important;border-radius:4px !important;transition:color .15s cubic-bezier(.4,0,.2,1),background-color .15s cubic-bezier(.4,0,.2,1) !important;cursor:pointer !important}
+#app #ulrows .ulr .ctag:hover{background:#3478f6 !important;color:#fff !important}
+#app #ulrows .ulr .ctag:hover *{color:#fff !important}
+#app #ulrows .ulr .ulhd .hrd{display:inline-block !important;width:auto !important;max-width:100% !important;border-radius:4px !important;transition:color .15s cubic-bezier(.4,0,.2,1),background-color .15s cubic-bezier(.4,0,.2,1) !important}
+#app #ulrows .ulr .ulhd .hrd:hover{background:#3478f6 !important}
+#app #ulrows .ulr .ulhd .hrd:hover b{color:#fff !important;text-decoration:none !important}
+#app #ulrows .ulr .uln>img.fus{transition:transform .15s cubic-bezier(.4,0,.2,1) !important}
+#app #ulrows .ulr .uln>img.fus:hover{transform:scale(1.1) !important}
+/* profile record cards: AREDL sits them at 99% and grows them back on hover; the title and the YouTube button grow 5% */
+#app .h12rl{padding-left:12px !important;padding-right:12px !important}
+#app .h12rl a.h12rc{margin-left:0 !important;margin-right:0 !important;transform:scale(.99) !important;transition:transform .15s cubic-bezier(.4,0,.2,1) !important;box-shadow:none !important}
+#app .h12rl a.h12rc:hover{transform:scale(1) !important}
+#app .h12rc .h12rct>b{display:block !important;width:fit-content !important;max-width:100% !important;transition:transform .15s cubic-bezier(.4,0,.2,1) !important}
+#app .h12rc .h12rct>b:hover{transform:scale(1.05) !important}
+#app .h12rc :is(.h12rcn,.h12rct,.h12rct>b,.h12rct>small,.h12rcv){text-shadow:3.2px 3.2px 8px rgba(0,0,0,.5),3.2px 3.2px 8px rgba(0,0,0,.5),3.2px 3.2px 8px rgba(0,0,0,.5),3.2px 3.2px 8px rgba(0,0,0,.5),3.2px 3.2px 8px rgba(0,0,0,.5) !important}
+#app .h12rc .h12yt{transition:transform .15s cubic-bezier(.4,0,.2,1) !important;filter:drop-shadow(0 0 6px #000) !important}
+#app .h12rc .h12yt:hover{transform:scale(1.05) !important}
+}</style>
+<script id="v459js">
+/* v459: AREDL's ScrollArea (Radix) for the Timmylist's big scrolling panels: the native bar is hidden and a 10px bar
+   with a rounded accent thumb shows while the pointer is over the panel, hides 600ms after it leaves, can be dragged,
+   and clicking the track jumps there. Also moves the leaderboard's "Last updated" into the title row. */
+(function(){
+  var D=document, W=window;
+  // panels and where their bar sits (dx: px from the panel's right edge, like AREDL's measurements)
+  var TARGETS=[
+    {sel:'#app>.ulx',dx:0},
+    {sel:'#app aside.h12pl',dx:-8},
+    {sel:'#app .h12rl',dx:0},
+    {sel:'#rows.l3l',dx:0},
+    {sel:'#app .z300sc',dx:0}
+  ];
+  var all=[];
+  function auto(){
+    // any other big panel inside the page that scrolls vertically gets the same bar
+    var out=[];
+    [].forEach.call(D.querySelectorAll('#app *'),function(e){
+      if(e.__v459||e.tagName==='TEXTAREA'||e.tagName==='SELECT') return;
+      if(e.clientHeight<150||e.scrollHeight<=e.clientHeight+2) return;
+      var s=getComputedStyle(e); if(!/(auto|scroll)/.test(s.overflowY)) return;
+      out.push(e);
+    });
+    return out;
+  }
+  function attach(vp,dx){
+    if(vp.__v459) return; vp.__v459=1;
+    vp.classList.add('v459vp');
+    var host=vp.parentElement; if(!host) return;
+    if(getComputedStyle(host).position==='static') host.style.position='relative';
+    var sb=D.createElement('div'); sb.className='v459sb'; sb.setAttribute('data-orientation','vertical'); sb.setAttribute('data-state','hidden'); sb.setAttribute('aria-hidden','true');
+    var th=D.createElement('div'); th.className='v459th'; sb.appendChild(th); host.appendChild(sb);
+    var o={vp:vp,sb:sb,th:th,host:host,dx:dx||0,over:false,t:null,drag:null};
+    function place(){
+      if(!vp.isConnected){ sb.remove(); return; }
+      var ch=vp.clientHeight, sh=vp.scrollHeight;
+      if(sh<=ch+1||!vp.offsetParent){ sb.setAttribute('data-state','hidden'); o.fits=true; return; }
+      o.fits=false;
+      var hr=host.getBoundingClientRect(), vr=vp.getBoundingClientRect();
+      sb.style.top=(vr.top-hr.top-host.clientTop+host.scrollTop)+'px';
+      sb.style.left=(vr.right-hr.left-host.clientLeft+host.scrollLeft-10+o.dx)+'px';
+      sb.style.height=vr.height+'px';
+      var tH=Math.max(18,vr.height*ch/sh), max=vr.height-tH, y=sh>ch?vp.scrollTop/(sh-ch)*max:0;
+      th.style.height=tH+'px'; th.style.transform='translate3d(0px,'+Math.max(0,Math.min(max,y))+'px,0px)';
+      if(!o.over){ try{ if(vp.matches(':hover')) o.over=true; }catch(x){} }
+      if(o.over||o.drag) sb.setAttribute('data-state','visible');
+    }
+    function show(){ clearTimeout(o.t); o.over=true; place(); }
+    function hide(){ clearTimeout(o.t); o.t=setTimeout(function(){ o.over=false; if(!o.drag) sb.setAttribute('data-state','hidden'); },600); }
+    o.place=place;
+    vp.addEventListener('pointerenter',show); vp.addEventListener('pointerleave',hide);
+    sb.addEventListener('pointerenter',show); sb.addEventListener('pointerleave',hide);
+    vp.addEventListener('scroll',place,{passive:true});
+    th.addEventListener('pointerdown',function(e){ e.preventDefault(); e.stopPropagation(); th.setPointerCapture(e.pointerId); o.drag={y:e.clientY,top:vp.scrollTop}; D.documentElement.classList.add('v459drag'); });
+    th.addEventListener('pointermove',function(e){ if(!o.drag) return; var vr=vp.getBoundingClientRect(), tH=th.offsetHeight, max=vr.height-tH; if(max<=0) return; vp.scrollTop=o.drag.top+(e.clientY-o.drag.y)*(vp.scrollHeight-vp.clientHeight)/max; });
+    function end(e){ if(!o.drag) return; o.drag=null; D.documentElement.classList.remove('v459drag'); try{ th.releasePointerCapture(e.pointerId); }catch(x){} if(!o.over) hide(); }
+    th.addEventListener('pointerup',end); th.addEventListener('pointercancel',end);
+    sb.addEventListener('pointerdown',function(e){ if(e.target===th) return; e.preventDefault(); var r=sb.getBoundingClientRect(), tH=th.offsetHeight, max=r.height-tH; if(max<=0) return; var y=Math.max(0,Math.min(max,e.clientY-r.top-tH/2)); vp.scrollTop=y/max*(vp.scrollHeight-vp.clientHeight); });
+    sb.addEventListener('wheel',function(e){ vp.scrollTop+=e.deltaY; e.preventDefault(); },{passive:false});
+    try{ var ro=new ResizeObserver(function(){ place(); }); ro.observe(vp); if(vp.firstElementChild) ro.observe(vp.firstElementChild); o.ro=ro; }catch(x){}
+    all.push(o); place();
+  }
+  function scan(){
+    TARGETS.forEach(function(t){ [].forEach.call(D.querySelectorAll(t.sel),function(e){ attach(e,t.dx); }); });
+    auto().forEach(function(e){ attach(e,0); });
+    all=all.filter(function(o){ if(!o.vp.isConnected){ o.sb.remove(); try{ o.ro&&o.ro.disconnect(); }catch(x){} return false; } return true; });
+    all.forEach(function(o){ o.place(); });
+    // leaderboard: "Last updated" sits in the title row on AREDL, outside the scrolling box
+    var u=D.querySelector('#app>.ulx .ulupd'), h=D.querySelector('#app>.shead.lbh');
+    if(u&&h&&W.innerWidth>=1024){ var old=h.querySelector(':scope>.ulupd'); if(old&&old!==u) old.remove(); h.appendChild(u); }
+  }
+  var t=null; function sched(){ if(t) return; t=setTimeout(function(){ t=null; scan(); },80); }
+  function boot(){ var app=D.getElementById('app'); if(app) new MutationObserver(sched).observe(app,{childList:true,subtree:true}); addEventListener('resize',sched); sched(); }
+  if(D.readyState==='loading') D.addEventListener('DOMContentLoaded',boot); else boot();
+})();
+</script>
 </body>
 </html>
