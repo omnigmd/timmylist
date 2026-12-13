@@ -16592,7 +16592,7 @@ var _sh=window.show;
     box.className="pxd t-"+k.tier;
     box.innerHTML='<div class="pxdbg">'+pi.levels.slice(0,4).map(function(l){ return '<i style="background:'+grad(l)+'"></i>'; }).join("")+'</div>'+
       '<div class="pxdin"><div class="pxhead"><h2 class="pxdt">'+esc(k.name)+'</h2></div>'+
-      '<div class="pxdm"><span class="pktier">'+TIERS[k.tier]+' Tier</span><span class="pxpts">+'+P2c(Math.round(pi.total*50)/100)+' points</span>'+(pi.done===null?'<span class="pxdc">0/'+tot+' levels completed</span>':'<span class="pxdc">'+d+'/'+tot+' levels completed</span>')+'</div>'+
+      '<div class="pxdm"><span class="pktier">'+TIERS[k.tier]+' Tier</span><span class="pxpts">+'+P2c(Math.round(pi.total*5)/10)+' points</span>'+(pi.done===null?'<span class="pxdc">0/'+tot+' levels completed</span>':'<span class="pxdc">'+d+'/'+tot+' levels completed</span>')+'</div>'+
       '<div class="pxdb"><u style="width:'+Math.round(100*d/tot)+'%"></u></div>'+
       (k.desc?'<p class="pxdd">'+esc(k.desc)+'</p>':'')+
       '<h3 class="pxh">Levels</h3><div class="pxlvs">'+lvls+'</div>'+
@@ -24623,6 +24623,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar{width:0 !important;height:0 !imp
 /* AREDL changelog entries have no bullet dots */
 #app .h9cl li{list-style:none!important}
 #app .h9cl li::marker{content:none!important}
+/* AREDL text shadows (measured on aredl.net): record and pack level cards use text-shadow-3 (5 layers); the pack tier badge uses 3 light layers; list, home, leaderboard, level and submit pages use none */
+#app .pxlv .pxrk,#app .pxlv .pxln,#app .pxlv .pxln *,#app .h12rc .r335by,#app .h12rc .r335by *{text-shadow:rgba(0,0,0,.5) 3.2px 3.2px 8px,rgba(0,0,0,.5) 3.2px 3.2px 8px,rgba(0,0,0,.5) 3.2px 3.2px 8px,rgba(0,0,0,.5) 3.2px 3.2px 8px,rgba(0,0,0,.5) 3.2px 3.2px 8px!important}
+#app .pxdm .pktier{text-shadow:rgba(0,0,0,.5) 1px 1px 2px,rgba(0,0,0,.5) 1px 1px 2px,rgba(0,0,0,.5) 1px 1px 2px!important}
+#app nav.l3l .l3r b,#app nav.l3l .l3r b *,#app form.h85f button.btn{text-shadow:none!important}
 /* AREDL pack header: the points and progress text are #e6e6e6 */
 #app .pxdm .pxpts,#app .pxdm .pxdc{color:#e6e6e6!important}
 }</style>
