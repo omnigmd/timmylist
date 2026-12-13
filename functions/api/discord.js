@@ -103,7 +103,13 @@ async function loadList(env, origin) {
         for (const k of Object.keys(c.patch || {})) { const o = byKey.get(String(k)), p = c.patch[k]; if (o) for (const f of ["name", "verifier", "publisher", "song", "songUrl"]) if (p[f] !== undefined) o[f] = p[f]; }
         for (const k of Object.keys(c.added || {})) { if (byKey.has(String(k))) continue; const p = c.added[k]; byKey.set(String(k), { key: String(k), id: String(k), name: p.name || "", verifier: p.verifier || "", publisher: p.publisher || "", img: "", song: p.song || "", songUrl: p.songUrl || "", creators: Array.isArray(p.creators) ? p.creators.slice() : [] }); }
         for (const k of Object.keys(c.idmap || {})) { const o = byKey.get(String(k)); if (o) o.id = String(c.idmap[k]); }
-        if (Array.isArray(c.order) && c.order.length) { order.length = 0; for (const k of c.order) if (byKey.has(String(k))) order.push(String(k)); for (const k of byKey.keys()) if (!order.includes(k)) order.push(k); }
+        if (Array.isArray(c.order) && c.order.length) {
+          const baked = order.slice(), added = new Set(Object.keys(c.added || {}).map(String));
+          order.length = 0; for (const k of c.order) if (byKey.has(String(k)) && !order.includes(String(k))) order.push(String(k));
+          // a level baked into the page but missing from the online order keeps its place (it goes in front of the next listed level)
+          baked.forEach((k, i) => { if (order.includes(k) || added.has(k) || !byKey.has(k)) return; const nx = baked.slice(i + 1).find((x) => order.includes(x)); if (nx) order.splice(order.indexOf(nx), 0, k); else order.push(k); });
+          for (const k of byKey.keys()) if (!order.includes(k)) order.push(k);
+        }
         if (Array.isArray(c.cl)) log = log.concat(c.cl);
         live = true;
       }
