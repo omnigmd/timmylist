@@ -16535,6 +16535,7 @@ var _sh=window.show;
     return p.map(function(k){ return {id:k.id||slug(k.name),name:k.name,tier:TIERS[k.tier]?k.tier:"iron",desc:k.desc||"",levels:(k.levels||[]).filter(function(i){ return !!lv(i); })}; })
       .filter(function(k){ return k.name&&k.levels.length; });
   }
+  try{ window.TMLpacks=getPacks; }catch(e){}
   function packInfo(k){
     var ls=k.levels.map(function(id){ return lv(id); }).sort(byRank), total=0;
     ls.forEach(function(l){ total+=pts(rk(l.id)); });
@@ -24632,6 +24633,42 @@ html::-webkit-scrollbar,body::-webkit-scrollbar{width:0 !important;height:0 !imp
 #app .pxlv::after,#app .pxlv::before{display:none!important;content:none!important}
 #app .pxdm .pktier{text-shadow:rgba(0,0,0,.5) 1px 1px 2px,rgba(0,0,0,.5) 1px 1px 2px,rgba(0,0,0,.5) 1px 1px 2px!important}
 #app nav.l3l .l3r b,#app nav.l3l .l3r b *,#app form.h85f button.btn{text-shadow:none!important}
+/* v465: AREDL packs page - tier titles are only as wide as their text and nothing clips their shadow */
+#app .pxt,#app .pxth{overflow:visible!important}
+#app .pxth{border-radius:12px 12px 0 0!important}
+#app .pxth>b{overflow:visible!important;text-overflow:clip!important;flex:0 0 auto!important;width:auto!important;max-width:none!important}
+/* v465: AREDL packs page hovers (read from aredl.net's hover classes and checked by hovering) */
+#app .pxtabs button{transition:all .15s cubic-bezier(.4,0,.2,1)!important}
+#app .pxtabs button:not(.on):hover{color:#fff!important}
+#app .pxsr,#app .pxsr svg{color:#616062!important}
+#app .pxsr input{border-radius:6px!important;transition:color .15s cubic-bezier(.4,0,.2,1),background-color .15s cubic-bezier(.4,0,.2,1)!important}
+#app .pxsr input:hover{background:#1e1d20!important}
+#app .pxfb,#app .pxfb:hover,#app .pxfb:focus{background:transparent!important;box-shadow:none!important;transform:none!important}
+#app .pxfb{color:#616062!important;transition:color .15s cubic-bezier(.4,0,.2,1)!important}
+#app .pxfb:hover{color:#fff!important}
+#app .pxrows button.pxr{transition:all .15s cubic-bezier(.4,0,.2,1)!important}
+#app .pxrows button.pxr:not(.on):hover{background:#1b1a1e!important}
+#app .pxlv strong{display:inline-block!important;transition:transform .15s cubic-bezier(.4,0,.2,1)!important}
+#app .pxlv strong:hover{transform:scale(1.05)!important}
+#app .pxv{background:transparent!important;border-radius:12px!important;box-shadow:none!important;transform:none!important;transition:background-color .15s cubic-bezier(.4,0,.2,1)!important}
+#app .pxv:hover{background:#1e1d20!important;transform:none!important;box-shadow:none!important}
+/* v465: AREDL pack hover card (Radix HoverCard: right side, 4px away, 700ms open delay, fade + zoom-in-95 + slide-in-from-left-2) */
+.v465hc{position:fixed;z-index:50;min-width:max-content;background:#1b1a1e;border-radius:6px;padding:6px 12px;font:400 14px/20px Poppins,system-ui,sans-serif;color:#e6e6e6;box-shadow:0 4px 6px -1px rgba(0,0,0,.1),0 2px 4px -2px rgba(0,0,0,.1);transform-origin:0 50%;animation:v465in .15s ease}
+.v465hc[data-side=left]{transform-origin:100% 50%;animation-name:v465inl}
+.v465hc[data-state=closed]{animation:v465out .15s ease forwards}
+.v465hc h3{margin:8px 0;font:600 16px/24px Poppins,system-ui,sans-serif;color:#e6e6e6;text-shadow:none}
+.v465hc ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.v465hc li{background:rgba(0,0,0,.17);padding:8px;border-radius:8px;transition:all .15s cubic-bezier(.4,0,.2,1);cursor:pointer}
+.v465hc li:hover{background:#3478f6;color:#fff}
+.v465hc a{display:flex;gap:8px;align-items:center;justify-content:center;color:inherit;text-decoration:none;font-size:16px;line-height:24px}
+.v465hc a span{color:#616062;transition:color .15s cubic-bezier(.4,0,.2,1)}
+.v465hc li:hover a span{color:#fff}
+.v465hc a p{margin:0;flex-grow:1;color:#e6e6e6}
+.v465hc li:hover a p{color:#fff}
+@keyframes v465in{from{opacity:0;transform:translateX(-8px) scale(.95)}to{opacity:1;transform:none}}
+@keyframes v465inl{from{opacity:0;transform:translateX(8px) scale(.95)}to{opacity:1;transform:none}}
+@keyframes v465out{from{opacity:1;transform:none}to{opacity:0;transform:scale(.95)}}
+@media(hover:none){.v465hc{display:none!important}}
 /* AREDL pack header: the points and progress text are #e6e6e6 */
 #app .pxdm .pxpts,#app .pxdm .pxdc{color:#e6e6e6!important}
 }</style>
@@ -24649,6 +24686,50 @@ html::-webkit-scrollbar,body::-webkit-scrollbar{width:0 !important;height:0 !imp
   var t=null; function sched(){ clearTimeout(t); t=setTimeout(function(){ fix(); words(); },30); }
   var app=document.getElementById('app'); if(app) new MutationObserver(sched).observe(app,{childList:true,subtree:true});
   fix();
+})();
+</script>
+
+<script id="v465js">
+(function(){
+  /* v465: AREDL's pack hover card - hover a pack row for 700ms and a card with its levels opens on the right */
+  var D=document, card=null, owner=null, openT=null, closeT=null;
+  function esc(t){ return String(t).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function packOf(btn){ try{ var id=btn.getAttribute('data-pk'), ps=window.TMLpacks?window.TMLpacks():[]; for(var i=0;i<ps.length;i++) if(ps[i].id===id) return ps[i]; }catch(e){} return null; }
+  function kill(){ if(card&&card.parentNode) card.parentNode.removeChild(card); card=null; owner=null; }
+  function close(){ clearTimeout(openT); if(!card) return; var c=card; c.setAttribute('data-state','closed'); card=null; owner=null; setTimeout(function(){ if(c.parentNode) c.parentNode.removeChild(c); },150); }
+  function place(btn){
+    if(!card) return; var r=btn.getBoundingClientRect(), w=card.offsetWidth, h=card.offsetHeight, vw=innerWidth, vh=innerHeight, side='right', x=r.right+4;
+    if(x+w>vw-8&&r.left-4-w>=8){ side='left'; x=r.left-4-w; }
+    var y=r.top+r.height/2-h/2; y=Math.max(8,Math.min(y,vh-h-8));
+    card.style.left=Math.round(x)+'px'; card.style.top=Math.round(y)+'px'; card.setAttribute('data-side',side);
+  }
+  function open(btn){
+    var k=packOf(btn); if(!k) return; kill(); owner=btn;
+    var ls=k.levels.slice().sort(function(a,b){ return rk(a)-rk(b); });
+    card=D.createElement('div'); card.className='v465hc'; card.setAttribute('data-state','open'); card.setAttribute('role','dialog');
+    card.innerHTML='<h3>'+esc(k.name)+'</h3><ul>'+ls.map(function(id){ var l=lv(id); return '<li><a href="#/level/'+encodeURIComponent(id)+'"><span>#'+rk(id)+'</span><p>'+esc(l?l.name:id)+'</p></a></li>'; }).join('')+'</ul>';
+    card.addEventListener('mouseenter',function(){ clearTimeout(closeT); });
+    card.addEventListener('mouseleave',function(){ closeT=setTimeout(close,300); });
+    card.addEventListener('click',function(e){ var a=e.target.closest('a'); if(a){ e.preventDefault(); close(); location.hash=a.getAttribute('href'); } });
+    D.body.appendChild(card); place(btn);
+  }
+  D.addEventListener('mouseover',function(e){
+    if(!matchMedia('(hover:hover)').matches) return;
+    var btn=e.target.closest&&e.target.closest('#app .pxrows button.pxr'); if(!btn) return;
+    if(btn===owner){ clearTimeout(closeT); return; }
+    if(btn.contains(e.relatedTarget)) return;
+    clearTimeout(openT); clearTimeout(closeT);
+    if(card){ open(btn); return; }
+    openT=setTimeout(function(){ if(btn.matches(':hover')) open(btn); },700);
+  },true);
+  D.addEventListener('mouseout',function(e){
+    var btn=e.target.closest&&e.target.closest('#app .pxrows button.pxr'); if(!btn) return;
+    if(e.relatedTarget&&(btn.contains(e.relatedTarget)||(card&&card.contains(e.relatedTarget)))) return;
+    clearTimeout(openT); if(btn===owner) closeT=setTimeout(close,300);
+  },true);
+  addEventListener('scroll',function(){ if(owner) place(owner); },true);
+  addEventListener('hashchange',kill);
+  D.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('#app .pxrows button.pxr')){ clearTimeout(openT); close(); } },true);
 })();
 </script>
 </body>
