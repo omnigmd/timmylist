@@ -16885,7 +16885,7 @@ var _sh=window.show;
   function tabsHtml(){ return '<div class="lbtabs" role="tablist"><button type="button" role="tab" data-lbt="users" class="'+(lbTab==="users"?'on':'')+'">'+I(IC.team,16)+'Users</button><button type="button" role="tab" data-lbt="countries" class="'+(lbTab==="countries"?'on':'')+'">'+I(IC.globe,16)+'Countries</button><button type="button" role="tab" data-lbt="clans" class="'+(lbTab==="clans"?'on':'')+'">'+I(IC.clan,16)+'Clans</button></div>'; }
   function wireLbTabs(){ var b=app.querySelectorAll("[data-lbt]"); for(var i=0;i<b.length;i++) b[i].onclick=function(){ lbTab=this.getAttribute("data-lbt"); rLb(); }; }
   function groupBy(fn){
-    var g={}; pstats().forEach(function(x){ var k=fn(x.u); if(!k) return; var o=g[k]=g[k]||{k:k,p:0,n:0,pl:[],best:null}; o.p+=x.p; o.n+=x.n; o.pl.push(x); LEVELS.some(function(l,i){ if(x.done[l.id]){ if(o.best===null||i<o.best) o.best=i; return true; } return false; }); });
+    var g={}; (window.pstatsGroup||pstats)().forEach(function(x){ var k=fn(x.u); if(!k) return; var o=g[k]=g[k]||{k:k,p:0,n:0,pl:[],best:null}; o.p+=x.p; o.n+=x.n; o.pl.push(x); LEVELS.some(function(l,i){ if(x.done[l.id]){ if(o.best===null||i<o.best) o.best=i; return true; } return false; }); });
     return Object.keys(g).map(function(k){ g[k].pl.sort(function(a,b){ return b.p-a.p; }); return g[k]; }).sort(function(a,b){ return b.p-a.p; });
   }
   function hardestHtml(i){ if(i===null||!LEVELS[i]) return '<span class="mut">&mdash;</span>'; var l=LEVELS[i]; return '<span class="hrd">'+faceImg(l,"sf")+'<b>#'+(i+1)+' '+esc(l.name)+'</b></span>'; }
@@ -20194,16 +20194,20 @@ var _sh=window.show;
   /* ================= leaderboard status ================= */
   var UNR={set:{},names:[],t:0};
   function isUnranked(n){ return !!(UNR.set[low(n)]||UNR.set[keyOf(n)]); }
+  /* v467: AREDL 'Unranked status' - Fully unranked (default) leaves country/clan totals too; 'User profile only' still counts there */
+  function isPart(n){ return !!(UNR.part&&(UNR.part[low(n)]||UNR.part[keyOf(n)])); }
+  function isFull(n){ return isUnranked(n)&&!isPart(n); }
   function loadUnranked(){
     return fetch('/api/social',{method:'POST',body:JSON.stringify({a:'unranked'})}).then(function(r){ return r.json(); }).then(function(j){
-      var names=(j&&j.names)||[], sig=names.slice().sort().join('|');
-      if(sig===UNR.sig) return; UNR.sig=sig; UNR.names=names; UNR.set={}; names.forEach(function(n){ UNR.set[low(n)]=1; UNR.set[keyOf(n)]=1; });
+      var names=(j&&j.names)||[], part=(j&&j.part)||[], sig=names.slice().sort().join('|')+'#'+part.slice().sort().join('|');
+      if(sig===UNR.sig) return; UNR.sig=sig; UNR.names=names; UNR.set={}; UNR.part={}; names.forEach(function(n){ UNR.set[low(n)]=1; UNR.set[keyOf(n)]=1; }); part.forEach(function(n){ UNR.part[low(n)]=1; UNR.part[keyOf(n)]=1; });
       try{ if(cur&&cur.v==='lb') show('lb'); }catch(e){}
     },function(){});
   }
   function wrapStats(){
     if(typeof window.pstats!=='function'||window.pstats.__h86) return;
     var f=window.pstats; window.pstats=function(){ var r=f.apply(this,arguments); if(!UNR.names.length) return r; return r.filter(function(x){ return !isUnranked(x.u); }); }; window.pstats.__h86=1;
+    window.pstatsGroup=function(){ var r=f.apply(this,arguments); if(!UNR.names.length) return r; return r.filter(function(x){ return !isFull(x.u); }); };
     try{ pstats=window.pstats; }catch(e){}
   }
   function statusField(){
@@ -20220,9 +20224,31 @@ var _sh=window.show;
       b.disabled=true;
       c.call('setUnranked',{on:want}).then(function(r){ b.disabled=false; if(!r||!r.ok) return T((r&&r.message)||"Couldn't save that");
         b.classList.toggle('on',want); b.setAttribute('aria-checked',String(want)); $('h86swl').textContent=want?'Unranked':'Normal';
-        T(want?"You're unranked. You won't appear on the leaderboard.":"You're back on the leaderboard."); UNR.sig=null; loadUnranked(); });
+        T(want?"You're unranked. You won't appear on the leaderboard.":"You're back on the leaderboard."); UNR.sig=null; loadUnranked(); fullField(); });
     };
+    fullField();
   }
+  /* v467: AREDL "Unranked status:" - shown only while unranked; on = Fully unranked, off = User profile only */
+  function fullField(){
+    var lb=$('h86lb'); if(!lb) return; var unr=$('h86sw')&&$('h86sw').classList.contains('on'), w=$('h467st');
+    if(!unr){ if(w) w.remove(); return; }
+    var on=!isPart(myName());
+    if(!w){
+      w=D.createElement('div'); w.className='h11f'; w.id='h467st';
+      w.innerHTML='<label>Unranked status:</label><p class="h11m">When unranked, whether your completions should still contribute points to your country and clan&#39;s profiles or not. (Regardless of this setting, your own profile will stay unranked)</p>'+
+        '<div class="h11tg"><div class="h11tgr"><button type="button" role="switch" class="h11sw" id="h467sw" aria-label="Unranked status"><span></span></button><label for="h467sw" id="h467swl"></label></div></div>';
+      lb.parentNode.insertBefore(w,lb.nextSibling);
+      $('h467sw').onclick=function(){
+        var b=this, want=!b.classList.contains('on'), c=window.TML221&&TML221._x;
+        if(!c||!signed()) return T('Sign in to change this');
+        b.disabled=true;
+        c.call('setUnranked',{on:true,full:want}).then(function(r){ b.disabled=false; if(!r||!r.ok) return T((r&&r.message)||"Couldn't save that");
+          paintFull(want); T(want?"Your completions no longer count for your country and clan.":"Your completions count for your country and clan again."); UNR.sig=null; loadUnranked(); },function(){ b.disabled=false; T("Couldn't save that"); });
+      };
+    }
+    paintFull(on);
+  }
+  function paintFull(on){ var b=$('h467sw'), l=$('h467swl'); if(!b) return; b.classList.toggle('on',on); b.setAttribute('aria-checked',String(on)); if(l) l.textContent=on?'Fully unranked':'User profile only'; }
   /* profile of an unranked player: no ranks */
   function profileNote(){
     var m=/^#\/player\/(.+)$/.exec(location.hash), box=D.querySelector('#app .h12pid'); if(!m||!box||!UNR.names.length) return;
@@ -20301,7 +20327,7 @@ var _sh=window.show;
   }
 
   /* ================= keep it all running ================= */
-  function tick(){ wrapStats(); statusField(); profileNote(); gameShell(); dlMenu(); dlCount(); hol(); lb(); }
+  function tick(){ wrapStats(); statusField(); fullField(); profileNote(); gameShell(); dlMenu(); dlCount(); hol(); lb(); }
   window.addEventListener('hashchange',function(){ DLM.shown=false; var m=$('h86dlm'); if(m) m.remove(); D.body.classList.remove('h86dlmenu'); setTimeout(tick,30); setTimeout(tick,400); setTimeout(tick,1200); });
   var mo=new MutationObserver(function(){ clearTimeout(mo.t); mo.t=setTimeout(tick,40); });
   function obs(){ var app=$('app'); if(app&&!app.__h86){ app.__h86=1; mo.observe(app,{childList:true,subtree:true}); } }
@@ -20793,7 +20819,7 @@ var _sh=window.show;
   var DN=null; try{ DN=new Intl.DisplayNames(['en'],{type:'region'}); }catch(e){}
   function countryLevels(){
     var by={}, pl={}; try{ pl=STATE.players||{}; }catch(e){}
-    var ps=[]; try{ ps=pstats(); }catch(e){}
+    var ps=[]; try{ ps=(window.pstatsGroup||pstats)(); }catch(e){}
     ps.forEach(function(x){ var cc=((pl[low(x.u)]||{}).cc||'us').toUpperCase(), n=''; try{ n=DN?DN.of(cc):cc; }catch(e){ n=cc; }
       var s=by[low(n)]||(by[low(n)]={}); Object.keys(x.done||{}).forEach(function(id){ s[id]=1; }); });
     var out={}; Object.keys(by).forEach(function(k){ out[k]=Object.keys(by[k]).length; }); return out;
@@ -23705,7 +23731,7 @@ var _sh=window.show;
   function ready(){ return g('wmCC')&&g('pstats')&&g('recs')&&g('rk')&&g('pts')&&g('lv')&&g('grad')&&g('faceImg')&&g('cname')&&W.LEVELS; }
   function creators(l){ var cr=l.creators; if(typeof cr==='string'){ try{ cr=JSON.parse(cr); }catch(e){ cr=[]; } } return (Array.isArray(cr)?cr:[]).map(function(x){ return String(typeof x==='string'?x:(x&&(x.name||x.user))||'').toLowerCase(); }).filter(Boolean); }
   function stats(){
-    var by={}; var ps=W.pstats();
+    var by={}; var ps=(W.pstatsGroup||W.pstats)();
     ps.forEach(function(x){ var cc=W.wmCC(x.u); if(!cc) return; (by[cc]=by[cc]||{cc:cc,members:[]}).members.push(String(x.u).toLowerCase()); });
     var out=Object.keys(by).map(function(cc){
       var o=by[cc], ms=o.members, got={}, who={};

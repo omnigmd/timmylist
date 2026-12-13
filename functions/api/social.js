@@ -919,8 +919,9 @@ export async function onRequestPost(context) {
 
     // ---------- v286: leaderboard status (public list of accounts that chose Unranked) ----------
     if (a === "unranked") {
-      if (!UNR.v || UNR.t < Date.now()) { const d = (await fsGet(sa, "chatcfg/unranked")) || {}; UNR = { t: Date.now() + 20000, v: Object.values(d.u || {}).map(String).filter(Boolean) }; }
-      return json({ ok: true, names: UNR.v });
+      if (!UNR.v || UNR.t < Date.now()) { const d = (await fsGet(sa, "chatcfg/unranked")) || {}; UNR = { t: Date.now() + 20000, v: Object.values(d.u || {}).map(String).filter(Boolean), p: Object.values(d.p || {}).map(String).filter(Boolean) }; }
+      // v467: "part" = unranked players whose completions still count for their country and clan (AREDL "Unranked status: User profile only")
+      return json({ ok: true, names: UNR.v, part: UNR.p || [] });
     }
     // ---------- v279: online status (public, like Discord) ----------
     if (a === "presence") {
@@ -2573,8 +2574,9 @@ export async function onRequestPost(context) {
     }
     if (a === "setUnranked") {
       if (!rate(uid, "unr", 6, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
-      await fsSet(sa, "chatcfg/unranked", [[["u", uid], body.on ? name : undefined]]); UNR.t = 0;
-      return json({ ok: true, on: !!body.on, name });
+      const part = !!body.on && body.full === false;
+      await fsSet(sa, "chatcfg/unranked", [[["u", uid], body.on ? name : undefined], [["p", uid], part ? name : undefined]]); UNR.t = 0;
+      return json({ ok: true, on: !!body.on, full: !!body.on && !part, name });
     }
     if (a === "hist") {
       const r = await roomFor(sa, uid, name, admin, body);
