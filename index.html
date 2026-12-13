@@ -14472,7 +14472,7 @@ var WM={by:{},rank:{},sel:"",z:1,x:0,y:0,act:false,raf:0};
 var WM_YMAX=1.25*Math.log(Math.tan(Math.PI/4+0.4*84*Math.PI/180)), WM_SC=1000/(2*Math.PI);
 function wmY(lat){ lat=Math.max(-58,Math.min(84,lat)); return (WM_YMAX-1.25*Math.log(Math.tan(Math.PI/4+0.4*lat*Math.PI/180)))*WM_SC; }
 function wmCC(u){ return String(playerInfo(u).cc||"us").toLowerCase(); }
-function wmFlag(cc){ return cc==="us"?'<img loading="lazy" decoding="async" class="wmf" src="'+US_FLAG+'" alt="">':'<img loading="lazy" decoding="async" class="wmf" src="https://flagcdn.com/w40/'+esc(cc)+'.png" alt="" onerror="this.style.display=\'none\'">'; }
+function wmFlag(cc){ return cc==="us"?'<img loading="lazy" decoding="async" class="wmf" src="'+US_FLAG+'" alt="">':'<img loading="lazy" decoding="async" class="wmf" src="/assets/flags/'+esc(String(cc).toLowerCase())+'.svg" alt="" onerror="this.style.display=\'none\'">'; }
 function wmHtml(all){
   var by={},rank={}; all.forEach(function(x,i){ rank[x.u]=i+1; var c=wmCC(x.u); (by[c]=by[c]||[]).push(x); }); WM.by=by; WM.rank=rank; WM.sel=""; WM.z=1; WM.x=0; WM.y=0;
   var mx=1; Object.keys(by).forEach(function(c){ if(by[c].length>mx) mx=by[c].length; });
@@ -14859,11 +14859,11 @@ document.addEventListener("click",function(e){
   if(a){ e.preventDefault(); show("level",+a.getAttribute("data-lid")); }
 });
 // ================= v88: country + state flags next to player names =================
-var US_FLAG="data:image/png;base64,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";
+var US_FLAG="/assets/flags/us.svg";
 var STATES={AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming",DC:"District of Columbia"};
 function playerInfo(n){ return (STATE.players||{})[String(n).toLowerCase()]||{}; }
 // every player is from the United States: the country flag goes before the name, the state flag after it
-function flagPre(n){ var cc=playerInfo(n).cc; if(cc&&cc!=="us") return '<img loading="lazy" decoding="async" class="fus" data-st="'+esc(String(cc).toUpperCase())+'" src="https://flagcdn.com/w80/'+esc(cc)+'.png" alt="'+esc(cname(cc))+'" title="'+esc(cname(cc))+'">'; return '<img loading="lazy" decoding="async" class="fus" src="'+US_FLAG+'" alt="United States" title="United States">'; }
+function flagPre(n){ var cc=playerInfo(n).cc; if(cc&&cc!=="us") return '<img loading="lazy" decoding="async" class="fus" data-st="'+esc(String(cc).toUpperCase())+'" src="/assets/flags/'+esc(String(cc).toLowerCase())+'.svg" alt="'+esc(cname(cc))+'" title="'+esc(cname(cc))+'">'; return '<img loading="lazy" decoding="async" class="fus" src="'+US_FLAG+'" alt="United States" title="United States">'; }
 function flagPost(n){
   var p=playerInfo(n), nm=STATES[p.state]||""; if(p.cc&&p.cc!=="us") return "";
   if(p.flag) return '<img loading="lazy" decoding="async" class="fst" src="'+p.flag+'" alt="'+esc(nm)+'" title="'+esc(nm)+'">';
@@ -15703,7 +15703,7 @@ function readCover(file,w,h,maxLen,cb){
 }
 var PD=null;
 function flagsHtml(cc,st){
-  var pre=(!cc||cc==="us")?'<img loading="lazy" decoding="async" class="fus" src="'+US_FLAG+'" alt="" title="United States">':'<img loading="lazy" decoding="async" class="fus" data-st="'+esc(cc.toUpperCase())+'" src="https://flagcdn.com/w80/'+esc(cc)+'.png" alt="" title="'+esc(cname(cc))+'">';
+  var pre=(!cc||cc==="us")?'<img loading="lazy" decoding="async" class="fus" src="'+US_FLAG+'" alt="" title="United States">':'<img loading="lazy" decoding="async" class="fus" data-st="'+esc(cc.toUpperCase())+'" src="/assets/flags/'+esc(String(cc).toLowerCase())+'.svg" alt="" title="'+esc(cname(cc))+'">';
   var post=(cc==="us"||!cc)&&st?'<img loading="lazy" decoding="async" class="fst" data-st="'+esc(st)+'" src="https://flagcdn.com/us-'+esc(st.toLowerCase())+'.svg" alt="" title="'+esc(STATES[st]||"")+'">':"";
   return {pre:pre,post:post};
 }
@@ -15787,7 +15787,7 @@ function saveProfile(){
     window.__setBtnSync();
   },80);
 })();
-addEventListener("keydown",function(e){ if(e.key==="Escape"&&PD){ closeProfile(); e.stopImmediatePropagation(); } },true);
+addEventListener("keydown",function(e){ if(e.key==="Escape"&&PD&&!document.querySelector(".v466d")){ closeProfile(); e.stopImmediatePropagation(); } },true);
 
 // ================= v105: organised top bar =================
 (function(){
@@ -23720,7 +23720,7 @@ var _sh=window.show;
     out.slice().sort(function(a,b){ return (a.best===null?1e9:a.best)-(b.best===null?1e9:b.best); }).forEach(function(x,i){ x.rH=i+1; });
     return out;
   }
-  function flagSrc(cc){ return cc==='us'&&typeof W.US_FLAG==='string'?W.US_FLAG:'https://flagcdn.com/w320/'+encodeURIComponent(cc)+'.png'; }
+  function flagSrc(cc){ return cc==='us'&&typeof W.US_FLAG==='string'?W.US_FLAG:'/assets/flags/'+encodeURIComponent(String(cc).toLowerCase())+'.svg'; }
   function first(x,l){
     var ws=x.who[l.id]||[]; if(!ws.length) return '';
     var ver=l.verifier&&ws.some(function(u){ return u.toLowerCase()===String(l.verifier).toLowerCase(); });
@@ -24669,6 +24669,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar{width:0 !important;height:0 !imp
 @keyframes v465inl{from{opacity:0;transform:translateX(8px) scale(.95)}to{opacity:1;transform:none}}
 @keyframes v465out{from{opacity:1;transform:none}to{opacity:0;transform:scale(.95)}}
 @media(hover:none){.v465hc{display:none!important}}
+/* v466: AREDL flags - flag-icons 7.2.3 SVGs (same files as aredl.net/assets/flags), drawn in a 32x32 object-contain box, square corners, no ring */
+#app img[src^="/assets/flags/"]{object-fit:contain!important;border-radius:0!important;box-shadow:none!important;image-rendering:auto!important}
+#app .cnr img.wmf.h93flag,#app .ulr img.fus{width:32px!important;height:32px!important;min-width:32px!important;max-width:32px!important;min-height:32px!important;max-height:32px!important}
 /* AREDL pack header: the points and progress text are #e6e6e6 */
 #app .pxdm .pxpts,#app .pxdm .pxdc{color:#e6e6e6!important}
 }</style>
@@ -24730,6 +24733,206 @@ html::-webkit-scrollbar,body::-webkit-scrollbar{width:0 !important;height:0 !imp
   addEventListener('scroll',function(){ if(owner) place(owner); },true);
   addEventListener('hashchange',kill);
   D.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('#app .pxrows button.pxr')){ clearTimeout(openT); close(); } },true);
+})();
+</script>
+<style id="v466">@layer v456{
+/* v466: AREDL settings page (measured on aredl.net/settings) */
+#app .h11in{left:0!important;padding-left:12px!important;padding-right:12px!important}
+/* switches: 44x24, 2px dark border, 20px thumb in the theme colour that slides 20px */
+#app .h11sw{width:44px!important;height:24px!important;min-width:44px!important;padding:0!important;border:2px solid #1b1a1e!important;border-radius:9999px!important;background:rgba(255,255,255,.03)!important;box-shadow:none!important;position:relative!important;cursor:pointer!important;transition:background-color .15s cubic-bezier(.4,0,.2,1)!important;flex:0 0 auto!important}
+#app .h11sw.on{background:color-mix(in srgb,var(--a-pri) 20%,transparent)!important}
+#app .h11sw>span{position:absolute!important;top:0!important;left:0!important;width:20px!important;height:20px!important;margin:0!important;border-radius:9999px!important;background:var(--a-pri)!important;box-shadow:none!important;transform:translateX(0)!important;transition:transform .15s cubic-bezier(.4,0,.2,1)!important}
+#app .h11sw.on>span{transform:translateX(20px)!important}
+#app .h11sw:focus-visible{outline:none!important;box-shadow:0 0 0 2px #17161a,0 0 0 4px var(--a-pri)!important}
+#app .h11tgr{display:flex!important;align-items:center!important;gap:8px!important}
+#app #h11disp .h11tg{display:flex!important;flex-direction:column!important;gap:16px!important}
+#app #h11disp .h11tg+.h11tg{margin-top:8px!important}
+#app #h11disp .h11m,#app #h94mr .h11m{line-height:26px!important}
+#app #h11prof #h11save{margin-top:-8px!important}
+#app #h11prof .h11tgr{padding:8px 0 0!important}
+#app #h11bio{height:40px!important;min-height:40px!important;border-width:0!important}
+#app #h94mr .h94mrr{margin-top:-8px!important}
+#app #h11acc .h11acl{align-items:flex-start!important}
+#app #h11reset{color:#e6e6e6!important}
+#app #h11bgr{display:none!important}
+/* hovers (AREDL: inputs hover:bg-background-semilight, outline buttons hover:scale-105 shadow-lg, background picker hover:scale-[1.015] shadow-md border-primary, links hover:underline) */
+#app #h11name,#app #h11bio{transition:color .15s cubic-bezier(.4,0,.2,1),background-color .15s cubic-bezier(.4,0,.2,1)!important}
+#app #h11name:hover,#app #h11bio:hover{background:#1e1d20!important}
+#app .h11ob,#app .v466cb,#app .v466ub,#app #h11save,#app #h94mrb{transition:all .15s cubic-bezier(.4,0,.2,1)!important}
+#app .h11ob:hover,#app .v466cb:hover,#app .v466ub:hover,#app #h11save:hover,#app #h94mrb:hover{transform:scale(1.05)!important;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)!important;color:#fff!important}
+#app .h11ob:hover,#app .v466cb:hover,#app .v466ub:hover,#app #h11save:hover,#app #h94mrb:hover{background:color-mix(in srgb,var(--a-pri) 90%,#000)!important}
+#app #h11name,#app #h11bio{border-color:transparent!important}
+#app #h11bg{transition:all .15s cubic-bezier(.4,0,.2,1)!important}
+#app #h11bg:hover{transform:scale(1.015)!important;box-shadow:0 4px 6px -1px rgba(0,0,0,.1),0 2px 4px -2px rgba(0,0,0,.1)!important;border-color:var(--a-pri)!important}
+#app main .h11a:hover{text-decoration:underline!important}
+/* AREDL country button: flag + name, 1px border, 8px 16px padding */
+#app .h11selw select{display:none!important}
+#app .v466cb{display:inline-flex!important;align-items:center!important;gap:8px!important;height:40px!important;padding:8px 16px!important;border:1px solid #404040!important;border-radius:6px!important;background:transparent!important;color:#fff!important;font:500 16px/24px Poppins,system-ui,sans-serif!important;cursor:pointer!important;white-space:nowrap!important}
+#app .v466cb img{width:32px!important;height:32px!important;object-fit:contain!important}
+/* AREDL merge request "Selected User:" button */
+#app .h94sel select{display:none!important}
+#app .h94sel{display:contents!important}
+#app .h94sel>b{display:none!important}
+#app .v466ub{display:inline-flex!important;align-items:center!important;gap:4px!important;height:40px!important;padding:8px 16px!important;border:1px solid #404040!important;border-radius:6px!important;background:transparent!important;color:#fff!important;font:500 16px/24px Poppins,system-ui,sans-serif!important;cursor:pointer!important;white-space:nowrap!important}
+#app .v466ub span{color:#616062!important}
+#app .h94mrr{display:flex!important;gap:8px!important;align-items:center!important}
+#app #h94mrb{flex:1 1 auto!important;height:40px!important}
+/* keep the site's global button/input/table/nav styles out of the AREDL dialog */
+.v466d *,.v466d *::before,.v466d *::after{text-transform:none!important;letter-spacing:normal!important;text-shadow:none!important}
+.v466d button,.v466d input{font-family:Poppins,system-ui,sans-serif!important}
+.v466d .v466sr input,.v466d .v466sr input:focus,.v466d .v466sr input:focus-visible{border:0!important;box-shadow:none!important;outline:none!important;background:transparent!important;height:40px!important;padding:8px!important;border-radius:6px!important;font-size:16px!important;font-weight:500!important;color:#616062!important}
+.v466d .v466sr input:hover{background:#1e1d20!important}
+.v466d nav.v466pg{border:0!important;padding:0!important;margin:0!important;background:none!important;box-shadow:none!important;border-radius:0!important;gap:8px!important}
+.v466d .v466pg button{height:36px!important;min-width:29px!important;padding:8px 12px!important;border:1px solid #404040!important;border-radius:6px!important;background:transparent!important;box-shadow:none!important;color:#e6e6e6!important;font-size:14px!important;font-weight:500!important;line-height:20px!important}
+.v466d .v466pg button.on{background:var(--a-pri)!important;border-color:var(--a-pri)!important;color:#fff!important}
+.v466d .v466pg button:not(:disabled):hover{background:color-mix(in srgb,var(--a-pri) 90%,#000)!important;color:#fff!important;transform:scale(1.05)!important}
+.v466d .v466pg button:disabled{opacity:.5!important}
+.v466d .v466tw th{font-size:16px!important;font-weight:500!important;color:#999!important;background:transparent!important;height:56px!important;padding:16px!important}
+.v466d .v466tw th:first-child,.v466d .v466tw td:first-child{padding:16px 0 16px 16px!important}
+.v466d .v466tw td{font-size:16px!important;color:#e6e6e6!important}
+.v466d .v466tw td,.v466d .v466tw th{border-left:0!important;border-right:0!important;border-top:0!important}
+.v466d .v466ft button{height:40px!important;padding:8px 16px!important;border:0!important;border-radius:6px!important;box-shadow:none!important;font-size:16px!important;font-weight:500!important;color:#fff!important}
+.v466d .v466ft .v466c{background:#262626!important}
+.v466d .v466ft .v466s{background:var(--a-pri)!important}
+.v466d .v466ft button:hover{transform:scale(1.05)!important;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)!important}
+.v466d .v466x{border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important}
+.v466d h2{font-size:28px!important;line-height:28px!important;font-weight:600!important;color:#fff!important;margin:0!important}
+}
+/* AREDL selection dialog (Select Country / Select Level / Select user) */
+.v466ov{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.8);animation:v466f .2s ease}
+.v466d{position:fixed;left:50%;top:50%;z-index:61;transform:translate(-50%,-50%);width:90vw;max-width:90vw;max-height:90vh;display:flex;flex-direction:column;gap:16px;overflow:hidden;background:#1e1d20;border-radius:8px;padding:24px clamp(8px,1vw,28px);box-sizing:border-box;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);color:#e6e6e6;font:400 16px/24px Poppins,system-ui,sans-serif;animation:v466z .2s ease}
+@media(min-width:1024px){.v466d{max-width:80vw}}
+.v466d h2{margin:0;font:600 28px/28px Poppins,system-ui,sans-serif;color:#fff}
+.v466d .v466ds{margin:-8px 0 0;font-size:14px;line-height:20px;color:#616062}
+.v466x{position:absolute;right:16px;top:16px;width:24px;height:24px;display:grid;place-items:center;border:0;background:transparent;color:#e6e6e6;opacity:.7;cursor:pointer;border-radius:4px;transition:opacity .15s}
+.v466x:hover{opacity:1}
+.v466top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.v466sr{display:flex;align-items:center;gap:16px;width:100%;max-width:576px;box-sizing:border-box;padding:8px;border-radius:12px;background:rgba(0,0,0,.25);color:#616062}
+.v466sr svg{flex:0 0 auto;margin-left:4px}
+.v466sr input{flex:1;min-width:0;height:40px;padding:8px;border:0;border-radius:6px;background:transparent;color:#616062;font:500 16px/24px Poppins,system-ui,sans-serif;outline:none;transition:background-color .15s}
+.v466sr input::placeholder{color:#616062}
+.v466sr input:hover{background:#1e1d20}
+.v466pg{display:flex;gap:8px;align-items:center}
+.v466pg button{height:36px;min-width:29px;padding:8px 12px;border:1px solid #404040;border-radius:6px;background:transparent;color:#e6e6e6;font:500 14px/20px Poppins,system-ui,sans-serif;cursor:pointer;transition:all .15s}
+.v466pg button.on{background:var(--a-pri);border-color:var(--a-pri);color:#fff}
+.v466pg button:disabled{opacity:.5;cursor:default}
+.v466pg button:not(:disabled):hover{background:color-mix(in srgb,var(--a-pri) 90%,#000);border-color:#404040;color:#fff;transform:scale(1.05)}
+.v466tw{flex:1 1 auto;min-height:0;overflow:auto;border:1px solid #404040;border-radius:8px;scrollbar-width:thin;scrollbar-color:var(--a-pri) rgba(255,255,255,.03)}
+.v466tw table{width:100%;border-collapse:collapse}
+.v466tw th{height:56px;padding:16px;text-align:left;font-weight:500;color:#999;border-bottom:1px solid #404040}
+.v466tw th:first-child,.v466tw td:first-child{width:165px;text-align:center;padding:16px 0 16px 16px}
+.v466tw td{padding:16px;vertical-align:middle}
+.v466tw tbody tr{border-bottom:1px solid #404040;cursor:pointer;transition:background-color .15s}
+.v466tw tbody tr:last-child{border-bottom:0}
+.v466tw tbody tr:hover{background:#262626}
+.v466cbx{display:inline-grid;place-items:center;width:16px;height:16px;border:1px solid #fff;border-radius:4px;box-sizing:border-box;vertical-align:middle}
+tr.on .v466cbx{background:#fff;color:#17161a}
+.v466nm{display:flex;align-items:center;gap:8px}
+.v466nm img{width:32px;height:32px;object-fit:contain}
+.v466nm p{margin:0}
+.v466nm .v466rk{color:#616062}
+.v466none{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;font:500 28px/40px Poppins,system-ui,sans-serif;color:#fff}
+.v466none i{display:grid;place-items:center;width:36px;height:36px;border:3px solid var(--a-pri);border-radius:50%;color:var(--a-pri);font:700 20px/1 Poppins,system-ui,sans-serif;font-style:normal;box-sizing:border-box}
+.v466none b{width:2px;height:36px;background:#616062}
+.v466sel{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;color:#e6e6e6}
+.v466sel img{width:32px;height:32px;object-fit:contain}
+.v466sel .v466clr{border:0;background:transparent;color:#616062;cursor:pointer;font-size:14px;padding:0 4px}
+.v466sel .v466clr:hover{color:#fff}
+.v466ft{display:flex;justify-content:flex-end;gap:8px}
+.v466ft button{height:40px;padding:8px 16px;border:0;border-radius:6px;color:#fff;font:500 16px/24px Poppins,system-ui,sans-serif;cursor:pointer;transition:all .15s}
+.v466ft .v466c{background:#262626}
+.v466ft .v466s{background:var(--a-pri)}
+.v466ft button:hover{transform:scale(1.05);box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+@keyframes v466f{from{opacity:0}to{opacity:1}}
+@keyframes v466z{from{opacity:0;transform:translate(-50%,-50%) scale(.95)}to{opacity:1;transform:translate(-50%,-50%)}}
+</style>
+<script id="v466js">
+(function(){
+  var D=document, W=window;
+  function esc(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function flag(cc){ return '/assets/flags/'+encodeURIComponent(String(cc||'').toLowerCase())+'.svg'; }
+  var ICON_S='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>';
+  var ICON_X='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+  var ICON_C='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  /* one AREDL-style selection dialog: o={title,desc,col,items:[{v,label,img,rk}],value,selLabel,onSave} */
+  function dialog(o){
+    var PAGE=100, q='', pg=0, val=o.value==null?'':String(o.value);
+    var ov=D.createElement('div'); ov.className='v466ov';
+    var d=D.createElement('div'); d.className='v466d'; d.setAttribute('role','dialog'); d.setAttribute('aria-modal','true'); d.setAttribute('aria-label',o.title);
+    d.innerHTML='<h2>'+esc(o.title)+'</h2>'+(o.desc?'<p class="v466ds">'+esc(o.desc)+'</p>':'')+'<button type="button" class="v466x" aria-label="Close">'+ICON_X+'</button>'+
+      '<div class="v466top"><label class="v466sr">'+ICON_S+'<input type="text" placeholder="Search" autocomplete="off" spellcheck="false"></label><nav class="v466pg" aria-label="Pages"></nav></div>'+
+      '<div class="v466tw"></div><div class="v466sel"></div><div class="v466ft"><button type="button" class="v466c">Cancel</button><button type="button" class="v466s">Save</button></div>';
+    D.body.appendChild(ov); D.body.appendChild(d);
+    var tw=d.querySelector('.v466tw'), nav=d.querySelector('.v466pg'), sel=d.querySelector('.v466sel'), inp=d.querySelector('input');
+    function list(){ var t=q.toLowerCase(); return o.items.filter(function(it){ return !t||String(it.label).toLowerCase().indexOf(t)>-1||(it.rk&&('#'+it.rk).indexOf(t)>-1); }); }
+    function item(v){ for(var i=0;i<o.items.length;i++) if(String(o.items[i].v)===v) return o.items[i]; return null; }
+    function paint(){
+      var L=list(), pages=Math.max(1,Math.ceil(L.length/PAGE)); if(pg>=pages) pg=pages-1;
+      var part=L.slice(pg*PAGE,pg*PAGE+PAGE);
+      if(!L.length) tw.innerHTML='<table><thead><tr><th></th><th>'+esc(o.col)+'</th></tr></thead></table><div class="v466none"><i>?</i><b></b>No results</div>';
+      else tw.innerHTML='<table><thead><tr><th></th><th>'+esc(o.col)+'</th></tr></thead><tbody>'+part.map(function(it){ var on=String(it.v)===val; return '<tr data-v="'+esc(it.v)+'"'+(on?' class="on"':'')+'><td><span class="v466cbx" role="checkbox" aria-checked="'+on+'">'+(on?ICON_C:'')+'</span></td><td><div class="v466nm">'+(it.img?'<img src="'+esc(it.img)+'" alt="" loading="lazy">':'')+(it.rk?'<p class="v466rk">#'+esc(it.rk)+'</p>':'')+'<p>'+esc(it.label)+'</p></div></td></tr>'; }).join('')+'</tbody></table>';
+      var h='<button type="button" data-p="prev"'+(pg===0?' disabled':'')+'>Previous</button>';
+      for(var i=0;i<pages;i++) h+='<button type="button" data-p="'+i+'"'+(i===pg?' class="on" aria-current="page"':'')+'>'+(i+1)+'</button>';
+      h+='<button type="button" data-p="next"'+(pg>=pages-1?' disabled':'')+'>Next</button>'; nav.innerHTML=h;
+      var it=item(val);
+      sel.innerHTML=esc(o.selLabel)+(it?' '+(it.img?'<img src="'+esc(it.img)+'" alt="">':'')+'<span>'+esc(it.label)+'</span><button type="button" class="v466clr" aria-label="Clear">&times;</button>':' None');
+    }
+    function close(){ W.removeEventListener('keydown',key,true); ov.remove(); d.remove(); }
+    function key(e){ if(e.key==='Escape'){ e.stopPropagation(); e.preventDefault(); close(); } }
+    W.addEventListener('keydown',key,true);
+    ov.onclick=close; d.querySelector('.v466x').onclick=close; d.querySelector('.v466c').onclick=close;
+    d.querySelector('.v466s').onclick=function(){ var it=item(val); close(); o.onSave(it?String(it.v):'',it); };
+    inp.oninput=function(){ q=inp.value.trim(); pg=0; paint(); };
+    nav.onclick=function(e){ var b=e.target.closest('button'); if(!b||b.disabled) return; var p=b.getAttribute('data-p'); pg=p==='prev'?pg-1:p==='next'?pg+1:+p; paint(); tw.scrollTop=0; };
+    tw.onclick=function(e){ var tr=e.target.closest('tr[data-v]'); if(!tr) return; var v=tr.getAttribute('data-v'); val=(val===v&&o.allowNone!==false)?'':v; paint(); };
+    sel.onclick=function(e){ if(e.target.closest('.v466clr')){ val=''; paint(); } };
+    paint(); setTimeout(function(){ try{ inp.focus(); }catch(e){} },50);
+  }
+  W.TMLdialog=dialog;
+  /* ---- Country: AREDL button (flag + name) that opens "Select Country" ---- */
+  function countryBtn(){
+    var s=D.getElementById('h11cc'); if(!s) return; var w=s.parentNode, b=w.querySelector('.v466cb');
+    var cc=s.value, nm=(s.options[s.selectedIndex]||{}).text||'None';
+    if(!b){ b=D.createElement('button'); b.type='button'; b.className='v466cb'; w.appendChild(b);
+      b.onclick=function(){ var items=[].map.call(s.options,function(op){ return {v:op.value,label:op.text,img:flag(op.value)}; }).filter(function(it){ return it.v; });
+        dialog({title:'Select Country',col:'Country',items:items,value:s.value,selLabel:'Selected country:',allowNone:false,onSave:function(v){ if(!v||v===s.value) return; s.value=v; s.dispatchEvent(new Event('change',{bubbles:true})); countryBtn(); }}); }; }
+    var h='<img src="'+flag(cc)+'" alt="">'+esc(nm); if(b.__h!==h){ b.__h=h; b.innerHTML=h; }
+  }
+  /* ---- Merge request: "Selected User:" button that opens "Select user" ---- */
+  function userBtn(){
+    var s=D.getElementById('h94mrs'); if(!s) return; var lab=s.closest('.h94sel'), b=lab&&lab.parentNode.querySelector('.v466ub'); if(!lab) return;
+    if(!b){ b=D.createElement('button'); b.type='button'; b.className='v466ub'; lab.parentNode.insertBefore(b,lab);
+      b.onclick=function(){ var items=[].map.call(s.options,function(op){ return {v:op.value,label:op.text}; }).filter(function(it){ return it.v; });
+        dialog({title:'Select user',desc:'Merge requests can only be used for placeholder accounts: names that have records on the list but no account yet. If you cannot find your name here, ask in our discord server.',col:'Name',items:items,value:s.value,selLabel:'Selected user:',onSave:function(v){ s.value=v; s.dispatchEvent(new Event('change',{bubbles:true})); userBtn(); }}); }; }
+    var nm=s.value?(s.options[s.selectedIndex]||{}).text:'None', h='Selected User: <span>'+esc(nm)+'</span>'; if(b.__h!==h){ b.__h=h; b.innerHTML=h; }
+  }
+  /* ---- Profile background: "Select Level" among the levels you've beaten, like AREDL ---- */
+  function me(){ try{ var n=W.TMLNET; if(n&&n.prof&&n.prof.username) return String(n.prof.username); }catch(e){} return (W.ME&&W.ME.name)||''; }
+  function beaten(){
+    var m=me().toLowerCase(), seen={}, out=[]; if(!m) return out;
+    try{ (typeof recs==='function'?recs():[]).forEach(function(r){ if(String(r.user).toLowerCase()===m&&!seen[r.lvl]){ seen[r.lvl]=1; var l=lv(r.lvl); if(l) out.push({v:String(r.lvl),label:l.name,rk:rk(r.lvl),img:l.img||''}); } }); }catch(e){}
+    try{ (typeof LEVELS!=='undefined'?LEVELS:[]).forEach(function(l){ if(String(l.verifier||'').toLowerCase()===m&&!seen[l.id]){ seen[l.id]=1; out.push({v:String(l.id),label:l.name,rk:rk(l.id),img:l.img||''}); } }); }catch(e){}
+    return out.sort(function(a,b){ return a.rk-b.rk; }).map(function(it){ return {v:it.v,label:it.label,rk:it.rk,thumb:it.img}; });
+  }
+  function bgBtn(){
+    var b=D.getElementById('h11bg'); if(!b||b.__v466) return; b.__v466=1;
+    b.onclick=function(e){ e.preventDefault(); e.stopImmediatePropagation();
+      dialog({title:'Select Level',col:'Level',items:beaten(),value:'',selLabel:'Selected level:',onSave:function(v,it){
+        if(!W.PD) return;
+        if(!v){ PD.banner=''; try{ psPaint(); }catch(x){} return; }
+        var src=it&&it.thumb; if(!src){ return; }
+        fetch(src).then(function(r){ return r.blob(); }).then(function(bl){
+          var f=new File([bl],'level.jpg',{type:bl.type||'image/jpeg'});
+          readCover(f,1200,300,300000,function(dURL){ if(dURL){ PD.banner=dURL; try{ psPaint(); }catch(x){} var c=D.getElementById('h11bgc'); if(c) c.textContent=it.label; } else if(typeof toast==='function') toast("That level's picture couldn't be used"); });
+        }).catch(function(){ if(typeof toast==='function') toast("That level's picture couldn't be loaded"); });
+      }});
+    };
+  }
+  function tick(){ countryBtn(); userBtn(); bgBtn(); }
+  var t=null; function sched(){ clearTimeout(t); t=setTimeout(tick,40); }
+  var app=D.getElementById('app'); if(app) new MutationObserver(sched).observe(app,{childList:true,subtree:true});
+  D.addEventListener('change',function(e){ if(e.target&&(e.target.id==='h11cc'||e.target.id==='h94mrs')) sched(); },true);
+  tick();
 })();
 </script>
 </body>
