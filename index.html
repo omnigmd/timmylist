@@ -22990,7 +22990,7 @@ var _sh=window.show;
     var empty=old.querySelector('#cplist .pxempty');
     var cur=tabs.filter(function(t){ return t.on; })[0]||tabs[0]||{k:'completed'};
     var w=D.createElement('div'); w.className='h12p r335';
-    w.innerHTML='<aside class="h12pl"><div class="h12pid"><p class="r335t">'+X(name.replace(/^(\[[^\]]*\]).*$/,'$1'))+'</p><p class="r335d"'+(desc?' title="'+X(desc)+'"':'')+'>'+X(name.replace(/^\[[^\]]*\]\s*/,''))+'</p>'+'</div>'+
+    w.innerHTML='<aside class="h12pl"><div class="h12pid"><p class="r335t">'+X(name.replace(/^(\[[^\]]*\]).*$/,'$1'))+'</p><p class="r335d"'+(desc?' title="'+X(desc)+'"':'')+'>'+X(desc||'')+'</p>'+'</div>'+
       '<div class="h12tabs" role="tablist"><button type="button" class="on" role="tab" aria-selected="true">CLASSIC ('+X((tabs[0]&&/\((\d+)\)/.exec(tabs[0].t)||[0,0])[1])+')</button><button type="button" role="tab" aria-selected="false" disabled>PLATFORMER (0)</button></div>'+
       '<div class="h12pts"><div><span>Level Points</span><b>'+X(pts.replace(/\.00$/,''))+'</b></div></div>'+
       '<h2 class="h12rh">'+GLOBE+'CLAN RANKINGS</h2><dl class="h12rk">'+rk.map(function(r){ return '<div><dt>'+X(lab[r[0]]||r[0])+'</dt><dd>'+X(r[1])+'</dd></div>'; }).join('')+'</dl>'+
