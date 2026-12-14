@@ -537,7 +537,7 @@ async function clans(sa) {
     for (const m of Array.isArray(k.members) ? k.members : []) { const l = String(m).toLowerCase(); if (!l || seen[l]) continue; seen[l] = 1; members.add(l); }
     const tag = String(k.tag || "").slice(0, 5);
     if (!tag || !members.size || !/^[a-z0-9-]{1,40}$/.test(id)) continue;
-    out.push({ id, tag, name: String(k.name || tag).slice(0, 40), leader: String(k.leader || "").toLowerCase(), members });
+    out.push({ id, tag, name: String(k.name || tag).slice(0, 100), leader: String(k.leader || "").toLowerCase(), members });
   }
   CL = { v: out, t: Date.now() + 45 * 1000 };
   return out;
@@ -2559,6 +2559,33 @@ export async function onRequestPost(context) {
       const idOf = (k) => String(k.id || slugOf(k.tag || k.name));
       const inClan = (n) => arr.find((k) => memOf(k).some((m) => low(m) === low(n) || low(m) === playerOf(n)));
       const save = async () => { await fsSet(sa, "approved/cfg_clans", [[["cfg"], "clans"], [["clans"], arr], [["ts"], Date.now()]]); CL.t = 0; CL.v = null; };
+      const viceOf = (k) => (Array.isArray(k.vice) ? k.vice : []).map((m) => String(m));
+      const roleIn = (k, n) => { const l = low(n), pl = playerOf(n); if (low(k.leader) === l || low(k.leader) === pl) return 2; return viceOf(k).some((m) => low(m) === l || low(m) === pl) ? 1 : 0; };
+      const stamp = (k, n) => { if (!k.joined || typeof k.joined !== "object") k.joined = {}; k.joined[low(n)] = Date.now(); };
+      const cleanTxt = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max);
+      const checkClan = (b, self) => {
+        const nm = cleanTxt(b.name, 101), tag = cleanTxt(b.tag, 6), desc = String(b.desc == null ? "" : b.desc).replace(/\r/g, "").trim();
+        if (nm.length < 1) return "The clan name must be at least 1 character.";
+        if (nm.length > 100) return "The clan name must be at most 100 characters.";
+        if (tag.length < 1) return "The clan tag must be at least 1 character.";
+        if (tag.length > 5) return "The clan tag must be at most 5 characters.";
+        if (/[<>]/.test(tag + nm)) return "The clan name and tag can't use < or >.";
+        if (desc.length > 300) return "The clan description must be at most 300 characters.";
+        if (arr.some((c) => c !== self && low(c.tag) === low(tag))) return "Another clan already uses that tag.";
+        return { nm, tag, desc };
+      };
+      if (op === "create") {
+        if (inClan(name)) return json({ error: "inclan", message: "You are already in a clan." }, 409);
+        const v = checkClan(body, null);
+        if (typeof v === "string") return json({ error: "bad request", message: v }, 400);
+        let id = slugOf(v.tag); if (id === "pack") id = "clan"; while (arr.some((c) => idOf(c) === id)) id += "-x";
+        const k = { id, tag: v.tag, name: v.nm, desc: v.desc, leader: name, members: [name], vice: [], inv: [], invt: {}, joined: {}, ts: Date.now() };
+        stamp(k, name);
+        for (const c of arr) if (Array.isArray(c.inv)) c.inv = invOf(c).filter((m) => low(m) !== me);
+        arr.push(k);
+        await save();
+        return json({ ok: true, op, clan: k });
+      }
       if (op === "accept" || op === "decline") {
         const k = arr.find((c) => idOf(c) === String(body.id || ""));
         if (!k || !invOf(k).some((m) => low(m) === me)) return json({ error: "noinvite", message: "That invitation is no longer there." }, 404);
@@ -2566,23 +2593,25 @@ export async function onRequestPost(context) {
           if (inClan(name)) return json({ error: "inclan", message: "You are already in a clan." }, 409);
           if (memOf(k).length >= 100) return json({ error: "full", message: "That clan is full." }, 409);
           k.members = memOf(k).concat([name]);
+          stamp(k, name);
           for (const c of arr) if (Array.isArray(c.inv)) c.inv = invOf(c).filter((m) => low(m) !== me);
         } else k.inv = invOf(k).filter((m) => low(m) !== me);
         await save();
         return json({ ok: true, op });
       }
-      const k = arr.find((c) => { const l = low(c.leader); return !!l && (l === me || l === mep); });
-      if (!k) return json({ error: "leader", message: "Only the clan leader can do that." }, 403);
+      const k = inClan(name);
+      if (!k) return json({ error: "noclan", message: "You are not in a clan." }, 404);
       if (!k.id) k.id = idOf(k);
-      if (op === "save") {
-        const nm = String(body.name || "").trim().slice(0, 40), tag = String(body.tag || "").trim().slice(0, 5), desc = String(body.desc || "").trim().slice(0, 160);
-        if (!nm || !/^[A-Za-z0-9]{1,5}$/.test(tag)) return json({ error: "bad request", message: "A clan needs a name and a tag of 1 to 5 letters or numbers." }, 400);
-        if (arr.some((c) => c !== k && low(c.tag) === low(tag))) return json({ error: "taken", message: "Another clan already uses that tag." }, 409);
-        k.name = nm; k.tag = tag; k.desc = desc;
+      const my = roleIn(k, name);
+      if (op === "leave") {
+        if (my === 2) return json({ error: "leader", message: "The leader can't leave the clan. Transfer leadership first." }, 400);
+        k.members = memOf(k).filter((m) => low(m) !== me && low(m) !== mep);
+        k.vice = viceOf(k).filter((m) => low(m) !== me && low(m) !== mep);
         await save();
         return json({ ok: true, op });
       }
       if (op === "invite") {
+        if (my < 1) return json({ error: "role", message: "Only the leader and vice-leaders can invite members." }, 403);
         const who = String(body.user || "").trim(), tu = await uidOf(sa, who);
         if (!tu) return json({ error: "nouser", message: "No account with that name." }, 404);
         const tn = (await userName(sa, tu)) || who;
@@ -2591,21 +2620,43 @@ export async function onRequestPost(context) {
         if (inv.some((m) => low(m) === low(tn))) return json({ ok: true, op, name: tn, already: true });
         if (inv.length >= 20) return json({ error: "full", message: "Too many open invitations. Wait for some to be answered." }, 409);
         k.inv = inv.concat([tn]);
+        if (!k.invt || typeof k.invt !== "object") k.invt = {};
+        k.invt[low(tn)] = Date.now();
         await save();
         try { await notifyUser(sa, tu, { kind: "cl", title: "Clan invitation", body: name + " invited you to join [" + k.tag + "] " + (k.name || k.tag), url: "#/clan", tag: "clinv-" + k.id }); } catch (e) {}
         return json({ ok: true, op, name: tn });
       }
-      if (op === "uninvite") { k.inv = invOf(k).filter((m) => low(m) !== low(body.user)); await save(); return json({ ok: true, op }); }
       if (op === "kick") {
         const who = low(body.user);
-        if (!who || who === low(k.leader) || who === me || who === mep) return json({ error: "bad request", message: "The leader cannot be removed." }, 400);
-        const before = memOf(k), after = before.filter((m) => low(m) !== who);
-        if (after.length === before.length) return json({ error: "nouser", message: "That player is not in the clan." }, 404);
-        k.members = after;
+        const target = memOf(k).find((m) => low(m) === who);
+        if (!target) return json({ error: "nouser", message: "That player is not in the clan." }, 404);
+        if (roleIn(k, target) >= my) return json({ error: "role", message: "You can only kick members below your role." }, 403);
+        k.members = memOf(k).filter((m) => low(m) !== who);
+        k.vice = viceOf(k).filter((m) => low(m) !== who);
         await save();
         return json({ ok: true, op });
       }
+      if (my !== 2) return json({ error: "leader", message: "Only the clan leader can do that." }, 403);
+      if (op === "save") {
+        const v = checkClan(body, k);
+        if (typeof v === "string") return json({ error: "bad request", message: v }, 400);
+        if (v.nm === String(k.name || "") && v.tag === String(k.tag || "") && v.desc === String(k.desc || "")) return json({ error: "same", message: "No changes have been made." }, 400);
+        k.name = v.nm; k.tag = v.tag; k.desc = v.desc;
+        await save();
+        return json({ ok: true, op });
+      }
+      if (op === "role" || op === "transfer") {
+        const who = low(body.user), target = memOf(k).find((m) => low(m) === who);
+        if (!target || roleIn(k, target) === 2) return json({ error: "nouser", message: "That player is not a member of the clan." }, 404);
+        const rest = viceOf(k).filter((m) => low(m) !== who);
+        if (op === "transfer") { k.vice = rest.concat([k.leader]); k.leader = target; }
+        else k.vice = +body.role === 1 ? rest.concat([target]) : rest;
+        await save();
+        return json({ ok: true, op, name: target });
+      }
+      if (op === "uninvite") { k.inv = invOf(k).filter((m) => low(m) !== low(body.user)); await save(); return json({ ok: true, op }); }
       if (op === "delete") {
+        if (memOf(k).length > 1) return json({ error: "members", message: "You cannot delete a clan unless you are the only member left in it." }, 400);
         const at = arr.indexOf(k); if (at >= 0) arr.splice(at, 1);
         await save();
         return json({ ok: true, op });
