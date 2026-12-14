@@ -21299,7 +21299,8 @@ var _sh=window.show;
       var nums=G.t.map(function(t){ return t[1]; }), tiers;
       if(G.kind==='top'||G.kind==='ptop'){
         var rk=G.kind==='top'?g.cr:g.pr;
-        tiers=nums.map(function(n){ var q=list.filter(function(x){ return rk[x.id]&&rk[x.id]<=n; }).sort(function(a,b){ return (a.at-b.at)||(rk[a.id]-rk[b.id]); });
+        var rAt=function(x){ if(G.kind==='top'&&window.TMLrankAt&&x.at){ var r0=TMLrankAt(x.id,x.at); if(r0) return r0; } return rk[x.id]||0; };
+        tiers=nums.map(function(n){ var q=list.filter(function(x){ var r1=rAt(x); return r1&&r1<=n; }).sort(function(a,b){ return (a.at-b.at)||(rAt(a)-rAt(b)); });
           return q.length?{ok:true,at:q[0].at||0,x:'Awarded for completing '+q[0].l.name+'.'}:{ok:false}; });
       } else if(G.kind==='count') tiers=counted(list,nums);
       else if(G.kind==='rank'){ var r=g.rank[u]||0; tiers=nums.map(function(n){ return {ok:r>0&&r<=n,at:0}; }); }
@@ -23898,6 +23899,15 @@ var _sh=window.show;
     }
     return rows.reverse();
   }
+  /* v472: the level's placement on a given day (AREDL 3.2.1: the Hardest Level badge uses the rank a level had when you beat it) */
+  function dayEnd(d){ var m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(d||'')); return m?new Date(+m[3],+m[1]-1,+m[2],23,59,59,999).getTime():0; }
+  window.TMLrankAt=function(id,ts){
+    var L=levels(), l=null, i; for(i=0;i<L.length;i++) if(String(L[i].id)===String(id)){ l=L[i]; break; }
+    if(!l) return 0; var now=i+1; if(!ts) return now;
+    var rows=compute(l).slice().reverse(), pos=0;
+    for(i=0;i<rows.length;i++){ var t=dayEnd(rows[i].d); if(t&&t<=ts) pos=rows[i].pos; else if(t>ts) break; }
+    return pos||(rows.length?rows[0].pos:now);
+  };
   function groupRows(rows){
     var out=[], i, r, g;
     for(i=0;i<rows.length;i++){
