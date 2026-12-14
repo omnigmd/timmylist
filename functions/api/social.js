@@ -891,8 +891,32 @@ async function recDecideCore(sa, body, uid, name, defer) {
     const cm = /#\/clip\/(c[a-z0-9]{11})(?![a-z0-9])/.exec(String(src.video != null ? src.video : body.video || ""));
     if (cm) { try { const cc = await fsGet(sa, "clips/" + cm[1]); if (cc && cc.o === tuid) await clipWipe(sa, cm[1], cc, cc.o); } catch (e) {} }
   }
+  if (dec === "accepted") { try { await defer(clanNotify(sa, rec, tuid)); } catch (e) {} }
   try { await defer(notifyUser(sa, tuid, { kind: "rec", title: dec === "accepted" ? "Record accepted" : "Record declined", body: "Your record on " + (rec.ln || "a level") + (dec === "accepted" ? " was accepted." : " was declined" + (rec.r ? ": " + rec.r : ".")), url: "#/sub", tag: "rec-" + body.id })); } catch (e) {}
   return { ok: true };
+}
+// v470: clan notifications (Settings > List Settings). Each clan member picks 0 = none, 1 = only first clan completions, 2 = all.
+// "First" means no other member of the clan had an accepted record on that level before (tracked in clanfirst/<clan id>).
+const CLANNOTE_KEEP = 50;
+async function clanNotify(sa, rec, tuid) {
+  const who = String(rec.u || "").trim(); if (!who) return;
+  const clan = await clanOfName(sa, who); if (!clan) return;
+  const me = playerOf(who), lvl = String(rec.lvl);
+  const firstDoc = (await fsGet(sa, "clanfirst/" + clan.id)) || {}, first = !(firstDoc.l && firstDoc.l[lvl]);
+  try { if (first) await fsSet(sa, "clanfirst/" + clan.id, [[["l", lvl], { u: who.slice(0, 30), t: Date.now() }]]); } catch (e) {}
+  const names = [...clan.members].filter((m) => m !== me);
+  for (const acc of Object.keys(LINKS)) { const pl = String(LINKS[acc]).toLowerCase(); if (clan.members.has(pl) && pl !== me && !names.includes(acc)) names.push(acc); }
+  const uids = [...new Set((await Promise.all(names.slice(0, 60).map((n) => uidOf(sa, n).catch(() => null)))).filter((u) => u && u !== tuid))];
+  await Promise.all(uids.map(async (u) => {
+    const pr = (await fsGet(sa, "profx/" + u)) || {}, cn = Number(pr.cn) || 0;
+    if (!cn || (cn === 1 && !first)) return;
+    const cur = (await fsGet(sa, "clannote/" + u)) || {}, e = cur.e || {}, id = mkId();
+    const ents = [[["e", id], { lvl: Number(rec.lvl), ln: oneLine(rec.ln, 80), u: who.slice(0, 30), ts: Date.now() }]];
+    const ks = Object.keys(e).sort((x, y) => (e[x].ts || 0) - (e[y].ts || 0));
+    for (const k of ks.slice(0, Math.max(0, ks.length + 1 - CLANNOTE_KEEP))) ents.push([["e", k], undefined]);
+    await fsSet(sa, "clannote/" + u, ents);
+    await notifyUser(sa, u, { kind: "rec", title: "Clan completion", body: "Your clan member " + who + "'s submission for " + (rec.ln || "a level") + " has been accepted!", url: "#/sub", tag: "clan-" + id });
+  }));
 }
 // public level info: updates + public notes (reviewers also get reviewer notes)
 function lvlInfoPub(d, staffView) {
@@ -1787,6 +1811,7 @@ export async function onRequestPost(context) {
         if (badge && !/^[a-z0-9_]{1,24}(:\d{1,2})?$/.test(badge)) return json({ error: "bad request" }, 400);
         ents.push([["badge"], badge || undefined]);
       }
+      if (body.cn !== undefined) { const cn = Number(body.cn); if (![0, 1, 2].includes(cn)) return json({ error: "bad request" }, 400); ents.push([["cn"], cn || undefined]); }
       if (body.bio !== undefined) ents.push([["bio"], oneLine(String(body.bio == null ? "" : body.bio).replace(/[ 	]{2,}/g, " "), 160) || undefined]);
       if (body.pin !== undefined) {
         const pin = String(body.pin || "");
@@ -1797,7 +1822,19 @@ export async function onRequestPost(context) {
       await fsSet(sa, "profx/" + uid, ents.concat([[["ts"], Date.now()]]));
       if (badge !== null) { try { await fsSet(sa, "badgesel/main", [[["e", uid], badge ? { n: name, b: badge, t: Date.now() } : undefined]]); } catch (e) {} }
       const d = (await fsGet(sa, "profx/" + uid)) || {};
-      return json({ ok: true, bio: String(d.bio || ""), pin: String(d.pin || ""), badge: String(d.badge || "") });
+      return json({ ok: true, bio: String(d.bio || ""), pin: String(d.pin || ""), badge: String(d.badge || ""), cn: Number(d.cn) || 0 });
+    }
+    // v470: your own list settings, and asking the staff to delete your account
+    if (a === "mySet") {
+      const d = (await fsGet(sa, "profx/" + uid)) || {}, dr = await fsGet(sa, "delreq/" + uid);
+      return json({ ok: true, cn: Number(d.cn) || 0, delReq: dr && dr.t ? Number(dr.t) : 0 });
+    }
+    if (a === "delReq") {
+      if (!rate(uid, "delreq", 3, 3600000)) return json({ error: "slow", message: "You already sent a request. The staff will handle it soon." }, 429);
+      const t = Date.now();
+      await fsSet(sa, "delreq/" + uid, [[["n"], name], [["t"], t]]);
+      try { await defer(notifyAdmins(sa, { kind: "rep", title: "Account deletion request", body: name + " asked for their account to be deleted.", url: "#/staff", tag: "del-" + uid })); } catch (e) {}
+      return json({ ok: true, t });
     }
     if (a === "profClear") {
       if (!admin) return json({ error: "forbidden", message: "Admins only." }, 403);
@@ -2421,9 +2458,12 @@ export async function onRequestPost(context) {
       const done = Object.keys(ru.d || {}).map((id) => Object.assign({ id }, ru.d[id]));
       const waiting = body.lite ? [] : (await fsList(sa, "pending", 400)).filter((p) => p.uid === uid && !(ru.d && ru.d[p._id])).map((p) => ({ id: p._id, lvl: Number(p.lvl), ln: "", u: String(p.user || "").slice(0, 30), v: okVideo(p.video), s: "pending", r: "", ts: Number(p.ts) || 0, dev: oneLine(p.dev, 30), mod: oneLine(p.mod, 40), cid: String(p.cid || "").replace(/\D/g, "").slice(0, 12), raw: /^https?:\/\//.test(String(p.raw || "")) ? String(p.raw).slice(0, 300) : "", n: oneLine(p.notes, 300) }));
       const unseen = done.filter((i) => (i.ts || 0) > seen).length;
-      if (body.mark && unseen) await fsSet(sa, "recuser/" + uid, [[["seen"], Date.now()]]);
+      if (body.mark) await fsSet(sa, "recuser/" + uid, [[["seen"], Date.now()]]);
       const items = done.concat(waiting).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, REC_KEEP);
-      return json({ ok: true, items, unseen: body.mark ? 0 : unseen });
+      let clan = [];
+      try { const cd = (await fsGet(sa, "clannote/" + uid)) || {}, ce = cd.e || {}; clan = Object.keys(ce).map((k) => ({ id: k, lvl: Number(ce[k].lvl), ln: String(ce[k].ln || ""), u: String(ce[k].u || ""), ts: Number(ce[k].ts) || 0, s: "clan" })).sort((x, y) => y.ts - x.ts).slice(0, CLANNOTE_KEEP); } catch (e) {}
+      const cunseen = clan.filter((i) => i.ts > seen).length;
+      return json({ ok: true, items, clan, unseen: body.mark ? 0 : unseen + cunseen });
     }
 
     // ---------- push alerts (every signed-in player) ----------
