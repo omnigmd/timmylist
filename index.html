@@ -17774,7 +17774,7 @@ var _sh=window.show;
   /* ---------- Submit page: "Your submissions" ---------- */
   function rowsHtml(items){
     items=items.filter(function(it,i,a){ return !(it.s==='declined'&&a.some(function(o){ return o.s==='pending'&&o.lvl===it.lvl&&(o.ts||0)>(it.ts||0); })); });
-    if(!items.length) return '<div class="rsempty"><b>Nothing sent yet</b><span>Records you submit show up here with their status.</span></div>';
+    if(!items.length) return '<p class="z494no">No submissions found.</p>';
     return items.map(function(it){
       var s=CHIP[it.s]?it.s:'pending', l=(typeof lv==='function')?lv(it.lvl):null;
       var rkn=l&&typeof rk==='function'?'#'+rk(l.id):'', nm=l?l.name:(it.ln||'A level that is no longer on the list');
@@ -17793,12 +17793,12 @@ var _sh=window.show;
     if(!signed()){ if(panel) panel.remove(); return; }
     if(!panel){
       panel=D.createElement('div'); panel.className='panel'; panel.id='mysubs';
-      panel.innerHTML='<h2 class="chead" style="font-size:22px">Your submissions</h2><div id="mysubl" aria-live="polite"><div class="rsempty"><span>Loading...</span></div></div>';
+      panel.innerHTML='<h2 class="chead" style="font-size:22px">Your submissions</h2><div id="mysubl" aria-live="polite"><p class="z494no">Loading...</p></div>';
       var prev=$('sprev'); if(prev&&prev.parentNode===col&&prev.nextSibling) col.insertBefore(panel,prev.nextSibling); else col.appendChild(panel);
     }
     function fill(){ var l=$('mysubl'); if(l) l.innerHTML=rowsHtml(ST.items); }
     if(ST.loaded) fill();
-    load({mark:true}).then(function(ok){ if(ok) fill(); else if(!ST.loaded){ var l=$('mysubl'); if(l) l.innerHTML='<div class="rsempty"><b>Could not load your submissions</b><span>Try again in a moment.</span></div>'; } });
+    load({mark:true}).then(function(ok){ if(ok) fill(); else if(!ST.loaded){ var l=$('mysubl'); if(l) l.innerHTML='<p class="z494no">No submissions found.</p>'; try{ toast("Couldn't load your submissions. Try again in a moment."); }catch(e){} } });
     var f=$('f'); if(f&&!f.__rs){ f.__rs=1; f.addEventListener('submit',function(){ [1400,5000].forEach(function(ms){ setTimeout(function(){ if($('mysubs')) load({mark:true}).then(function(ok){ if(ok) fill(); }); },ms); }); }); }
     if(!window.__rsTimer) window.__rsTimer=setInterval(function(){ if(!$('mysubs')){ clearInterval(window.__rsTimer); window.__rsTimer=0; return; } if(!D.hidden) load({mark:true}).then(function(ok){ if(ok) fill(); }); },45000);
   }
@@ -19235,7 +19235,7 @@ var _sh=window.show;
     w.innerHTML='<section class="h12sl"><div class="h12sh"><h1>RECORD SUBMISSION</h1><p>Records are checked by the list owner before they appear on the list.</p></div>'+
       '<div class="h12tabs h12stabs" role="tablist"><button type="button" class="on" role="tab" aria-selected="true">CLASSIC</button><button type="button" role="tab" aria-selected="false" disabled>PLATFORMER</button></div>'+
       '<div class="h12sf" id="h12sf"></div>'+
-      '<h2 class="h12sp">Previous Submissions</h2><div class="h12sm" id="h12sm"><p class="h12none">'+(signed()?'Loading...':'Log in to see the records you have submitted.')+'</p></div></section>'+
+      '<h2 class="h12sp">Previous Submissions</h2><div class="h12sm" id="h12sm"><p class="z494no">'+(signed()?'Loading...':'Log in to see the records you have submitted.')+'</p></div></section>'+
       '<aside class="h12sr"><h2><span>Submission Guidelines</span>'+(gh?'<a href="'+X(gh)+'" target="_blank" rel="noopener" aria-label="Open the full guidelines">'+SV(IC.ext,24)+'</a>':'<a href="#/guidelines" aria-label="Open the full guidelines">'+SV(IC.ext,24)+'</a>')+'</h2><div class="h12bar"></div>'+
         '<p>We <b>highly</b> recommend you '+(gh?'<a class="h12a" href="'+X(gh)+'" target="_blank" rel="noopener">read the full guidelines here</a>':'<a class="h12a" href="#/guidelines">read the full guidelines here</a>')+', but these are the main things you need to know.</p>'+
         '<ul><li>Your completion video and raw footage must have all clicks fully audible throughout the entire completion.</li>'+
@@ -22856,7 +22856,7 @@ var _sh=window.show;
     if(pf&&!$('r325pfd')&&$('h85pfs')){ var dl=D.createElement('label'); dl.innerHTML='<span>Device</span><select id="r325pfd"><option value="">All</option><option value="PC">PC</option><option value="Mobile">Mobile</option></select>'; pf.insertBefore(dl,$('h85pfs').parentNode);
       var ds=$('r325pfd'), prev=$('h85pfs').onchange;
       var dev=function(){ var v=ds.value, box=$('mysubl')||$('h12sm'); if(!box) return; var rows=[].slice.call(box.children), known=rows.some(function(r){ return /\b(PC|Mobile)\b/.test(r.textContent||''); }); if(!v||!known) return; var re=new RegExp('\\b'+v+'\\b'); rows.forEach(function(r){ if(!re.test(r.textContent||'')) r.hidden=true; }); };
-      var all=function(){ if(typeof prev==='function') prev(); dev(); };
+      var all=function(){ if(typeof prev==='function') prev(); dev(); var box=$('mysubl')||$('h12sm'); if(!box) return; var rs=box.querySelectorAll('.v412sr'), vis=[].some.call(rs,function(r){ return !r.hidden&&r.offsetParent!==null; }), ne=box.querySelector('.z494nf'); if(rs.length&&!vis){ if(!ne){ ne=D.createElement('p'); ne.className='z494no z494nf'; ne.textContent='No submissions found.'; box.appendChild(ne); } } else if(ne) ne.remove(); };
       ds.onchange=all; $('h85pfs').onchange=all; if($('h85pfl')) $('h85pfl').onchange=all;
     }
     if(pf&&!pf.querySelector('.r325pg')){ var g=D.createElement('div'); g.className='r325pg'; g.innerHTML='<button type="button" disabled>Previous</button><button type="button" disabled>Next</button>'; pf.appendChild(g); }
@@ -24199,6 +24199,10 @@ var _sh=window.show;
   window.addEventListener('hashchange',close);
 })();
 </script>
+<style id="v494">
+/* v494: AREDL's plain "No submissions found." text (p.mt-5 text-center, 500 16/24, #616062) instead of the dashed box */
+#app .z494no,.z494no{display:block!important;width:100%!important;margin:20px 0 0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;text-align:center!important;font:500 16px/24px Poppins,sans-serif!important;color:#616062!important;font-style:normal!important;letter-spacing:0!important;text-transform:none!important}
+</style>
 <style id="v493">
 /* v493: AREDL's "Edit Submission" dialog, measured 1:1 */
 .z493m{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.8);animation:z493f .15s ease-out}
