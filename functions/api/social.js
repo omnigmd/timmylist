@@ -2466,11 +2466,33 @@ export async function onRequestPost(context) {
     }
 
     // ---------- a player's own record submissions (waiting / accepted / declined) ----------
+    // ---------- v493: AREDL's "Edit Submission" - change a submission; a reviewed one goes back into the queue as pending ----------
+    if (a === "subUpdate") {
+      if (!rate(uid, "subupd", 12, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
+      if (!okPid(body.id)) return json({ error: "bad request" }, 400);
+      const video = okVideo(body.video);
+      if (!video) return json({ error: "bad request", message: "Enter a valid completion link." }, 400);
+      const dev = oneLine(body.dev, 30), mod = oneLine(body.mod, 40), cid = String(body.cid || "").replace(/\D/g, "").slice(0, 12);
+      const raw = /^https?:\/\//.test(String(body.raw || "")) ? String(body.raw).slice(0, 300) : "", notes = oneLine(body.notes, 300);
+      if (!dev || !mod) return json({ error: "bad request", message: !dev ? "Select a device." : "Select a mod menu." }, 400);
+      const pend = await fsGet(sa, "pending/" + body.id);
+      if (pend) {
+        if (String(pend.uid || "") !== uid) return json({ error: "forbidden", message: "That isn't your submission." }, 403);
+        await fsSet(sa, "pending/" + body.id, [[["video"], video], [["dev"], dev], [["mod"], mod], [["cid"], cid], [["raw"], raw], [["notes"], notes], [["ed"], Date.now()]]);
+        return json({ ok: true, id: body.id, s: "pending" });
+      }
+      const ru = (await fsGet(sa, "recuser/" + uid)) || {}, rec = ru.d && ru.d[body.id];
+      if (!rec) return json({ error: "gone", message: "That submission can't be found any more." }, 404);
+      const nid = "p" + Date.now().toString(36) + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join("");
+      await fsSet(sa, "pending/" + nid, [[["lvl"], Number(rec.lvl)], [["user"], String(rec.u || name).slice(0, 30)], [["video"], video], [["ts"], Date.now()], [["uid"], uid], [["by"], name], [["dev"], dev], [["mod"], mod], [["cid"], cid], [["raw"], raw], [["notes"], notes], [["prev"], body.id], [["prevS"], String(rec.s || "")], [["prevR"], String(rec.r || "")], [["prevT"], Number(rec.ts) || 0], [["prevSt"], Number(rec.sts) || 0], [["prevN"], oneLine(rec.n, 300)]]);
+      await fsSet(sa, "recuser/" + uid, [[["d", body.id, "sup"], nid]]);
+      return json({ ok: true, id: nid, s: "pending" });
+    }
     if (a === "myRecords") {
       if (!rate(uid, "myrec", 40, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
       const ru = (await fsGet(sa, "recuser/" + uid)) || {}, seen = Number(ru.seen) || 0;
-      const done = Object.keys(ru.d || {}).map((id) => Object.assign({ id }, ru.d[id]));
-      const waiting = body.lite ? [] : (await fsList(sa, "pending", 400)).filter((p) => p.uid === uid && !(ru.d && ru.d[p._id])).map((p) => ({ id: p._id, lvl: Number(p.lvl), ln: "", u: String(p.user || "").slice(0, 30), v: okVideo(p.video), s: "pending", r: "", ts: Number(p.ts) || 0, dev: oneLine(p.dev, 30), mod: oneLine(p.mod, 40), cid: String(p.cid || "").replace(/\D/g, "").slice(0, 12), raw: /^https?:\/\//.test(String(p.raw || "")) ? String(p.raw).slice(0, 300) : "", n: oneLine(p.notes, 300) }));
+      const done = Object.keys(ru.d || {}).filter((id) => !ru.d[id].sup).map((id) => Object.assign({ id }, ru.d[id]));
+      const waiting = body.lite ? [] : (await fsList(sa, "pending", 400)).filter((p) => p.uid === uid && !(ru.d && ru.d[p._id])).map((p) => ({ id: p._id, lvl: Number(p.lvl), ln: "", u: String(p.user || "").slice(0, 30), v: okVideo(p.video), s: "pending", r: "", ts: Number(p.ts) || 0, dev: oneLine(p.dev, 30), mod: oneLine(p.mod, 40), cid: String(p.cid || "").replace(/\D/g, "").slice(0, 12), raw: /^https?:\/\//.test(String(p.raw || "")) ? String(p.raw).slice(0, 300) : "", n: oneLine(p.notes, 300), ps: String(p.prevS || ""), pr: oneLine(p.prevR, 200), pt: Number(p.prevT) || 0, pst: Number(p.prevSt) || 0, pn: oneLine(p.prevN, 300), ed: Number(p.ed) || 0 }));
       const unseen = done.filter((i) => (i.ts || 0) > seen).length;
       if (body.mark) await fsSet(sa, "recuser/" + uid, [[["seen"], Date.now()]]);
       const items = done.concat(waiting).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, REC_KEEP);
