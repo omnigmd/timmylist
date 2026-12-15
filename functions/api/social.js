@@ -295,7 +295,7 @@ const CTLTTL = 10 * 60 * 1000, ONLINE = 4 * 60 * 1000;
 const ROUTE_RE = /^(|list|lb|packs|games|clans|team|sub|wheel|level\/\d{1,12}|player\/[A-Za-z0-9_-]{3,20})$/;
 const routeOk = (r) => typeof r === "string" && r.length <= 40 && ROUTE_RE.test(r);
 const clampInt = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v)) || 0));
-let PL = { t: 0, v: null }, AL = { t: 0, v: null };
+let PL = { t: 0, v: null }, AL = { t: 0, v: null }; let QC = { t: 0, n: 0 };
 // ---- v274 helpers: word filter, raid slow-down, list update lines, Discord chat bridge ----
 const LASTTXT = new Map(), RAID = { hits: [], until: 0, last: new Map() };
 const BADW = ["bmlnZ2Vy", "bmlnZ2E=", "ZmFnZ290", "a2lrZQ==", "Y2hpbms=", "c3BpYw==", "dHJhbm55", "cmV0YXJk", "d2V0YmFjaw==", "Y29vbg=="].map((b) => (typeof atob === "function" ? atob(b) : Buffer.from(b, "base64").toString()));
@@ -1143,6 +1143,18 @@ export async function onRequestPost(context) {
       return json({ ok: true, applied: ents.length, user: nm, prog, c: cc, t: ids.size, pt: Math.round(ptn * 100) / 100, ptt: Math.round(ptt * 100) / 100 });
     }
 
+    // ---------- v488: how many records are waiting in the queue, like AREDL's submit page (anyone can look) ----------
+    if (a === "queueCount") {
+      if (QC.t > Date.now()) return json({ ok: true, n: QC.n });
+      let n = null;
+      try {
+        const r = await fetch("https://firestore.googleapis.com/v1/" + root(sa) + ":runAggregationQuery", { method: "POST", headers: await authz(sa), body: JSON.stringify({ structuredAggregationQuery: { structuredQuery: { from: [{ collectionId: "pending" }] }, aggregations: [{ alias: "n", count: {} }] } }) });
+        if (r.ok) { const j = await r.json(); const v = j && j[0] && j[0].result && j[0].result.aggregateFields && j[0].result.aggregateFields.n; if (v) n = Number(v.integerValue || 0); }
+      } catch (e) {}
+      if (n === null) { try { n = (await fsList(sa, "pending", 1800)).length; } catch (e) { n = QC.n || 0; } }
+      QC = { n, t: Date.now() + 30 * 1000 };
+      return json({ ok: true, n });
+    }
     // ---------- v455: are submissions open? and a level's updates + notes (anyone can look) ----------
     if (a === "subOpen") {
       const sw = (await fsGet(sa, "staff/switch")) || {};

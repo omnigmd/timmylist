@@ -20027,8 +20027,12 @@ var _sh=window.show;
   }
   function queueCount(){
     var h=D.querySelector('#app .h12sh p'); if(!h||h.__h85) return; h.__h85=1;
-    var db=null; try{ db=DB; }catch(e){} if(!db) return;
-    try{ db.collection('pending').get().then(function(s){ var n=s&&(s.size!=null?s.size:(s.docs||[]).length); if(n!=null) h.textContent='There are currently '+n+' submission'+(n===1?'':'s')+' in the queue.'; },function(){}); }catch(e){}
+    function put(n){ n=Math.max(0,+n||0); h.textContent='There are currently '+n+' submissions in the queue.'; }
+    /* v488: the count comes from the server, so everyone sees it, signed in or not (AREDL's wording, plural always) */
+    try{ fetch('/api/social',{method:'POST',body:JSON.stringify({a:'queueCount'})}).then(function(r){ return r.json(); }).then(function(j){ if(j&&j.ok&&j.n!=null) put(j.n); else throw 0; }).catch(function(){
+      var db=null; try{ db=DB; }catch(e){} if(!db) return;
+      try{ db.collection('pending').get().then(function(s){ put(s&&(s.size!=null?s.size:(s.docs||[]).length)); },function(){}); }catch(e){}
+    }); }catch(e){}
   }
   function prevFilters(){
     var box=$('h12sm'); if(!box||$('h85pf')) return;
