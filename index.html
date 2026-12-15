@@ -15480,7 +15480,7 @@ function rAdminCore(){
   var levels=
     '<div class="adm-bar"><input id="adm-lq" type="search" placeholder="Search levels by name, verifier or rank..." value="'+esc(admLQ)+'" autocomplete="off"><button class="btn" data-act="newlvl">+ New level</button></div>'+
     '<div class="adm-list">'+lvRows+'<div class="adm-empty" id="adm-lempty" hidden><b>No levels match</b><span>Try a different search.</span></div></div>'+
-    '<div class="panel" id="lpanel"><h2>Level editor</h2><p class="note" style="margin:0 0 14px">Pick a level to edit it, or choose New level. Press Save level when you are done.</p><form id="lf" class="fgrid"><label>Edit which level?<select id="lsel"><option value="-1">New level</option>'+opts+'</select></label><label>Name<input id="ln" required maxlength="60"></label><label>Level ID<input id="lid" inputmode="numeric" placeholder="e.g. 148610891"></label><label>Verifier<input id="lvr" required maxlength="30"></label><label>Publisher (optional)<input id="lp" maxlength="30"></label><label>Newgrounds song ID (optional)<input id="lsi" inputmode="numeric"></label><label>Song name (optional)<input id="lsn" maxlength="60"></label><label>Verification video (optional)<input id="lvv" type="url" placeholder="https://..."></label><label>Position on the list<input id="lpos" type="number" min="1" value="'+(LEVELS.length+1)+'"></label><label>Thumbnail image<input id="lth" type="file" accept="image/*"></label><label>Difficulty face<select id="lface"><option value="">None</option><option value="f1">Face 1 (red demon)</option><option value="f2">Face 2 (pink)</option><option value="f3">Face 3 (dark red demon)</option></select></label><label>NLW tier<select id="lnlw"><option value="">None</option>'+NLW_TIERS.map(function(t){ return '<option value="'+t+'">'+t+'</option>'; }).join("")+'</select></label><label>EDEL enjoyment (0 to 10)<input id="ledel" type="number" step="0.1" min="0" max="100" placeholder="e.g. 85"></label><label>Custom copies (level IDs)<input id="lcc" inputmode="numeric" placeholder="e.g. 128392048, 130011223"></label><button class="btn" type="submit" style="align-self:end">Save level</button></form></div>';
+    '<div class="panel" id="lpanel"><h2>Level editor</h2><p class="note" style="margin:0 0 14px">Pick a level to edit it, or choose New level. Press Save level when you are done.</p><form id="lf" class="fgrid"><label>Edit which level?<select id="lsel"><option value="-1">New level</option>'+opts+'</select></label><label>Name<input id="ln" required maxlength="60"></label><label>Level ID<input id="lid" inputmode="numeric" placeholder="e.g. 148610891"></label><label>Verifier<input id="lvr" required maxlength="30"></label><label>Publisher (optional)<input id="lp" maxlength="30"></label><label>Newgrounds song ID (optional)<input id="lsi" inputmode="numeric"></label><label>Song name (optional)<input id="lsn" maxlength="60"></label><label>Verification video (optional)<input id="lvv" type="url" placeholder="https://..."></label><label>Position on the list<input id="lpos" type="number" min="1" value="'+(LEVELS.length+1)+'"></label><label>Thumbnail image<input id="lth" type="file" accept="image/*"></label><label>Difficulty face<select id="lface"><option value="">None</option><option value="f1">Face 1 (red demon)</option><option value="f2">Face 2 (pink)</option><option value="f3">Face 3 (dark red demon)</option></select></label><label>NLW tier<select id="lnlw"><option value="">None</option>'+NLW_TIERS.map(function(t){ return '<option value="'+t+'">'+t+'</option>'; }).join("")+'</select></label><label>EDEL enjoyment (0 to 10)<input id="ledel" type="number" step="0.1" min="0" max="100" placeholder="e.g. 85"></label><label>Custom copies (one per line: ID | type | notes)<textarea id="lcc" rows="3" placeholder="150279368 | Start Pos | StartPos by Nayloren"></textarea></label><button class="btn" type="submit" style="align-self:end">Save level</button></form></div>';
   var records=
     '<div class="panel"><h2>Add a record</h2><form id="rf" class="fgrid"><label>Player<input id="rp" required maxlength="30"></label><label>Level<select id="rl">'+opts+'</select></label><label>Video link (optional)<input id="rv" type="url" placeholder="https://..."></label><button class="btn" type="submit" style="align-self:end">Add record</button></form></div>'+
     '<div class="adm-bar"><input id="adm-rq" type="search" placeholder="Search records by player or level..." value="'+esc(admRQ)+'" autocomplete="off"><select id="adm-rl">'+lvlOpts+'</select></div>'+
@@ -15548,7 +15548,7 @@ function fillEditor(){
   if(!l){ ["ln","lid","lvr","lp","lsi","lsn","lvv"].forEach(function(k){set(k,"");}); set("lpos",LEVELS.length+1); set("lface",""); set("lnlw",""); set("ledel",""); set("lcc",""); return; }
   var m=(l.songUrl||"").match(/listen\/(\d+)/), vr=BASE.filter(function(r){return r.lvl===l.id&&r.user===l.verifier;})[0];
   set("ln",l.name); set("lid",l.id>0?l.id:""); set("lvr",l.verifier); set("lp",l.publisher||"");
-  set("lsi",m?m[1]:""); set("lsn",/^Newgrounds \d+$/.test(l.song||"")?"":(l.song||"")); set("lvv",vr&&vr.video?vr.video:""); set("lpos",i+1); set("lface",l.face||""); set("lnlw",l.nlw||""); set("ledel",l.edel==null?"":l.edel); set("lcc",(l.copies||[]).join(", "));
+  set("lsi",m?m[1]:""); set("lsn",/^Newgrounds \d+$/.test(l.song||"")?"":(l.song||"")); set("lvv",vr&&vr.video?vr.video:""); set("lpos",i+1); set("lface",l.face||""); set("lnlw",l.nlw||""); set("ledel",l.edel==null?"":l.edel); set("lcc",(l.copies||[]).map(function(c){ return typeof c==="object"&&c?[c.id,c.t||"",c.n||""].join(" | ").replace(/( \| )+$/,""):String(c); }).join("\n"));
 }
 function readThumb(file,cb){
   var fr=new FileReader();
@@ -15577,7 +15577,7 @@ function saveLevel(thumb){
   if(sid&&!/^\d+$/.test(sid)){ toast("Song ID must be a number"); return; }
   if(vv&&!okUrl(vv)){ toast("Video link must start with http"); return; }
   var o=l||{mode:"",ver:"",size:"",tags:[],creators:[],desc:""};
-  o.id=id; o.name=name; o.verifier=ver; o.publisher=g("lp"); o.face=g("lface"); Object.defineProperty(o,"nlw",{value:g("lnlw")||"",writable:true,configurable:true,enumerable:true}); var ed=g("ledel"); if(ed!==""&&isFinite(+ed)) o.edel=Math.max(0,Math.min(100,+ed)); else delete o.edel; var cc=(String(g("lcc")||"").match(/\d{3,12}/g)||[]).map(Number).filter(function(x,i,a){ return x!==id&&a.indexOf(x)===i; }).slice(0,20); if(cc.length) o.copies=cc; else delete o.copies;
+  o.id=id; o.name=name; o.verifier=ver; o.publisher=g("lp"); o.face=g("lface"); Object.defineProperty(o,"nlw",{value:g("lnlw")||"",writable:true,configurable:true,enumerable:true}); var ed=g("ledel"); if(ed!==""&&isFinite(+ed)) o.edel=Math.max(0,Math.min(100,+ed)); else delete o.edel; var seen={}, cc=String(g("lcc")||"").split(/\n|,(?![^|]*\|)/).map(function(line){ var p=line.split("|").map(function(x){ return x.trim(); }), n=+(String(p[0]).match(/\d{3,12}/)||[])[0]; if(!(n>0)||n===id||seen[n]) return null; seen[n]=1; var c={id:n}; if(p[1]) c.t=p[1].slice(0,24); if(p[2]) c.n=p.slice(2).join(" | ").slice(0,140); return c; }).filter(Boolean).slice(0,20); if(cc.length) o.copies=cc; else delete o.copies;
   o.song=sname||(sid?"Newgrounds "+sid:""); o.songUrl=sid?"https://www.newgrounds.com/audio/listen/"+sid:"";
   if(!l&&o.publisher) o.creators=[o.publisher];
   if(thumb){ o.img=thumb; delete TINT[id]; delete TINT[oldId]; }
@@ -19661,8 +19661,8 @@ var _sh=window.show;
       statI('EDEL Enjoyment','<b>'+(l.edel!=null&&l.edel!==''?E(String(+l.edel))+CHAT:'-')+'</b>','edel','What is EDEL?')+
       stat('Song',songVal(l))+statI('NLW Tier','<b>'+E(l.nlw||'-')+'</b>','nlw','What is NLW?')+statI('GDDL Tier','<b>'+E(l.gddl||'-')+'</b>','gddl','What is GDDL?');
     var holder=g.querySelector('.h84id'); if(idBtn) holder.appendChild(idBtn); else holder.outerHTML='<b>-</b>';
-    var cps=Array.isArray(l.copies)?l.copies.filter(function(x){ return +x>0; }):[];
-    if(cps.length){ var cb=D.createElement('button'); cb.type='button'; cb.className='z496cc'; cb.setAttribute('aria-expanded','false'); cb.textContent='+ '+cps.length+' custom cop'+(cps.length===1?'y':'ies'); cb.setAttribute('data-ids',cps.join(',')); var cell=g.firstElementChild; if(cell) cell.appendChild(cb); }
+    var cps=Array.isArray(l.copies)?l.copies.map(function(x){ return x&&typeof x==='object'?x:{id:+x}; }).filter(function(x){ return +x.id>0; }):[];
+    if(cps.length){ var cb=D.createElement('button'); cb.type='button'; cb.className='z496cc'; cb.setAttribute('aria-expanded','false'); cb.textContent='+ '+cps.length+' custom cop'+(cps.length===1?'y':'ies'); cb.setAttribute('data-lid',String(l.id)); cb.setAttribute('aria-haspopup','dialog'); var cell=g.firstElementChild; if(cell) cell.appendChild(cb); }
     st.parentNode.replaceChild(g,st);
   }
   function people(b,l){
@@ -24206,40 +24206,73 @@ var _sh=window.show;
 #app .z494no,.z494no{display:block!important;width:100%!important;margin:20px 0 0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;text-align:center!important;font:500 16px/24px Poppins,sans-serif!important;color:#616062!important;font-style:normal!important;letter-spacing:0!important;text-transform:none!important}
 </style>
 <style id="v496">
-/* v496: AREDL's "+ N custom copy" line under Level ID, and its list of copy IDs */
-#app .h84grid .z496cc{display:block!important;margin:0 auto!important;padding:.9px 0!important;border:0!important;background:none!important;box-shadow:none!important;font:500 18px/22.5px Poppins,sans-serif!important;color:#616062!important;text-decoration:underline!important;text-underline-offset:2px!important;cursor:pointer!important;letter-spacing:0!important;text-transform:none!important;transition:color .15s!important}
-#app .h84grid .z496cc:hover{color:#999!important}
-.z496pop{position:fixed;z-index:9000;min-width:180px;max-width:320px;box-sizing:border-box;padding:4px;border:.8px solid #404040;border-radius:6px;background:#1e1d20;box-shadow:0 10px 15px -3px rgba(0,0,0,.25),0 4px 6px -4px rgba(0,0,0,.25);font:400 16px/24px Poppins,sans-serif;color:#e6e6e6;animation:z496in .12s ease-out}
-@keyframes z496in{from{opacity:0;transform:translateY(-4px)}}
-.z496pop p{margin:0;padding:6px 8px 4px;font:500 14px/20px Poppins,sans-serif;color:#999}
-.z496pop button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:0;padding:6px 8px;border:0;border-radius:4px;background:none;color:#e6e6e6;font:400 16px/24px Poppins,sans-serif;cursor:pointer;text-align:left}
-.z496pop button:hover,.z496pop button:focus-visible{background:rgba(255,255,255,.06);outline:0}
-.z496pop button small{font:400 14px/20px Poppins,sans-serif;color:#616062}
+/* v496: AREDL's "+ N custom copy" button under Level ID and its Custom Copies dialog (measured 1:1) */
+#app .h84grid .z496cc{display:block!important;width:fit-content!important;margin:0 auto!important;padding:0!important;border:0!important;border-bottom:1.778px solid #404040!important;border-radius:0!important;background:none!important;box-shadow:none!important;font:500 18px/22.5px Poppins,sans-serif!important;color:#616062!important;text-decoration:none!important;cursor:pointer!important;letter-spacing:0!important;text-transform:none!important;transition:color .15s cubic-bezier(.4,0,.2,1)!important}
+#app .h84grid .z496cc:hover{color:#e6e6e6!important}
+.z496m{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.8);animation:z493f .15s ease-out}
+.z496d{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9001;box-sizing:border-box;width:768px;max-width:calc(100% - 32px);max-height:90vh;overflow:auto;padding:24px 36px 24px 28px;border-radius:8px;background:#1e1d20;color:#e6e6e6;font:400 16px/24px Poppins,sans-serif;text-align:left;animation:z493i .15s ease-out}
+.z496d:focus{outline:0}
+.z496d h2{margin:0;font:600 28px/28px Poppins,sans-serif;color:#fff;letter-spacing:0;text-transform:none}
+.z496d .z496s{margin:4px 0 0;font:400 16px/24px Poppins,sans-serif;color:#999}
+.z496d label{display:block;margin:0;font:400 16px/24px Poppins,sans-serif;color:#e6e6e6;letter-spacing:0;text-transform:none}
+.z496d input{box-sizing:border-box;display:block;width:334px;max-width:100%;height:56px;margin:0;padding:16px;border:0;border-radius:6px;background:rgba(0,0,0,.25);color:#e6e6e6;font:400 16px/24px Poppins,sans-serif;outline:0;box-shadow:none}
+@supports (field-sizing:content){.z496d input{field-sizing:content;width:auto;min-width:0}}
+.z496d input::placeholder{color:#999}
+.z496d input:focus-visible{box-shadow:0 0 0 2px #3478f6}
+.z496st{margin:0;font:400 16px/24px Poppins,sans-serif}
+.z496st.no{color:rgb(255,250,158)}.z496st.ok{color:rgb(0,102,0)}
+.z496d h3{margin:8px 0 0;font:600 16px/24px Poppins,sans-serif;color:#e6e6e6;letter-spacing:0;text-transform:none}
+.z496l{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;padding:8px 0}
+.z496c{box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:320px;max-width:100%;margin:0;padding:8px;border:.889px solid #404040;border-radius:12px;background:#1b1a1e;color:#e6e6e6;font:400 16px/24px Poppins,sans-serif;text-align:left;cursor:pointer;transition:background-color .15s cubic-bezier(.4,0,.2,1)}
+.z496c:hover{background:#232227}
+.z496c:focus-visible{outline:2px solid #3478f6;outline-offset:2px}
+.z496c .z496t{display:inline-block;padding:4px 8px;border-radius:4px;background:rgba(40,42,62,.85);color:rgb(117,154,199);font:500 16px/24px Poppins,sans-serif;text-transform:uppercase}
+.z496c b{display:block;margin:0;font:600 28px/28px Poppins,sans-serif;color:#e6e6e6}
+.z496c small{display:block;margin:-8px 0 0;font:400 16px/24px Poppins,sans-serif;color:#616062;word-break:break-word}
+.z496x{position:absolute;top:12px;right:12px;width:24px;height:24px;padding:0;display:grid;place-items:center;border:0;border-radius:4px;background:none;color:#e6e6e6;opacity:.7;cursor:pointer;transition:opacity .15s}
+.z496x:hover{opacity:1}
+@media(max-width:640px){.z496d{padding:24px 16px}.z496d h2{font-size:22px}.z496c{width:100%}}
 </style>
 <script id="v496js">
 (function(){
   'use strict';
+  /* v496: AREDL's Custom Copies dialog: the approved copy IDs of a level, a "Check ID status" box, click a card to copy its ID */
   var D=document;
-  function close(){ var p=D.getElementById('z496pop'); if(p) p.remove(); [].forEach.call(D.querySelectorAll('.z496cc[aria-expanded="true"]'),function(b){ b.setAttribute('aria-expanded','false'); }); }
-  function copy(t){ var ok=function(){ try{ toast('Level ID copied'); }catch(e){} }; try{ navigator.clipboard.writeText(t).then(ok,function(){ try{ toast('Copy blocked by browser'); }catch(e){} }); }catch(e){} }
+  function E(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function say(m){ try{ toast(m); }catch(e){} }
+  var X='<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+  function copies(l){ return (Array.isArray(l&&l.copies)?l.copies:[]).map(function(x){ return x&&typeof x==='object'?x:{id:+x}; }).filter(function(x){ return +x.id>0; }); }
+  function close(){ var m=D.getElementById('z496m'), d=D.getElementById('z496d'); if(m) m.remove(); if(d) d.remove(); D.body.classList.remove('z493open'); if(close.back) try{ close.back.focus(); }catch(e){} close.back=null; }
+  function copy(id){ try{ navigator.clipboard.writeText(String(id)).then(function(){ say('Copied ID '+id+' to clipboard!'); },function(){ say('Copy blocked by browser'); }); }catch(e){ say('Copy blocked by browser'); } }
+  function open(l,from){
+    close(); close.back=from||null;
+    var cs=copies(l);
+    var m=D.createElement('div'); m.id='z496m'; m.className='z496m';
+    var d=D.createElement('div'); d.id='z496d'; d.className='z496d'; d.setAttribute('role','dialog'); d.setAttribute('aria-modal','true'); d.setAttribute('aria-labelledby','z496h'); d.tabIndex=-1;
+    d.innerHTML='<h2 id="z496h">Custom Copies</h2><p class="z496s">These are custom copies for this level that have already been reviewed by our staff. Some copies are not shown here, so you can also try using the field below to check if a specific ID was previously allowed or not. If you want to use a copy that has not been reviewed yet for a submission, please contact our support on Discord to get it approved.</p>'+
+      '<label for="z496q">Check ID status</label><input id="z496q" inputmode="numeric" autocomplete="off" placeholder="Search for a specific custom copy ID..."><div id="z496r" aria-live="polite"></div>'+
+      '<h3>Allowed copies</h3><div class="z496l">'+cs.map(function(c){ return '<button type="button" class="z496c" data-id="'+(+c.id)+'">'+(c.t?'<span class="z496t">'+E(c.t)+'</span>':'')+'<b>ID: '+(+c.id)+'</b>'+(c.n?'<small>Notes: '+E(c.n)+'</small>':'')+'</button>'; }).join('')+'</div>'+
+      '<button type="button" class="z496x" aria-label="Close">'+X+'</button>';
+    D.body.appendChild(m); D.body.appendChild(d); D.body.classList.add('z493open');
+    m.addEventListener('click',close); d.querySelector('.z496x').addEventListener('click',close);
+    d.addEventListener('click',function(e){ var c=e.target.closest('.z496c'); if(c) copy(c.getAttribute('data-id')); });
+    var q=d.querySelector('#z496q'), r=d.querySelector('#z496r');
+    q.addEventListener('input',function(){
+      var v=q.value.replace(/\D/g,''); if(v!==q.value) q.value=v;
+      if(!v){ r.innerHTML=''; return; }
+      var ok=cs.some(function(c){ return String(c.id)===v; });
+      r.innerHTML='<p class="z496st '+(ok?'ok':'no')+'">'+(ok?'This copy was previously allowed.':'This copy has not been reviewed yet.')+'</p>';
+    });
+    try{ d.focus({preventScroll:true}); }catch(e){}
+  }
   D.addEventListener('click',function(e){
-    var it=e.target.closest&&e.target.closest('#z496pop button[data-id]');
-    if(it){ copy(it.getAttribute('data-id')); close(); return; }
-    var b=e.target.closest&&e.target.closest('.z496cc');
-    if(!b){ if(!(e.target.closest&&e.target.closest('#z496pop'))) close(); return; }
+    var b=e.target.closest&&e.target.closest('.z496cc'); if(!b) return;
     e.preventDefault(); e.stopPropagation();
-    var was=b.getAttribute('aria-expanded')==='true'; close(); if(was) return;
-    var ids=(b.getAttribute('data-ids')||'').split(',').filter(Boolean);
-    var p=D.createElement('div'); p.id='z496pop'; p.className='z496pop'; p.setAttribute('role','menu');
-    p.innerHTML='<p>Approved custom cop'+(ids.length===1?'y':'ies')+'</p>'+ids.map(function(id){ return '<button type="button" role="menuitem" data-id="'+id.replace(/\D/g,'')+'">'+id.replace(/\D/g,'')+'<small>Copy</small></button>'; }).join('');
-    D.body.appendChild(p); b.setAttribute('aria-expanded','true');
-    var r=b.getBoundingClientRect(), w=p.offsetWidth, x=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2)), y=r.bottom+6;
-    if(y+p.offsetHeight>innerHeight-8) y=Math.max(8,r.top-6-p.offsetHeight);
-    p.style.left=x+'px'; p.style.top=y+'px';
+    var id=+b.getAttribute('data-lid'), l=null; try{ l=lv(id); }catch(err){}
+    if(l) open(l,b);
   },true);
-  D.addEventListener('keydown',function(e){ if(e.key==='Escape') close(); });
-  addEventListener('hashchange',close); addEventListener('resize',close);
-  D.addEventListener('scroll',close,true);
+  D.addEventListener('keydown',function(e){ if(e.key==='Escape'&&D.getElementById('z496d')){ e.stopPropagation(); close(); } },true);
+  addEventListener('hashchange',close);
 })();
 </script>
 <style id="v493">
