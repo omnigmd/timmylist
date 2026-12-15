@@ -70,7 +70,7 @@ const DEFAULT_PACKS = [
   { name: "Classic Pack", tier: "silver", levels: [145410317, 147791692, 145410325, -8] },
   { name: "Starter Pack", tier: "iron", levels: [145429777, 147389028, 148612833] },
 ];
-const DEFAULT_CLANS = [{ tag: "TML", name: "Timmylist Team", members: ["zZephyrGMD", "Omnicost"] }];
+const DEFAULT_CLANS = [{ tag: "TML", name: "Timmylist Team", members: ["zZephyrGMD", "omni"] }];
 
 let MODEL = { t: 0, v: null };
 export async function loadModel(env, origin) {
@@ -83,7 +83,7 @@ export async function loadModel(env, origin) {
   if (pg.pid) {
     try {
       const ds = (await loadApproved(pg)).sort((a, b) => (a.ts || 0) - (b.ts || 0));
-      const cfg = {}; for (const o of ds) if (o.cfg && o.cfg !== "img") cfg[o.cfg] = o;
+      const cfg = {}; for (const o of ds) if (o.cfg && o.cfg !== "img") cfg[o.cfg] = JSON.parse(JSON.stringify(o).replace(/"Omnicost"/g, '"omni"')); // v482: Omnicost is now omni
       const IDMAP = {}, mapId = (x) => (Object.prototype.hasOwnProperty.call(IDMAP, x) ? IDMAP[x] : x);
       const byKey = (k) => LEVELS.find((l) => String(l._k) === String(k)) || null;
       const lv = (id) => LEVELS.find((l) => l.id === id) || null;
@@ -103,6 +103,7 @@ export async function loadModel(env, origin) {
       if (cfg.players && cfg.players.players) players = cfg.players.players;
       for (const o of ds) {
         if (o.cfg) continue;
+        if (o.user && String(o.user).toLowerCase() === "omnicost") o.user = "omni"; // v482: Omnicost is now omni
         if (typeof o.lvl === "number") o.lvl = mapId(o.lvl);
         if (o.user === "__unverified") { const L = lv(o.lvl); if (L && !cfg.levels) L.unverified = !o.rm; continue; }
         if (!lv(o.lvl) || !o.user) continue;

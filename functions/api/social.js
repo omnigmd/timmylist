@@ -214,7 +214,9 @@ async function isAdmin(sa, uid) {
 // v319: Omnicost owns the Timmylist. The owner can do everything an admin can, and admins can't moderate the owner.
 const OWNER_NAME = "omnicost"; let OWN = { t: 0, v: "" };
 async function ownerUid(sa) { if (OWN.v && OWN.t > Date.now()) return OWN.v; try { const u = await uidOf(sa, OWNER_NAME); if (u) OWN = { t: Date.now() + 3600000, v: u }; } catch (e) {} return OWN.v; }
-async function isOwnerUid(sa, uid) { const o = await ownerUid(sa); return !!o && o === uid; }
+// v482: the owner's own Discord account "omni" (the player once called Omnicost) is the owner too
+const OWNER_UIDS = new Set(["discord_1040722648952483930"]);
+async function isOwnerUid(sa, uid) { if (OWNER_UIDS.has(String(uid || ""))) return true; const o = await ownerUid(sa); return !!o && o === uid; }
 async function userName(sa, uid) {
   const hit = NAMES.get(uid);
   if (hit && hit.exp > Date.now()) return hit.v;
@@ -286,7 +288,7 @@ const REACT = ["up", "heart", "lol", "wow", "sad", "fire", "party", "skull", "cl
 const SLOWS = [0, 5, 10, 30, 60];
 const EDITWIN = 15 * 60 * 1000;
 // account name -> player name, the same two links the site itself uses
-const LINKS = { omnicost: "Omnicost", peedinmynockets: "zZephyrGMD" };
+const LINKS = { omnicost: "omni", omni: "omni", peedinmynockets: "zZephyrGMD" };
 const CALLTTL = 60000;
 // ---- guided sessions (admin can open pages / scroll for a signed-in player who sees a banner and can stop it) ----
 const CTLTTL = 10 * 60 * 1000, ONLINE = 4 * 60 * 1000;
