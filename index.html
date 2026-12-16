@@ -14894,9 +14894,15 @@ function readFlag(file,cb){
 function locPanel(){
   var pl=players(), P=STATE.players||{};
   var so=Object.keys(STATES).map(function(k){return '<option value="'+k+'">'+STATES[k]+'</option>';}).join("");
-  var list=Object.keys(P).map(function(k){
-    var nm=pl.filter(function(x){return x.toLowerCase()===k;})[0]||k, p=P[k];
-    return '<div class="arow"><div class="flgrow">'+flagPre(nm)+'<b>'+esc(nm)+'</b>'+flagPost(nm)+'<span class="note" style="margin:0 0 0 8px">'+esc((p.cc&&p.cc!=="us")?cname(p.cc):"United States")+'</span></div><div class="abt"><button class="watch" data-act="flagedit" data-k="'+esc(nm)+'">Edit</button><button class="watch" data-act="rmloc" data-k="'+esc(k)+'">Remove</button></div></div>';
+  /* v502: list every player, not just the ones with a saved flag - United States (no state) is the default and is stored as no entry,
+     so a player set back to the US used to vanish from this list */
+  var seenK={}, keys=[];
+  pl.concat(Object.keys(P)).forEach(function(x){ var k=String(x||"").toLowerCase(); if(k&&!seenK[k]){ seenK[k]=1; keys.push(k); } });
+  keys.sort(function(x,y){ return x<y?-1:x>y?1:0; });
+  var list=keys.map(function(k){
+    var nm=pl.filter(function(x){return x.toLowerCase()===k;})[0]||k, p=P[k]||{};
+    var where=(p.cc&&p.cc!=="us")?cname(p.cc):(p.state&&STATES[p.state]?STATES[p.state]+", United States":"United States");
+    return '<div class="arow"><div class="flgrow">'+flagPre(nm)+'<b>'+esc(nm)+'</b>'+flagPost(nm)+'<span class="note" style="margin:0 0 0 8px">'+esc(where)+'</span></div><div class="abt"><button class="watch" data-act="flagedit" data-k="'+esc(nm)+'">Edit</button>'+(P[k]?'<button class="watch" data-act="rmloc" data-k="'+esc(k)+'">Reset</button>':'')+'</div></div>';
   }).join("");
   var co=COUNTRIES.map(function(c){ return '<option value="'+c[0]+'"'+(c[0]==="us"?' selected':'')+'>'+esc(c[1])+'</option>'; }).join("");
   return '<div class="panel" id="locp"><h2>Player flags</h2><p class="note" style="margin-top:0">Pick a player and the country whose flag shows before their name.</p>'+
@@ -15602,7 +15608,7 @@ function saveLevel(thumb){
 function delPending(id){ if(DB&&id) DB.doc("pending/"+id).delete().catch(function(){}); }
 function adminAct(act,i,btn){
   if(act==="newlvl"){ admGo("levels"); document.getElementById("lsel").value="-1"; fillEditor(); var np=document.getElementById("lpanel"); np.scrollIntoView({behavior:"smooth",block:"start"}); np.classList.remove("flash"); void np.offsetWidth; np.classList.add("flash"); setTimeout(function(){ var n=document.getElementById("ln"); if(n) n.focus(); },350); return; }
-  if(act==="rmloc"){ delete (STATE.players||{})[btn.getAttribute("data-k")]; dirty(); toast("Location removed"); rAdmin(); return; }
+  if(act==="rmloc"){ delete (STATE.players||{})[btn.getAttribute("data-k")]; dirty(); toast("Flag reset to United States"); rAdmin(); return; }
   if(act==="rmav"){ delete (STATE.avatars||{})[btn.getAttribute("data-k")]; dirty(); toast("Picture removed"); rAdmin(); return; }
   i=+i;
   if(act==="unv"){ var ul=LEVELS[i]; if(ul){ setUnv(ul.id,!ul.unverified); rAdmin(); } return; }
