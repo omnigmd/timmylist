@@ -15246,7 +15246,7 @@ setTimeout(function(){
     mode=mode||"in"; var up=mode==="up";
     acct().innerHTML='<div class="ahead"><img class="alogo" alt="" src="'+(typeof LOGO_BIG!=="undefined"?LOGO_BIG:"")+'"><h2>'+(up?"Create your account":"Welcome back")+'</h2><p>'+(up?"Join The Timmylist to submit records and get your own profile.":"Sign in to submit records and manage your profile.")+'</p></div>'+
       '<div class="atabs'+(up?" up":"")+(sw?" sw":"")+'"><button type="button" data-m="in" class="'+(up?"":"on")+'">Sign in</button><button type="button" data-m="up" class="'+(up?"on":"")+'">Create account</button></div>'+
-      '<button type="button" class="gbtn" id="gsign">'+GSVG+'<span>Continue with Google</span></button>'+(N.discord?'<button type="button" class="gbtn dbtn" id="dsign">'+DSVG+'<span>Continue with Discord</span></button>':'')+'<button type="button" class="gbtn dbtn sbtn" id="ssign">'+SSVG+'<span>Continue with Steam</span></button>'+'<div class="adiv"><span>or use a username</span></div>'+
+      (!up&&window.TMLrecent?TMLrecent.html():'')+'<button type="button" class="gbtn" id="gsign">'+GSVG+'<span>Continue with Google</span></button>'+(N.discord?'<button type="button" class="gbtn dbtn" id="dsign">'+DSVG+'<span>Continue with Discord</span></button>':'')+'<div class="adiv"><span>or use a username</span></div>'+
       '<form id="af" class="aform"><label>Username<input name="u" autocomplete="username" maxlength="20" required placeholder="3-20 letters, numbers, _ or -"></label>'+
       '<label>Password<input name="p" type="password" autocomplete="'+(up?"new-password":"current-password")+'" required minlength="'+(up?8:1)+'" placeholder="'+(up?"At least 8 characters":"Your password")+'"></label>'+
       (up?'<label>Confirm password<input name="p2" type="password" autocomplete="new-password" required></label>':"")+
@@ -15254,8 +15254,14 @@ setTimeout(function(){
       '<div class="abtns" style="margin-top:12px"><button class="ib" id="closeM">Close</button></div>';
     open();
     var fgp=document.getElementById("afgp"); if(fgp) fgp.onclick=function(){ forgotForm(); };
+    if(!up&&window.TMLrecent) TMLrecent.bind(acct(),{
+      google:function(hint){ setErr(""); busy(true); var prov=new firebase.auth.GoogleAuthProvider(); if(hint) try{ prov.setCustomParameters({login_hint:hint,prompt:"select_account"}); }catch(e){}
+        N.auth.signInWithPopup(prov).then(function(cr){ N.user=cr.user; return N.db.doc("users/"+cr.user.uid).get().then(function(d){ if(d.exists) done(); else { busy(false); pickName(); } }); }).catch(function(e){ busy(false); if(e&&e.code==="auth/popup-blocked"){ N.auth.signInWithRedirect(prov); return; } setErr(errText(e)); }); },
+      discord:function(){ busy(true); location.href=(window.TML_DISCORD_AUTH||"/.netlify/functions/discord-auth"); },
+      password:function(name){ var f=document.getElementById("af"); if(!f) return; f.u.value=name; f.p.value=""; try{ f.p.focus(); }catch(e){} }
+    });
     [].forEach.call(acct().querySelectorAll(".atabs button"),function(b){ b.onclick=function(){ authForm(b.getAttribute("data-m"),true); }; });
-    var ssb=document.getElementById("ssign"); if(ssb) ssb.onclick=function(){ busy(true); location.href="/api/steam?a=login"; }; var dsb=document.getElementById("dsign"); if(dsb) dsb.onclick=function(){ busy(true); location.href=(window.TML_DISCORD_AUTH||"/.netlify/functions/discord-auth"); };
+    var dsb=document.getElementById("dsign"); if(dsb) dsb.onclick=function(){ busy(true); location.href=(window.TML_DISCORD_AUTH||"/.netlify/functions/discord-auth"); };
     document.getElementById("gsign").onclick=function(){
       setErr(""); busy(true);
       var prov=new firebase.auth.GoogleAuthProvider();
@@ -24206,6 +24212,75 @@ var _sh=window.show;
 /* v494: AREDL's plain "No submissions found." text (p.mt-5 text-center, 500 16/24, #616062) instead of the dashed box */
 #app .z494no,.z494no{display:block!important;width:100%!important;margin:20px 0 0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;text-align:center!important;font:500 16px/24px Poppins,sans-serif!important;color:#616062!important;font-style:normal!important;letter-spacing:0!important;text-transform:none!important}
 </style>
+<style id="v501">
+/* v501: "Recent accounts" on the sign-in screen (AREDL-style rows) */
+#acct .z501{margin:0 0 16px}
+#acct .z501 h3{margin:0 0 8px;font:600 16px/24px Poppins,sans-serif;color:#e6e6e6;letter-spacing:0;text-transform:none;text-align:left}
+#acct .z501l{display:flex;flex-direction:column;gap:8px}
+#acct .z501r{position:relative;display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;margin:0;padding:8px 44px 8px 8px;border:.8px solid #404040;border-radius:12px;background:#1b1a1e;color:#e6e6e6;font:400 16px/24px Poppins,sans-serif;text-align:left;cursor:pointer;transition:background-color .15s cubic-bezier(.4,0,.2,1)}
+#acct .z501r:hover,#acct .z501r:focus-visible{background:#1e1d20;outline:0}
+#acct .z501r:focus-visible{box-shadow:0 0 0 2px #3478f6}
+#acct .z501a{flex:none;width:40px;height:40px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#262626;color:#fff;font:600 18px/1 Poppins,sans-serif}
+#acct .z501a img,#acct .z501a .av{width:40px!important;height:40px!important;border-radius:50%;object-fit:cover;margin:0!important}
+#acct .z501t{min-width:0;display:flex;flex-direction:column}
+#acct .z501t b{font:600 16px/24px Poppins,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#acct .z501t small{font:400 14px/20px Poppins,sans-serif;color:#999}
+#acct .z501x{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:28px;height:28px;display:grid;place-items:center;padding:0;border:0;border-radius:6px;background:none;color:#999;cursor:pointer;transition:color .15s,background-color .15s}
+#acct .z501x:hover{color:#fff;background:rgba(255,255,255,.06)}
+</style>
+<script id="v501js">
+(function(){
+  'use strict';
+  /* v501: remember the accounts that signed in on this device (name and sign-in method only, never passwords)
+     and offer them on the sign-in screen. Picking one still goes through that account's normal sign-in. */
+  var K='tml_recent', MAX=5;
+  function E(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function load(){ try{ var a=JSON.parse(localStorage.getItem(K)||'[]'); return Array.isArray(a)?a.filter(function(x){ return x&&x.uid&&x.name; }):[]; }catch(e){ return []; } }
+  function save(a){ try{ localStorage.setItem(K,JSON.stringify(a.slice(0,MAX))); }catch(e){} }
+  function method(u){
+    var id=String(u.uid||'');
+    if(id.indexOf('discord_')===0) return 'discord';
+    var p=(u.providerData||[]).map(function(x){ return x&&x.providerId; });
+    if(p.indexOf('google.com')>=0) return 'google';
+    if(p.indexOf('password')>=0) return 'password';
+    return '';
+  }
+  function remember(){
+    var N=window.TMLNET; if(!N||!N.user||!N.prof||!N.prof.username) return;
+    var m=method(N.user); if(!m) return;
+    var hint=''; if(m==='google'){ try{ var g=(N.user.providerData||[]).filter(function(x){ return x&&x.providerId==='google.com'; })[0]; hint=(g&&g.email)||N.user.email||''; }catch(e){} }
+    var a=load().filter(function(x){ return x.uid!==N.user.uid; });
+    a.unshift({uid:N.user.uid,name:String(N.prof.username).slice(0,20),m:m,hint:hint,ts:Date.now()});
+    save(a);
+  }
+  var LBL={google:'Google',discord:'Discord',password:'Username and password'};
+  var X='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+  function pic(n){ var h=''; try{ h=typeof av==='function'?av(n,'sm'):''; }catch(e){} return h||E(String(n).charAt(0).toUpperCase()); }
+  window.TMLrecent={
+    html:function(){
+      var a=load(); if(!a.length) return '';
+      return '<div class="z501"><h3>Recent accounts</h3><div class="z501l">'+a.map(function(x){
+        return '<div class="z501r" role="button" tabindex="0" data-uid="'+E(x.uid)+'" aria-label="Sign in as '+E(x.name)+'"><span class="z501a">'+pic(x.name)+'</span><span class="z501t"><b>'+E(x.name)+'</b><small>'+(LBL[x.m]||'')+'</small></span>'+
+          '<button type="button" class="z501x" data-rm="'+E(x.uid)+'" aria-label="Remove '+E(x.name)+' from this list" title="Remove from this list">'+X+'</button></div>';
+      }).join('')+'</div></div>';
+    },
+    bind:function(root,act){
+      var box=root&&root.querySelector('.z501'); if(!box) return;
+      function pick(r){ var x=load().filter(function(y){ return y.uid===r.getAttribute('data-uid'); })[0]; if(!x) return;
+        if(x.m==='google') act.google(x.hint); else if(x.m==='discord') act.discord(); else if(x.m==='password') act.password(x.name); }
+      box.addEventListener('click',function(e){
+        var rm=e.target.closest('[data-rm]');
+        if(rm){ e.stopPropagation(); var id=rm.getAttribute('data-rm'); save(load().filter(function(y){ return y.uid!==id; })); var row=rm.closest('.z501r'); if(row) row.remove(); if(!box.querySelector('.z501r')) box.remove(); return; }
+        var r=e.target.closest('.z501r'); if(r) pick(r);
+      });
+      box.addEventListener('keydown',function(e){ if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('z501r')){ e.preventDefault(); pick(e.target); } });
+    },
+    remember:remember
+  };
+  function boot(){ var N=window.TMLNET; if(N&&N.ready&&N.ready.then) N.ready.then(function(){ remember(); setTimeout(remember,3000); }); else setTimeout(boot,500); }
+  boot();
+})();
+</script>
 <style id="v498">@layer v456{
 /* v498: hover/transition pass copied from AREDL's classes (scale-105/110, shadow-lg/xl, bg-accent = primary at -5% lightness, semilight input hovers, .15s cubic-bezier(.4,0,.2,1)) */
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body #nav>button.on:hover{background:#3478f6!important;color:#fff!important;scale:1.05!important;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)!important;filter:none!important}
