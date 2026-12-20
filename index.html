@@ -23808,10 +23808,30 @@ var _sh=window.show;
       }
       op=img?'0.05':'0'; flt='blur(1px)'; key='L'+img;
     } else if(/^#\/(admin|staff)\b/.test(location.hash)||D.querySelector('#app #admwrap')){ img=''; op='0'; key='A'; }
+    else if((img=hardImg())){ op='0.05'; flt='blur(1px)'; key='H'+img; }
     else { img=BG; op='1'; flt='hue-rotate(190deg)'; key='B'; }
     if(key===last) return; last=key;
     ov.style.backgroundImage=img?'url("'+String(img).replace(/"/g,'%22')+'")':'none';
     ov.style.opacity=op; ov.style.filter=flt;
+  }
+  /* v505: like AREDL, a level page, a player profile, a country profile and a clan profile show that level's / their hardest level's picture at 5% instead of the line background */
+  function hardImg(){
+    try{
+      var h=location.hash||'', m, L=W.LEVELS||[], low=function(x){ return String(x==null?'':x).trim().toLowerCase(); };
+      if((m=/^#\/level\/([^\/?#]+)/.exec(h))){ var lv0=L.filter(function(l){ return String(l.id)===decodeURIComponent(m[1]); })[0]; return (lv0&&lv0.img)||''; }
+      var who=null;
+      if((m=/^#\/player\/([^\/?#]+)/.exec(h))){ who={}; who[low(decodeURIComponent(m[1]))]=1; }
+      else if((m=/^#\/country\/([^\/?#]+)/.exec(h))){ var cc=low(decodeURIComponent(m[1])); who={}; var us={};
+        (typeof recs==='function'?recs():[]).forEach(function(r){ us[r.user]=1; }); L.forEach(function(l){ if(l.verifier) us[l.verifier]=1; });
+        Object.keys(us).forEach(function(u){ try{ if(typeof wmCC==='function'&&wmCC(u)===cc) who[low(u)]=1; }catch(e){} }); }
+      else if((m=/^#\/clan\/([^\/?#]+)/.exec(h))){ var id=low(decodeURIComponent(m[1])), cs=[]; try{ cs=(W.STATE||STATE).clans||[]; }catch(e){} if(!Array.isArray(cs)||!cs.length) cs=[{id:'tml',tag:'TML',name:'Timmylist Team',members:['zZephyrGMD','omni']}];
+        var c=cs.filter(function(k){ return low(k&&k.id)===id||low(k&&k.tag)===id||low(k&&k.name)===id; })[0]; if(!c) return '';
+        who={}; (c.members||[]).forEach(function(x){ who[low(x&&x.name||x)]=1; }); }
+      if(!who) return '';
+      var done={}; (typeof recs==='function'?recs():[]).forEach(function(r){ if(who[low(r.user)]) done[r.lvl]=1; });
+      for(var i=0;i<L.length;i++){ var l=L[i]; if(l.unverified||l.legacy) continue; if(done[l.id]||who[low(l.verifier)]) return l.img||''; }
+    }catch(e){}
+    return '';
   }
   function sched(){ if(!raf) raf=requestAnimationFrame(tick); }
   var app=D.getElementById('app'); if(app) new MutationObserver(sched).observe(app,{childList:true,subtree:true,attributes:true,attributeFilter:['class','aria-current']});
