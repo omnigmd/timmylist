@@ -1039,7 +1039,7 @@ export async function onRequestPost(context) {
       const ip = request.headers.get("cf-connecting-ip") || "local";
       if (!rate(ip, "badgeall", 60, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
       const e = ((await fsGet(sa, "badgesel/main")) || {}).e || {}, map = {};
-      for (const k of Object.keys(e)) { const x = e[k] || {}; if (x.n && x.b) map[String(x.n).toLowerCase()] = String(x.b); }
+      for (const k of Object.keys(e)) { const x = e[k] || {}; if (x.n && x.b) { const b = String(x.b), ln = String(x.n).toLowerCase(), pn = playerOf(x.n); map[ln] = b; if (pn && (!map[pn] || pn !== ln)) map[pn] = b; } }
       return json({ ok: true, map });
     }
 
@@ -1201,6 +1201,27 @@ export async function onRequestPost(context) {
       try { if (!(await fsGet(sa, "admins/" + uid))) await fsSet(sa, "admins/" + uid, [[["n"], name], [["t"], Date.now()], [["owner"], true]]); } catch (e) { OWNSYNC.delete(uid); }
     }
     if (a === "adminCheck") return json({ ok: true, admin, owner: await isOwnerUid(sa, uid) });
+    // v503: player flags from the admin panel are saved here (server side), so they stick no matter what the browser's database rules allow
+    if (a === "flagsSet") {
+      if (!admin) return json({ error: "forbidden", message: "Only admins can change flags." }, 403);
+      if (!rate(uid, "flagsset", 30, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
+      const src = body.players && typeof body.players === "object" && !Array.isArray(body.players) ? body.players : null;
+      if (!src) return json({ error: "bad request" }, 400);
+      const out = {}, keys = Object.keys(src);
+      if (keys.length > 5000) return json({ error: "bad request" }, 400);
+      for (const k0 of keys) {
+        const k = String(k0).trim().toLowerCase(), v = src[k0];
+        if (!k || k.length > 40 || !v || typeof v !== "object") continue;
+        const o = {};
+        if (v.cc && /^[a-z]{2}(-[a-z]{2,4})?$/.test(String(v.cc))) o.cc = String(v.cc);
+        if (v.state && /^[A-Z]{2}$/.test(String(v.state))) o.state = String(v.state);
+        if (v.flag && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(String(v.flag)) && String(v.flag).length < 200000) o.flag = String(v.flag);
+        if (Object.keys(o).length) out[k] = o;
+      }
+      if (JSON.stringify(out).length > 900000) return json({ error: "big", message: "That change is too big to save." }, 400);
+      await fsSet(sa, "approved/cfg_players", [[["cfg"], "players"], [["players"], out], [["ts"], Date.now()], [["by"], name]]);
+      return json({ ok: true, players: out });
+    }
 
     // ---------- v455: Staff Portal (roles + permissions, review queue, submissions switch, stats, shifts, level info) ----------
     if (/^(staffMe|sq[A-Z]\w*|subSet|statsGet|rolesGet|role[A-Z]\w*|shifts?[A-Z]\w*|recur[A-Z]\w*|lvlUpd|lvlNote)$/.test(String(a || ""))) {

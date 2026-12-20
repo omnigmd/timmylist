@@ -14883,6 +14883,15 @@ document.addEventListener("error",function(e){
   var t=e.target; if(!t||t.tagName!=="IMG"||!t.getAttribute("data-st")) return;
   var s=document.createElement("span"); s.className="stab"; s.textContent=t.getAttribute("data-st"); s.title=t.title; if(t.parentNode) t.parentNode.replaceChild(s,t);
 },true);
+/* v503: admin flag changes go through the site's server (admins only), which saves them for everyone; offline builds keep the old publish flow */
+function flagsSave(msg){
+  var c=window.TML221&&TML221._x, on=window.TMLNET&&TMLNET.on&&TMLNET.user;
+  if(!on||!c||!c.call){ dirty(); toast(msg); return; }
+  c.call("flagsSet",{players:STATE.players||{}}).then(function(r){
+    if(r&&r.ok){ if(window.cfgMark) window.cfgMark("players"); toast(msg); }
+    else toast((r&&r.message)||"Couldn't save that flag");
+  },function(){ toast("Couldn't save that flag"); });
+}
 function readFlag(file,cb){
   var fr=new FileReader();
   fr.onload=function(){ var im=new Image(); im.onload=function(){
@@ -14919,7 +14928,7 @@ document.addEventListener("submit",function(e){
   if(cc!=="us"){ st=""; f=null; }
   function done(flag){ STATE.players=STATE.players||{}; var old=STATE.players[n.toLowerCase()]||{}, o={}; if(cc!=="us") o.cc=cc; if(st) o.state=st; if(flag) o.flag=flag; else if(cc==="us"&&old.flag&&st===(old.state||"")) o.flag=old.flag;
     if(Object.keys(o).length) STATE.players[n.toLowerCase()]=o; else delete STATE.players[n.toLowerCase()];
-    dirty(); toast("Flag saved for "+n); rAdmin(); try{ admGo("players"); }catch(e){} }
+    flagsSave("Flag saved for "+n); rAdmin(); try{ admGo("players"); }catch(e){} }
   if(f) readFlag(f,done); else done(null);
 });
 
@@ -15171,6 +15180,7 @@ setTimeout(function(){
     return ch;
   }
   function cfgPut(id,d){ d=JSON.parse(JSON.stringify(d)); var ref=N.db.collection("approved").doc(id); return ref.delete().catch(function(){}).then(function(){ return ref.set(d); }); }
+  window.cfgMark=function(n){ if(n==="players") CFGLAST.players=sig({cfg:"players",players:STATE.players||{}}); };
   window.cfgSync=function(){
     clearTimeout(cfgT);
     cfgT=setTimeout(function(){
@@ -15608,7 +15618,7 @@ function saveLevel(thumb){
 function delPending(id){ if(DB&&id) DB.doc("pending/"+id).delete().catch(function(){}); }
 function adminAct(act,i,btn){
   if(act==="newlvl"){ admGo("levels"); document.getElementById("lsel").value="-1"; fillEditor(); var np=document.getElementById("lpanel"); np.scrollIntoView({behavior:"smooth",block:"start"}); np.classList.remove("flash"); void np.offsetWidth; np.classList.add("flash"); setTimeout(function(){ var n=document.getElementById("ln"); if(n) n.focus(); },350); return; }
-  if(act==="rmloc"){ delete (STATE.players||{})[btn.getAttribute("data-k")]; dirty(); toast("Flag reset to United States"); rAdmin(); return; }
+  if(act==="rmloc"){ delete (STATE.players||{})[btn.getAttribute("data-k")]; flagsSave("Flag reset to United States"); rAdmin(); return; }
   if(act==="rmav"){ delete (STATE.avatars||{})[btn.getAttribute("data-k")]; dirty(); toast("Picture removed"); rAdmin(); return; }
   i=+i;
   if(act==="unv"){ var ul=LEVELS[i]; if(ul){ setUnv(ul.id,!ul.unverified); rAdmin(); } return; }
@@ -21216,7 +21226,8 @@ var _sh=window.show;
   }
   var SEL={map:{},t:0};
   function loadSel(){ try{ fetch('/api/social',{method:'POST',body:JSON.stringify({a:'badgeAll'})}).then(function(r){ return r.json(); }).then(function(j){ if(j&&j.ok&&j.map){ SEL={map:j.map,t:Date.now()}; mergeLocal(); repaint(); } },function(){}); }catch(e){} mergeLocal(); }
-  function mergeLocal(){ try{ var o=JSON.parse(localStorage.getItem('tml_badge_sel')||'null'); if(o&&o.n&&(!(window.TMLNET&&TMLNET.on))) SEL.map[low(o.n)]=o.b; }catch(e){} }
+  function selOwn(name){ try{ if(low(name)!==low(myName())) return ''; var an=low(ME&&ME.name||(TMLNET.prof&&TMLNET.prof.username)||''); return an?SEL.map[an]||'':''; }catch(e){ return ''; } }
+  function mergeLocal(){ try{ var o=JSON.parse(localStorage.getItem('tml_badge_sel')||'null'); if(o&&o.n&&(!(window.TMLNET&&TMLNET.on))) SEL.map[low(o.n)]=o.b; }catch(e){} try{ var an=low(ME&&ME.name||(TMLNET.prof&&TMLNET.prof.username)||''), pn=low(myName()); if(an&&pn&&an!==pn&&SEL.map[an]&&SEL.map[pn]!==SEL.map[an]) SEL.map[pn]=SEL.map[an]; }catch(e){} }
   /* ---- badges given by the list staff (admin panel), and admins have every badge ---- */
   var GR={map:{},t:0,ok:false};
   function grantsLocal(){ try{ return JSON.parse(localStorage.getItem('tml_badge_grants')||'{}')||{}; }catch(e){ return {}; } }
@@ -21340,7 +21351,7 @@ var _sh=window.show;
   function keyOf(k,i){ return DEF[k]&&DEF[k].sec!=='s'?k+':'+i:k; }
   /* the badge on someone's picture: the one they picked (if they have it), otherwise their best */
   function featured(name){
-    var r=compute(name), p=parseKey(SEL.map[low(name)]);
+    var r=compute(name), p=parseKey(SEL.map[low(name)]||selOwn(name));
     if(p&&r[p.k]&&r[p.k].tiers[p.i]&&r[p.k].tiers[p.i].ok) return info(p.k,p.i);
     var best=null, bs=-1;
     GLOBAL.forEach(function(G,gi){ var t=top(r[G.k]); if(t<0) return; var s=2+(t+1)/G.t.length-gi*1e-3; if(s>bs){ bs=s; best=info(G.k,t); } });
@@ -24349,7 +24360,7 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
 @media(max-width:1023px){html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body #app>.pkx.pkx .pxtabs.pxtabs{gap:16px!important;justify-content:center!important;height:auto!important;min-height:0!important;max-height:none!important}html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body #app>.pkx.pkx .pxtabs.pxtabs>button{flex:0 0 auto!important;width:calc(95.08px + 3.905vw)!important;min-width:0!important;height:auto!important;min-height:0!important;line-height:1.5!important;border-bottom-width:3.556px!important;overflow:visible!important;white-space:nowrap!important}html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body #app>.pkx.pkx .pxs.pxs>.pxsr{flex:0 1 auto!important;width:100%!important;max-width:576px!important}html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body #app>.pkx.pkx .pxs.pxs>.pxfw{margin:0 8px!important;flex:0 0 auto!important}}
 @media(max-width:1023px){html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body #app>.pkx.pkx .pxlh.pxlh{height:auto!important;min-height:0!important;max-height:none!important;padding-bottom:8px!important}html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body #app>.pkx.pkx .pxtabs.pxtabs>button{border-bottom-width:3.556px!important}}
 @media(max-width:639px){html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body #app>.pkx.pkx .pxlh.pxlh{padding-bottom:16px!important}}
-}</style>
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body #app #l3fb.has::after,html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body #app #l3fb.has:after{content:none!important;display:none!important}html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body #app .l3tool .l3s input::placeholder,html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body #app .l3s #q::placeholder{color:#616062!important;opacity:1!important}html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body #app .l3tool .l3s input:hover{background:#1e1d20!important}}</style>
 <style id="v496">
 /* v496: AREDL's "+ N custom copy" button under Level ID and its Custom Copies dialog (measured 1:1) */
 #app .h84grid .z496cc{display:block!important;width:fit-content!important;margin:0 auto!important;padding:0!important;border:0!important;border-bottom:1.778px solid #404040!important;border-radius:0!important;background:none!important;box-shadow:none!important;font:500 18px/22.5px Poppins,sans-serif!important;color:#616062!important;text-decoration:none!important;cursor:pointer!important;letter-spacing:0!important;text-transform:none!important;transition:color .15s cubic-bezier(.4,0,.2,1)!important}
