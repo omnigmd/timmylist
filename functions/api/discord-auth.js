@@ -23,6 +23,43 @@ async function firebaseToken(sa, uid, claims) {
   return data + "." + (await rs256(sa.private_key, data));
 }
 
+async function googleToken(sa) {
+  const now = Math.floor(Date.now() / 1000);
+  const body = { iss: sa.client_email, scope: "https://www.googleapis.com/auth/datastore", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3300 };
+  const data = b64uStr(JSON.stringify({ alg: "RS256", typ: "JWT" })) + "." + b64uStr(JSON.stringify(body));
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: data + "." + (await rs256(sa.private_key, data)) }),
+  });
+  const j = await r.json();
+  if (!j.access_token) throw new Error("google token");
+  return j.access_token;
+}
+// v507: login is Discord-only now (like AREDL). Someone who made their account with Google or a password
+// and linked this Discord in Settings keeps that same account: we sign them into it. A Discord account that
+// already has its own Timmylist profile (users/discord_<id>) always wins, so nobody's existing account changes.
+async function accountFor(sa, discordId) {
+  const own = "discord_" + discordId;
+  try {
+    const gt = await googleToken(sa);
+    const base = "https://firestore.googleapis.com/v1/projects/" + sa.project_id + "/databases/(default)/documents";
+    const me = await fetch(base + "/users/" + encodeURIComponent(own), { headers: { Authorization: "Bearer " + gt } });
+    if (me.ok) return own;
+    const q = await fetch(base + ":runQuery", {
+      method: "POST", headers: { Authorization: "Bearer " + gt, "content-type": "application/json" },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "discord" }], where: { fieldFilter: { field: { fieldPath: "id" }, op: "EQUAL", value: { stringValue: String(discordId) } } }, limit: 5 } }),
+    });
+    const rows = q.ok ? await q.json() : [];
+    for (const r of rows || []) {
+      const nm = r && r.document && r.document.name;
+      if (!nm) continue;
+      const uid = decodeURIComponent(nm.split("/").pop());
+      if (uid && uid !== own && /^[A-Za-z0-9_:-]{1,128}$/.test(uid)) return uid;
+    }
+  } catch (e) {}
+  return own;
+}
+
 export async function onRequest({ request, env }) {
   const { DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, FIREBASE_SERVICE_ACCOUNT } = env;
   if (!DISCORD_CLIENT_ID || !DISCORD_CLIENT_SECRET || !FIREBASE_SERVICE_ACCOUNT)
@@ -54,7 +91,7 @@ export async function onRequest({ request, env }) {
     const u = await (await fetch("https://discord.com/api/users/@me", { headers: { Authorization: "Bearer " + tj.access_token } })).json();
     if (!u.id) throw new Error("user");
     const name = String(u.global_name || u.username || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 20);
-    const token = await firebaseToken(sa, "discord_" + u.id, { provider: "discord" });
+    const token = await firebaseToken(sa, await accountFor(sa, u.id), { provider: "discord" });
     return redirect(origin + "/#dt=" + token + "&dn=" + encodeURIComponent(name), clear);
   } catch (e) {
     return redirect(origin + "/#dc_err=" + encodeURIComponent("Discord login failed. Please try again."), clear);

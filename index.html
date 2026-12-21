@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><style>@layer v456{}</style><style>@layer v454{}</style><style>@layer v410{}</style><style>@layer v409{}</style><style>@layer v408{}</style><style>@layer v405{}</style><style>@layer v404{}</style><script>window.NLW_TIERS=["Merciless", "Excruciating", "Inexorable", "Catastrophic", "Terrifying", "Relentless", "Remorseless", "Extreme", "Insane", "Very Hard", "Hard", "Medium", "Easy", "Beginner", "Fuck"];window.TMLTAGS=["2.2", "2.1", "2.0", "1.9PS", "1.9", "1.8", "1.7", "1.6PS", "1.6", "1.5", "Medium", "Long", "XL", "XXL", "XXL+", "NONG", "2P", "Circles", "Clicksync", "Fast-Paced", "Timings", "Chokepoints", "Unbalanced", "Learny", "Memory", "High CPS", "Gimmicky", "Flow", "Slow-Paced", "Bossfight", "Mirror", "Nerve Control", "Cube", "Ship", "Ball", "UFO", "Wave", "Robot", "Spider", "Old Swing", "New Swing", "Duals", "Overall"];window.TMLF={nlw:{},grp:false,redraw:function(){}};</script>
+<head><style>@layer v456{}</style><style>@layer v454{}</style><style>@layer v410{}</style><style>@layer v409{}</style><style>@layer v408{}</style><style>@layer v405{}</style><style>@layer v404{}</style><script>try{ if(location.hash==="#/legacy-login") window.__tmlLegacy=true; }catch(e){}</script>
+<script>window.NLW_TIERS=["Merciless", "Excruciating", "Inexorable", "Catastrophic", "Terrifying", "Relentless", "Remorseless", "Extreme", "Insane", "Very Hard", "Hard", "Medium", "Easy", "Beginner", "Fuck"];window.TMLTAGS=["2.2", "2.1", "2.0", "1.9PS", "1.9", "1.8", "1.7", "1.6PS", "1.6", "1.5", "Medium", "Long", "XL", "XXL", "XXL+", "NONG", "2P", "Circles", "Clicksync", "Fast-Paced", "Timings", "Chokepoints", "Unbalanced", "Learny", "Memory", "High CPS", "Gimmicky", "Flow", "Slow-Paced", "Bossfight", "Mirror", "Nerve Control", "Cube", "Ship", "Ball", "UFO", "Wave", "Robot", "Spider", "Old Swing", "New Swing", "Duals", "Overall"];window.TMLF={nlw:{},grp:false,redraw:function(){}};</script>
 <style id="tmlhold-css">html.tmlhold #app,html.tmlhold header,html.tmlhold footer,html.tmlhold #tabbar{visibility:hidden!important}</style><script id="tmlhold">try{ if(!window.claude){ document.documentElement.classList.add("tmlhold"); setTimeout(function(){ document.documentElement.classList.remove("tmlhold"); },3600); } }catch(e){}</script>
 
 <meta charset="utf-8">
@@ -14133,7 +14134,7 @@ STATE.faces={}; /* v357: no demon faces anywhere on the list */
       firebase.initializeApp(C); N.auth=firebase.auth(); N.db=firebase.firestore(); N.on=true; N.discord=!!C.discord;
       var perP=Promise.resolve(); try{ perP=N.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function(){}); }catch(e){}
       var hm=/^#dt=([^&]+)&dn=([^&]*)/.exec(location.hash), pre=perP;
-      if(hm){ try{ sessionStorage.setItem("tml_dn",decodeURIComponent(hm[2])); }catch(e){} try{ history.replaceState(null,"",location.pathname+location.search+"#/"); }catch(e){}
+      if(hm){ try{ sessionStorage.setItem("tml_dn",decodeURIComponent(hm[2])); }catch(e){} var ret="#/"; try{ ret=sessionStorage.getItem("tml_ret")||"#/"; sessionStorage.removeItem("tml_ret"); if(!/^#\/[\w\/.%-]*$/.test(ret)) ret="#/"; }catch(e){} try{ history.replaceState(null,"",location.pathname+location.search+ret); }catch(e){}
         N.viaDiscord=true; pre=perP.then(function(){ return N.auth.signInWithCustomToken(hm[1]); }).catch(function(){ N.dcErr="Sign-in failed. Please try again."; }); }
       return pre.then(function(){ return new Promise(function(res){ var un=N.auth.onAuthStateChanged(function(u){ un(); res(u); }); }); });
     });
@@ -15350,9 +15351,12 @@ setTimeout(function(){
         return;
       }
       if(N.user) return pickName();
+      /* v507: like AREDL, LOGIN goes straight to Discord. The old sign-in form is kept only at #/legacy-login for accounts that were made with Google or a password and never linked Discord */
+      if(!window.__tmlLegacy&&location.hash!=="#/legacy-login"){ try{ sessionStorage.setItem("tml_ret",location.hash||"#/"); }catch(e){} location.href=(window.TML_DISCORD_AUTH||"/api/discord-auth"); return; }
       authForm("in");
     });
   };
+  if(window.__tmlLegacy) setTimeout(function(){ openAcct(); },600);
   document.getElementById("loginBtn").onclick=function(){ openAcct(); };
   // finish setup automatically after a Google redirect
   N.ready.then(function(){ if(N.on&&N.user&&!N.prof) pickName(); });
