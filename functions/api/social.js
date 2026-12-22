@@ -1216,6 +1216,7 @@ export async function onRequestPost(context) {
         if (v.cc && /^[a-z]{2}(-[a-z]{2,4})?$/.test(String(v.cc))) o.cc = String(v.cc);
         if (v.state && /^[A-Z]{2}$/.test(String(v.state))) o.state = String(v.state);
         if (v.flag && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(String(v.flag)) && String(v.flag).length < 200000) o.flag = String(v.flag);
+        if (typeof v.t === "number" && v.t > 0 && v.t < 1e14) o.t = Math.floor(v.t); // v514: when an admin set it, so it wins over older profile settings
         if (Object.keys(o).length) out[k] = o;
       }
       if (JSON.stringify(out).length > 900000) return json({ error: "big", message: "That change is too big to save." }, 400);
