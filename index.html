@@ -14623,7 +14623,7 @@ function myPlayer(){ var nm=ME&&ME.name?String(ME.name).toLowerCase().trim():"";
   if(LINKS[nm]){ for(i=0;i<ps.length;i++) if(ps[i].toLowerCase()===LINKS[nm].toLowerCase()) return ps[i]; }
   for(i=0;i<ps.length;i++) if(ps[i].toLowerCase()===nm) return ps[i];
   return ""; }
-function myPic(){ var p=myPlayer(), u=p&&(STATE.avatars||{})[p.toLowerCase()]; return u||(ME&&ME.avatarUrl)||""; }
+function myPic(){ var p=myPlayer(), u=p&&(STATE.avatars||{})[p.toLowerCase()]; return u||(ME&&ME.avatarUrl)||AV_DEFAULT; }
 function role(){ return !ME||!ME.id?"Guest":(ME.isOwner?"Owner":(ME.canEdit?"Editor":"Member")); }
 function paintLogin(){
   var b=document.getElementById("loginBtn"); if(!b) return;
@@ -14742,9 +14742,11 @@ addEventListener("scroll",function(){
   var b=document.querySelector(".banner.img");
   if(b) b.style.backgroundPosition="center "+(50+Math.min(40,scrollY*.06))+"%";
 },{passive:true});
+/* v516: AREDL's placeholder profile picture (their /assets/avatar_default.svg) for anyone without a picture */
+var AV_DEFAULT="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNDAiIGhlaWdodD0iMzQwIj4KPHBhdGggZmlsbD0iI0RERCIgZD0ibTE2OSwuNWExNjksMTY5IDAgMSwwIDIsMHptMCw4NmE3Niw3NiAwIDEgMS0yLDB6TTU3LDI4N3EyNy0zNSA2Ny0zNWg5MnE0MCwwIDY3LDM1YTE2NCwxNjQgMCAwLDEtMjI2LDAiLz4KPC9zdmc+Cg==";
 function av(name,cls,style,title){
   var u=(STATE.avatars||{})[String(name).toLowerCase()];
-  return '<span class="av'+(cls?" "+cls:"")+(u?" pic":"")+'"'+(style?' style="'+style+'"':'')+(title?' title="'+esc(title)+'"':'')+'>'+(u?'<img src="'+u+'" alt="">':esc(String(name).charAt(0).toUpperCase()))+'</span>';
+  return '<span class="av pic'+(cls?" "+cls:"")+(u?"":" avdef")+'"'+(style?' style="'+style+'"':'')+(title?' title="'+esc(title)+'"':'')+'><img src="'+(u||AV_DEFAULT)+'" alt=""></span>';
 }
 function readSquare(file,cb){
   var fr=new FileReader();
@@ -15772,7 +15774,7 @@ function psPaint(){
   var nm=PD.name, f=flagsHtml(PD.cc,PD.st);
   el.querySelector("#psban").style.backgroundImage=PD.banner?"url('"+PD.banner+"')":"";
   el.querySelector("#psban").className="pset-ban"+(PD.banner?" has":"");
-  el.querySelector("#psav").innerHTML=PD.avatar?'<img src="'+PD.avatar+'" alt="">':esc(String(nm).charAt(0).toUpperCase());
+  el.querySelector("#psav").innerHTML='<img src="'+(PD.avatar||AV_DEFAULT)+'" alt="">';
   el.querySelector("#psnm").innerHTML=f.pre+esc(nm)+f.post;
   el.querySelector("#psstw").style.display=(PD.cc==="us")?"":"none";
 }
@@ -18953,7 +18955,7 @@ var _sh=window.show;
 
   function paint(){
     var P=W.PD||{}, av=$('h11av'), bi=$('h11bgi'), bc=$('h11bgc');
-    if(av) av.innerHTML=P.avatar?'<img src="'+X(P.avatar)+'" alt="">':'<b>'+X(String(myUser()||'?').charAt(0).toUpperCase())+'</b>';
+    if(av) av.innerHTML='<img src="'+X(P.avatar||AV_DEFAULT)+'" alt="">';
     if(bi) bi.innerHTML=P.banner?'<img src="'+X(P.banner)+'" alt="">':SV(IMG,34);
     if(bc) bc.textContent=P.banner?'Custom':'None';
     var r=$('h11bgr'); if(r) r.hidden=!P.banner; S.dch=null;
@@ -24775,6 +24777,10 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body #v516tip[hidden]{display:none}
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body #v516tip p{margin:0 0 4px;font-weight:500;color:#fff}
 @media (max-width:639px){html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body main#app#app#app #admwrap #v516 .v516tabs{gap:4px} html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body main#app#app#app #admwrap #v516 .v516tab{padding:8px 2px!important;flex:1 1 auto!important;font-size:11px!important}}
+
+/* v516: AREDL's default avatar sits on the page like on AREDL (no coloured circle behind it) */
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body .av.avdef{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body .av.avdef img{object-fit:cover!important;background:transparent!important}
 }</style>
 <style id="v496">
 /* v496: AREDL's "+ N custom copy" button under Level ID and its Custom Copies dialog (measured 1:1) */
@@ -26278,7 +26284,7 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     var l=D.createElement('div'); l.className='v470pl'; var r=D.createElement('div'); r.className='v470pr';
     f.insertBefore(row,fs[0]); l.appendChild(fs[0]); l.appendChild(fs[1]); row.appendChild(l); row.appendChild(r);
     var av=avatarUrl(), nm=(me()&&me().name)||'?';
-    r.innerHTML='<span class="v470av">'+(av?'<img src="'+X(av)+'" alt="">':'<b>'+X(String(nm).charAt(0).toUpperCase())+'</b>')+'</span><button type="button" class="h11btn v470ref" id="v470ref">'+REF+' Refresh Avatar</button>';
+    r.innerHTML='<span class="v470av"><img src="'+X(av||AV_DEFAULT)+'" alt=""></span><button type="button" class="h11btn v470ref" id="v470ref">'+REF+' Refresh Avatar</button>';
     $('v470ref').onclick=function(){ this.disabled=true; try{ sessionStorage.setItem('tml_ret',location.hash||'#/settings'); }catch(e){} location.href=(W.TML_DISCORD_AUTH||'/api/discord-auth'); };
   }
   function country(){
