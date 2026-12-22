@@ -16541,7 +16541,7 @@ var _sh=window.show;
     if(first){ seen=Math.max(0,cl().length-3); ls(KEY,seen); }   /* first visit: show the latest 3 */
     badgeUpdate(); foot();
     var un=unread();
-    if(un&&!first){ toast(un===1?"1 new update since your last visit":un+" new updates since your last visit"); push(un===1?plain(cl()[cl().length-1]):un+" updates on the list since your last visit"); }
+    if(un&&!first){ /* v521: AREDL shows no toast for this, the bell gets it */ push(un===1?plain(cl()[cl().length-1]):un+" updates on the list since your last visit"); }
   },3500);
 })();
 </script>
@@ -22913,7 +22913,7 @@ var _sh=window.show;
       var all=function(){ if(typeof prev==='function') prev(); dev(); var box=$('mysubl')||$('h12sm'); if(!box) return; var rs=box.querySelectorAll('.v412sr'), vis=[].some.call(rs,function(r){ return !r.hidden&&r.offsetParent!==null; }), ne=box.querySelector('.z494nf'); if(rs.length&&!vis){ if(!ne){ ne=D.createElement('p'); ne.className='z494no z494nf'; ne.textContent='No submissions found.'; box.appendChild(ne); } } else if(ne) ne.remove(); };
       ds.onchange=all; $('h85pfs').onchange=all; if($('h85pfl')) $('h85pfl').onchange=all;
     }
-    if(pf&&!pf.querySelector('.r325pg')){ var g=D.createElement('div'); g.className='r325pg'; g.innerHTML='<button type="button" disabled>Previous</button><button type="button" disabled>Next</button>'; pf.appendChild(g); }
+    if(pf&&!pf.querySelector('.r325pg')){ var g=D.createElement('div'); g.className='r325pg'; g.innerHTML='<button type="button" disabled>Previous</button><button type="button" class="r325on" aria-current="page">1</button><button type="button" disabled>Next</button>'; pf.appendChild(g); }
   }
   function clan(){
     if(!/^#\/clan\/?$/.test(location.hash)) return;
@@ -25057,6 +25057,12 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body #v516tip{background:#1e1d20!important;border:.8px solid #404040!important;border-radius:8px!important;padding:12px!important;font:400 14px/20px Poppins,system-ui,sans-serif!important;color:#e6e6e6!important;box-shadow:0 1px 2px rgba(0,0,0,.05)!important}
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body #v516tip p{margin:0 0 4px!important;font-weight:500!important;color:#fff!important}
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body #v516tip div{margin:0}
+
+/* v521: AREDL changelog bullets (ul.list-disc, marker in the item colour) and the current page "1" on the empty submissions pager */
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body main#app#app#app .h9day ul{list-style:disc outside!important;padding-left:16px!important;margin-right:32px!important}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body main#app#app#app .h9day li{display:list-item!important;list-style:disc outside!important}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body main#app#app#app .h9day li::marker{color:#616062!important;content:normal!important;font-size:16px!important}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body main#app#app#app .r325pg .r325on{background:#3478f6!important;border-color:#3478f6!important;color:#fff!important;opacity:1!important;min-width:0!important;padding:0 12px!important}
 }</style>
 <style id="v496">
 /* v496: AREDL's "+ N custom copy" button under Level ID and its Custom Copies dialog (measured 1:1) */
