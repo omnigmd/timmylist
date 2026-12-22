@@ -15337,8 +15337,15 @@ setTimeout(function(){
   openAcct=function(){
     N.ready.then(function(){
       if(!N.on) return unconfigured();
+      var LEG=!!window.__tmlLegacy||location.hash==="#/legacy-login";
+      /* v509: the legacy page always shows the old sign-in form, even when someone is already signed in */
+      if(LEG){
+        authForm("in");
+        if(N.user){ var lel=acct(), lh=lel.querySelector(".ahead"); if(lh){ var ln=document.createElement("p"); ln.className="note"; ln.style.cssText="margin:8px 0 0"; ln.textContent="You're signed in as "+((N.prof&&N.prof.username)||"another account")+". Signing in here switches to a different account."; lh.appendChild(ln); } }
+        return;
+      }
       if(N.user&&N.prof){
-        _open(); var el=acct(), n=el.querySelector(".note"); if(n) n.textContent="Signed in as "+N.prof.username+(String(N.user.uid).indexOf("steam_")===0?" with Steam.":String(N.user.uid).indexOf("discord_")===0?" with Discord.":(N.user.providerData&&N.user.providerData[0]&&N.user.providerData[0].providerId==="google.com"?" with Google.":"."));
+        _open(); var el=acct(), n=el.querySelector(".note"); { var cl=el.querySelector('a[href="https://claude.ai/login"]'); if(cl) cl.remove(); } if(n) n.textContent="Signed in as "+N.prof.username+(String(N.user.uid).indexOf("steam_")===0?" with Steam.":String(N.user.uid).indexOf("discord_")===0?" with Discord.":(N.user.providerData&&N.user.providerData[0]&&N.user.providerData[0].providerId==="google.com"?" with Google.":"."));
         var bt=el.querySelector(".abtns"); if(bt){ var so=document.createElement("button"); so.className="ib"; so.id="signout"; so.textContent="Sign out"; bt.insertBefore(so,bt.firstChild); so.onclick=function(){ N.auth.signOut().then(done); }; }
         /* v445: let a password-login user set a real recovery email, so "Forgot password?" has somewhere to send a reset link */
         { var hasPw=false; try{ hasPw=(N.user.providerData||[]).some(function(p){ return p&&p.providerId==="password"; }); }catch(e){}
@@ -15363,11 +15370,12 @@ setTimeout(function(){
       }
       if(N.user) return pickName();
       /* v507: like AREDL, LOGIN goes straight to Discord. The old sign-in form is kept only at #/legacy-login for accounts that were made with Google or a password and never linked Discord */
-      if(!window.__tmlLegacy&&location.hash!=="#/legacy-login"){ try{ sessionStorage.setItem("tml_ret",location.hash||"#/"); }catch(e){} location.href=(window.TML_DISCORD_AUTH||"/api/discord-auth"); return; }
+      if(true){ try{ sessionStorage.setItem("tml_ret",location.hash||"#/"); }catch(e){} location.href=(window.TML_DISCORD_AUTH||"/api/discord-auth"); return; }
       authForm("in");
     });
   };
   if(window.__tmlLegacy) setTimeout(function(){ openAcct(); },600);
+  addEventListener("hashchange",function(){ if(location.hash==="#/legacy-login"){ window.__tmlLegacy=true; openAcct(); } else window.__tmlLegacy=false; });
   document.getElementById("loginBtn").onclick=function(){ openAcct(); };
   // finish setup automatically after a Google redirect
   N.ready.then(function(){ if(N.on&&N.user&&!N.prof) pickName(); });
@@ -21668,7 +21676,7 @@ var _sh=window.show;
   /* AREDL shows a "Not Found" page for an address it doesn't know (the Timmylist used to show the home page) */
   'use strict';
   var D=document;
-  var KNOWN='home list level player lb sub wheel admin packs games bounty alphabet terms privacy guess timeline creators roulette daily hol top5 wrapped clan clans settings stats watch friends community clip clips compare progress team press creator'.split(' ');
+  var KNOWN='home list level player lb sub wheel admin packs games bounty alphabet terms privacy guess timeline creators roulette daily hol top5 wrapped clan clans settings stats watch friends community clip clips compare progress team press creator legacy-login'.split(' ');
   var Q='<svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>';
   function seg(){ var m=/^#\/?([^\/?]*)/.exec(location.hash||''); return m?decodeURIComponent(m[1]).toLowerCase():''; }
   function check(){
