@@ -1,0 +1,98 @@
+// Building blocks that AREDL uses on every page, with its exact Tailwind classes.
+import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { Search } from "lucide-react";
+import clsx from "clsx";
+
+export const TAB_CLASS =
+  "inline-flex min-w-25 data-[state=inactive]:text-secondary-light cursor-pointer items-center justify-center whitespace-nowrap border-b-4 border-transparent transition-all data-[state=inactive]:hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=active]:text-secondary-foreground text-lg flex-1 font-semibold text-center px-4 py-2";
+
+export function Tabs<T extends string>(props: { tabs: { value: T; label: ReactNode }[]; value: T; onChange: (v: T) => void; size?: string }) {
+  return (
+    <div className="shrink-0 flex justify-center gap-4" role="tablist">
+      {props.tabs.map((t) => (
+        <button key={t.value} type="button" role="tab" aria-selected={props.value === t.value} data-state={props.value === t.value ? "active" : "inactive"} onClick={() => props.onChange(t.value)} className={clsx(TAB_CLASS, props.size ?? "clamp-text-sm-2xl")}>
+          <span className="uppercase inline-block whitespace-nowrap pointer-events-none text-inherit align-middle">{t.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SearchBar(props: { value: string; onChange: (v: string) => void; className?: string }) {
+  return (
+    <div className={clsx("flex items-center gap-4 bg-background-darker p-2 rounded-xl w-full max-w-xl", props.className)}>
+      <div className="flex items-center justify-center h-6 text-secondary-light">
+        <Search className="w-6 h-6" />
+      </div>
+      <input
+        type="text"
+        placeholder="Search"
+        value={props.value}
+        onChange={(e) => props.onChange(e.target.value)}
+        className="rounded-md text-lg ring-offset-background hover:bg-background-semi-light transition-colors placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 w-full bg-transparent text-secondary-light font-medium outline-none focus:ring-0 p-2"
+      />
+    </div>
+  );
+}
+
+// The little name "chip" AREDL puts around every level and player name.
+export function UserChip({ name, className }: { name: string; className?: string }) {
+  return (
+    <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-text-xs-base">
+      <Link to="/profile/user/$name" params={{ name }}>
+        <div className={clsx("group rounded-sm px-1 cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors", className ?? "text-secondary-light bg-background-light")}>
+          <p>{name}</p>
+        </div>
+      </Link>
+    </div>
+  );
+}
+
+export function Flag({ cc, size = "sm" }: { cc: string; size?: "sm" | "lg" }) {
+  const c = (cc || "us").toLowerCase();
+  return (
+    <Link to="/leaderboard" search={{ tab: "countries" } as never} className="transition-transform hover:scale-110 block w-max" title={c.toUpperCase()}>
+      <img className={size === "lg" ? "object-contain min-w-10 min-h-9 max-w-10 max-h-9" : "min-w-8 min-h-8 max-w-8 max-h-8 object-contain"} src={"/assets/flags/" + c + ".svg"} alt={c.toUpperCase()} />
+    </Link>
+  );
+}
+
+export function YouTubeIcon({ className }: { className?: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" className={className} viewBox="0 6.19 24 11.63">
+      <title>YouTube</title>
+      <path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.54 12 3.54 12 3.54s-7.5 0-9.38.505A3.02 3.02 0 0 0 .502 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.87.505 9.38.505 9.38.505s7.5 0 9.38-.505a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.502-5.81zM9.54 15.57V8.43L15.82 12l-6.27 3.57z" />
+    </svg>
+  );
+}
+
+// A level row on a thumbnail, as on AREDL's pack and profile pages.
+export function LevelRow(props: { id: string | number; position: number | null; name: string; sub: string; thumb?: string | null; grey?: boolean; video?: string | null }) {
+  return (
+    <div className={clsx("h-[clamp(3.5rem,1rem+6.25vw,6rem)] px-2 py-4 flex justify-between w-full items-center gap-2 relative overflow-hidden rounded-xl text-white hover:bg-inherit scale-[0.99] hover:scale-[1.00] cursor-pointer transition-transform mb-1", props.grey && "grayscale")} role="button">
+      {props.thumb ? <img className="absolute -z-10 inset-0 w-full h-full object-cover" src={props.thumb} alt="" loading="lazy" /> : <div className="absolute -z-10 inset-0 bg-background-light" />}
+      <div className="absolute -z-10 inset-0 bg-black/35" />
+      <Link to="/list/$id" params={{ id: String(props.id) }}>
+        <div className="flex items-center gap-2">
+          <p className="text-[clamp(0.75rem,-0.25rem+2.5vw,1.75rem)] font-medium text-shadow-3 w-[clamp(2rem,-2rem+10vw,6rem)] text-center">{props.position ? "#" + props.position : "—"}</p>
+          <div>
+            <h3 className="text-[clamp(0.75rem,-0.25rem+2.5vw,1.75rem)] font-medium transition-transform hover:scale-105 text-left text-shadow-3">{props.name}</h3>
+            <p className="text-shadow-3 text-[clamp(0.75rem,0.374rem+0.94vw,1.125rem)]">{props.sub}</p>
+          </div>
+        </div>
+      </Link>
+      {props.video && (
+        <div className="flex items-center justify-end mr-[clamp(0.25rem,-1.498rem+4.37vw,2rem)]">
+          <div className="relative inline-block hover:scale-105 transition-transform align-middle">
+            <div className="absolute text-black blur-sm z-0"><YouTubeIcon className="w-13 h-11" /></div>
+            <a className="relative z-10" href={props.video} target="_blank" rel="noopener" aria-label="Watch on YouTube"><YouTubeIcon className="w-13 h-11" /></a>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-US") : "");
+export const fmtNum = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });

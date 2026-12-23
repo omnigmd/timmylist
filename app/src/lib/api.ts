@@ -1,0 +1,32 @@
+// Reads the Timmylist public API (functions/api/v2 in this repo), the same data the old site shows.
+export const API = "/api/v2";
+
+export type LevelRef = { id: number | string; position: number | null; name: string };
+export type Level = LevelRef & {
+  points: number; pending: boolean; platformer?: boolean; level_id: number | null; verifier: string | null; publisher: string | null;
+  creators: string[]; tags: string[]; song: { name: string | null; newgrounds_id: number | null; url: string | null };
+  thumbnail: string | null; url: string;
+};
+export type Record = {
+  level: LevelRef | null; submitted_by: { name: string; country: string; clan_tag: string | null };
+  video_url: string | null; youtube_id: string | null; is_verification: boolean; achieved_at: string | null;
+};
+export type LevelDetails = Level & { description: string | null; verification: Record | null; records_count: number; records: Record[]; packs: { name: string; tier: string }[] };
+export type LeaderboardEntry = {
+  name: string; rank: number | null; country: string; country_name: string; clan: { tag: string | null; name: string | null } | null;
+  total_points: number; level_points: number; pack_points: number; extremes: number; verifications: number; hardest: LevelRef | null; url: string;
+};
+export type Profile = LeaderboardEntry & { records: Record[]; packs: { name: string; tier: string; points: number }[]; created: LevelRef[] };
+export type Pack = { name: string; tier: string; points: number; levels: (LevelRef & { points: number })[] };
+export type Change = { date: string | null; kind: "placed" | "raised" | "lowered" | "removed" | null; level: { id: number | null; name: string | null }; from: number | null; to: number | null; above: { id: number; name: string } | null; below: { id: number; name: string } | null; platformer?: boolean };
+export type TeamGroup = { role: string; members: string[] };
+export type LeaderboardPage = { data: LeaderboardEntry[]; page: number; per_page: number; pages: number; total: number };
+
+// The API writes full https://www.timmylist.org/... links; make our own files relative so previews and local builds work.
+const SITE = /^https:\/\/www\.timmylist\.org(?=\/)/;
+export async function get<T>(path: string): Promise<T> {
+  const r = await fetch(API + path, { headers: { accept: "application/json" } });
+  if (!r.ok) throw new Error((await r.json().catch(() => null))?.message || "Request failed (" + r.status + ")");
+  const t = await r.text();
+  return JSON.parse(t, (k, v) => (k === "thumbnail" && typeof v === "string" ? v.replace(SITE, "") : v));
+}

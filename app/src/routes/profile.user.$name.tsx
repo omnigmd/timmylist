@@ -1,0 +1,155 @@
+import { useMemo, useState } from "react";
+import { Link, createFileRoute, notFound } from "@tanstack/react-router";
+import { ChevronDown } from "lucide-react";
+import { get, type LeaderboardPage, type Level, type Profile } from "../lib/api";
+import { Flag, LevelRow, SearchBar, Tabs, fmtDate, fmtNum } from "../components/aredl";
+import { AVATAR_DEFAULT, avatarUrl } from "../lib/avatar";
+import { tierOf, TEXT_SHADOW } from "../lib/packs";
+
+export const Route = createFileRoute("/profile/user/$name")({
+  loader: async ({ params }) => {
+    const [user, levels, board] = await Promise.all([
+      get<Profile>("/users/" + encodeURIComponent(params.name)).catch(() => { throw notFound(); }),
+      get<Level[]>("/levels").catch(() => [] as Level[]),
+      get<LeaderboardPage>("/leaderboard?per_page=200").catch(() => null),
+    ]);
+    return { user, levels, board: board?.data ?? [] };
+  },
+  head: ({ loaderData }) => ({ meta: loaderData ? [{ title: loaderData.user.name + "'s Profile" }] : [] }),
+  component: ProfilePage,
+  notFoundComponent: () => (
+    <div className="p-4"><section className="bg-background-dark rounded-2xl p-8 text-center"><h2 className="text-2xl mb-2">Player not found</h2><p className="text-secondary-light">Nobody with that name is on the Timmylist.</p></section></div>
+  ),
+});
+
+const short = (n: number) => (n >= 1000 ? (n / 1000).toFixed(2).replace(/\.?0+$/, "") + "k" : fmtNum(n));
+
+function BigStat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="text-center text-secondary-foreground">
+      <p className="text-[clamp(1.25rem,0.25rem+2.5vw,2.25rem)] lg:text-[clamp(1.125rem,1.001rem+0.31vw,1.25rem)] leading-none uppercase">{label}</p>
+      <span className="text-[clamp(2.25rem,0.75rem+3.75vw,3.75rem)] lg:text-[clamp(1.25rem,0.25rem+2.5vw,2.25rem)] leading-tight font-semibold text-secondary-foreground"><button type="button" title={fmtNum(value)}>{short(value)}</button></span>
+    </div>
+  );
+}
+
+function RankBox({ title, rows }: { title: string; rows: [string, string][] }) {
+  return (
+    <div className="mt-8 text-center px-[clamp(0.75rem,0.002rem+1.87vw,1.5rem)]">
+      <h3 className="text-[clamp(1.75rem,1.25rem+1.25vw,2.25rem)] lg:text-[clamp(1.125rem,0.501rem+1.56vw,1.75rem)] font-semibold uppercase">{title}</h3>
+      <div className="mt-2">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex justify-between border-b py-2"><span className="text-secondary-foreground">{k}</span><span>{v}</span></div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ProfilePage() {
+  const { user, levels, board } = Route.useLoaderData();
+  const [tab, setTab] = useState<"completed" | "created" | "packs">("completed");
+  const [mode, setMode] = useState<"classic" | "platformer">("classic");
+  const [q, setQ] = useState("");
+  const [desc, setDesc] = useState(true);
+  const lv = (id: number | string | undefined) => levels.find((l) => String(l.id) === String(id));
+  const recs = useMemo(() => user.records.filter((r) => r.level && !!lv(r.level.id)?.platformer === (mode === "platformer")), [user, mode, levels]);
+  const k = q.trim().toLowerCase();
+  const done = recs.filter((r) => !k || (r.level?.name || "").toLowerCase().includes(k)).sort((a, b) => ((a.level?.position || 1e9) - (b.level?.position || 1e9)) * (desc ? 1 : -1));
+  const countryRank = (() => {
+    const same = board.filter((b) => b.country === user.country);
+    const i = same.findIndex((b) => b.name === user.name);
+    return i >= 0 ? "#" + (i + 1) : "-";
+  })();
+  const byCount = [...board].sort((a, b) => b.extremes - a.extremes);
+  const countRank = (() => { const i = byCount.findIndex((b) => b.name === user.name); return i >= 0 ? "#" + (byCount.filter((b) => b.extremes > byCount[i].extremes).length + 1) : "-"; })();
+  const hardRank = (() => {
+    if (!user.hardest?.position) return "-";
+    return "#" + (board.filter((b) => (b.hardest?.position || 1e9) < (user.hardest!.position || 1e9)).length + 1);
+  })();
+  const levelRank = (() => { const s = [...board].sort((a, b) => b.level_points - a.level_points); const i = s.findIndex((b) => b.name === user.name); return i >= 0 ? "#" + (s.filter((b) => b.level_points > s[i].level_points).length + 1) : "-"; })();
+
+  return (
+    <div className="p-4">
+      <main className="h-full flex justify-center">
+        <div className="flex flex-col items-center gap-4 w-full h-full bg-background-dark rounded-2xl py-4">
+          <div className="flex flex-col lg:flex-row w-full justify-center items-center lg:items-start lg:justify-start">
+            <div className="flex flex-col w-full lg:w-2/6 lg:px-2">
+              <div className="relative flex min-h-0 flex-col overflow-hidden lg:p-4 lg:h-[calc(100vh-150px)]">
+                <div className="scroll-area min-h-0 flex-1 px-3 w-full">
+                  <div className="flex flex-col items-center text-center w-full mt-4">
+                    <div className="relative inline-block shrink-0 overflow-visible size-40 mb-2">
+                      <img className="rounded-full w-full h-full object-cover" src={avatarUrl(user.name)} onError={(e) => { e.currentTarget.src = AVATAR_DEFAULT; }} alt="Avatar" />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <Flag cc={user.country} />
+                      <p className="text-[clamp(1.75rem,1.25rem+1.25vw,2.25rem)] lg:text-[clamp(1.75rem,1.25rem+1.25vw,2.25rem)] leading-[1.5] font-medium text-secondary-foreground">{user.name}</p>
+                    </div>
+                    {user.clan?.tag && (
+                      <span className="clamp-text-xl-3xl lg:text-[clamp(1.25rem,0.75rem+1.25vw,1.75rem)] leading-none text-primary uppercase hover:scale-110 transition-all">
+                        <Link to="/leaderboard" search={{ tab: "clans" }}>Clan: {user.clan.tag}</Link>
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-center text-secondary-light mt-2">This user hasn&apos;t provided a description yet.</p>
+                  <div className="w-10/12 mx-auto mt-2">
+                    <Tabs size="text-[clamp(0.875rem,0.499rem+0.94vw,1.25rem)]" tabs={[{ value: "classic", label: "Classic (" + user.records.length + ")" }, { value: "platformer", label: "Platformer (0)" }]} value={mode} onChange={setMode} />
+                  </div>
+                  <div className="flex justify-center items-center mt-6 gap-2">
+                    <BigStat label="Level Points" value={user.level_points} />
+                    <BigStat label="Total Points" value={user.total_points} />
+                    <BigStat label="Pack Points" value={user.pack_points} />
+                  </div>
+                  <RankBox title="Global Rankings" rows={[["Points Rank", levelRank], ["Points Rank (with packs)", user.rank ? "#" + user.rank : "-"], ["Timmy Count Rank", countRank], ["Hardest Level Rank", hardRank]]} />
+                  <RankBox title="Country Rankings" rows={[["Points Rank (with packs)", countryRank], ["Country", user.country_name]]} />
+                  <RankBox title="Stats" rows={[["Levels completed", String(user.extremes)], ["Levels verified", String(user.verifications)], ["Hardest level", user.hardest ? "#" + user.hardest.position + " " + user.hardest.name : "-"]]} />
+                </div>
+              </div>
+            </div>
+            <section className="w-full p-2 lg:px-8 lg:w-4/6 text-justify">
+              <Tabs size="text-[clamp(0.875rem,0.499rem+0.94vw,1.25rem)]" tabs={[{ value: "completed", label: "Completed (" + done.length + ")" }, { value: "created", label: "Created (" + user.created.length + ")" }, { value: "packs", label: "Packs (" + user.packs.length + ")" }]} value={tab} onChange={setTab} />
+              <div className="w-full h-[calc(100vh-240px)] mt-2">
+                <div className="scroll-area h-full px-3 w-full">
+                  {tab === "completed" && (
+                    <>
+                      <div className="flex gap-2 justify-start mb-2">
+                        <SearchBar value={q} onChange={setQ} className="max-w-lg" />
+                        <button type="button" onClick={() => setDesc((d) => !d)} className="flex items-center p-4 text-lg cursor-pointer transition-colors text-secondary-foreground w-fit bg-background-darker rounded-xl">
+                          {desc ? "Descending" : "Ascending"}
+                          <ChevronDown className={"min-h-5 min-w-5 max-h-5 max-w-5 transition-all text-primary " + (desc ? "" : "rotate-180")} />
+                        </button>
+                      </div>
+                      {done.map((r) => (
+                        <LevelRow key={String(r.level!.id)} id={r.level!.id} position={r.level!.position} name={r.level!.name} sub={"+" + fmtNum(lv(r.level!.id)?.points ?? 0) + " points" + (r.achieved_at ? " | " + fmtDate(r.achieved_at) : "") + (r.is_verification ? " | Verified" : "")} thumb={lv(r.level!.id)?.thumbnail} video={r.video_url} />
+                      ))}
+                      {!done.length && <p className="text-secondary-light p-2">No completed levels.</p>}
+                    </>
+                  )}
+                  {tab === "created" &&
+                    (user.created.length ? user.created.map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub={"+" + fmtNum(lv(l.id)?.points ?? 0) + " points"} thumb={lv(l.id)?.thumbnail} />) : <p className="text-secondary-light p-2">No created levels.</p>)}
+                  {tab === "packs" &&
+                    (user.packs.length ? (
+                      <div className="flex flex-col gap-2">
+                        {user.packs.map((p) => {
+                          const t = tierOf(p.tier);
+                          return (
+                            <Link key={p.name} to="/packs/$id" params={{ id: p.name }} className="flex justify-between items-center p-3 rounded-xl bg-background-light hover:bg-background-semi-light transition-colors">
+                              <div className="flex items-center gap-3">
+                                <div className="rounded-sm px-2 py-1 font-medium text-secondary-foreground text-sm" style={{ background: t.bg, textShadow: TEXT_SHADOW }}>{t.label}</div>
+                                <p className="text-xl font-semibold">{p.name}</p>
+                              </div>
+                              <p className="text-secondary-light">+{fmtNum(p.points)} points</p>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    ) : <p className="text-secondary-light p-2">No finished packs.</p>)}
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

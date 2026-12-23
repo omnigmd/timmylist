@@ -26,10 +26,22 @@ async function timed(url, ms) {
 }
 
 // ---- the page that ships with the site (index.html) ----
+// The React site (v3) keeps the old single page at /classic and the list data inside it, so try that first.
+async function classicHtml(env, origin) {
+  for (const path of ["/classic", "/"]) {
+    try {
+      const r = await env.ASSETS.fetch(new Request(origin + path, { headers: { accept: "text/html" } }));
+      if (!r.ok) continue;
+      const t = await r.text();
+      if (t.indexOf('<script id="state"') >= 0) return t;
+    } catch (e) { /* try the next one */ }
+  }
+  throw new Error("no state");
+}
 let PAGE = { t: 0, v: null };
 async function loadPage(env, origin) {
   if (PAGE.v && PAGE.t > Date.now()) return PAGE.v;
-  const html = await (await env.ASSETS.fetch(new Request(origin + "/", { headers: { accept: "text/html" } }))).text();
+  const html = await classicHtml(env, origin);
   const SO = '<script id="state" type="application/json">', a = html.indexOf(SO);
   if (a < 0) throw new Error("no state");
   const state = JSON.parse(html.slice(a + SO.length, html.indexOf("</script>", a)));
@@ -47,7 +59,7 @@ async function loadPage(env, origin) {
 
 const fsBase = (p) => "https://firestore.googleapis.com/v1/projects/" + p.pid + "/databases/(default)/documents/";
 const keyQ = (p) => (p.key ? "key=" + encodeURIComponent(p.key) : "");
-const MASK = ["cfg", "lvl", "user", "video", "ts", "at", "rm", "dt", "order", "patch", "added", "removed", "idmap", "packs", "clans", "players", "k"];
+const MASK = ["cfg", "lvl", "user", "video", "ts", "at", "rm", "dt", "order", "patch", "added", "removed", "idmap", "packs", "clans", "players", "k", "cl", "team", "avatars"];
 
 async function loadApproved(p) {
   const docs = [];
@@ -78,6 +90,7 @@ export async function loadModel(env, origin) {
   const pg = await loadPage(env, origin), st = JSON.parse(JSON.stringify(pg.state));
   let LEVELS = (st.levels || []).map((l) => Object.assign({ _k: l.id }, l));
   let BASE = (Array.isArray(st.records) ? st.records : []).map((r) => Object.assign({}, r));
+  let changelog = Array.isArray(st.changelog) ? st.changelog.slice() : [], team = Array.isArray(st.team) ? st.team : [], avatars = Object.assign({}, st.avatars || {});
   let packs = Array.isArray(st.packs) ? st.packs : null, clans = Array.isArray(st.clans) ? st.clans : null, players = st.players || {};
   let online = false;
   if (pg.pid) {
@@ -96,8 +109,11 @@ export async function loadModel(env, origin) {
         if (gone.length) BASE = BASE.filter((r) => gone.indexOf(r.lvl) < 0);
         const ord = c.order || [];
         if (ord.length) { const pos = {}; ord.forEach((k, i) => { pos[String(k)] = i; }); LEVELS = LEVELS.map((l, i) => ({ l, i, p: pos[String(l._k)] !== undefined ? pos[String(l._k)] : 1e6 + i })).sort((a, b) => a.p - b.p || a.i - b.i).map((x) => x.l); }
+        if (Array.isArray(c.cl)) changelog = changelog.concat(c.cl);
         online = true;
       }
+      if (cfg.team && Array.isArray(cfg.team.team)) team = cfg.team.team;
+      if (cfg.avatars && cfg.avatars.avatars) Object.assign(avatars, cfg.avatars.avatars);
       if (cfg.packs && cfg.packs.packs) packs = cfg.packs.packs;
       if (cfg.clans && cfg.clans.clans) clans = cfg.clans.clans;
       if (cfg.players && cfg.players.players) players = cfg.players.players;
@@ -119,7 +135,7 @@ export async function loadModel(env, origin) {
   let n = 0;
   LEVELS.forEach((l, i) => { if (l.unverified) { l.rank = 0; } else { n++; l.rank = n; } });
   const lvById = new Map(LEVELS.map((l) => [l.id, l]));
-  const m = { LEVELS, BASE, packs: (packs || DEFAULT_PACKS).map((k) => ({ name: k.name, tier: k.tier || "iron", levels: (k.levels || []).filter((i) => lvById.has(i)) })).filter((k) => k.name && k.levels.length), clans: (clans || DEFAULT_CLANS), players, pg, online, lvById };
+  const m = { LEVELS, BASE, packs: (packs || DEFAULT_PACKS).map((k) => ({ name: k.name, tier: k.tier || "iron", color: /^#[0-9a-f]{6}$/i.test(k.color || "") ? k.color : null, levels: (k.levels || []).filter((i) => lvById.has(i)) })).filter((k) => k.name && k.levels.length), clans: (clans || DEFAULT_CLANS), players, pg, online, lvById, changelog, team, avatars };
   MODEL = { t: Date.now() + 90000, v: m };
   return m;
 }
@@ -128,7 +144,7 @@ export async function loadModel(env, origin) {
 let PTS = null;
 export async function loadPts(env, origin) {
   if (PTS) return PTS;
-  const html = await (await env.ASSETS.fetch(new Request(origin + "/", { headers: { accept: "text/html" } }))).text();
+  const html = await classicHtml(env, origin);
   const m = /var AREDL_PTS=\[([0-9.,\s]+)\]/.exec(html);
   PTS = m ? m[1].split(",").map(Number) : [];
   return PTS;
