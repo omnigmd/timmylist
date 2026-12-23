@@ -12,7 +12,7 @@ import { get, type Level } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { LevelRow, Tabs, fmtDate } from "../components/aredl";
 import { LoginDialog } from "../components/LoginDialog";
-import { Dialog } from "../components/SettingsDialog";
+import { BTN_PRIMARY, BTN_SECONDARY, CloseButton, Dialog } from "../components/SettingsDialog";
 import { toast } from "../components/Toaster";
 
 // AREDL's record submission page: the form and your previous submissions on the left, the main rules on the right.
@@ -40,7 +40,9 @@ const subSchema = (mode: "classic" | "platformer", pos: (id: string) => number |
   custom_copy_id: z.string().refine((v) => v === "" || /^\d+$/.test(v), "Invalid input: expected number"),
   raw_url: z.union([z.literal(""), z.url()]),
   user_notes: z.string().max(300),
+  completion_time: z.number().min(0),
 }).superRefine((v, ctx) => {
+  if (mode === "platformer" && !v.completion_time) ctx.addIssue({ code: "custom", path: ["completion_time"], message: "Completion time is required for platformer submissions." });
   const p = pos(v.level);
   if (!v.raw_url.trim() && (mode === "platformer" || (v.level && p != null && p <= 400)))
     ctx.addIssue({ code: "custom", path: ["raw_url"], message: mode === "platformer" ? "Raw footage is required for platformer submissions." : "Raw footage is required for levels in the top 400." });
@@ -72,6 +74,43 @@ function LevelField({ value, options, onChange, errors }: { value: string; optio
         <ChevronDown aria-hidden="true" className="min-h-5 min-w-5 max-h-5 max-w-5 transition-all text-primary" />
       </div>
       {open && <Picker title="Select Level" head="Level" value={value} items={options.map((o) => ({ key: o.value, label: o.label }))} onClose={() => setOpen(false)} onSave={(v) => { onChange(v); setOpen(false); }} />}
+    </div>
+  );
+}
+
+// AREDL's platformer "Completion Time" field: shows hh:mm:ss.mmm and opens the "Set completion time" window
+const pad = (n: number, w = 2) => String(n).padStart(w, "0");
+const fmtTime = (ms: number) => pad(Math.floor(ms / 3600000)) + ":" + pad(Math.floor(ms / 60000) % 60) + ":" + pad(Math.floor(ms / 1000) % 60) + "." + pad(ms % 1000, 3);
+const TIME_INPUT = "rounded-md p-4 text-lg ring-offset-background transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 lg:max-w-40 bg-background-dark hover:bg-background-light";
+function CompletionTime({ value, onChange, errors }: { value: number; onChange: (ms: number) => void; errors?: Errs }) {
+  const [open, setOpen] = useState(false);
+  const [t, setT] = useState({ hours: "00", minutes: "00", seconds: "00", milliseconds: "000" });
+  const show = () => { setT({ hours: pad(Math.floor(value / 3600000)), minutes: pad(Math.floor(value / 60000) % 60), seconds: pad(Math.floor(value / 1000) % 60), milliseconds: pad(value % 1000, 3) }); setOpen(true); };
+  const part = (k: keyof typeof t, label: string, ph: string) => (
+    <div className="flex flex-col">
+      <label htmlFor={k}>{label}</label>
+      <input className={TIME_INPUT} inputMode="numeric" id={k} placeholder={ph} type="text" value={t[k]} onChange={(e) => setT({ ...t, [k]: e.target.value.replace(/\D/g, "").slice(0, k === "milliseconds" ? 3 : 2) })} />
+    </div>
+  );
+  const save = () => onChange((+t.hours || 0) * 3600000 + Math.min(59, +t.minutes || 0) * 60000 + Math.min(59, +t.seconds || 0) * 1000 + Math.min(999, +t.milliseconds || 0));
+  return (
+    <div className="flex flex-col">
+      <FieldLabel htmlFor="completion_time" label="Completion Time" required errors={errors} />
+      <div id="completion_time" role="button" tabIndex={0} aria-haspopup="dialog" aria-expanded={open} onClick={show} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(); } }}
+        className="rounded-md bg-background-light p-4 text-lg ring-offset-background hover:cursor-pointer hover:bg-background-semilight transition-colors placeholder:text-secondary-light disabled:cursor-not-allowed disabled:opacity-50">
+        <p className={value ? undefined : "text-secondary-light"}>{fmtTime(value)}</p>
+      </div>
+      {open && (
+        <Dialog title="Set completion time" width="w-max" onClose={() => setOpen(false)}
+          footer={<><CloseButton className={BTN_SECONDARY}>Cancel</CloseButton><CloseButton className={BTN_PRIMARY} onClick={save}>Save</CloseButton></>}>
+          <div className="flex flex-col lg:flex-row gap-4">
+            {part("hours", "Hours:", "00")}<div className="mt-auto pb-4 hidden lg:block">:</div>
+            {part("minutes", "Minutes:", "00")}<div className="mt-auto pb-4 hidden lg:block">:</div>
+            {part("seconds", "Seconds:", "00")}<div className="mt-auto pb-4 hidden lg:block">.</div>
+            {part("milliseconds", "Milliseconds:", "000")}
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }
@@ -194,7 +233,7 @@ function Submissions() {
 
   const pos = (id: string) => levels.find((l) => String(l.id) === id)?.position ?? null;
   const schema = useMemo(() => subSchema(mode, pos), [mode, levels]);
-  const EMPTY = { level: "", video_url: "", mobile: "" as "PC" | "Mobile", mod_menu: "", custom_copy_id: "", raw_url: "", user_notes: "" };
+  const EMPTY = { level: "", video_url: "", mobile: "" as "PC" | "Mobile", mod_menu: "", custom_copy_id: "", raw_url: "", user_notes: "", completion_time: 0 };
   const form = useForm({
     defaultValues: EMPTY,
     validators: { onChange: schema },
@@ -206,7 +245,7 @@ function Submissions() {
       try {
         const F = await import("firebase/firestore");
         const base = { lvl: Number(v.level), user: A.profile.username, video: v.video_url.trim(), ts: Date.now(), uid: A.user.uid, by: A.profile.username };
-        const full = { ...base, dev: v.mobile, mod: v.mod_menu, cid: v.custom_copy_id, raw: v.raw_url.trim(), notes: v.user_notes.slice(0, 300) };
+        const full = { ...base, dev: v.mobile, mod: v.mod_menu, cid: v.custom_copy_id, raw: v.raw_url.trim(), notes: v.user_notes.slice(0, 300), ...(mode === "platformer" ? { ct: v.completion_time } : {}) };
         // same as the classic site: send the extra details, and the plain submission if the database refuses them
         await F.addDoc(F.collection(A.db!, "pending"), full).catch(() => F.addDoc(F.collection(A.db!, "pending"), base));
         toast("Submitted! The list team will review it.");
@@ -245,6 +284,9 @@ function Submissions() {
                   )}</form.Field>
                 </div>
                 <div className="w-full justify-center flex flex-wrap gap-3">
+                  {mode === "platformer" && (
+                    <form.Field name="completion_time">{(f) => <CompletionTime value={f.state.value} errors={errs(f.state.meta, tried)} onChange={(ms) => { f.handleChange(ms); f.handleBlur(); }} />}</form.Field>
+                  )}
                     <form.Field name="custom_copy_id">{(f) => (
                       <div className="flex flex-col"><FieldLabel htmlFor="custom_copy_id" label="Custom ID" errors={errs(f.state.meta, tried)} /><input id="custom_copy_id" name="custom_copy_id" type="text" inputMode="numeric" className={clsx(FIELD, "max-w-lg")} placeholder="ID of the level copy used" value={f.state.value} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} /></div>
                     )}</form.Field>
@@ -260,8 +302,8 @@ function Submissions() {
               {msg && <p className={clsx("text-center", msg.ok ? "text-confirm-light" : "text-destructive-light")} role="status">{msg.t}</p>}
               <button type="submit" disabled={busy} className="cursor-pointer items-center whitespace-nowrap rounded-md font-medium transition-all hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 flex justify-center disabled:cursor-not-allowed disabled:opacity-50 clamp-[text-sm-2xl-clamp] p-6 w-1/2"><p>{!A.user ? "Log in to submit" : busy ? "Sending..." : "Submit Record"}</p></button>
             </form>
-            <div className="w-full">
-              <h2>Previous Submissions</h2>
+            <h2>Previous Submissions</h2>
+            {/* AREDL: the heading sits straight in the centred column */}
               {!A.user ? (
                 <p className="text-secondary-light p-2">Log in to see your submissions.</p>
               ) : (
@@ -285,7 +327,6 @@ function Submissions() {
                   ); }) : <p className="text-secondary-light p-2">No submissions yet.</p>}
                 </div>
               )}
-            </div>
           </div>
         </ScrollView>
       </div>

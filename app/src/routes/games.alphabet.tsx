@@ -77,7 +77,7 @@ function Alphabet() {
             </div>
           </>
         )}
-        <div className="flex flex-col items-center w-full max-w-lg -mt-2 mx-auto">
+        <div className="flex flex-col items-center w-full max-w-lg mx-auto">
           <SaveButtons value={s} empty={!s.on && !s.done.length} onImport={(v) => setS(v)} onReset={() => setS({ ...START, ex: s.ex, pending: s.pending, plat: s.plat })} />
           {s.on && <div className="flex justify-center mt-5"><button type="button" className={MENU_BTN} onClick={() => setS({ ...s, on: false })}>Return to Menu</button></div>}
         </div>

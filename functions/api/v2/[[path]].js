@@ -96,6 +96,7 @@ function levelBrief(X, l) {
     song: songOf(l), thumbnail: img(l), youtube_id: X.vid(l), url: SITE + "/#/level/" + encodeURIComponent(l.id),
     nlw_tier: NLW_TIERS.find((t) => t.toLowerCase() === str(l.nlw).trim().toLowerCase()) || null,
     edel_enjoyment: l.edel === "" || l.edel == null || !isFinite(+l.edel) ? null : Math.round(+l.edel * 100) / 100,
+    is_edel_pending: !!l.edelp, // the EDEL rating has few enjoyments yet (AREDL's "Unreliable Rating")
     gddl_tier: l.gddl === "" || l.gddl == null || !isFinite(+l.gddl) ? null : +l.gddl,
     records_count: recCount(X, l.id), custom_copies: copiesOf(l), created_at: +l.created > 0 ? new Date(+l.created).toISOString() : null };
 }

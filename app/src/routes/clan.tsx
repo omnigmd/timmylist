@@ -195,12 +195,12 @@ function InClan({ clan, me, busy, run }: { clan: NonNullable<Mine["clan"]>; me: 
                           <MenuLabel>Actions</MenuLabel>
                           {leader && (
                             <>
-                              <MenuItem className={MENU_ITEM.replace("text-lg", "text-sm")} onSelect={() => run({ op: "role", user: m.name, role: m.role === 0 ? 1 : 0 }, m.role === 0 ? m.name + " is now a Vice-Leader." : m.name + " is now a Member.")}>{m.role === 0 ? "Promote to Vice-Leader" : "Demote to Member"}</MenuItem>
-                              <MenuItem className={MENU_ITEM.replace("text-lg", "text-sm")} onSelect={() => setAsk({ kind: "transfer", who: m.name })}>Transfer leadership</MenuItem>
+                              <MenuItem className={MENU_ITEM.replace(" text-lg", "")} onSelect={() => run({ op: "role", user: m.name, role: m.role === 0 ? 1 : 0 }, m.role === 0 ? m.name + " is now a Vice-Leader." : m.name + " is now a Member.")}>{m.role === 0 ? "Promote to Vice-Leader" : "Demote to Member"}</MenuItem>
+                              <MenuItem className={MENU_ITEM.replace(" text-lg", "")} onSelect={() => setAsk({ kind: "transfer", who: m.name })}>Transfer leadership</MenuItem>
                             </>
                           )}
                           <MenuSep className={MENU_SEPARATOR.replace("h-0.5", "h-1")} />
-                          <MenuItem className={MENU_ITEM.replace("text-lg", "text-sm")} onSelect={() => setAsk({ kind: "kick", who: m.name })}>Kick from clan</MenuItem>
+                          <MenuItem className={MENU_ITEM.replace(" text-lg", "")} onSelect={() => setAsk({ kind: "kick", who: m.name })}>Kick from clan</MenuItem>
                         </Dropdown>
                       )}
                     </div>

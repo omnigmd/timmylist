@@ -146,14 +146,15 @@ function Packs() {
                               <Link
                                 to="/packs/$id"
                                 params={{ id: p.name }}
-                                className={clsx("transition-all p-2 cursor-pointer rounded-lg text-left", on ? "bg-primary hover:bg-primary text-primary-foreground hover:text-primary-foreground" : "bg-background-dark hover:bg-background-light")}
+                                className={on ? "transition-all p-2 cursor-pointer rounded-lg text-left bg-primary hover:bg-primary text-primary-foreground hover:text-primary-foreground" : "transition-all bg-background-dark hover:bg-background-light p-2 cursor-pointer rounded-lg text-left"}
                                 style={p.color && !on ? { boxShadow: "inset 4px 0 0 " + p.color } : undefined}
                               >
                                 <div className="flex justify-between">
                                   <p className="text-xl font-semibold">{p.name}</p>
-                                  <p>{p.levels.length} levels</p>
+                                  {/* AREDL: how many of the pack's levels you've beaten */}
+                                  <p>{p.levels.filter((l) => done?.has(String(l.id))).length}/{p.levels.length}</p>
                                 </div>
-                                <div className="h-2 w-full flex items-center"><Progress pct={0} height={5} on={!!on} /></div>
+                                <div className="h-2 w-full"><Progress pct={p.levels.length ? (p.levels.filter((l) => done?.has(String(l.id))).length * 100) / p.levels.length : 0} height={5} on={!!on} /></div>
                               </Link>
                               </Tooltip.Trigger>
                               {/* AREDL: hovering a pack shows its levels to the right */}

@@ -4,7 +4,7 @@ import { tagDescription } from "../lib/tags";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { Collapsible } from "radix-ui";
-import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, Info } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, Info, MessageCircleWarning } from "lucide-react";
 import { Box, Dialog, Tip } from "../components/SettingsDialog";
 import { toast } from "../components/Toaster";
 import clsx from "clsx";
@@ -36,6 +36,17 @@ export const Route = createFileRoute("/list/$id")({
 // a level tag; hovering shows AREDL's description of the tag
 function TagTip({ text, children }: { text?: string; children: ReactNode }) {
   return text ? <Tip text={text} side="bottom">{children}</Tip> : <>{children}</>;
+}
+
+// AREDL: a rating with few enjoyments gets a warning icon that opens the "Unreliable Rating" window
+function EdelPending() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <MessageCircleWarning className="ml-2 cursor-pointer text-warning" onClick={() => setOpen(true)} />
+      {open && <PartnerDialog id="EDEL_PENDING" onClose={() => setOpen(false)} />}
+    </>
+  );
 }
 
 // one cell of AREDL's level stats; an info icon explains where the number comes from
@@ -288,7 +299,7 @@ function LevelPage() {
                     </div>
                   </Stat>
                   <Stat label="list points"><span className={VAL}>{level.points}</span></Stat>
-                  <Stat label="edel enjoyment" info="What is EDEL?" partner="EDEL"><span className={VAL}>{level.edel_enjoyment ?? "-"}</span></Stat>
+                  <Stat label="edel enjoyment" info="What is EDEL?" partner="EDEL"><span className={VAL}>{level.edel_enjoyment ?? "-"}{level.is_edel_pending && <EdelPending />}</span></Stat>
                 </div>
                 <div className="flex mr-4 mb-2">
                   <Stat label="song">
@@ -302,7 +313,7 @@ function LevelPage() {
                       )}
                     </span>
                   </Stat>
-                  <Stat label="NLW Tier" info="What is NLW?" partner="NLW"><span className={VAL}>{level.nlw_tier ?? "-"}</span></Stat>
+                  {level.nlw_tier && <Stat label="NLW Tier" info="What is NLW?" partner="NLW"><span className={VAL}>{level.nlw_tier}</span></Stat>}
                   <Stat label="gddl tier" info="What is NLW?" partner="GDDL"><span className={VAL}>{level.gddl_tier ?? "-"}</span></Stat>
                 </div>
                 {showCopies && <Copies copies={copies} onClose={() => setShowCopies(false)} />}

@@ -259,7 +259,7 @@ function SignedIn() {
                 </div>
               </button>
             )}>
-              <MenuRadios value={cnv} onChange={(v) => listForm.setFieldValue("clan_notifications", v)} options={["None", "Only first clan completions", "All"].map((l, i) => ({ value: String(i), label: l }))} itemClass="relative flex select-none items-center rounded-sm py-1.5 pl-8 pr-2 outline-none transition-colors focus:bg-muted focus:text-foreground text-secondary-light hover:text-foreground text-lg cursor-pointer" />
+              <MenuRadios value={cnv} onChange={(v) => listForm.setFieldValue("clan_notifications", v)} options={["None", "Only first clan completions", "All"].map((l, i) => ({ value: String(i), label: l }))} />
             </Dropdown>
           </div>
           <button type="submit" className={SUBMIT}><p>Save Changes</p></button>

@@ -205,7 +205,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
   const sections = useMemo(() => (view.nlw_view_enabled ? NLW_TIERS.map((t) => ({ tier: t as string, rows: shown.filter((l) => l.nlw_tier === t) })).filter((s) => s.rows.length) : [{ tier: "", rows: shown }]), [shown, view.nlw_view_enabled]);
   // bring the open level into view inside the list only (scrollIntoView would also nudge the phone layout sideways)
   useEffect(() => {
-    const el = active.current, sc = el?.closest(".scroll-area") as HTMLElement | null;
+    const el = active.current, sc = el?.closest("[data-radix-scroll-area-viewport]") as HTMLElement | null;
     if (!el || !sc) return;
     const r = el.getBoundingClientRect(), b = sc.getBoundingClientRect();
     if (r.top < b.top) sc.scrollTop -= b.top - r.top; else if (r.bottom > b.bottom) sc.scrollTop += r.bottom - b.bottom;

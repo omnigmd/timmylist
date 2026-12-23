@@ -1,6 +1,5 @@
 import { ScrollView } from "./ui/scroll";
 import { useEffect, useState } from "react";
-import { get } from "../lib/api";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronDown, Menu } from "lucide-react";
 import clsx from "clsx";
@@ -51,6 +50,9 @@ function GamesMenu() {
 function UserMenu() {
   const A = useAuth();
   const name = A.profile!.username;
+  const [clanTag, setClanTag] = useState<string | null>(null);
+  // the clan you're in (same source as the /clan page)
+  useEffect(() => { A.call<{ clan?: { tag?: string } | null }>("clanLead", { op: "mine" }).then((j) => setClanTag(j.ok && j.clan?.tag ? j.clan.tag : null), () => {}); }, [name]);
   return (
     <Dropdown
       wrapClass="flex items-center"
@@ -62,7 +64,7 @@ function UserMenu() {
       )}
     >
       <MenuItem asChild><Link to="/profile/user/$name" params={{ name }}>PROFILE</Link></MenuItem>
-      <MenuItem asChild><Link to="/clan">CLAN</Link></MenuItem>
+      <MenuItem asChild>{clanTag ? <Link to="/profile/clan/$tag" params={{ tag: clanTag }}>CLAN</Link> : <Link to="/clan">CLAN</Link>}</MenuItem>
       <MenuItem asChild><Link to="/settings">SETTINGS</Link></MenuItem>
       {A.isAdmin && <MenuItem asChild><Link to="/staff">STAFF</Link></MenuItem>}
       <MenuItem onSelect={() => A.signOut()}>LOGOUT</MenuItem>
@@ -90,8 +92,8 @@ function BellMenu() {
       )}
     >
       <div className="flex flex-col">
-        <div className="relative flex min-h-0 flex-col overflow-hidden">
-          <ScrollView className="p-1 min-h-[25vh] max-h-[calc(100vh-600px)] w-[25vw] flex flex-col">
+        <ScrollView root="relative flex min-h-0 flex-col overflow-hidden">
+          <div className="p-1 min-h-[25vh] max-h-[calc(100vh-600px)] w-[25vw] flex flex-col">
             <div className="flex flex-1 flex-col gap-2 text-center w-full h-full">
               {shown.length ? (
                 <>
@@ -109,8 +111,8 @@ function BellMenu() {
                 </div>
               )}
             </div>
-          </ScrollView>
-        </div>
+          </div>
+        </ScrollView>
       </div>
     </Dropdown>
   );

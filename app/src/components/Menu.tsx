@@ -10,7 +10,7 @@ export const MENU_CONTENT =
 export const MENU_ITEM =
   "relative flex text-secondary-light cursor-pointer select-none items-center rounded-sm m-2 px-2 py-1.5 text-lg outline-none transition-colors focus:bg-primary focus:text-primary-foreground hover:bg-primary hover:text-primary-foreground data-highlighted:bg-primary data-highlighted:text-primary-foreground data-disabled:pointer-events-none data-disabled:opacity-50";
 export const MENU_RADIO =
-  "relative flex select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-muted focus:text-foreground text-secondary-light hover:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50 cursor-pointer";
+  "relative flex select-none items-center rounded-sm py-1.5 pl-8 pr-2 outline-none transition-colors focus:bg-muted focus:text-foreground text-secondary-light hover:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50 cursor-pointer";
 export const MENU_SEPARATOR = "shrink-0 bg-border h-0.5 w-full my-px";
 // the CHALLENGES/GAMES panel (navigation menu content) and its links
 export const NAV_CONTENT =
