@@ -34,7 +34,7 @@ function GamesMenu() {
         data-state={open ? "open" : "closed"}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="group inline-flex h-10 w-max items-center justify-center rounded-md px-4 py-2 hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=open]:bg-accent/50 bg-transparent text-lg font-semibold hover:scale-105 hover:shadow-xl transition-all text-secondary-light"
+        className="group inline-flex h-10 w-max items-center justify-center rounded-md px-4 py-2 hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50 data-[active]:bg-accent/50 data-[state=open]:bg-accent/50 group bg-transparent text-lg font-semibold hover:scale-105 hover:shadow-xl transition-all text-secondary-light"
       >
         CHALLENGES/GAMES{" "}
         <ChevronDown className="relative top-px ml-1 size-5 transition duration-200 group-data-[state=open]:rotate-180" aria-hidden="true" />

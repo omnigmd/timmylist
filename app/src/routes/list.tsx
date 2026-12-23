@@ -215,7 +215,13 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
   }, [base, mode, sp.search, filters, done, clanDone, favs]);
   // NLW View: one section per tier, hardest first; levels with no tier are left out, like AREDL
   const sections = useMemo(() => (view.nlw_view_enabled ? NLW_TIERS.map((t) => ({ tier: t as string, rows: shown.filter((l) => l.nlw_tier === t) })).filter((s) => s.rows.length) : [{ tier: "", rows: shown }]), [shown, view.nlw_view_enabled]);
-  useEffect(() => { active.current?.scrollIntoView({ block: "nearest" }); }, [params.id]);
+  // bring the open level into view inside the list only (scrollIntoView would also nudge the phone layout sideways)
+  useEffect(() => {
+    const el = active.current, sc = el?.closest(".scroll-area") as HTMLElement | null;
+    if (!el || !sc) return;
+    const r = el.getBoundingClientRect(), b = sc.getBoundingClientRect();
+    if (r.top < b.top) sc.scrollTop -= b.top - r.top; else if (r.bottom > b.bottom) sc.scrollTop += r.bottom - b.bottom;
+  }, [params.id]);
   const row = (l: Level) => {
     const on = String(l.id) === params.id, tier = l.nlw_tier && (view.nlw_view_enabled || view.always_show_nlw_color_enabled) ? l.nlw_tier : "";
     const fav = favs.includes(String(l.id)), clan = view.show_clan_completions && clanDone?.has(String(l.id)) && !done?.has(String(l.id));

@@ -8,7 +8,7 @@ export const Route = createFileRoute("/guidelines")({ head: () => ({ meta: [{ ti
 
 type Sec = [string, string, string];
 const CARD = "bg-background-dark/80 backdrop-blur-md rounded-xl p-5 px-[5vw] mb-6 shadow-md border border-gray-800 w-full";
-const LINK = "font-bold underline text-gray-400 hover:text-primary transition-colors duration-200";
+const LINK = "font-bold underline text-gray-400 hover:text-primary transition-colors duration-200 active";
 const BODY = "[&_p]:leading-relaxed [&_p]:text-gray-300 [&_p]:py-2 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:text-left [&_ul]:py-2 [&_ul]:pl-6 [&_ul]:marker:text-primary [&_a]:font-bold [&_a]:underline [&_a]:text-gray-400 [&_a]:hover:text-primary [&_a]:transition-colors [&_a]:duration-200";
 const Dot = () => <svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 24 24" fill="#ffffff79" stroke="#ffffff00" strokeWidth="2" className="lucide lucide-circle my-auto" aria-hidden="true"><circle cx="12" cy="12" r="10" /></svg>;
 
@@ -29,7 +29,7 @@ function Guidelines() {
               {cards.map((c) => (
                 <div key={c.id}>
                   <div className="flex items-center gap-x-2 mb-3">
-                    <a href={"#" + c.id} onClick={go(c.id)} className="font-bold underline text-white tracking-wide hover:text-primary transition-colors duration-200">{c.title}</a>
+                    <a href={"#" + c.id} onClick={go(c.id)} className="font-bold underline text-white tracking-wide hover:text-primary transition-colors duration-200 active">{c.title}</a>
                   </div>
                   {c.subs.filter((x) => x[1]).map(([id, title]) => (
                     <div key={id} className="flex items-center gap-x-2 ml-5 mb-2">

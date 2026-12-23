@@ -96,15 +96,15 @@ function children(label: string) {
 }
 
 // AREDL's sort menus over a profile's completed levels: "Rank / Date" and "Descending / Ascending"
-const SORT_FIELD = "flex items-center max-w-full p-4 text-lg ring-offset-background cursor-pointer transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-secondary-foreground w-fit hover:bg-background-dark rounded-xl";
-function SortMenu<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
+const SORT_FIELD = "flex items-center max-w-full p-4 text-lg ring-offset-background cursor-pointer transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-secondary-foreground w-fit";
+function SortMenu<T extends string>({ value, options, onChange, id, shade }: { value: T; options: [T, string][]; onChange: (v: T) => void; id: string; shade: string }) {
   return (
     <div className="flex flex-col">
       <Dropdown
         align="start"
         trigger={(open, toggle) => (
           <button type="button" className="focus:outline-none" aria-haspopup="menu" aria-expanded={open} data-state={open ? "open" : "closed"} onClick={toggle}>
-            <div className={clsx(SORT_FIELD, open ? "bg-background-dark" : "bg-background-darker")}>
+            <div id={id} className={clsx(SORT_FIELD, shade, "rounded-xl")}>
               {options.find((o) => o[0] === value)?.[1]}
               <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={clsx("lucide lucide-chevron-down min-h-5 min-w-5 max-h-5 max-w-5 transition-all text-primary", open && "transform rotate-180")} aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
             </div>
@@ -124,8 +124,8 @@ function SortMenu<T extends string>({ value, options, onChange }: { value: T; op
 export function SortMenus({ by, setBy, desc, setDesc }: { by: "rank" | "date"; setBy: (v: "rank" | "date") => void; desc: boolean; setDesc: (v: boolean) => void }) {
   return (
     <>
-      <SortMenu value={by} options={[["rank", "Rank"], ["date", "Date"]]} onChange={setBy} />
-      <SortMenu value={desc ? "desc" : "asc"} options={[["desc", "Descending"], ["asc", "Ascending"]]} onChange={(v) => setDesc(v === "desc")} />
+      <SortMenu id="sort" shade="bg-background-dark hover:bg-background-dark" value={by} options={[["rank", "Rank"], ["date", "Date"]]} onChange={setBy} />
+      <SortMenu id="reverse" shade="bg-background-darker hover:bg-background-darker" value={desc ? "desc" : "asc"} options={[["desc", "Descending"], ["asc", "Ascending"]]} onChange={(v) => setDesc(v === "desc")} />
     </>
   );
 }

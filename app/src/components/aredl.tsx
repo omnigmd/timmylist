@@ -49,18 +49,22 @@ export function Tabs<T extends string>(props: { tabs: { value: T; label: ReactNo
   );
 }
 
-export function SearchBar(props: { value: string; onChange: (v: string) => void; className?: string }) {
-  return (
-    <div className={clsx("flex items-center gap-4 bg-background-darker p-2 rounded-xl w-full max-w-xl", props.className)}>
+// AREDL's search box. "profile" is the version on profile pages: it fits its text, sits in a flex column and has no hover colour.
+export function SearchBar(props: { value: string; onChange: (v: string) => void; className?: string; variant?: "profile" }) {
+  const prof = props.variant === "profile";
+  const bar = (
+    <div className={clsx("flex items-center gap-4 bg-background-darker p-2 rounded-xl w-full", prof ? "field-sizing-content max-w-lg" : "max-w-xl", props.className)}>
       <div className="flex items-center justify-center h-6 text-secondary-light">
-        <Search className="w-6 h-6" />
+        <Search className="w-6 h-6" aria-hidden="true" />
       </div>
       <input
         type="text"
         placeholder="Search"
         value={props.value}
         onChange={(e) => props.onChange(e.target.value)}
-        className="rounded-md text-lg ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 w-full bg-transparent text-secondary-light font-medium outline-none focus:ring-0 p-2"
+        className={prof
+          ? "rounded-md text-lg ring-offset-background transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 bg-transparent text-secondary-light font-medium outline-none focus:ring-0 p-2 w-full hover:bg-transparent"
+          : "rounded-md text-lg ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 w-full bg-transparent text-secondary-light font-medium outline-none focus:ring-0 p-2"}
       />
       {props.value && (
         <button type="button" aria-label="Clear search" onClick={() => props.onChange("")} className="flex items-center justify-center h-6 w-6 rounded-md cursor-pointer transition-colors text-secondary-light hover:bg-background-dark hover:text-secondary-foreground">
@@ -69,6 +73,7 @@ export function SearchBar(props: { value: string; onChange: (v: string) => void;
       )}
     </div>
   );
+  return prof ? <div className="flex flex-col hover:bg-transparent">{bar}</div> : bar;
 }
 
 // The little name "chip" AREDL puts around every level and player name.

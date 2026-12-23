@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { MenuSelect } from "../components/Menu";
+import { Picker } from "../components/Picker";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ChevronDown, ExternalLink } from "lucide-react";
 import clsx from "clsx";
@@ -27,6 +28,23 @@ function Select({ id, value, onChange, label, required, options, placeholder, lo
     <div className="flex flex-col">
       <label className={required ? "required" : ""} htmlFor={id}>{label}</label>
       <MenuSelect id={id} value={value} onChange={onChange} options={options} placeholder={placeholder} fieldClass={SELECT_FIELD} panelClass={long ? "max-h-80 overflow-y-auto!" : undefined} />
+    </div>
+  );
+}
+
+// AREDL's level field: a box showing the chosen level that opens the "Select Level" window
+function LevelField({ value, options, onChange }: { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const cur = options.find((o) => o.value === value);
+  return (
+    <div className="flex flex-col">
+      <label className="required" htmlFor="level">Level</label>
+      <div id="level" role="button" tabIndex={0} onClick={() => setOpen(true)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(true); } }}
+        className={clsx("flex items-center w-full max-w-full rounded-md bg-background-light p-4 text-lg ring-offset-background cursor-pointer hover:bg-background-semilight transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50", cur ? "text-secondary-foreground" : "text-secondary-light")}>
+        <p className="text-ellipsis text-nowrap overflow-clip w-11/12">{cur ? cur.label : "Select a level"}</p>
+        <ChevronDown aria-hidden="true" className="min-h-5 min-w-5 max-h-5 max-w-5 transition-all text-primary" />
+      </div>
+      {open && <Picker title="Select Level" head="Level" value={value} items={options.map((o) => ({ key: o.value, label: o.label }))} onClose={() => setOpen(false)} onSave={(v) => { onChange(v); setOpen(false); }} />}
     </div>
   );
 }
@@ -89,7 +107,7 @@ function Submissions() {
             <div className="my-2 w-5/6"><Tabs size="lg" tabs={[{ value: "classic", label: "Classic" }, { value: "platformer", label: "Platformer" }]} value={mode} onChange={(m) => { setMode(m); setLvl(""); }} /></div>
             <form className="w-full flex flex-col gap-3 items-center justify-center p-6" onSubmit={submit}>
               <div className="flex w-full gap-3 justify-center flex-wrap">
-                <Select id="level" label="Level" required value={lvl} onChange={setLvl} placeholder="Select a level" long options={list.map((l) => ({ value: String(l.id), label: (l.position ? "#" + l.position + " " : "Pending - ") + l.name }))} />
+                <LevelField value={lvl} onChange={setLvl} options={list.map((l) => ({ value: String(l.id), label: (l.position ? "#" + l.position + " " : "Pending - ") + l.name }))} />
                 <div className="flex flex-col"><label className="required" htmlFor="video_url">Completion Link</label><input id="video_url" type="url" className={clsx(FIELD, "max-w-md")} placeholder="Video link to your completion" value={video} onChange={(e) => setVideo(e.target.value)} required /></div>
                 <Select id="mobile" label="Device" required value={dev} onChange={setDev} placeholder="Select a device" options={[{ value: "PC", label: "PC" }, { value: "Mobile", label: "Mobile" }]} />
                 <Select id="mod_menu" label="Mod Menu" required value={mod} onChange={setMod} placeholder="Select a mod menu" long options={MODS.map((m) => ({ value: m, label: m }))} />
@@ -104,7 +122,7 @@ function Submissions() {
               <button type="submit" disabled={busy} className="cursor-pointer items-center whitespace-nowrap rounded-md font-medium transition-all hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 flex justify-center disabled:cursor-not-allowed disabled:opacity-50 clamp-[text-sm-2xl-clamp] p-6 w-1/2"><p>{!A.user ? "Log in to submit" : busy ? "Sending..." : "Submit Record"}</p></button>
             </form>
             <div className="w-full">
-              <h2 className="mb-2">Previous Submissions</h2>
+              <h2>Previous Submissions</h2>
               {!A.user ? (
                 <p className="text-secondary-light p-2">Log in to see your submissions.</p>
               ) : (

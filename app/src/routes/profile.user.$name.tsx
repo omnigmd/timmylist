@@ -215,7 +215,7 @@ function ProfilePage() {
                         <div className="absolute inset-x-0 top-0 h-8 z-0" />
                         <div className="pt-2 mb-2 relative z-10 overflow-hidden max-h-0 opacity-0 transition-all duration-300 ease-in-out group-hover:max-h-16 group-hover:opacity-100 focus-within:max-h-16 focus-within:opacity-100">
                           <div className="flex gap-2 justify-start">
-                            <SearchBar value={q} onChange={setQ} className="max-w-lg" />
+                            <SearchBar value={q} onChange={setQ} variant="profile" />
                             <SortMenus by={by} setBy={setBy} desc={desc} setDesc={setDesc} />
                           </div>
                         </div>

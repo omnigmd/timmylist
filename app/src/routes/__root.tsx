@@ -7,7 +7,7 @@ import { Toaster } from "../components/Toaster";
 import { Header } from "../components/Header";
 import { Footer } from "../components/Footer";
 import { AuthProvider } from "../lib/auth";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { CircleQuestionMark } from "lucide-react";
 import { applyTheme, readTheme } from "../lib/theme";
 
@@ -46,6 +46,10 @@ function Shell({ children }: { children: ReactNode }) {
 }
 
 function Layout() {
+  // The page shell is pre-rendered for "/" and React keeps its attributes when the app starts on another page, so the
+  // header and footer are drawn once more after start-up; then the link to the page you're on is marked "active" like on AREDL.
+  const [live, setLive] = useState(false);
+  useEffect(() => setLive(true), []);
   useEffect(() => { applyTheme(readTheme()); try { document.documentElement.classList.toggle("no-thumbs", localStorage.getItem("tml-thumbs") === "0"); document.documentElement.classList.toggle("no-recdetails", localStorage.getItem("tml-recdetails") === "0"); } catch { /* ignore */ } }, []);
   return (
     <AuthProvider>
@@ -53,10 +57,10 @@ function Layout() {
       <Toaster />
       <div className="flex min-h-dvh flex-col">
         <div className="mx-2 md:mx-10 mb-4 flex-1">
-          <Header />
+          <Header key={live ? "live" : "shell"} />
           <Outlet />
         </div>
-        <Footer />
+        <Footer key={live ? "live" : "shell"} />
       </div>
     </AuthProvider>
   );
