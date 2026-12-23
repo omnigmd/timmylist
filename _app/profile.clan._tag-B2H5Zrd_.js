@@ -1,0 +1,1 @@
+import{t as e}from"./GroupProfile-ljQ4WvaT.js";import{X as t,r as n}from"./index-D4wZJBXK.js";var r=t();function i(){let{c:t,levels:i}=n.useLoaderData();return r.jsx(e,{head:null,title:`[ `+(t.tag||t.name||`Clan`)+` ]`,sub:r.jsx(`p`,{className:`text-center text-secondary-light`,children:t.name||t.tag}),kind:`clan`,leader:t.leader,group:t,levels:i})}export{i as component};

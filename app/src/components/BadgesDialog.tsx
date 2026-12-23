@@ -66,7 +66,10 @@ export function BadgesDialog({ name, onClose }: { name: string; onClose: () => v
   useEffect(() => {
     get<BadgeSet>("/users/" + encodeURIComponent(name) + "/badges").then((d) => {
       setData(d);
-      setPick(d.featured_badge || d.single.find((b) => b.unlocked) || d.single[0] || null);
+      // the featured badge as it appears in the lists (so its unlocked date shows), else the first unlocked one
+      const all = [...d.single, ...d.global.flatMap((g) => g.tiers), ...d.tags.flatMap((g) => g.tiers)];
+      const f = d.featured_badge && all.find((b) => b.code === d.featured_badge!.code && b.tier === d.featured_badge!.tier);
+      setPick(f || all.find((b) => b.unlocked) || all[0] || null);
     }, (e) => setErr(String(e.message || e)));
   }, [name]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, [onClose]);
