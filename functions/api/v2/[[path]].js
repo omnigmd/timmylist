@@ -93,7 +93,20 @@ async function model(env, origin) {
 function levelBrief(X, l) {
   return { id: l.id, position: l.rank > 0 ? l.rank : null, name: l.name, points: X.pts(l), pending: !!l.unverified || !(l.rank > 0), platformer: /plat/i.test(str(l.mode || "")), level_id: /^\d+$/.test(str(l.id)) && +l.id > 0 ? +l.id : null,
     verifier: l.verifier || null, publisher: l.publisher || null, creators: list(l.creators).map(nameOf).filter(Boolean), tags: list(l.tags).map(String),
-    song: songOf(l), thumbnail: img(l), youtube_id: X.vid(l), url: SITE + "/#/level/" + encodeURIComponent(l.id) };
+    song: songOf(l), thumbnail: img(l), youtube_id: X.vid(l), url: SITE + "/#/level/" + encodeURIComponent(l.id),
+    nlw_tier: NLW_TIERS.find((t) => t.toLowerCase() === str(l.nlw).trim().toLowerCase()) || null,
+    edel_enjoyment: l.edel === "" || l.edel == null || !isFinite(+l.edel) ? null : Math.round(+l.edel * 100) / 100,
+    gddl_tier: l.gddl === "" || l.gddl == null || !isFinite(+l.gddl) ? null : +l.gddl,
+    records_count: recCount(X, l.id), custom_copies: copiesOf(l), created_at: +l.created > 0 ? new Date(+l.created).toISOString() : null };
+}
+// AREDL's NLW tiers, hardest first
+const NLW_TIERS = ["Merciless", "Excruciating", "Inexorable", "Catastrophic", "Terrifying", "Relentless", "Remorseless", "Extreme", "Insane", "Very Hard", "Hard", "Medium", "Easy", "Beginner", "Fuck"];
+function recCount(X, id) {
+  if (!X._rc) { X._rc = new Map(); for (const r of X.M.BASE) X._rc.set(r.lvl, (X._rc.get(r.lvl) || 0) + 1); }
+  return X._rc.get(id) || 0;
+}
+function copiesOf(l) {
+  return list(l.copies).map((c) => (typeof c === "object" && c ? { id: /^\d+$/.test(str(c.id)) ? +c.id : str(c.id) || null, type: str(c.t) || null, notes: str(c.n) || null } : /^\d+$/.test(str(c)) ? { id: +c, type: null, notes: null } : null)).filter((c) => c && c.id);
 }
 function recordOut(X, r) {
   const L = X.lv(r.lvl), k = lower(r.user), cl = X.clanOf(k);

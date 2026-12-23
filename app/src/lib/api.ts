@@ -6,6 +6,8 @@ export type Level = LevelRef & {
   points: number; pending: boolean; platformer?: boolean; level_id: number | null; verifier: string | null; publisher: string | null;
   creators: string[]; tags: string[]; song: { name: string | null; newgrounds_id: number | null; url: string | null };
   thumbnail: string | null; youtube_id?: string | null; url: string;
+  nlw_tier?: string | null; edel_enjoyment?: number | null; gddl_tier?: number | null; records_count?: number; created_at?: string | null;
+  custom_copies?: { id: number | string; type: string | null; notes: string | null }[];
 };
 export type Record = {
   level: LevelRef | null; submitted_by: { name: string; country: string; clan_tag: string | null };

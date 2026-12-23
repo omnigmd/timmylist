@@ -6,6 +6,9 @@ import { X } from "lucide-react";
 import clsx from "clsx";
 import { get, type Badge, type BadgeSet } from "../lib/api";
 import { BadgeCard } from "./Avatar";
+import { useAuth } from "../lib/auth";
+import { toast } from "./Toaster";
+import { BTN_PRIMARY, BTN_SECONDARY } from "./SettingsDialog";
 
 const fmt = (d?: string | null) => (d ? new Date(d).toLocaleDateString("en-US") : "");
 const ICON = "absolute size-18 top-1/2 -translate-y-1/2 overflow-visible border-0 bg-transparent p-0 cursor-pointer";
@@ -63,9 +66,20 @@ export function BadgesDialog({ name, onClose }: { name: string; onClose: () => v
   const [data, setData] = useState<BadgeSet | null>(null);
   const [err, setErr] = useState("");
   const [pick, setPick] = useState<Badge | null>(null);
+  // on your own profile the panel can put the badge on your profile picture (saved through /api/social like the classic site)
+  const A = useAuth();
+  const mine = !!A.profile && A.profile.username.toLowerCase() === name.toLowerCase();
+  const [feat, setFeat] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const feature = async (code: string) => {
+    setBusy(true);
+    const r = await A.call("profSet", { badge: code });
+    setBusy(false);
+    if (r.ok) { setFeat(code); toast(code ? "Featured badge updated. It shows on your profile within a few minutes." : "Featured badge removed."); } else toast(r.message || "Couldn't change your badge.", true);
+  };
   useEffect(() => {
     get<BadgeSet>("/users/" + encodeURIComponent(name) + "/badges").then((d) => {
       setData(d);
+      setFeat(d.featured_badge ? d.featured_badge.code : "");
       // the featured badge as it appears in the lists (so its unlocked date shows), else the first unlocked one
       const all = [...d.single, ...d.global.flatMap((g) => g.tiers), ...d.tags.flatMap((g) => g.tiers)];
       const f = d.featured_badge && all.find((b) => b.code === d.featured_badge!.code && b.tier === d.featured_badge!.tier);
@@ -115,7 +129,11 @@ export function BadgesDialog({ name, onClose }: { name: string; onClose: () => v
                         <p className="text-sm  text-secondary-light mt-2">{pick.unlocked ? (pick.unlocked_at ? "Unlocked on " + fmt(pick.unlocked_at) : "Unlocked") : "Locked"}</p>
                       </div>
                     )}
-                    <div className="mt-auto flex flex-col gap-2" />
+                    <div className="mt-auto flex flex-col gap-2">
+                      {mine && pick?.unlocked && (feat === pick.code
+                        ? <button type="button" disabled={busy} className={BTN_SECONDARY} onClick={() => feature("")}>Remove featured badge</button>
+                        : <button type="button" disabled={busy} className={BTN_PRIMARY} onClick={() => feature(pick.code)}>Set as featured badge</button>)}
+                    </div>
                   </div>
                 </div>
               )}

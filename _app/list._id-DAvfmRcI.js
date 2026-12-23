@@ -1,0 +1,1 @@
+import{rt as e}from"./index-CtqhyPhz.js";var t=e(),n=()=>t.jsxs(`section`,{className:`flex-1 bg-background-dark rounded-2xl p-8 text-center`,children:[t.jsx(`h2`,{className:`text-2xl mb-2`,children:`Level not found`}),t.jsx(`p`,{className:`text-secondary-light`,children:`This level isn't on the Timmylist.`})]});export{n as notFoundComponent};

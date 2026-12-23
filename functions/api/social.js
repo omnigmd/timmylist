@@ -76,6 +76,19 @@ async function googleToken(sa) {
   GTOK = { t: j.access_token, exp: now + 3300 };
   return GTOK.t;
 }
+// v3 settings "Log out all sessions": a token for Firebase Auth's admin API (identitytoolkit scope), used to revoke a user's sessions
+async function authToken(sa) {
+  const now = Math.floor(Date.now() / 1000);
+  const body = { iss: sa.client_email, scope: "https://www.googleapis.com/auth/identitytoolkit", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 600 };
+  const data = b64uStr(JSON.stringify({ alg: "RS256", typ: "JWT" })) + "." + b64uStr(JSON.stringify(body));
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: data + "." + (await rs256(sa.private_key, data)) }),
+  });
+  const j = await r.json();
+  if (!j.access_token) throw new Error("auth token");
+  return j.access_token;
+}
 // Sign-in check. First choice: verify the Firebase ID token's signature ourselves against Google's public keys
 // (needs no API key, so a key restricted to browser referrers can't break it). Fallback: ask Firebase (accounts:lookup).
 async function jwks() {
@@ -1032,7 +1045,7 @@ export async function onRequestPost(context) {
       const d = (await fsGet(sa, "profx/" + pu)) || {};
       let pin = null;
       if (okClip(d.pin)) { const c = await fsGet(sa, "clips/" + d.pin); if (c && c.st === "ok" && c.o === pu) pin = { id: d.pin, by: String(c.on || ""), ts: c.ts || 0, dur: c.dur || 0, lv: String(c.lv || ""), p: c.p || "", likes: clipLikes(c), cn: c.cn || 0 }; }
-      return json({ ok: true, bio: String(d.bio || ""), pin, badge: String(d.badge || "") });
+      return json({ ok: true, bio: String(d.bio || ""), pin, badge: String(d.badge || ""), bglv: String(d.bglv || "") });
     }
     // ---------- profile badges everyone picked (public) ----------
     if (a === "badgeAll") {
@@ -1848,6 +1861,8 @@ export async function onRequestPost(context) {
         ents.push([["badge"], badge || undefined]);
       }
       if (body.cn !== undefined) { const cn = Number(body.cn); if (![0, 1, 2].includes(cn)) return json({ error: "bad request" }, 400); ents.push([["cn"], cn || undefined]); }
+      // v3: the level whose thumbnail is your profile background (empty = your hardest level, like AREDL)
+      if (body.bglv !== undefined) { const v = String(body.bglv == null ? "" : body.bglv); if (v && !/^-?\d{1,14}$/.test(v)) return json({ error: "bad request" }, 400); ents.push([["bglv"], v || undefined]); }
       if (body.bio !== undefined) ents.push([["bio"], oneLine(String(body.bio == null ? "" : body.bio).replace(/[ 	]{2,}/g, " "), 160) || undefined]);
       if (body.pin !== undefined) {
         const pin = String(body.pin || "");
@@ -1858,12 +1873,22 @@ export async function onRequestPost(context) {
       await fsSet(sa, "profx/" + uid, ents.concat([[["ts"], Date.now()]]));
       if (badge !== null) { try { await fsSet(sa, "badgesel/main", [[["e", uid], badge ? { n: name, b: badge, t: Date.now() } : undefined]]); } catch (e) {} }
       const d = (await fsGet(sa, "profx/" + uid)) || {};
-      return json({ ok: true, bio: String(d.bio || ""), pin: String(d.pin || ""), badge: String(d.badge || ""), cn: Number(d.cn) || 0 });
+      return json({ ok: true, bio: String(d.bio || ""), pin: String(d.pin || ""), badge: String(d.badge || ""), cn: Number(d.cn) || 0, bglv: String(d.bglv || "") });
     }
     // v470: your own list settings, and asking the staff to delete your account
     if (a === "mySet") {
       const d = (await fsGet(sa, "profx/" + uid)) || {}, dr = await fsGet(sa, "delreq/" + uid);
       return json({ ok: true, cn: Number(d.cn) || 0, delReq: dr && dr.t ? Number(dr.t) : 0 });
+    }
+    // v3: sign this account out everywhere (Firebase stops refreshing every session it has; each one ends within the hour)
+    if (a === "revokeAll") {
+      if (!rate(uid, "revoke", 3, 3600000)) return json({ error: "slow", message: "Slow down a little." }, 429);
+      try {
+        const t = await authToken(sa);
+        const r = await fetch("https://identitytoolkit.googleapis.com/v1/projects/" + sa.project_id + "/accounts:update", { method: "POST", headers: { "content-type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ localId: uid, validSince: String(Math.floor(Date.now() / 1000)) }) });
+        if (!r.ok) return json({ error: "revoke", message: "Couldn't log out your other sessions. Try again later." }, 502);
+      } catch (e) { return json({ error: "revoke", message: "Couldn't log out your other sessions. Try again later." }, 502); }
+      return json({ ok: true });
     }
     if (a === "delReq") {
       if (!rate(uid, "delreq", 3, 3600000)) return json({ error: "slow", message: "You already sent a request. The staff will handle it soon." }, 429);
@@ -2632,6 +2657,15 @@ export async function onRequestPost(context) {
         if (arr.some((c) => c !== self && low(c.tag) === low(tag))) return "Another clan already uses that tag.";
         return { nm, tag, desc };
       };
+      // v3: the /clan page reads your clan (members, roles, join dates, open invitations) and the invitations sent to you
+      if (op === "mine") {
+        const k = inClan(name);
+        const invites = arr.filter((c) => invOf(c).some((m) => low(m) === me)).map((c) => ({ id: idOf(c), tag: String(c.tag || ""), name: String(c.name || c.tag || ""), at: (c.invt && c.invt[me]) || 0 }));
+        if (!k) return json({ ok: true, clan: null, invites });
+        const joined = (k.joined && typeof k.joined === "object") ? k.joined : {};
+        const members = memOf(k).map((m) => ({ name: m, role: roleIn(k, m), joined: Number(joined[low(m)]) || Number(k.ts) || 0 })).sort((a, b) => b.role - a.role || a.joined - b.joined);
+        return json({ ok: true, invites, clan: { id: idOf(k), tag: String(k.tag || ""), name: String(k.name || k.tag || ""), desc: String(k.desc || ""), role: roleIn(k, name), members, inv: invOf(k).map((m) => ({ name: m, at: (k.invt && k.invt[low(m)]) || 0 })) } });
+      }
       if (op === "create") {
         if (inClan(name)) return json({ error: "inclan", message: "You are already in a clan." }, 409);
         const v = checkClan(body, null);

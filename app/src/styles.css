@@ -160,3 +160,4 @@
 
 /* Settings > Display: level thumbnails off */
 .no-thumbs .lvl-thumb { display: none; }
+.no-recdetails .rec-details { display: none; }

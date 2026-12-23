@@ -1,11 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { get, type LeaderboardPage, type Level, type Profile } from "../lib/api";
 import { Flag, LevelRow, SearchBar, Tabs, fmtDate, fmtNum } from "../components/aredl";
 import { Avatar } from "../components/Avatar";
 import { SortMenus } from "../components/Menu";
+import { usePageBackground } from "../components/Background";
 import { useAuth } from "../lib/auth";
+import { NLW_TIERS } from "../lib/nlw";
 import { ThemedImg } from "../components/ThemedImg";
 import { BadgesDialog } from "../components/BadgesDialog";
 import { tierOf, TEXT_SHADOW } from "../lib/packs";
@@ -26,7 +28,9 @@ export const Route = createFileRoute("/profile/user/$name")({
   ),
 });
 
-const short = (n: number) => (n >= 1000 ? (n / 1000).toFixed(2).replace(/\.?0+$/, "") + "k" : fmtNum(n));
+// Settings > Display: "Compact points display" (on by default) shortens big numbers to 6.06k, like AREDL
+const compact = () => { try { return localStorage.getItem("tml-compact") !== "0"; } catch { return true; } };
+const short = (n: number) => (n >= 1000 && compact() ? (n / 1000).toFixed(2).replace(/\.?0+$/, "") + "k" : fmtNum(n));
 
 function BigStat({ label, value }: { label: string; value: number }) {
   return (
@@ -55,29 +59,31 @@ function RankBox({ title, icon, rows }: { title: string; icon: string; rows: [st
 
 // AREDL's "Records Breakdown": how many of the player's levels carry each tag.
 function Breakdown({ user, levels }: { user: Profile; levels: Level[] }) {
-  const [tab, setTab] = useState<"tags" | "creators">("tags");
+  const [tab, setTab] = useState<"tags" | "nlw">("tags");
   const done = user.records.map((r) => levels.find((l) => String(l.id) === String(r.level?.id))).filter(Boolean) as Level[];
   const count = new Map<string, number>();
-  for (const l of done) for (const t of tab === "tags" ? l.tags : [l.publisher, ...l.creators].filter(Boolean) as string[]) count.set(t, (count.get(t) || 0) + 1);
-  const rows = [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
-  const max = rows[0]?.[1] || 1;
+  if (tab === "nlw") for (const t of NLW_TIERS) count.set(t, 0);
+  for (const l of done) for (const t of tab === "tags" ? l.tags : l.nlw_tier ? [l.nlw_tier] : []) count.set(t, (count.get(t) || 0) + 1);
+  // NLW Tiers lists every tier hardest first, like AREDL; Tags shows the most common ones
+  const rows = tab === "nlw" ? [...count.entries()] : [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const max = Math.max(1, ...rows.map((r) => r[1]));
   return (
     <div className={SECTION}>
       <h3 className={SECTION_H}><ThemedImg name="tagsIcon" alt="breakdown icon" className="inline h-8 mr-2" />Records Breakdown</h3>
       <div className="mt-4">
-        <Tabs size="sm" tabs={[{ value: "tags", label: "Tags" }, { value: "creators", label: "Creators" }]} value={tab} onChange={setTab} />
-        <div className="mt-4 text-left px-[clamp(0.75rem,0.002rem+1.87vw,1.5rem)]">
+        <Tabs size="sm" tabs={[{ value: "tags", label: "Tags" }, { value: "nlw", label: "NLW Tiers" }]} value={tab} onChange={setTab} />
+        <div className="mt-4 text-left clamp-[px-3-6-clamp]">
           <div className="flex flex-col gap-2">
             {rows.map(([name, n]) => (
               <div key={name} className="flex items-center gap-2">
                 <div className="w-28 text-sm text-neutral-200 truncate">{name}</div>
-                <div className="relative overflow-hidden rounded flex-1 bg-background-light" role="progressbar" style={{ width: "100%", height: "1rem" }}>
+                <div className="relative overflow-hidden rounded flex-1 bg-background-light" role="progressbar" aria-label={name + (tab === "nlw" ? " NLW tier count" : " tag count")} style={{ width: "100%", height: "1rem" }}>
                   <div className="block bg-primary" style={{ width: (n / max) * 100 + "%", height: "100%", transition: "width 500ms, background-color 150ms" }} />
                 </div>
                 <div className="text-xs text-neutral-400 w-8 text-right">{n}</div>
               </div>
             ))}
-            {!rows.length && <p className="text-sm text-secondary-light text-center">{tab === "tags" ? "None of these levels have tags yet." : "No creators listed yet."}</p>}
+            {!rows.length && <p className="text-sm text-secondary-light text-center">None of these levels have tags yet.</p>}
           </div>
         </div>
       </div>
@@ -140,6 +146,11 @@ function ProfilePage() {
   const [by, setBy] = useState<"rank" | "date">("rank");
   const [badges, setBadges] = useState(false);
   const A = useAuth();
+  // AREDL: the profile's background is the level the player picked in Settings, or else their hardest beaten level, faded
+  const [bglv, setBglv] = useState("");
+  useEffect(() => { setBglv(""); A.call<{ bglv?: string }>("profGet", { u: user.name }).then((r) => setBglv(r.bglv || ""), () => {}); }, [user.name]);
+  const bgLevel = (bglv && levels.find((l) => String(l.id) === bglv)) || [...user.records].map((r) => levels.find((l) => String(l.id) === String(r.level?.id))).filter((l): l is Level => !!l && !!l.position).sort((x, y) => (x.position || 1e9) - (y.position || 1e9))[0];
+  usePageBackground(bgLevel?.thumbnail);
   const lv = (id: number | string | undefined) => levels.find((l) => String(l.id) === String(id));
   const recs = useMemo(() => user.records.filter((r) => r.level && !!lv(r.level.id)?.platformer === (mode === "platformer")), [user, mode, levels]);
   const k = q.trim().toLowerCase();

@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { useLayoutEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import clsx from "clsx";
 
 export const TAB_CLASS =
@@ -60,8 +60,13 @@ export function SearchBar(props: { value: string; onChange: (v: string) => void;
         placeholder="Search"
         value={props.value}
         onChange={(e) => props.onChange(e.target.value)}
-        className="rounded-md text-lg ring-offset-background hover:bg-background-semi-light transition-colors placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 w-full bg-transparent text-secondary-light font-medium outline-none focus:ring-0 p-2"
+        className="rounded-md text-lg ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 w-full bg-transparent text-secondary-light font-medium outline-none focus:ring-0 p-2"
       />
+      {props.value && (
+        <button type="button" aria-label="Clear search" onClick={() => props.onChange("")} className="flex items-center justify-center h-6 w-6 rounded-md cursor-pointer transition-colors text-secondary-light hover:bg-background-dark hover:text-secondary-foreground">
+          <X className="w-5 h-5" />
+        </button>
+      )}
     </div>
   );
 }
@@ -107,7 +112,7 @@ export function LevelRow(props: { id: string | number; position: number | null; 
           <p className="clamp-[text-xs-2xl-clamp] font-medium text-shadow-3 clamp-[w-8-24-clamp] text-center">{props.position ? "#" + props.position : "—"}</p>
           <div>
             <h3 className="clamp-[text-xs-2xl-clamp] font-medium transition-transform hover:scale-105 text-left text-shadow-3">{props.name}</h3>
-            <p className="text-shadow-3 clamp-[text-xs-lg-clamp]">{props.sub}</p>
+            <p className="rec-details text-shadow-3 clamp-[text-xs-lg-clamp]">{props.sub}</p>
           </div>
         </div>
       </Link>

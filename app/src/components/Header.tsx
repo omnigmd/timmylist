@@ -58,8 +58,6 @@ function GamesMenu() {
 function UserMenu() {
   const A = useAuth();
   const name = A.profile!.username;
-  const [clan, setClan] = useState<string | null>(null);
-  useEffect(() => { get<{ clan: { tag: string | null } | null }>("/users/" + encodeURIComponent(name)).then((u) => setClan(u.clan?.tag || null), () => setClan(null)); }, [name]);
   return (
     <Dropdown
       wrapClass="flex items-center"
@@ -73,7 +71,7 @@ function UserMenu() {
       {(close) => (
         <>
           <Link to="/profile/user/$name" params={{ name }} className={MENU_ITEM} role="menuitem" onClick={close}>PROFILE</Link>
-          {clan && <Link to="/profile/clan/$tag" params={{ tag: clan }} className={MENU_ITEM} role="menuitem" onClick={close}>CLAN</Link>}
+          <Link to="/clan" className={MENU_ITEM} role="menuitem" onClick={close}>CLAN</Link>
           <Link to="/settings" className={MENU_ITEM} role="menuitem" onClick={close}>SETTINGS</Link>
           {A.isAdmin && <Link to="/staff" className={MENU_ITEM} role="menuitem" onClick={close}>STAFF</Link>}
           <button type="button" className={clsx(MENU_ITEM, "w-[calc(100%-1rem)] text-left")} role="menuitem" onClick={() => { close(); A.signOut(); }}>LOGOUT</button>
@@ -192,6 +190,7 @@ export function Header() {
               {A.user && A.profile ? (
                 <>
                   <Link to="/profile/user/$name" params={{ name: A.profile.username }} className={mobileLink}>PROFILE</Link>
+                  <Link to="/clan" className={mobileLink}>CLAN</Link>
                   <Link to="/settings" className={mobileLink}>SETTINGS</Link>
                   {A.isAdmin && <Link to="/staff" className={mobileLink}>STAFF</Link>}
                   <button type="button" className={mobileLink} onClick={() => A.signOut()}>LOGOUT</button>

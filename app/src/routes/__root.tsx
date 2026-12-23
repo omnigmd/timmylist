@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
 import "../styles.css";
 import { Background } from "../components/Background";
+import { Toaster } from "../components/Toaster";
 import { Header } from "../components/Header";
 import { Footer } from "../components/Footer";
 import { AuthProvider } from "../lib/auth";
@@ -45,10 +46,11 @@ function Shell({ children }: { children: ReactNode }) {
 }
 
 function Layout() {
-  useEffect(() => { applyTheme(readTheme()); try { document.documentElement.classList.toggle("no-thumbs", localStorage.getItem("tml-thumbs") === "0"); } catch { /* ignore */ } }, []);
+  useEffect(() => { applyTheme(readTheme()); try { document.documentElement.classList.toggle("no-thumbs", localStorage.getItem("tml-thumbs") === "0"); document.documentElement.classList.toggle("no-recdetails", localStorage.getItem("tml-recdetails") === "0"); } catch { /* ignore */ } }, []);
   return (
     <AuthProvider>
       <Background />
+      <Toaster />
       <div className="flex min-h-dvh flex-col">
         <div className="mx-2 md:mx-10 mb-4 flex-1">
           <Header />

@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { ChevronDown, ExternalLink } from "lucide-react";
+import { ChevronDown, ExternalLink, Info } from "lucide-react";
+import { Dialog, Tip } from "../components/SettingsDialog";
 import clsx from "clsx";
 import { get, type Change, type LevelDetails } from "../lib/api";
 import { usePageBackground } from "../components/Background";
@@ -26,12 +27,33 @@ export const Route = createFileRoute("/list/$id")({
   ),
 });
 
-function Stat({ label, children }: { label: string; children: ReactNode }) {
+// one cell of AREDL's level stats; an info icon explains where the number comes from
+function Stat({ label, children, info }: { label: string; children: ReactNode; info?: string }) {
   return (
     <div className="flex-1 text-center uppercase p-1 border-r border-secondary-light last:border-none">
-      <span className="flex justify-center items-center gap-1 text-primary text-[clamp(0.75rem,0.374rem+0.94vw,1.125rem)] whitespace-nowrap">{label}</span>
-      <span className="flex justify-center items-center text-secondary-foreground clamp-[text-xl-3xl-clamp]">{children}</span>
+      <span className={clsx("flex justify-center items-center text-primary clamp-[text-xs-lg-clamp] whitespace-nowrap", label !== "LEVEL ID" && "gap-1")}>
+        {label}
+        {info && <Tip text={info} side="top"><Info className="cursor-pointer" /></Tip>}
+      </span>
+      {children}
     </div>
+  );
+}
+const VAL = "flex justify-center items-center text-secondary-foreground clamp-[text-xl-3xl-clamp]";
+
+// "+ N custom copy": the copies of this level people can play instead, as the list staff saved them
+function Copies({ copies, onClose }: { copies: NonNullable<LevelDetails["custom_copies"]>; onClose: () => void }) {
+  return (
+    <Dialog title="Custom copies" sub="Copies of this level that are accepted for records." onClose={onClose} width="w-xl">
+      <div className="flex flex-col gap-2 py-2">
+        {copies.map((c) => (
+          <div key={String(c.id)} className="flex flex-col rounded-md bg-background-light p-3">
+            <span className="text-secondary-foreground font-medium">{c.id}{c.type ? " (" + c.type + ")" : ""}</span>
+            {c.notes && <span className="text-secondary-light text-sm">{c.notes}</span>}
+          </div>
+        ))}
+      </div>
+    </Dialog>
   );
 }
 
@@ -114,6 +136,8 @@ function Records({ level }: { level: LevelDetails }) {
 function LevelPage() {
   const { level, changes } = Route.useLoaderData();
   usePageBackground(level.thumbnail);
+  const copies = level.custom_copies || [];
+  const [showCopies, setShowCopies] = useState(false);
   const vid = level.verification?.youtube_id || level.records.find((r) => r.youtube_id)?.youtube_id || null;
   const history = changes.filter((c) => String(c.level.id) === String(level.id));
   const people: [string, string[]][] = [
@@ -124,7 +148,7 @@ function LevelPage() {
   return (
     <section className="flex shrink-0 lg:snap-none h-full lg:shrink lg:basis-3/4 lg:min-w-0 lg:flex-3 gap-x-2">
       <div className="flex shrink-0 snap-start w-screen lg:shrink lg:basis-2/4 lg:min-w-0 lg:w-max lg:snap-none lg:flex-col lg:flex-2">
-        <div className="flex flex-col items-center w-full h-full bg-background-dark rounded-2xl p-[clamp(0.75rem,0.25rem+1.25vw,1.25rem)]">
+        <div className="flex flex-col items-center w-full h-full bg-background-dark rounded-2xl clamp-[p-3-5-clamp]">
           <div className="flex flex-col items-start w-full">
             <h1 className="flex justify-between border-b text-secondary-foreground border-secondary-light pb-2 w-full text-4xl box-border overflow-hidden text-ellipsis font-medium mb-2">{level.name}</h1>
           </div>
@@ -132,7 +156,7 @@ function LevelPage() {
             <div className="scroll-area min-h-0 flex-1 px-3 w-full">
               {level.description && (
                 <div className="flex flex-col items-start w-full">
-                  <p className="p-0 text-start w-full text-[clamp(0.875rem,0.623rem+0.63vw,1.125rem)]">{level.description}</p>
+                  <p className="p-0 text-start w-full clamp-[text-sm-lg-clamp]">{level.description}</p>
                 </div>
               )}
               <div className="w-full lg:w-11/12">
@@ -147,40 +171,50 @@ function LevelPage() {
                     <div className="my-3"><img className="w-full aspect-video object-cover rounded-2xl" src={level.thumbnail} alt="" /></div>
                   ) : null}
                   {level.tags.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap">
+                     <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
                       {level.tags.map((t) => (
-                        <div key={t} className="group bg-background-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors border border-secondary-light text-secondary-foreground text-[clamp(0.875rem,0.623rem+0.63vw,1.125rem)] rounded-lg px-2 py-0.5">
+                        <div key={t} role="button" data-state="closed" className="group bg-background-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors border border-secondary-light text-secondary-foreground clamp-[text-sm-lg-clamp] lg:text-md rounded-lg px-2 py-0.5">
                           <p>{t}</p>
                         </div>
                       ))}
+                     </div>
                     </div>
                   )}
                 </div>
                 <div className="flex mr-4 mb-2">
-                  <Stat label="LEVEL ID">{level.level_id ?? "-"}</Stat>
-                  <Stat label="list points">{level.points}</Stat>
-                  <Stat label="records">{level.records.filter((r) => !r.is_verification).length}</Stat>
+                  <Stat label="LEVEL ID">
+                    <div className="flex flex-col items-center">
+                      <span className={VAL + " leading-none"}>{level.level_id ?? "-"}</span>
+                      {!!copies.length && <button type="button" onClick={() => setShowCopies(true)} className="w-fit clamp-[text-2xs-lg-clamp] font-medium leading-tight border-b-2 text-secondary-light hover:text-secondary-foreground transition-colors cursor-pointer">+ {copies.length} custom cop{copies.length === 1 ? "y" : "ies"}</button>}
+                    </div>
+                  </Stat>
+                  <Stat label="list points"><span className={VAL}>{level.points}</span></Stat>
+                  <Stat label="edel enjoyment" info="The level's enjoyment rating on the EDEL (Extreme Demon Enjoyment List), out of 100."><span className={VAL}>{level.edel_enjoyment ?? "-"}</span></Stat>
                 </div>
                 <div className="flex mr-4 mb-2">
                   <Stat label="song">
-                    {level.song.url ? (
-                      <a className="flex items-center" href={level.song.url} target="_blank" rel="noopener">
-                        {level.song.newgrounds_id ?? "LINK"}<ExternalLink className="ml-1 w-4 h-4" />
-                      </a>
-                    ) : (
-                      "-"
-                    )}
+                    <span className={VAL}>
+                      {level.song.url ? (
+                        <a className="flex items-center" href={level.song.url} target="_blank" rel="noopener">
+                          {level.song.newgrounds_id ?? "LINK"}<ExternalLink className="ml-1 clamp-[text-xs-sm-clamp]" />
+                        </a>
+                      ) : (
+                        "-"
+                      )}
+                    </span>
                   </Stat>
-                  <Stat label="position">{level.position ? "#" + level.position : "PENDING"}</Stat>
-                  <Stat label="packs">{level.packs.length || "-"}</Stat>
+                  <Stat label="NLW Tier" info="The level's tier on the NLW (Non List Worthy) spreadsheet."><span className={VAL}>{level.nlw_tier ?? "-"}</span></Stat>
+                  <Stat label="gddl tier" info="The level's tier on the GDDL (Geometry Dash Demon Ladder)."><span className={VAL}>{level.gddl_tier ?? "-"}</span></Stat>
                 </div>
-                <div className="relative flex min-h-0 flex-col overflow-hidden max-h-[20vh]">
+                {showCopies && <Copies copies={copies} onClose={() => setShowCopies(false)} />}
+                <div className="relative flex min-h-0 flex-col overflow-hidden h-[20vh]">
                   <div className="scroll-area min-h-0 flex-1 px-3 w-full">
-                    <div className="grid mt-2 mr-4 grid-cols-[max-content_3fr] gap-4 text-justify">
+                    <div className="grid mt-2 mr-4 grid-cols-[max-content_3fr] grid-rows-auto gap-4 text-justify">
                       {people.filter(([, n]) => n.length).map(([label, names]) => (
                         <div key={label} className="contents">
                           <span className="uppercase text-primary font-light">{label}</span>
-                          <div className="inline-flex flex-row flex-wrap items-center gap-2">
+                          <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
                             {names.map((n) => <UserChip key={n} name={n} />)}
                           </div>
                         </div>

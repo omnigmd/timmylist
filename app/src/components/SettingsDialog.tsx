@@ -1,8 +1,8 @@
 // AREDL's settings windows (the funnel on the list, leaderboard and packs pages), copied from aredl.net:
 // the dialog, its radio buttons, checkboxes, switches and the Apply / Cancel / Reset all buttons.
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, X } from "lucide-react";
+import { Check, CircleQuestionMark, X } from "lucide-react";
 import clsx from "clsx";
 
 const BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg";
@@ -12,13 +12,13 @@ export const BTN_DESTRUCTIVE = BTN + " bg-destructive text-destructive-foregroun
 export const BTN_OUTLINE = BTN + " border border-input bg-background hover:bg-accent hover:text-primary-foreground h-10 px-4 py-2";
 export const H3 = "text-xl font-semibold mb-2";
 
-export function Dialog({ title, sub, onClose, children, footer, padded }: { title: string; sub?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; padded?: boolean }) {
+export function Dialog({ title, sub, onClose, children, footer, padded, width = "w-[90vw]" }: { title: string; sub?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; padded?: boolean; width?: string }) {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, [onClose]);
   if (typeof document === "undefined") return null;
   return createPortal(
     <>
       <div className="fixed inset-0 z-50 bg-black/80" data-state="open" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label={title} data-state="open" className={clsx("fixed left-[50%] top-[50%] z-50 flex min-h-0 flex-col w-[90vw] max-w-[90vw] lg:max-w-[80vw] translate-x-[-50%] translate-y-[-50%] gap-4 overflow-hidden bg-background-semilight shadow-lg duration-200 sm:rounded-lg max-h-[90vh] text-left", padded ? "p-8" : "py-6")}>
+      <div role="dialog" aria-modal="true" aria-label={title} data-state="open" className={clsx("fixed left-[50%] top-[50%] z-50 flex min-h-0 flex-col max-w-[90vw] lg:max-w-[80vw]", width, " translate-x-[-50%] translate-y-[-50%] gap-4 overflow-hidden bg-background-semilight shadow-lg duration-200 sm:rounded-lg max-h-[90vh] text-left", padded ? "p-8" : "py-6")}>
         <div className="mx-4 pr-2 flex min-h-0 flex-1 flex-col overflow-hidden ">
           <div className="relative flex flex-col overflow-hidden min-h-0 flex-1">
             <div className="scroll-area min-h-0 flex-1 px-3 w-full">
@@ -63,14 +63,55 @@ export function CheckBox({ checked, onChange, label, className, labelClass }: { 
   );
 }
 
-export function SwitchRow({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function SwitchRow({ checked, onChange, label, help, id }: { checked: boolean; onChange: (v: boolean) => void; label: string; help?: string; id?: string }) {
   return (
     <div className="flex items-center gap-2">
       <button type="button" role="switch" aria-checked={checked} data-state={checked ? "checked" : "unchecked"} onClick={() => onChange(!checked)} className="peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-background-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary-light data-[state=unchecked]:bg-background-lighttransparent">
         <span data-state={checked ? "checked" : "unchecked"} className="pointer-events-none block h-5 w-5 rounded-full bg-primary shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0" />
       </button>
-      <label className="clamp-[text-sm-lg-clamp] cursor-pointer" onClick={() => onChange(!checked)}>{label}</label>
+      <label htmlFor={id} className="clamp-[text-sm-lg-clamp] cursor-pointer" onClick={() => onChange(!checked)}>{label}</label>
+      {help && <Help text={help} />}
     </div>
+  );
+}
+
+// AREDL's Radix tooltip: black box, small bold text, drawn on top of the page next to its trigger
+export function Tip({ text, side = "bottom", children }: { text: string; side?: "top" | "bottom" | "left" | "right"; children: ReactNode }) {
+  const [at, setAt] = useState<DOMRect | null>(null);
+  const ref = useRef<HTMLSpanElement>(null);
+  const show = () => { const r = ref.current?.getBoundingClientRect(); if (r) setAt(r); };
+  const pos = !at ? {} : side === "top" ? { left: at.left + at.width / 2, top: at.top - 4, transform: "translate(-50%,-100%)" } : side === "left" ? { left: at.left - 4, top: at.top + at.height / 2, transform: "translate(-100%,-50%)" } : side === "right" ? { left: at.right + 4, top: at.top + at.height / 2, transform: "translate(0,-50%)" } : { left: at.left + at.width / 2, top: at.bottom + 4, transform: "translate(-50%,0)" };
+  return (
+    <span ref={ref} className="contents" onMouseEnter={show} onMouseLeave={() => setAt(null)} onFocus={show} onBlur={() => setAt(null)}>
+      {children}
+      {at && typeof document !== "undefined" && createPortal(
+        <div style={{ position: "fixed", zIndex: 70, minWidth: "max-content", ...pos }}>
+          <div role="tooltip" data-state="delayed-open" data-side={side} className="z-50 overflow-hidden rounded-md border px-2 py-1.5 text-sm shadow-md animate-in fade-in-0 zoom-in-95 bg-black text-white max-w-xs whitespace-normal">
+            <p className="text-xs font-semibold">{text}</p>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </span>
+  );
+}
+export function Help({ text }: { text: string }) {
+  return (
+    <Tip text={text}>
+      <button type="button" data-state="closed" className="inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded text-secondary-light hover:text-secondary-foreground">
+        <CircleQuestionMark />
+      </button>
+    </Tip>
+  );
+}
+
+// AREDL's ConfirmModal: a title, a question, Cancel and Confirm
+export function Confirm({ title = "Confirm", text = "Are you sure you want to perform this action?", button = "Confirm", destructive, onConfirm, onClose }: { title?: string; text?: string; button?: string; destructive?: boolean; onConfirm: () => void; onClose: () => void }) {
+  return (
+    <Dialog title={title} sub={text} onClose={onClose} width=""
+      footer={<><button type="button" className={BTN_SECONDARY} onClick={onClose}>Cancel</button><button type="button" className={destructive ? BTN_DESTRUCTIVE : BTN_PRIMARY} onClick={() => { onConfirm(); onClose(); }}>{button}</button></>}>
+      {null}
+    </Dialog>
   );
 }
 
