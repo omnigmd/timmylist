@@ -5,6 +5,8 @@ import { Funnel } from "lucide-react";
 import { get, type LeaderboardPage, type Level } from "../lib/api";
 import { Flag, SearchBar, Tabs, fmtNum } from "../components/aredl";
 import { PAGER_BASE, PAGER_ON, PAGER_OUTLINE, PAGER_SIZE } from "../lib/ui";
+import { COUNTRIES } from "../lib/countries";
+import { BTN_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, CheckBox, Dialog, H3, Radio } from "../components/SettingsDialog";
 import { Avatar } from "../components/Avatar";
 
 type Tab = "users" | "countries" | "clans";
@@ -44,6 +46,81 @@ function Row({ to, children }: { to: { to: string; params?: Record<string, strin
   );
 }
 
+type SortBy = "total" | "points" | "count" | "hardest";
+
+// AREDL's "Leaderboard Settings" window, and its "Select Country" / "Select Clan" pickers
+function LeaderboardSettings({ sortBy, cc, clan, clans, onApply, onClose }: { sortBy: SortBy; cc: string; clan: string; clans: string[]; onApply: (o: { sortBy: SortBy; cc: string; clan: string }) => void; onClose: () => void }) {
+  const [o, setO] = useState({ sortBy, cc, clan });
+  const [pick, setPick] = useState<"country" | "clan" | null>(null);
+  const cname = (c: string) => COUNTRIES.find((x) => x[0] === c)?.[1] || c.toUpperCase();
+  return (
+    <>
+      <Dialog title="Leaderboard Settings" onClose={onClose} padded
+        footer={<><button type="button" className={BTN_PRIMARY} onClick={() => onApply(o)}>Apply</button><button type="button" className={BTN_SECONDARY} onClick={onClose}>Cancel</button></>}>
+        <div className="grid lg:grid-flow-col gap-2 lg:gap-12 mt-4">
+          <div>
+            <h3 className={H3}>Sort By</h3>
+            <div className="flex flex-col space-y-2">
+              <div role="radiogroup" className="flex flex-col gap-2 bg-background-dark h-[30vh] p-4 rounded-xl">
+                {([["total", "Points (with packs)"], ["points", "Points"], ["count", "Timmy Count"], ["hardest", "Hardest Level"]] as const).map(([k, l]) => <Radio key={k} checked={o.sortBy === k} onChange={() => setO({ ...o, sortBy: k })} label={l} />)}
+              </div>
+            </div>
+          </div>
+          <div>
+            <h3 className={H3 + " "}>Selected Country</h3>
+            <button type="button" className={BTN_OUTLINE} onClick={() => setPick("country")}>
+              <span className="text-secondary-foreground flex gap-2 items-center">{o.cc ? <><img className="h-4" src={"/assets/flags/" + o.cc + ".svg"} alt="" />{cname(o.cc)}</> : "🌍 Global"}</span>
+            </button>
+          </div>
+          <div>
+            <h3 className={H3 + " "}>Selected Clan</h3>
+            <button type="button" className={BTN_OUTLINE} onClick={() => setPick("clan")}>
+              <span className="text-secondary-foreground flex gap-2 items-center">{o.clan ? "[" + o.clan + "]" : "None"}</span>
+            </button>
+          </div>
+        </div>
+      </Dialog>
+      {pick === "country" && <Picker title="Select Country" head="Country" value={o.cc} items={COUNTRIES.map(([c, n]) => ({ key: c, label: n, img: "/assets/flags/" + c + ".svg" }))} onClose={() => setPick(null)} onSave={(v) => { setO({ ...o, cc: v }); setPick(null); }} />}
+      {pick === "clan" && <Picker title="Select Clan" head="Clan" value={o.clan} items={clans.map((t) => ({ key: t, label: "[" + t + "]" }))} onClose={() => setPick(null)} onSave={(v) => { setO({ ...o, clan: v }); setPick(null); }} />}
+    </>
+  );
+}
+
+function Picker({ title, head, value, items, onSave, onClose }: { title: string; head: string; value: string; items: { key: string; label: string; img?: string }[]; onSave: (v: string) => void; onClose: () => void }) {
+  const [sel, setSel] = useState(value);
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const PERP = 9, list = items.filter((i) => !q.trim() || i.label.toLowerCase().includes(q.trim().toLowerCase()));
+  const pages = Math.max(1, Math.ceil(list.length / PERP));
+  return (
+    <Dialog title={title} onClose={onClose}
+      footer={<><button type="button" className={BTN_SECONDARY} onClick={onClose}>Cancel</button><button type="button" className={BTN_PRIMARY} onClick={() => onSave(sel)}>Save</button></>}>
+      <div className="flex flex-col gap-2 mt-2">
+        <div className="flex flex-col gap-2 lg:gap-0 lg:flex-row lg:justify-between">
+          <div className="flex-1"><SearchBar value={q} onChange={(v) => { setQ(v); setPage(1); }} /></div>
+          <div className="flex items-center"><Pager page={page} pages={pages} setPage={setPage} /></div>
+        </div>
+        <div className="rounded-lg border overflow-hidden">
+          <div className="relative w-full overflow-auto">
+            <table className="w-full caption-bottom text-sm">
+              <thead className="[&_tr]:border-b"><tr className="border-b transition-colors hover:bg-muted/50"><th className="h-12 text-left align-middle font-medium text-muted-foreground p-2 lg:p-4" /><th className="h-12 text-left align-middle font-medium text-muted-foreground p-2 lg:p-4">{head}</th></tr></thead>
+              <tbody>
+                {list.slice((page - 1) * PERP, page * PERP).map((i) => (
+                  <tr key={i.key} className="border-b group cursor-pointer hover:bg-secondary transition-colors" onClick={() => setSel(sel === i.key ? "" : i.key)}>
+                    <td className="align-middle p-2 lg:p-4 w-20"><div className="h-full flex items-center justify-center"><CheckBox checked={sel === i.key} onChange={() => {}} label="" /></div></td>
+                    <td className="align-middle p-2 lg:p-4"><div className="flex items-center space-x-2">{i.img && <img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain h-8 w-8" src={i.img} alt="" />}<p>{i.label}</p></div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div className="ml-6 py-2"><div className="inline-flex flex-wrap items-center gap-2"><div className="flex items-center gap-2">Selected {head.toLowerCase()}: {sel ? items.find((i) => i.key === sel)?.label : "None"}</div></div></div>
+      </div>
+    </Dialog>
+  );
+}
+
 function Pager({ page, pages, setPage }: { page: number; pages: number; setPage: (n: number) => void }) {
   const nums = [...new Set([1, page - 1, page, page + 1, pages])].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
   return (
@@ -68,13 +145,21 @@ function Leaderboard() {
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState(false);
   const [cc, setCc] = useState(() => search.country ?? "");
+  const [clanTag, setClanTag] = useState("");
+  const [sortBy, setSortBy] = useState<SortBy>("total");
   const [loadedAt] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
   const mins = Math.floor((now - loadedAt) / 60000);
   const k = q.trim().toLowerCase();
 
-  const users = useMemo(() => (mode === "classic" ? board : []).filter((u) => (!k || u.name.toLowerCase().includes(k)) && (!cc || u.country === cc)), [board, k, mode, cc]);
+  const users = useMemo(() => {
+    const clanSet = clanTag ? new Set((clans.find((c) => c.tag === clanTag)?.members || []).map((m) => m.name.toLowerCase())) : null;
+    const out = (mode === "classic" ? board : []).filter((u) => (!k || u.name.toLowerCase().includes(k)) && (!cc || u.country === cc) && (!clanSet || clanSet.has(u.name.toLowerCase())));
+    if (sortBy === "total") return out;
+    const key = (u: (typeof out)[number]) => (sortBy === "points" ? -u.level_points : sortBy === "count" ? -u.extremes : u.hardest?.position ?? 1e9);
+    return out.slice().sort((a, b) => key(a) - key(b));
+  }, [board, k, mode, cc, clanTag, clans, sortBy]);
   const cs = useMemo(() => (mode === "classic" ? countries : []).filter((c) => !k || c.country_name.toLowerCase().includes(k)), [countries, k, mode]);
   const cl = useMemo(() => (mode === "classic" ? clans : []).filter((c) => !k || (c.name || "").toLowerCase().includes(k) || (c.tag || "").toLowerCase().includes(k)), [clans, k, mode]);
   const total = tab === "users" ? users.length : tab === "countries" ? cs.length : cl.length;
@@ -106,17 +191,9 @@ function Leaderboard() {
                     <SearchBar value={q} onChange={(v) => { setQ(v); setPage(1); }} />
                     <div className="flex gap-2 items-center relative">
                       <button type="button" aria-label="Filters" aria-expanded={filter} onClick={() => setFilter((f) => !f)}>
-                        <Funnel size={40} className={clsx("mx-2 transition-colors hover:text-secondary-foreground cursor-pointer", cc ? "text-primary" : "text-secondary-light")} />
+                        <Funnel size={40} className={clsx("mx-2 transition-colors hover:text-secondary-foreground cursor-pointer", cc || clanTag || sortBy !== "total" ? "text-primary" : "text-secondary-light")} />
                       </button>
-                      {filter && (
-                        <div className="absolute left-0 top-full z-40 mt-2 w-64 rounded-xl border bg-background-light p-3 shadow-lg">
-                          <label className="block text-sm text-secondary-light mb-1" htmlFor="lbcc">Country</label>
-                          <select id="lbcc" value={cc} onChange={(e) => { setCc(e.target.value); setPage(1); }} className="w-full rounded-md bg-background-darker p-2 text-secondary-foreground outline-none focus:ring-2 focus:ring-ring">
-                            <option value="">All countries</option>
-                            {countries.map((c) => <option key={c.country} value={c.country}>{c.country_name}</option>)}
-                          </select>
-                        </div>
-                      )}
+                      {filter && <LeaderboardSettings sortBy={sortBy} cc={cc} clan={clanTag} clans={clans.map((c) => c.tag || "").filter(Boolean)} onClose={() => setFilter(false)} onApply={(o) => { setSortBy(o.sortBy); setCc(o.cc); setClanTag(o.clan); setPage(1); setFilter(false); }} />}
                       <div className="hidden lg:block">{tabs}</div>
                     </div>
                   </div>

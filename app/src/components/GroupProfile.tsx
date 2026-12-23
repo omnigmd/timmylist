@@ -6,6 +6,7 @@ import { ChevronDown, Crown } from "lucide-react";
 import type { Badge, LeaderboardEntry, Level } from "../lib/api";
 import { LevelRow, SearchBar, Tabs, fmtDate, fmtNum } from "./aredl";
 import { Avatar } from "./Avatar";
+import { SortMenus } from "./Menu";
 
 export type Group = {
   total_points: number;
@@ -20,10 +21,11 @@ export function GroupProfile({ head, title, sub, group, levels, kind, leader, fo
   const [mode, setMode] = useState<"classic" | "platformer">("classic");
   const [q, setQ] = useState("");
   const [desc, setDesc] = useState(true);
+  const [by, setBy] = useState<"rank" | "date">("rank");
   const lv = (id: number | string) => levels.find((l) => String(l.id) === String(id));
   const plat = (id: number | string) => !!lv(id)?.platformer;
   const done = useMemo(() => group.completed.filter((c) => plat(c.level.id) === (mode === "platformer")), [group, mode, levels]);
-  const shown = done.filter((c) => !q.trim() || c.level.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => ((a.level.position || 1e9) - (b.level.position || 1e9)) * (desc ? 1 : -1));
+  const shown = done.filter((c) => !q.trim() || c.level.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => (by === "date" ? (Date.parse(b.achieved_at || "") || 0) - (Date.parse(a.achieved_at || "") || 0) : (a.level.position || 1e9) - (b.level.position || 1e9)) * (desc ? 1 : -1));
   const members = useMemo(() => new Set(group.members.map((m) => m.name.toLowerCase())), [group]);
   const made = group.created.filter((c) => plat(c.id) === (mode === "platformer"));
   return (
@@ -97,9 +99,7 @@ export function GroupProfile({ head, title, sub, group, levels, kind, leader, fo
                       <div className="pt-2 mb-2 relative z-10 overflow-hidden max-h-0 opacity-0 transition-all duration-300 ease-in-out group-hover:max-h-16 group-hover:opacity-100 focus-within:max-h-16 focus-within:opacity-100">
                         <div className="flex gap-2 justify-start">
                           <SearchBar value={q} onChange={setQ} className="max-w-lg" />
-                          <button type="button" onClick={() => setDesc((d) => !d)} className="flex items-center p-4 text-lg cursor-pointer text-secondary-foreground w-fit bg-background-darker rounded-xl">
-                            {desc ? "Descending" : "Ascending"}<ChevronDown className={"min-h-5 min-w-5 max-h-5 max-w-5 transition-all text-primary " + (desc ? "" : "rotate-180")} />
-                          </button>
+                          <SortMenus by={by} setBy={setBy} desc={desc} setDesc={setDesc} />
                         </div>
                       </div>
                     </div>

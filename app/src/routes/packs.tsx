@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, Outlet, createFileRoute, useParams } from "@tanstack/react-router";
 import clsx from "clsx";
+import { useAuth } from "../lib/auth";
+import { BTN_PRIMARY, BTN_SECONDARY, CheckBox, Dialog, H3, Radio, SortArrow } from "../components/SettingsDialog";
 import { Funnel } from "lucide-react";
 import { get, type Pack } from "../lib/api";
 import { SearchBar, Tabs } from "../components/aredl";
@@ -23,17 +25,85 @@ function Progress({ pct, height, on }: { pct: number; height: number; on?: boole
 }
 export { Progress };
 
+type PackOpts = { sort: "name" | "points"; desc: boolean; progress: boolean; include: string[]; exclude: string[] };
+const PACK_DEFAULT: PackOpts = { sort: "name", desc: false, progress: false, include: [], exclude: [] };
+
+// AREDL's "Packs Search Settings" window: sort, a progress filter, and levels a pack must (or must not) have
+function PackSettings({ packs, value, loggedIn, onApply, onClose }: { packs: Pack[]; value: PackOpts; loggedIn: boolean; onApply: (o: PackOpts) => void; onClose: () => void }) {
+  const [o, setO] = useState(value);
+  const [adding, setAdding] = useState(false);
+  const levels = useMemo(() => { const m = new Map<string, string>(); packs.forEach((p) => p.levels.forEach((l) => m.set(String(l.id), l.name))); return [...m].sort((a, b) => a[1].localeCompare(b[1])); }, [packs]);
+  const chip = (id: string, inc: boolean) => (
+    <button key={(inc ? "+" : "-") + id} type="button" title="Remove" onClick={() => setO({ ...o, include: o.include.filter((x) => x !== id), exclude: o.exclude.filter((x) => x !== id) })} className={clsx("px-2 py-1 text-sm font-medium rounded border", inc ? "bg-confirm-transparent text-confirm-light border-confirm" : "bg-destructive-transparent text-destructive-light border-destructive")}>{inc ? "+ " : "− "}{levels.find((l) => l[0] === id)?.[1]}</button>
+  );
+  return (
+    <Dialog title="Packs Search Settings" sub="Sort and filter options for packs." onClose={onClose}
+      footer={<><button type="button" className={BTN_PRIMARY} onClick={() => onApply(o)}>Apply</button><button type="button" className={BTN_SECONDARY} onClick={onClose}>Cancel</button></>}>
+      <div className="grid gap-4 md:grid-cols-6">
+        <div className="md:col-span-2">
+          <h3 className={H3}>Sort Type <SortArrow desc={o.desc} onClick={() => setO({ ...o, desc: !o.desc })} /></h3>
+          <div className="flex flex-col gap-2 bg-background-dark lg:h-[30vh] p-4 rounded-xl">
+            <Radio checked={o.sort === "name"} onChange={() => setO({ ...o, sort: "name" })} label="Pack Name" />
+            <Radio checked={o.sort === "points"} onChange={() => setO({ ...o, sort: "points" })} label="Points awarded" />
+          </div>
+        </div>
+        <div className="md:col-span-2">
+          <h3 className={H3 + " "}>Filters</h3>
+          <div className="mb-4 bg-background-dark p-2 rounded-xl lg:h-[30vh]">
+            <div className="relative flex min-h-0 flex-col overflow-hidden h-full px-3">
+              {loggedIn ? <CheckBox className="min-h-12" checked={o.progress} onChange={(v) => setO({ ...o, progress: v })} label="Only show packs on which you have progress" /> : <p className="text-secondary-light text-sm p-2">Log in to filter by your progress.</p>}
+            </div>
+          </div>
+        </div>
+        <div className="md:col-span-2">
+          <h3 className={H3}>Include/Exclude Levels</h3>
+          <div className="bg-background-dark  h-[30vh] rounded-lg p-4 w-full overflow-y-auto">
+            <div className="flex items-center flex-wrap gap-2 px-3">
+              {o.include.map((id) => chip(id, true))}
+              {o.exclude.map((id) => chip(id, false))}
+              <svg onClick={() => setAdding((a) => !a)} role="button" aria-label="Add a level" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-square-plus transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M8 12h8" /><path d="M12 8v8" /></svg>
+            </div>
+            {adding && (
+              <div className="mt-3 flex flex-col gap-1 px-3">
+                {levels.filter(([id]) => !o.include.includes(id) && !o.exclude.includes(id)).map(([id, n]) => (
+                  <div key={id} className="flex items-center justify-between gap-2 text-sm">
+                    <span className="truncate">{n}</span>
+                    <span className="flex gap-1 shrink-0">
+                      <button type="button" className="px-2 rounded bg-confirm-transparent text-confirm-light border border-confirm" onClick={() => setO({ ...o, include: [...o.include, id] })}>Include</button>
+                      <button type="button" className="px-2 rounded bg-destructive-transparent text-destructive-light border border-destructive" onClick={() => setO({ ...o, exclude: [...o.exclude, id] })}>Exclude</button>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 function Packs() {
   const packs = Route.useLoaderData();
   const params = useParams({ strict: false }) as { id?: string };
   const [mode, setMode] = useState<"classic" | "platformer">("classic");
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState(false);
-  const [tier, setTier] = useState("");
+  const [opt, setOpt] = useState<PackOpts>(PACK_DEFAULT);
+  const A = useAuth();
+  const [done, setDone] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    const n = A.profile?.username; if (!n) { setDone(null); return; }
+    get<{ records: { level: { id: number | string } | null }[] }>("/users/" + encodeURIComponent(n)).then((u) => setDone(new Set(u.records.map((r) => String(r.level?.id)))), () => setDone(null));
+  }, [A.profile?.username]);
   const k = q.trim().toLowerCase();
-  const groups = useMemo(
-    () => TIERS.map((t) => ({ t, packs: (mode === "classic" ? packs : []).filter((p) => (p.tier || "iron") === t.key && (!tier || t.key === tier) && (!k || p.name.toLowerCase().includes(k))) })).filter((g) => g.packs.length),
-    [packs, mode, k, tier],
+  const groups = useMemo(() => {
+    const ok = (p: Pack) => (!k || p.name.toLowerCase().includes(k))
+      && (!opt.progress || !done || p.levels.some((l) => done.has(String(l.id))))
+      && opt.include.every((id) => p.levels.some((l) => String(l.id) === id)) && !opt.exclude.some((id) => p.levels.some((l) => String(l.id) === id));
+    const sort = (a: Pack, b: Pack) => (opt.sort === "points" ? a.points - b.points : a.name.localeCompare(b.name)) * (opt.desc ? -1 : 1);
+    return TIERS.map((t) => ({ t, packs: (mode === "classic" ? packs : []).filter((p) => (p.tier || "iron") === t.key && ok(p)).sort(sort) })).filter((g) => g.packs.length);
+  }, [packs, mode, k, opt, done],
   );
   return (
     <div>
@@ -50,17 +120,9 @@ function Packs() {
               <div className="flex items-center w-full relative">
                 <SearchBar value={q} onChange={setQ} />
                 <button type="button" aria-label="Filters" aria-expanded={filter} onClick={() => setFilter((f) => !f)}>
-                  <Funnel size={32} className={clsx("mx-2 transition-colors hover:text-secondary-foreground cursor-pointer", tier ? "text-primary" : "text-secondary-light")} />
+                  <Funnel size={32} className={clsx("mx-2 transition-colors hover:text-secondary-foreground cursor-pointer", JSON.stringify(opt) !== JSON.stringify(PACK_DEFAULT) ? "text-primary" : "text-secondary-light")} />
                 </button>
-                {filter && (
-                  <div className="absolute right-0 top-full z-40 mt-2 w-56 rounded-xl border bg-background-light p-3 shadow-lg">
-                    <label className="block text-sm text-secondary-light mb-1" htmlFor="pktier">Tier</label>
-                    <select id="pktier" value={tier} onChange={(e) => setTier(e.target.value)} className="w-full rounded-md bg-background-darker p-2 text-secondary-foreground outline-none focus:ring-2 focus:ring-ring">
-                      <option value="">All tiers</option>
-                      {TIERS.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
-                    </select>
-                  </div>
-                )}
+                {filter && <PackSettings packs={packs} value={opt} loggedIn={!!done} onClose={() => setFilter(false)} onApply={(o) => { setOpt(o); setFilter(false); }} />}
               </div>
             </div>
           </div>
