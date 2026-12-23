@@ -52,7 +52,7 @@ export function UserChip({ name, className }: { name: string; className?: string
 export function Flag({ cc, size = "sm" }: { cc: string; size?: "sm" | "lg" }) {
   const c = (cc || "us").toLowerCase();
   return (
-    <Link to="/leaderboard" search={{ tab: "countries" } as never} className="transition-transform hover:scale-110 block w-max" title={c.toUpperCase()}>
+    <Link to="/profile/country/$cc" params={{ cc: c }} className="transition-transform hover:scale-110 block w-max" title={c.toUpperCase()}>
       <img className={size === "lg" ? "object-contain min-w-10 min-h-9 max-w-10 max-h-9" : "min-w-8 min-h-8 max-w-8 max-h-8 object-contain"} src={"/assets/flags/" + c + ".svg"} alt={c.toUpperCase()} />
     </Link>
   );
@@ -68,7 +68,7 @@ export function YouTubeIcon({ className }: { className?: string }) {
 }
 
 // A level row on a thumbnail, as on AREDL's pack and profile pages.
-export function LevelRow(props: { id: string | number; position: number | null; name: string; sub: string; thumb?: string | null; grey?: boolean; video?: string | null }) {
+export function LevelRow(props: { id: string | number; position: number | null; name: string; sub: string; thumb?: string | null; grey?: boolean; video?: string | null; by?: { label: string; name: string } | null }) {
   return (
     <div className={clsx("h-[clamp(3.5rem,1rem+6.25vw,6rem)] px-2 py-4 flex justify-between w-full items-center gap-2 relative overflow-hidden rounded-xl text-white hover:bg-inherit scale-[0.99] hover:scale-[1.00] cursor-pointer transition-transform mb-1", props.grey && "grayscale")} role="button">
       {props.thumb ? <img className="absolute -z-10 inset-0 w-full h-full object-cover" src={props.thumb} alt="" loading="lazy" /> : <div className="absolute -z-10 inset-0 bg-background-light" />}
@@ -81,12 +81,22 @@ export function LevelRow(props: { id: string | number; position: number | null; 
           </div>
         </div>
       </Link>
-      {props.video && (
-        <div className="flex items-center justify-end mr-[clamp(0.25rem,-1.498rem+4.37vw,2rem)]">
-          <div className="relative inline-block hover:scale-105 transition-transform align-middle">
-            <div className="absolute text-black blur-sm z-0"><YouTubeIcon className="w-13 h-11" /></div>
-            <a className="relative z-10" href={props.video} target="_blank" rel="noopener" aria-label="Watch on YouTube"><YouTubeIcon className="w-13 h-11" /></a>
-          </div>
+      {(props.video || props.by) && (
+        <div className="flex items-center gap-[clamp(0.5rem,-1rem+3.75vw,2rem)] justify-end mr-[clamp(0.25rem,-1.498rem+4.37vw,2rem)]">
+          {props.by && (
+            <Link to="/profile/user/$name" params={{ name: props.by.name }} className="hidden md:block">
+              <div className="flex flex-col justify-center items-end gap-1">
+                <p className="text-shadow-3 text-right">{props.by.label}</p>
+                <h3 className="clamp-text-sm-2xl font-medium transition-transform w-max hover:scale-105 text-right text-shadow-3">{props.by.name}</h3>
+              </div>
+            </Link>
+          )}
+          {props.video && (
+            <div className="relative inline-block hover:scale-105 transition-transform align-middle">
+              <div className="absolute text-black blur-sm z-0"><YouTubeIcon className="w-13 h-11" /></div>
+              <a className="relative z-10" href={props.video} target="_blank" rel="noopener" aria-label="Watch on YouTube"><YouTubeIcon className="w-13 h-11" /></a>
+            </div>
+          )}
         </div>
       )}
     </div>

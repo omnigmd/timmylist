@@ -1,4 +1,4 @@
-import { classic } from "../lib/ui";
+import { Link } from "@tanstack/react-router";
 import { GitHubIcon } from "./icons";
 
 // AREDL's footer, word for word, with the Timmylist's own links.
@@ -8,9 +8,9 @@ export function Footer() {
       <p>© 2022 - {new Date().getFullYear()} timmylist.org</p>
       <p>This site is in no way affiliated with RobTop Games AB</p>
       <div className="mt-1 flex flex-wrap justify-center divide-x-2 [&_a]:px-2">
-        <a href={classic("terms")}>Terms of Service</a>
-        <a href={classic("privacy")}>Privacy Policy</a>
-        <a href={classic("guidelines")}>Submission Guidelines</a>
+        <Link to="/terms">Terms of Service</Link>
+        <Link to="/privacy">Privacy Policy</Link>
+        <Link to="/guidelines">Submission Guidelines</Link>
         <a href="/api/v2/docs">API Documentation</a>
       </div>
       <div className="mt-1 flex gap-2 justify-center">

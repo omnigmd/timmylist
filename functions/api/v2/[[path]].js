@@ -109,6 +109,19 @@ function userOut(X, s, full) {
   }
   return o;
 }
+// A country's or clan's page: its players, every level they beat (first one to beat it, and when) and the levels they made.
+function groupOut(X, members, B) {
+  const ks = new Set(members.map((m) => m.key)), done = new Map();
+  for (const r of X.M.BASE) {
+    if (!ks.has(lower(r.user))) continue; const L = X.lv(r.lvl); if (!L) continue;
+    const at = +r.at || 0, cur = done.get(L.id);
+    if (!cur || (at && (!cur.at || at < cur.at))) done.set(L.id, { L, user: r.user, at, video: /^https?:\/\//.test(str(r.video)) ? r.video : null });
+  }
+  const completed = [...done.values()].sort((a, b) => (a.L.rank || 1e9) - (b.L.rank || 1e9)).map((d) => ({ level: { id: d.L.id, position: d.L.rank > 0 ? d.L.rank : null, name: d.L.name, points: X.pts(d.L) }, first_by: d.user, achieved_at: d.at > 0 ? new Date(d.at).toISOString() : null, verifier: d.L.verifier || null, video_url: d.video }));
+  const created = X.M.LEVELS.filter((l) => [l.publisher, ...list(l.creators).map(nameOf)].some((n) => ks.has(lower(n)))).map((l) => ({ id: l.id, position: l.rank > 0 ? l.rank : null, name: l.name, points: X.pts(l) }));
+  const players = members.slice().sort((a, b) => b.total_points - a.total_points).map((m) => Object.assign(userOut(X, m, false), { featured_badge: B.featured(m.name) }));
+  return { members: players, completed, created };
+}
 function paginate(arr, q) {
   const per = Math.max(1, Math.min(200, parseInt(q.get("per_page") || "50", 10) || 50)), pages = Math.max(1, Math.ceil(arr.length / per));
   const page = Math.max(1, Math.min(pages, parseInt(q.get("page") || "1", 10) || 1));
@@ -236,7 +249,14 @@ export async function onRequest(ctx) {
     }
     case "countries": {
       const by = new Map(); for (const s of X.board) { const c = X.cc(s.key); const o = by.get(c) || { country: c, country_name: countryName(M, c), total_points: 0, players: 0, extremes: 0 }; o.total_points = r2(o.total_points + s.total_points); o.players++; o.extremes += s.main; by.set(c, o); }
-      const out = [...by.values()].sort((a, b) => b.total_points - a.total_points); out.forEach((o, i) => { o.rank = i + 1; }); return json(out);
+      const out = [...by.values()].sort((a, b) => b.total_points - a.total_points); out.forEach((o, i) => { o.rank = i + 1; });
+      if (parts[1]) {
+        const c = lower(decodeURIComponent(parts[1])), o = out.find((x) => x.country === c);
+        if (!o) return err(404, "No players from that country yet.");
+        const B = await badges(X, ctx.env, url.origin);
+        return json(Object.assign({}, o, groupOut(X, X.board.filter((st) => X.cc(st.key) === c), B)));
+      }
+      return json(out);
     }
     case "packs": return json(X.packOut.map((p) => ({ name: p.name, tier: p.tier, color: p.color, points: p.points, levels: p.levels.map((l) => ({ id: l.id, position: l.rank > 0 ? l.rank : null, name: l.name, points: X.pts(l) })),
       victors: [...X.stats.values()].filter((st) => st.packs.includes(p)).map((st) => { const at = Math.max(0, ...st.records.filter((r) => p.levels.some((l) => l.id === X.lv(r.lvl)?.id)).map((r) => +r.at || 0)); return { name: st.name, country: X.cc(st.key), finished_at: at > 0 ? new Date(at).toISOString() : null }; }).sort((a, b) => (a.finished_at || "~").localeCompare(b.finished_at || "~")) })));
@@ -250,7 +270,13 @@ export async function onRequest(ctx) {
       if (/^https:\/\//.test(v)) return new Response(null, { status: 302, headers: { location: v, "cache-control": "public, max-age=300" } });
       return new Response(null, { status: 302, headers: { location: "/assets/avatar_default.svg", "cache-control": "public, max-age=300" } });
     }
-    case "clans": return json(M.clans.map((c) => { const mem = (c.members || []).map((m) => { const s = X.stats.get(lower(m)); return { name: s ? s.name : m, total_points: s ? s.total_points : 0 }; }); return { tag: c.tag || null, name: c.name || null, description: c.desc || c.description || null, leader: c.leader || null, members: mem, total_points: r2(mem.reduce((a, m) => a + m.total_points, 0)) }; }).sort((a, b) => b.total_points - a.total_points));
+    case "clans": if (parts[1]) {
+      const t = lower(decodeURIComponent(parts[1])), c = M.clans.find((x) => lower(x.tag) === t || lower(x.name) === t);
+      if (!c) return err(404, "Clan not found.");
+      const B = await badges(X, ctx.env, url.origin), mem = (c.members || []).map((m) => X.stats.get(lower(typeof m === "string" ? m : m && m.name))).filter(Boolean);
+      const g = groupOut(X, mem, B);
+      return json(Object.assign({ tag: c.tag || null, name: c.name || null, description: c.desc || c.description || null, leader: c.leader || null, total_points: r2(mem.reduce((a, m) => a + m.total_points, 0)) }, g));
+    } else return json(M.clans.map((c) => { const mem = (c.members || []).map((m) => { const s = X.stats.get(lower(m)); return { name: s ? s.name : m, total_points: s ? s.total_points : 0 }; }); return { tag: c.tag || null, name: c.name || null, description: c.desc || c.description || null, leader: c.leader || null, members: mem, total_points: r2(mem.reduce((a, m) => a + m.total_points, 0)) }; }).sort((a, b) => b.total_points - a.total_points));
     default: return err(404, "Unknown endpoint. See " + SITE + "/api/v2/docs");
   }
 }

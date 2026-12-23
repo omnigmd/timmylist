@@ -150,7 +150,7 @@ function Leaderboard() {
                                   <Flag cc={u.country} />
                                   <div className="hidden lg:flex items-center">
                                     {u.clan?.tag && (
-                                      <div className="group rounded-sm cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors text-[1.3rem] font-bold text-secondary-foreground bg-transparent p-1"><p>[{u.clan.tag}]</p></div>
+                                      <Link to="/profile/clan/$tag" params={{ tag: u.clan.tag }}><div className="group rounded-sm cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors text-[1.3rem] font-bold text-secondary-foreground bg-transparent p-1"><p>[{u.clan.tag}]</p></div></Link>
                                     )}
                                     <h3 className="font-bold text-[1.3rem]">{u.name}</h3>
                                   </div>
@@ -175,22 +175,26 @@ function Leaderboard() {
                           ))}
                         {tab === "countries" &&
                           slice(cs).map((c) => (
-                            <tr key={c.country} className="border-b group relative hover:bg-secondary transition-colors h-5">
-                              <td className={TD}><h2 className="clamp-text-lg-2xl">#{c.rank}</h2></td>
-                              <td className={TD}><div className="flex items-center gap-x-3"><img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain" src={"/assets/flags/" + c.country + ".svg"} alt="" /><h3 className="font-bold text-[1.3rem]">{c.country_name}</h3></div></td>
-                              <td className={clsx(TD, "hidden lg:table-cell")}><h3 className="text-secondary-light font-bold text-[1.2em]">{fmtNum(c.total_points)} points</h3></td>
-                              <td className={clsx(TD, "hidden lg:table-cell")}><h3 className="text-secondary-light font-bold text-[1.2rem]">{c.players} players</h3></td>
-                              <td className={clsx(TD, "hidden lg:table-cell")}><h3 className="text-secondary-light font-bold text-[1.2rem]">{c.extremes} timmys</h3></td>
-                            </tr>
+                            <Row key={c.country} to={{ to: "/profile/country/$cc", params: { cc: c.country } }}>
+                              {[
+                                <h2 key="r" className="clamp-text-lg-2xl">#{c.rank}</h2>,
+                                <div key="n" className="flex items-center gap-x-3"><img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain" src={"/assets/flags/" + c.country + ".svg"} alt="" /><h3 className="font-bold text-[1.3rem]">{c.country_name}</h3></div>,
+                                <h3 key="p" className="text-secondary-light font-bold text-[1.2em]">{fmtNum(c.total_points)} points</h3>,
+                                <h3 key="pl" className="text-secondary-light font-bold text-[1.2rem]">{c.players} players</h3>,
+                                <h3 key="e" className="text-secondary-light font-bold text-[1.2rem]">{c.extremes} timmys</h3>,
+                              ]}
+                            </Row>
                           ))}
                         {tab === "clans" &&
                           slice(cl).map((c, i) => (
-                            <tr key={(c.tag || "") + i} className="border-b group relative hover:bg-secondary transition-colors h-5">
-                              <td className={TD}><h2 className="clamp-text-lg-2xl">#{(page - 1) * PER + i + 1}</h2></td>
-                              <td className={TD}><div className="flex items-center gap-x-2"><p className="text-[1.3rem] font-bold text-secondary-foreground">[{c.tag}]</p><h3 className="font-bold text-[1.3rem]">{c.name}</h3></div></td>
-                              <td className={clsx(TD, "hidden lg:table-cell")}><h3 className="text-secondary-light font-bold text-[1.2em]">{fmtNum(c.total_points)} points</h3></td>
-                              <td className={clsx(TD, "hidden lg:table-cell")}><h3 className="text-secondary-light font-bold text-[1.2rem]">{c.members.length} members</h3></td>
-                            </tr>
+                            <Row key={(c.tag || "") + i} to={{ to: "/profile/clan/$tag", params: { tag: c.tag || c.name || "" } }}>
+                              {[
+                                <h2 key="r" className="clamp-text-lg-2xl">#{(page - 1) * PER + i + 1}</h2>,
+                                <div key="n" className="flex items-center gap-x-2"><p className="text-[1.3rem] font-bold text-secondary-foreground">[{c.tag}]</p><h3 className="font-bold text-[1.3rem]">{c.name}</h3></div>,
+                                <h3 key="p" className="text-secondary-light font-bold text-[1.2em]">{fmtNum(c.total_points)} points</h3>,
+                                <h3 key="m" className="text-secondary-light font-bold text-[1.2rem]">{c.members.length} members</h3>,
+                              ]}
+                            </Row>
                           ))}
                         {total === 0 && (
                           <tr><td colSpan={5} className="p-6 text-center text-secondary-light">{mode === "platformer" ? "No platformer records yet." : "No results."}</td></tr>

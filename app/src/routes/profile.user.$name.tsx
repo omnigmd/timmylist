@@ -169,7 +169,7 @@ function ProfilePage() {
                     </div>
                     {user.clan?.tag && (
                       <span className="clamp-text-xl-3xl lg:text-[clamp(1.25rem,0.75rem+1.25vw,1.75rem)] leading-none text-primary uppercase hover:scale-110 transition-all">
-                        <Link to="/leaderboard" search={{ tab: "clans" }}>Clan: {user.clan.tag}</Link>
+                        <Link to="/profile/clan/$tag" params={{ tag: user.clan.tag }}>Clan: {user.clan.tag}</Link>
                       </span>
                     )}
                   </div>
