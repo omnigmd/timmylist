@@ -129,12 +129,20 @@ export async function loadModel(env, origin) {
       }
       if (cfg.team && Array.isArray(cfg.team.team)) team = cfg.team.team;
       if (cfg.avatars && cfg.avatars.avatars) Object.assign(avatars, cfg.avatars.avatars);
-      try { const pf = await loadProfiles(pg); for (const k of Object.keys(pf)) { const a = String(pf[k].avatar || ""); if (/^data:image\//.test(a) || /^https:\/\//.test(a)) avatars[k] = a; } } catch (e) { /* pictures from index.html only */ }
       if (cfg.badges && cfg.badges.grants && typeof cfg.badges.grants === "object") grants = cfg.badges.grants;
       if (cfg.bounties && Array.isArray(cfg.bounties.list)) bounties = cfg.bounties.list;
       if (cfg.packs && cfg.packs.packs) packs = cfg.packs.packs;
       if (cfg.clans && cfg.clans.clans) clans = cfg.clans.clans;
       if (cfg.players && cfg.players.players) players = cfg.players.players;
+      try {
+        const pf = await loadProfiles(pg);
+        for (const k of Object.keys(pf)) {
+          const a = String(pf[k].avatar || ""); if (/^data:image\//.test(a) || /^https:\/\//.test(a)) avatars[k] = a;
+          // a player's own country, unless an admin set their flag after it (same rule as the classic site, v514)
+          const cc = String(pf[k].cc || "").toLowerCase(), pt = +pf[k].ts || 0, cur = (players && players[k]) || null;
+          if (/^[a-z]{2}$/.test(cc) && !(cur && +cur.t > pt)) players = Object.assign({}, players, { [k]: Object.assign({}, cur || {}, { cc }) });
+        }
+      } catch (e) { /* pictures from index.html only */ }
       for (const o of ds) {
         if (o.cfg) continue;
         if (o.user && String(o.user).toLowerCase() === "omnicost") o.user = "omni"; // v482: Omnicost is now omni
