@@ -10,6 +10,7 @@ import { AuthProvider } from "../lib/auth";
 import { useEffect, useState } from "react";
 import { CircleQuestionMark } from "lucide-react";
 import { applyTheme, readTheme } from "../lib/theme";
+import { startScrollbars } from "../lib/scrollbars";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -50,6 +51,7 @@ function Layout() {
   // header and footer are drawn once more after start-up; then the link to the page you're on is marked "active" like on AREDL.
   const [live, setLive] = useState(false);
   useEffect(() => setLive(true), []);
+  useEffect(() => startScrollbars(), []);
   useEffect(() => { applyTheme(readTheme()); try { document.documentElement.classList.toggle("no-thumbs", localStorage.getItem("tml-thumbs") === "0"); document.documentElement.classList.toggle("no-recdetails", localStorage.getItem("tml-recdetails") === "0"); } catch { /* ignore */ } }, []);
   return (
     <AuthProvider>
