@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { Check, Code, Crown, Globe, ShieldCheck, Star } from "lucide-react";
+import { Check, Code, Globe, ShieldCheck } from "lucide-react";
 import clsx from "clsx";
 import { get, type Change, type LeaderboardPage, type Level, type TeamGroup } from "../lib/api";
 import { btn } from "../lib/ui";
@@ -191,12 +191,14 @@ function GitHub() {
 }
 
 /* ---------- 5. list editors ---------- */
-const ICONS = { crown: Crown, mod: ShieldCheck, check: Check, build: Code, star: Star } as const;
+// AREDL's own staff icons (white), and white lucide icons for the roles AREDL doesn't have.
+const ICONS = { crown: null, mod: ShieldCheck, check: Check, build: Code, star: null } as const;
+const IMG: Partial<Record<keyof typeof ICONS, string>> = { crown: "/staff-icons/Leader.svg", star: "/staff-icons/Plus.svg" };
 function Chip({ name, icon, title }: { name: string; icon: keyof typeof ICONS; title: string }) {
   const I = ICONS[icon];
   return (
-    <div className="flex items-center mb-1 p-1 rounded-md text-base bg-background-light hover:bg-primary hover:[&_p]:text-primary-foreground hover:[&_svg]:text-primary-foreground transition-colors">
-      <I className="w-4 h-4 mr-1 text-primary" aria-label={title} />
+    <div className="flex items-center mb-1 p-1 rounded-md text-base bg-background-light hover:bg-primary hover:[&_p]:text-primary-foreground transition-colors">
+      {IMG[icon] ? <img className="w-4 h-4 mr-1" src={IMG[icon]} alt={title} /> : I ? <I className="w-4 h-4 mr-1 text-white" aria-label={title} strokeWidth={2.5} /> : null}
       <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-text-xs-base">
         <Link to="/profile/user/$name" params={{ name }}>
           <div className="group rounded-sm px-1 cursor-pointer hover:text-primary-foreground transition-colors text-secondary-light bg-transparent border-none hover:bg-transparent">

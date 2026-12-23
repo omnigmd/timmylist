@@ -33,14 +33,95 @@ function BigStat({ label, value }: { label: string; value: number }) {
   );
 }
 
-function RankBox({ title, rows }: { title: string; rows: [string, string][] }) {
+const SECTION = "mt-8 text-center px-[clamp(0.75rem,0.002rem+1.87vw,1.5rem)]";
+const SECTION_H = "text-[clamp(1.75rem,1.25rem+1.25vw,2.25rem)] lg:text-[clamp(1.125rem,0.501rem+1.56vw,1.75rem)] font-semibold uppercase";
+
+function RankBox({ title, icon, rows }: { title: string; icon: string; rows: [string, string][] }) {
   return (
-    <div className="mt-8 text-center px-[clamp(0.75rem,0.002rem+1.87vw,1.5rem)]">
-      <h3 className="text-[clamp(1.75rem,1.25rem+1.25vw,2.25rem)] lg:text-[clamp(1.125rem,0.501rem+1.56vw,1.75rem)] font-semibold uppercase">{title}</h3>
+    <div className={SECTION}>
+      <h3 className={SECTION_H}><img className="inline h-6 mr-2 align-[-3px]" src={"/icons/" + icon + ".svg"} alt="" />{title}</h3>
       <div className="mt-2">
         {rows.map(([k, v]) => (
           <div key={k} className="flex justify-between border-b py-2"><span className="text-secondary-foreground">{k}</span><span>{v}</span></div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+// AREDL's "Records Breakdown": how many of the player's levels carry each tag.
+function Breakdown({ user, levels }: { user: Profile; levels: Level[] }) {
+  const [tab, setTab] = useState<"tags" | "creators">("tags");
+  const done = user.records.map((r) => levels.find((l) => String(l.id) === String(r.level?.id))).filter(Boolean) as Level[];
+  const count = new Map<string, number>();
+  for (const l of done) for (const t of tab === "tags" ? l.tags : [l.publisher, ...l.creators].filter(Boolean) as string[]) count.set(t, (count.get(t) || 0) + 1);
+  const rows = [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const max = rows[0]?.[1] || 1;
+  return (
+    <div className={SECTION}>
+      <h3 className={SECTION_H}><img className="inline h-8 mr-2 align-[-6px]" src="/icons/tagsIcon.svg" alt="" />Records Breakdown</h3>
+      <div className="mt-4">
+        <Tabs size="text-xl" tabs={[{ value: "tags", label: "Tags" }, { value: "creators", label: "Creators" }]} value={tab} onChange={setTab} />
+        <div className="mt-4 text-left px-[clamp(0.75rem,0.002rem+1.87vw,1.5rem)]">
+          <div className="flex flex-col gap-2">
+            {rows.map(([name, n]) => (
+              <div key={name} className="flex items-center gap-2">
+                <div className="w-28 text-sm text-neutral-200 truncate">{name}</div>
+                <div className="relative overflow-hidden rounded flex-1 bg-background-light" role="progressbar" style={{ width: "100%", height: "1rem" }}>
+                  <div className="block bg-primary" style={{ width: (n / max) * 100 + "%", height: "100%", transition: "width 500ms, background-color 150ms" }} />
+                </div>
+                <div className="text-xs text-neutral-400 w-8 text-right">{n}</div>
+              </div>
+            ))}
+            {!rows.length && <p className="text-sm text-secondary-light text-center">{tab === "tags" ? "None of these levels have tags yet." : "No creators listed yet."}</p>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// AREDL's "Recommended Level": a level the player hasn't beaten, near the difficulty they usually play. Easier/Skip/Harder move it.
+function Recommended({ user, levels }: { user: Profile; levels: Level[] }) {
+  const doneIds = new Set(user.records.map((r) => String(r.level?.id)));
+  const ranked = levels.filter((l) => l.position && !l.platformer).sort((a, b) => a.position! - b.position!);
+  const todo = ranked.filter((l) => !doneIds.has(String(l.id)));
+  const pos = user.records.map((r) => r.level?.position).filter((x): x is number => !!x);
+  const avg = pos.length ? pos.reduce((a, b) => a + b, 0) / pos.length : ranked.length;
+  const start = todo.length ? todo.reduce((bi, l, i) => (Math.abs(l.position! - avg) < Math.abs(todo[bi].position! - avg) ? i : bi), 0) : -1;
+  const [i, setI] = useState(start);
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const pool = todo.filter((l) => !skipped.includes(String(l.id)));
+  const cur = pool[Math.max(0, Math.min(pool.length - 1, i))];
+  const OUTLINE = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg border border-input bg-transparent hover:bg-accent hover:text-primary-foreground h-10 px-4 py-2";
+  return (
+    <div className={SECTION}>
+      <h3 className={SECTION_H}><img className="inline h-10 mr-3 align-[-10px]" src="/icons/lightbulbIcon.svg" alt="" />Recommended Level</h3>
+      <div className="mt-4 text-left bg-background-light p-4 rounded-xl shadow-lg space-y-4">
+        {cur ? (
+          <>
+            <div className="flex flex-col gap-1">
+              <div className="inline-flex flex-row flex-wrap items-center gap-2">
+                <Link to="/list/$id" params={{ id: String(cur.id) }}>
+                  <div className="group rounded-sm px-1 bg-background-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors inline-block text-xl sm:text-2xl font-extrabold text-primary leading-tight"><p>#{cur.position} {cur.name}</p></div>
+                </Link>
+              </div>
+              <p className="text-xs text-neutral-500">Based on the positions of the levels you have beaten.</p>
+            </div>
+            <div className="text-sm text-neutral-300 space-y-1">
+              <div><span className="font-semibold text-white">Position: </span>#{cur.position}</div>
+              <div><span className="font-semibold text-white">List Points: </span>{cur.points}</div>
+              {cur.verifier && <div><span className="font-semibold text-white">Verifier: </span>{cur.verifier}</div>}
+            </div>
+            <div className="flex justify-center gap-x-4">
+              <button type="button" className={OUTLINE} onClick={() => setI((x) => Math.min(pool.length - 1, x + 1))}>Easier</button>
+              <button type="button" className={OUTLINE} onClick={() => setSkipped((s) => [...s, String(cur.id)])}>Skip</button>
+              <button type="button" className={OUTLINE} onClick={() => setI((x) => Math.max(0, x - 1))}>Harder</button>
+            </div>
+          </>
+        ) : (
+          <p className="text-sm text-neutral-300">{todo.length ? "No more levels to suggest." : "This player has beaten every level on the list!"}</p>
+        )}
       </div>
     </div>
   );
@@ -100,9 +181,10 @@ function ProfilePage() {
                     <BigStat label="Total Points" value={user.total_points} />
                     <BigStat label="Pack Points" value={user.pack_points} />
                   </div>
-                  <RankBox title="Global Rankings" rows={[["Points Rank", levelRank], ["Points Rank (with packs)", user.rank ? "#" + user.rank : "-"], ["Timmy Count Rank", countRank], ["Hardest Level Rank", hardRank]]} />
-                  <RankBox title="Country Rankings" rows={[["Points Rank (with packs)", countryRank], ["Country", user.country_name]]} />
-                  <RankBox title="Stats" rows={[["Levels completed", String(user.extremes)], ["Levels verified", String(user.verifications)], ["Hardest level", user.hardest ? "#" + user.hardest.position + " " + user.hardest.name : "-"]]} />
+                  <RankBox title="Global Rankings" icon="globalRank" rows={[["Points Rank", levelRank], ["Points Rank (with packs)", user.rank ? "#" + user.rank : "-"], ["Timmy Count Rank", countRank], ["Hardest Level Rank", hardRank]]} />
+                  <RankBox title="Country Rankings" icon="countryRank" rows={[["Points Rank (with packs)", countryRank], ["Country", user.country_name]]} />
+                  <Breakdown user={user} levels={levels} />
+                  <Recommended user={user} levels={levels} />
                 </div>
               </div>
             </div>
