@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, Outlet, createFileRoute, useParams } from "@tanstack/react-router";
 import clsx from "clsx";
+import { Funnel } from "lucide-react";
 import { get, type Pack } from "../lib/api";
 import { SearchBar, Tabs } from "../components/aredl";
 import { TIERS, packSlug } from "../lib/packs";
@@ -27,13 +28,15 @@ function Packs() {
   const params = useParams({ strict: false }) as { id?: string };
   const [mode, setMode] = useState<"classic" | "platformer">("classic");
   const [q, setQ] = useState("");
+  const [filter, setFilter] = useState(false);
+  const [tier, setTier] = useState("");
   const k = q.trim().toLowerCase();
   const groups = useMemo(
-    () => TIERS.map((t) => ({ t, packs: (mode === "classic" ? packs : []).filter((p) => (p.tier || "iron") === t.key && (!k || p.name.toLowerCase().includes(k))) })).filter((g) => g.packs.length),
-    [packs, mode, k],
+    () => TIERS.map((t) => ({ t, packs: (mode === "classic" ? packs : []).filter((p) => (p.tier || "iron") === t.key && (!tier || t.key === tier) && (!k || p.name.toLowerCase().includes(k))) })).filter((g) => g.packs.length),
+    [packs, mode, k, tier],
   );
   return (
-    <div className="p-4">
+    <div>
       <div className="flex overflow-x-scroll snap-x snap-mandatory gap-x-2 lg:flex-1 lg:overflow-x-hidden lg:snap-none h-[calc(100vh-120px)]">
         <main className="bg-background-dark rounded-xl flex-col flex shrink-0 w-screen snap-start overflow-y-hidden lg:snap-none lg:shrink lg:basis-1/2 lg:min-w-0 lg:flex-col lg:w-max lg:flex-1 h-full lg:overflow-x-hidden">
           <div className="px-4 lg:px-12 pt-4">
@@ -44,7 +47,21 @@ function Packs() {
               </div>
             </div>
             <div className="flex items-center justify-between">
-              <div className="flex items-center w-full"><SearchBar value={q} onChange={setQ} /></div>
+              <div className="flex items-center w-full relative">
+                <SearchBar value={q} onChange={setQ} />
+                <button type="button" aria-label="Filters" aria-expanded={filter} onClick={() => setFilter((f) => !f)}>
+                  <Funnel className={clsx("mx-2 transition-colors hover:text-secondary-foreground cursor-pointer", tier ? "text-primary" : "text-secondary-light")} />
+                </button>
+                {filter && (
+                  <div className="absolute right-0 top-full z-40 mt-2 w-56 rounded-xl border bg-background-light p-3 shadow-lg">
+                    <label className="block text-sm text-secondary-light mb-1" htmlFor="pktier">Tier</label>
+                    <select id="pktier" value={tier} onChange={(e) => setTier(e.target.value)} className="w-full rounded-md bg-background-darker p-2 text-secondary-foreground outline-none focus:ring-2 focus:ring-ring">
+                      <option value="">All tiers</option>
+                      {TIERS.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+                    </select>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
           <div className="relative flex min-h-0 flex-col overflow-hidden lg:h-[calc(100vh-260px)] m-2 pt-4">

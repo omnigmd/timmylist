@@ -1,6 +1,7 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import clsx from "clsx";
+import { Funnel } from "lucide-react";
 import { get, type LeaderboardPage, type Level } from "../lib/api";
 import { Flag, SearchBar, Tabs, fmtNum } from "../components/aredl";
 import { AVATAR_DEFAULT, avatarUrl } from "../lib/avatar";
@@ -44,7 +45,6 @@ function Row({ to, children }: { to: { to: string; params?: Record<string, strin
 }
 
 function Pager({ page, pages, setPage }: { page: number; pages: number; setPage: (n: number) => void }) {
-  if (pages <= 1) return null;
   const nums = [...new Set([1, page - 1, page, page + 1, pages])].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
   const plain = "border border-input bg-transparent hover:bg-accent hover:text-primary-foreground";
   return (
@@ -67,9 +67,15 @@ function Leaderboard() {
   const [mode, setMode] = useState<"classic" | "platformer">("classic");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  const [filter, setFilter] = useState(false);
+  const [cc, setCc] = useState("");
+  const [loadedAt] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
+  const mins = Math.floor((now - loadedAt) / 60000);
   const k = q.trim().toLowerCase();
 
-  const users = useMemo(() => (mode === "classic" ? board : []).filter((u) => !k || u.name.toLowerCase().includes(k)), [board, k, mode]);
+  const users = useMemo(() => (mode === "classic" ? board : []).filter((u) => (!k || u.name.toLowerCase().includes(k)) && (!cc || u.country === cc)), [board, k, mode, cc]);
   const cs = useMemo(() => (mode === "classic" ? countries : []).filter((c) => !k || c.country_name.toLowerCase().includes(k)), [countries, k, mode]);
   const cl = useMemo(() => (mode === "classic" ? clans : []).filter((c) => !k || (c.name || "").toLowerCase().includes(k) || (c.tag || "").toLowerCase().includes(k)), [clans, k, mode]);
   const total = tab === "users" ? users.length : tab === "countries" ? cs.length : cl.length;
@@ -78,7 +84,7 @@ function Leaderboard() {
   const tabs = <Tabs size="text-[clamp(0.875rem,-0.501rem+3.44vw,2.25rem)]" tabs={[{ value: "users", label: "Users" }, { value: "countries", label: "Countries" }, { value: "clans", label: "Clans" }]} value={tab} onChange={setTab} />;
 
   return (
-    <div className="p-4">
+    <div>
       <div className="bg-background-dark rounded-2xl py-4 px-[clamp(0.5rem,-2rem+6.25vw,3rem)]">
         <div className="flex flex-col lg:flex-row items-center justify-between mr-3">
           <div className="flex flex-col lg:flex-row items-center lg:gap-12">
@@ -89,6 +95,7 @@ function Leaderboard() {
               <Tabs size="text-[clamp(0.875rem,-0.501rem+3.44vw,2.25rem)]" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={(m) => { setMode(m); setPage(1); }} />
             </div>
           </div>
+          <div className="hidden lg:flex self-end mr-4">Last updated {mins < 1 ? "just now" : mins + " minute" + (mins === 1 ? "" : "s") + " ago"}</div>
         </div>
         <div className="relative flex min-h-0 flex-col overflow-hidden w-full h-[calc(100vh-230px)]">
           <div className="scroll-area min-h-0 flex-1 px-3 w-full">
@@ -98,7 +105,19 @@ function Leaderboard() {
                 <div className="flex w-full justify-between items-center py-2">
                   <div className="flex w-full gap-4">
                     <SearchBar value={q} onChange={(v) => { setQ(v); setPage(1); }} />
-                    <div className="flex gap-2 items-center">
+                    <div className="flex gap-2 items-center relative">
+                      <button type="button" aria-label="Filters" aria-expanded={filter} onClick={() => setFilter((f) => !f)}>
+                        <Funnel className={clsx("mx-2 transition-colors hover:text-secondary-foreground cursor-pointer", cc ? "text-primary" : "text-secondary-light")} />
+                      </button>
+                      {filter && (
+                        <div className="absolute left-0 top-full z-40 mt-2 w-64 rounded-xl border bg-background-light p-3 shadow-lg">
+                          <label className="block text-sm text-secondary-light mb-1" htmlFor="lbcc">Country</label>
+                          <select id="lbcc" value={cc} onChange={(e) => { setCc(e.target.value); setPage(1); }} className="w-full rounded-md bg-background-darker p-2 text-secondary-foreground outline-none focus:ring-2 focus:ring-ring">
+                            <option value="">All countries</option>
+                            {countries.map((c) => <option key={c.country} value={c.country}>{c.country_name}</option>)}
+                          </select>
+                        </div>
+                      )}
                       <div className="hidden lg:block">{tabs}</div>
                     </div>
                   </div>

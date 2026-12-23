@@ -151,7 +151,7 @@ function ProfilePage() {
   const levelRank = (() => { const s = [...board].sort((a, b) => b.level_points - a.level_points); const i = s.findIndex((b) => b.name === user.name); return i >= 0 ? "#" + (s.filter((b) => b.level_points > s[i].level_points).length + 1) : "-"; })();
 
   return (
-    <div className="p-4">
+    <div>
       <main className="h-full flex justify-center">
         <div className="flex flex-col items-center gap-4 w-full h-full bg-background-dark rounded-2xl py-4">
           <div className="flex flex-col lg:flex-row w-full justify-center items-center lg:items-start lg:justify-start">
@@ -194,12 +194,17 @@ function ProfilePage() {
                 <div className="scroll-area h-full px-3 w-full">
                   {tab === "completed" && (
                     <>
-                      <div className="flex gap-2 justify-start mb-2">
-                        <SearchBar value={q} onChange={setQ} className="max-w-lg" />
-                        <button type="button" onClick={() => setDesc((d) => !d)} className="flex items-center p-4 text-lg cursor-pointer transition-colors text-secondary-foreground w-fit bg-background-darker rounded-xl">
-                          {desc ? "Descending" : "Ascending"}
-                          <ChevronDown className={"min-h-5 min-w-5 max-h-5 max-w-5 transition-all text-primary " + (desc ? "" : "rotate-180")} />
-                        </button>
+                      <div className="group relative z-10 px-2 shrink-0">
+                        <div className="absolute inset-x-0 top-0 h-8 z-0" />
+                        <div className="pt-2 mb-2 relative z-10 overflow-hidden max-h-0 opacity-0 transition-all duration-300 ease-in-out group-hover:max-h-16 group-hover:opacity-100 focus-within:max-h-16 focus-within:opacity-100">
+                          <div className="flex gap-2 justify-start">
+                            <SearchBar value={q} onChange={setQ} className="max-w-lg" />
+                            <button type="button" onClick={() => setDesc((d) => !d)} className="flex items-center max-w-full p-4 text-lg cursor-pointer transition-colors text-secondary-foreground w-fit bg-background-darker rounded-xl">
+                              {desc ? "Descending" : "Ascending"}
+                              <ChevronDown className={"min-h-5 min-w-5 max-h-5 max-w-5 transition-all text-primary " + (desc ? "" : "rotate-180")} />
+                            </button>
+                          </div>
+                        </div>
                       </div>
                       {done.map((r) => (
                         <LevelRow key={String(r.level!.id)} id={r.level!.id} position={r.level!.position} name={r.level!.name} sub={"+" + fmtNum(lv(r.level!.id)?.points ?? 0) + " points" + (r.achieved_at ? " | " + fmtDate(r.achieved_at) : "") + (r.is_verification ? " | Verified" : "")} thumb={lv(r.level!.id)?.thumbnail} video={r.video_url} />
