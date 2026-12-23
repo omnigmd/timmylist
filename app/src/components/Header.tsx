@@ -61,7 +61,11 @@ function GamesMenu() {
 export function Header() {
   const [mobile, setMobile] = useState(false);
   const [games, setGames] = useState(false);
-  const path = useRouterState({ select: (s) => s.location.pathname });
+  const loc = useRouterState({ select: (s) => s.location.pathname });
+  // The page is served from a prerendered "/" shell, so the active tab is set after hydration (attributes aren't patched by it).
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
+  const path = mounted ? loc : "/";
   useEffect(() => { setMobile(false); }, [path]);
 
   return (
