@@ -83,7 +83,7 @@ export function MenuSelect({ id, value, options, placeholder, onChange, fieldCla
       className={panelClass}
       trigger={(open) => (
         <button type="button" className="focus:outline-none" data-state={open ? "open" : "closed"}>
-          <div id={id} className={clsx(fieldClass, !cur && "text-secondary-light")}>{children(cur ? cur.label : placeholder)}</div>
+          <div id={id} className={clsx(fieldClass, (!cur || !value) && "text-secondary-light")}>{children(cur ? cur.label : placeholder)}</div>
         </button>
       )}
     >

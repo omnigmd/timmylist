@@ -36,7 +36,7 @@ export function Avatar({ name, badge, className, smallBadge, onBadgeClick, editE
               type="button"
               aria-label={badge.title}
               onClick={(e) => { if (onBadgeClick) { e.preventDefault(); e.stopPropagation(); onBadgeClick(); } }}
-              className={clsx("absolute z-20 rounded-full object-cover p-0 border-0 bg-transparent", smallBadge ? "-bottom-2/10 -right-2/10 size-3/5" : "-bottom-3/10 -right-3/10 size-4/5", "cursor-pointer hover:scale-110 transition-transform")}
+              className={clsx("absolute z-20 rounded-full object-cover p-0 border-0 bg-transparent", smallBadge ? "-bottom-2/10 -right-2/10 size-3/5" : "-bottom-3/10 -right-3/10 size-4/5", onBadgeClick && "cursor-pointer hover:scale-110 transition-transform")}
             >
               <img src={badge.icon} alt="" className="block h-full w-full" />
             </button>

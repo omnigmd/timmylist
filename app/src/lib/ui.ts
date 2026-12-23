@@ -4,7 +4,7 @@ export const btn =
 export const navLink =
   "inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md ring-offset-background transition-all focus:outline-none focus:ring-2 disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg hover:bg-accent hover:text-primary-foreground focus:ring-primary h-10 px-4 py-2 text-lg font-semibold text-secondary-light";
 export const navActive =
-  "inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md ring-offset-background transition-all focus:outline-none focus:ring-2 disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg focus:ring-primary h-10 px-4 py-2 text-lg font-semibold text-primary-foreground bg-primary hover:bg-primary hover:text-primary-foreground active";
+  "inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md ring-offset-background transition-all focus:outline-none focus:ring-2 disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg focus:ring-primary h-10 px-4 py-2 text-lg font-semibold text-primary-foreground bg-primary hover:bg-primary hover:text-primary-foreground";
 export const mobileLink =
   "inline-flex cursor-pointer items-center whitespace-nowrap rounded-md ring-offset-background transition-all focus:outline-none focus:ring-2 disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg hover:bg-accent hover:text-primary-foreground focus:ring-primary h-10 px-4 py-2 w-full justify-end text-lg font-semibold text-secondary-light";
 export const card = "rounded-xl bg-background-darker";

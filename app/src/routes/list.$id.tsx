@@ -2,22 +2,24 @@ import { ScrollView } from "../components/ui/scroll";
 import { PartnerDialog } from "../components/PartnerDialog";
 import { tagDescription } from "../lib/tags";
 import { useMemo, useState, type ReactNode } from "react";
-import { createFileRoute, notFound } from "@tanstack/react-router";
-import { ChevronDown, ExternalLink, Info } from "lucide-react";
-import { Dialog, Tip } from "../components/SettingsDialog";
+import { Link, createFileRoute, notFound } from "@tanstack/react-router";
+import { Collapsible } from "radix-ui";
+import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, Info } from "lucide-react";
+import { Box, Dialog, Tip } from "../components/SettingsDialog";
 import { toast } from "../components/Toaster";
 import clsx from "clsx";
-import { get, type Change, type LevelDetails } from "../lib/api";
+import { get, type Change, type Level, type LevelDetails } from "../lib/api";
 import { usePageBackground } from "../components/Background";
 import { Flag, SearchBar, UserChip, YouTubeIcon, fmtDate } from "../components/aredl";
 
 export const Route = createFileRoute("/list/$id")({
   loader: async ({ params }) => {
-    const [level, changes] = await Promise.all([
+    const [level, changes, all] = await Promise.all([
       get<LevelDetails>("/levels/" + encodeURIComponent(params.id)).catch(() => { throw notFound(); }),
       get<Change[]>("/changelog").catch(() => [] as Change[]),
+      get<Level[]>("/levels").catch(() => [] as Level[]),
     ]);
-    return { level, changes };
+    return { level, changes, all };
   },
   head: ({ loaderData }) => ({
     meta: loaderData ? [{ title: (loaderData.level.position ? "#" + loaderData.level.position + " - " : "Pending - ") + loaderData.level.name }] : [],
@@ -79,37 +81,110 @@ function Copies({ copies, onClose }: { copies: NonNullable<LevelDetails["custom_
   );
 }
 
-function PositionHistory({ changes }: { changes: Change[] }) {
-  const [open, setOpen] = useState(false);
+// AREDL's Position History. Replaying the changelog newest-first (as the time machine does) gives this level's
+// position before and after every list change, so it lists its own moves and the moves other levels caused.
+type HRow = { pos: number | null; delta: number; own: "placed" | "up" | "down" | "removed" | null; other?: { id: number | null; name: string | null }; verb: string; date: string | null; iso: string; n: number };
+function historyRows(level: Level, all: Level[], changes: Change[]): HRow[] {
+  const plat = !!level.platformer, me = String(level.id);
+  const arr = all.filter((l) => !!l.platformer === plat && l.position).sort((a, b) => (a.position || 0) - (b.position || 0)).map((l) => String(l.id));
+  const at = () => { const i = arr.indexOf(me); return i < 0 ? null : i + 1; };
+  const iso = (d: string | null) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(d || ""); return m ? new Date(Date.UTC(+m[3], +m[1] - 1, +m[2], 23, 59, 59)).toISOString() : ""; };
+  const rows: HRow[] = [];
+  for (const c of changes) {
+    if (!!c.platformer !== plat) continue;
+    const id = String(c.level.id), after = at(), i = arr.indexOf(id);
+    // undo the change
+    if (c.kind === "placed") { if (i >= 0) arr.splice(i, 1); }
+    else if (c.kind === "removed") { if (i < 0) arr.splice(Math.max(0, Math.min(arr.length, (c.from || arr.length + 1) - 1)), 0, id); }
+    else if (i >= 0) { arr.splice(i, 1); arr.splice(Math.max(0, Math.min(arr.length, (c.from || arr.length + 1) - 1)), 0, id); }
+    const before = at();
+    if (id === me) {
+      if (c.kind === "placed") rows.push({ pos: c.to, delta: 0, own: "placed", verb: "Placed at #" + c.to, date: c.date, iso: iso(c.date), n: 1 });
+      else if (c.kind === "removed") rows.push({ pos: null, delta: 0, own: "removed", verb: "Removed from the list", date: c.date, iso: iso(c.date), n: 1 });
+      else if (c.from && c.to) rows.push({ pos: c.to, delta: c.from - c.to, own: c.to < c.from ? "up" : "down", verb: (c.to < c.from ? "Moved up to #" : "Moved down to #") + c.to, date: c.date, iso: iso(c.date), n: 1 });
+    } else if (after && before && after !== before) {
+      const verb = c.kind === "placed" ? "placed above" : c.kind === "removed" ? "removed above" : c.kind === "raised" ? "moved above" : "moved below";
+      rows.push({ pos: after, delta: before - after, own: null, other: c.level, verb, date: c.date, iso: iso(c.date), n: 1 });
+    }
+  }
+  return rows;
+}
+const H_TD = "p-4 align-middle has-[[role=checkbox]]:pr-0 px-0.5 py-2 lg:px-2";
+const H_TH = "h-12 text-left align-middle font-medium text-muted-foreground has-[[role=checkbox]]:pr-0 clamp-[text-xs-sm-clamp] px-0.5 lg:p-2 bg-transparent hover:!bg-transparent";
+const H_CELL = "relative z-1 pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_select]:pointer-events-auto [&_textarea]:pointer-events-auto [&_div[role=button]]:pointer-events-auto";
+const H_ROW = { placed: "bg-transparent hover:!bg-transparent", removed: "bg-transparent hover:!bg-transparent", up: "bg-confirm-transparent hover:!bg-confirm-transparent", down: "bg-destructive-transparent hover:!bg-destructive-transparent", other: "bg-background-light hover:!bg-background-light" };
+
+function PositionHistory({ level, all, changes }: { level: Level; all: Level[]; changes: Change[] }) {
+  const [group, setGroup] = useState(false), [hide, setHide] = useState(false);
+  const rows = useMemo(() => {
+    let r = historyRows(level, all, changes);
+    if (hide) r = r.filter((x) => !(x.own === null && x.verb === "placed above"));
+    if (group) {
+      // AREDL: back-to-back rows caused the same way by other levels become one ("3 levels were moved above")
+      const out: HRow[] = [];
+      for (const x of r) {
+        const last = out[out.length - 1];
+        if (last && last.own === null && x.own === null && last.verb === x.verb) { last.n += 1; last.delta += x.delta; }
+        else out.push({ ...x });
+      }
+      r = out;
+    }
+    return r;
+  }, [level, all, changes, group, hide]);
   return (
-    <div className="mt-6 mr-4 text-left">
-      <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-fit items-center cursor-pointer! rounded-sm m-1 text-sm font-medium transition-all" aria-expanded={open}>
+    <Collapsible.Root className="mt-6 mr-4 text-left">
+      <Collapsible.Trigger className="flex w-fit items-center cursor-pointer! rounded-sm m-1 text-sm font-medium transition-all group">
         <h2 className="transition-colors text-3xl font-medium px-0.5 hover:text-secondary-light">Position History</h2>
-        <ChevronDown className={clsx("w-6 h-6 transition-transform text-primary", open && "rotate-180")} />
-      </button>
-      {open && (
-        <div className="overflow-hidden">
-          {changes.length ? (
-            <table className="w-full mt-2 text-sm">
-              <thead>
-                <tr className="text-primary uppercase text-left"><th className="p-2 font-light">Date</th><th className="p-2 font-light">Change</th><th className="p-2 font-light">Position</th></tr>
-              </thead>
-              <tbody>
-                {changes.map((c, i) => (
-                  <tr key={i} className="border-b last:border-none">
-                    <td className="p-2 text-secondary-light">{c.date}</td>
-                    <td className="p-2 capitalize">{c.kind}</td>
-                    <td className="p-2">{c.from ? "#" + c.from + " → " : ""}{c.to ? "#" + c.to : "-"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <p className="text-secondary-light m-2">No position changes yet.</p>
-          )}
+        <ChevronDown className="w-6 h-6 transition-transform text-primary group-data-[state=open]:rotate-180" />
+      </Collapsible.Trigger>
+      <Collapsible.Content className="overflow-hidden">
+        <div className="p-2">
+          <div className="flex items-center flex-wrap gap-4 my-2 lg:mx-2">
+            <div className="flex items-center gap-2"><Box id="groupActions" on={group} onClick={() => setGroup((v) => !v)} /><label htmlFor="groupActions" className="text-secondary-light">Group similar entries</label></div>
+            <div className="flex items-center gap-2"><Box id="hideOtherPlaced" on={hide} onClick={() => setHide((v) => !v)} /><label htmlFor="hideOtherPlaced" className="text-secondary-light">Hide other levels placements</label></div>
+          </div>
+          <div className="relative w-full">
+            <div>
+              <div className="rounded-lg border overflow-hidden">
+                <div className="relative w-full overflow-auto">
+                  <table className="w-full caption-bottom text-sm">
+                    <thead className="[&_tr]:border-b">
+                      <tr className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
+                        {["Position", "Change", "Cause", "Date"].map((h) => <th key={h} className={H_TH}>{h}</th>)}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((x, i) => (
+                        <tr key={i} data-state="false" className={clsx("border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group", H_ROW[x.own ?? "other"])}>
+                          <td className={H_TD}><div className={H_CELL}><p className="text-center">{x.pos ? "#" + x.pos : "-"}</p></div></td>
+                          <td className={H_TD}>{x.delta !== 0 && <div className={H_CELL}>{x.delta > 0 ? <ArrowUp className="inline text-confirm clamp-[text-xs-sm-clamp]" /> : <ArrowDown className="inline text-destructive clamp-[text-xs-sm-clamp]" />} {Math.abs(x.delta)}</div>}</td>
+                          <td className={H_TD}>
+                            <div className={H_CELL}>
+                              <div className="clamp-[text-xs-sm-clamp]">
+                                {x.own ? x.verb : x.n > 1 ? x.n + " levels were " + x.verb : (
+                                  <>
+                                    <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
+                                      {x.other?.id != null ? (
+                                        <Link to="/list/$id" params={{ id: String(x.other.id) }}><div className="group rounded-sm cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors p-1 text-secondary-foreground bg-transparent font-semibold clamp-[text-xs-sm-clamp]"><p>{x.other.name}</p></div></Link>
+                                      ) : <div className="p-1 font-semibold"><p>{x.other?.name}</p></div>}
+                                    </div> was {x.verb}
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                          <td className={H_TD}><div className={H_CELL}>{x.iso ? <a href={"/list/" + level.id + "?time_machine=" + encodeURIComponent(x.iso)}>{x.date} </a> : x.date}</div></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-      )}
-    </div>
+      </Collapsible.Content>
+    </Collapsible.Root>
   );
 }
 
@@ -156,12 +231,11 @@ function Records({ level }: { level: LevelDetails }) {
 }
 
 function LevelPage() {
-  const { level, changes } = Route.useLoaderData();
+  const { level, changes, all } = Route.useLoaderData();
   usePageBackground(level.thumbnail);
   const copies = level.custom_copies || [];
   const [showCopies, setShowCopies] = useState(false);
   const vid = level.verification?.youtube_id || level.records.find((r) => r.youtube_id)?.youtube_id || null;
-  const history = changes.filter((c) => String(c.level.id) === String(level.id));
   const people: [string, string[]][] = [
     ["Publisher", level.publisher ? [level.publisher] : []],
     ["Verifier", level.verifier ? [level.verifier] : []],
@@ -246,7 +320,7 @@ function LevelPage() {
                     </div>
                   </ScrollView>
                 </div>
-                <PositionHistory changes={history} />
+                <PositionHistory level={level} all={all} changes={changes} />
               </div>
             </ScrollView>
           </div>

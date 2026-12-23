@@ -25,6 +25,11 @@ export const Route = createFileRoute("/submissions")({
 const MODS = ["None", "Mega Hack v9", "Mega Hack v8", "Mega Hack v7", "Mega Hack v6", "QOLMod", "Eclipse", "iCreate", "Prism Menu", "GDHM", "GDH", "Other (specify in notes)"];
 const FIELD = "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semi-light transition-colors placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content";
 const SELECT = clsx(FIELD, "appearance-none pr-10 cursor-pointer text-secondary-foreground");
+// AREDL's submission statuses, in its order; Timmylist's queue stages map onto them
+const STATUSES: [string, string][] = [["Pending", "Pending"], ["Claimed", "Claimed"], ["UnderConsideration", "Under Consideration"], ["UnderReview", "Under Review"], ["CopyReview", "Copy Review"], ["Denied", "Denied"], ["Accepted", "Accepted"]];
+const statusOf = (i: { s: string; qs?: string }) => i.s === "declined" ? "Denied" : i.s === "accepted" ? "Accepted" : i.qs === "claimed" ? "Claimed" : i.qs === "consider" ? "UnderConsideration" : i.qs === "review" ? "UnderReview" : "Pending";
+const statusLabel = (i: { s: string; qs?: string }) => (STATUSES.find(([k]) => k === statusOf(i)) || ["", "Pending"])[1];
+
 type Errs = { message?: string }[] | null;
 // AREDL's submission rules (submission-*.js / submissions-*.js), with its own messages
 const subSchema = (mode: "classic" | "platformer", pos: (id: string) => number | null) => z.object({
@@ -41,10 +46,10 @@ const subSchema = (mode: "classic" | "platformer", pos: (id: string) => number |
     ctx.addIssue({ code: "custom", path: ["raw_url"], message: mode === "platformer" ? "Raw footage is required for platformer submissions." : "Raw footage is required for levels in the top 400." });
 });
 
-type Item = { id: string; lvl: number; ln?: string; v?: string; s: string; r?: string; ts?: number; n?: string; dev?: string; mod?: string; cid?: string; raw?: string; sts?: number; ps?: string; pr?: string; pt?: number; pst?: number; pn?: string; ed?: number };
+type Item = { id: string; lvl: number; ln?: string; v?: string; s: string; qs?: string; r?: string; ts?: number; n?: string; dev?: string; mod?: string; cid?: string; raw?: string; sts?: number; ps?: string; pr?: string; pt?: number; pst?: number; pn?: string; ed?: number };
 
 // AREDL's select fields: a field that opens a menu of radio items
-const SELECT_FIELD = "flex items-center w-full max-w-full rounded-md bg-background-light p-4 text-lg ring-offset-background cursor-pointer hover:bg-background-semilight transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-secondary-light";
+const SELECT_FIELD = "flex items-center w-full max-w-full rounded-md bg-background-light p-4 text-lg ring-offset-background cursor-pointer hover:bg-background-semilight transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
 function Select({ id, value, onChange, label, required, options, placeholder, long, errors }: { id: string; value: string; onChange: (v: string) => void; label: string; required?: boolean; options: { value: string; label: string }[]; placeholder: string; long?: boolean; errors?: Errs }) {
   return (
     <div className="flex flex-col">
@@ -67,6 +72,22 @@ function LevelField({ value, options, onChange, errors }: { value: string; optio
         <ChevronDown aria-hidden="true" className="min-h-5 min-w-5 max-h-5 max-w-5 transition-all text-primary" />
       </div>
       {open && <Picker title="Select Level" head="Level" value={value} items={options.map((o) => ({ key: o.value, label: o.label }))} onClose={() => setOpen(false)} onSave={(v) => { onChange(v); setOpen(false); }} />}
+    </div>
+  );
+}
+
+// the Previous Submissions level filter: AREDL's level field showing "All", opening the "Select Level" picker
+function LevelFilter({ value, options, onChange }: { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const cur = options.find((o) => o.value === value);
+  return (
+    <div className="flex flex-col">
+      <label className="" htmlFor="level">Level</label>
+      <div id="level" role="button" tabIndex={0} onClick={() => setOpen(true)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(true); } }} className={clsx(SELECT_FIELD, !value && "text-secondary-light")}>
+        <p className="text-ellipsis text-nowrap overflow-clip w-11/12">{cur ? cur.label : "All"}</p>
+        <ChevronDown aria-hidden="true" className="min-h-5 min-w-5 max-h-5 max-w-5 transition-all text-primary" />
+      </div>
+      {open && <Picker title="Select Level" head="Level" value={value} items={[{ key: "", label: "All" }, ...options.map((o) => ({ key: o.value, label: o.label }))]} onClose={() => setOpen(false)} onSave={(v) => { onChange(v); setOpen(false); }} />}
     </div>
   );
 }
@@ -119,7 +140,7 @@ function EditSubmission({ it, name, onClose, onSaved }: { it: Item; name: string
             <div className="flex flex-col"><label htmlFor="e_video">Completion Link</label><input id="e_video" type="url" className={FIELD} placeholder="Video link to your completion" value={v} onChange={(e) => setV(e.target.value)} /></div>
             <div className="flex flex-wrap gap-3">
               <Select id="e_dev" label="Device" value={dev} onChange={setDev} placeholder="Select a device" options={devs.map((d) => ({ value: d, label: d }))} />
-              <Select id="e_mod" label="Mod Menu" value={mod} onChange={setMod} placeholder="Select a mod menu" long options={mods.map((m) => ({ value: m, label: m }))} />
+              <Select id="e_mod" label="Mod Menu" value={mod} onChange={setMod} placeholder="Select a mod menu" options={mods.map((m) => ({ value: m, label: m }))} />
               <div className="flex flex-col flex-1 basis-40"><label htmlFor="e_cid">Custom ID</label><input id="e_cid" inputMode="numeric" className={FIELD} placeholder="ID of the copy used" value={cid} onChange={(e) => setCid(e.target.value.replace(/\D/g, ""))} /></div>
             </div>
             <div className="flex flex-col"><label htmlFor="e_raw">Raw Footage</label><input id="e_raw" type="url" className={FIELD} placeholder="Link to your raw footage" value={raw} onChange={(e) => setRaw(e.target.value)} /></div>
@@ -159,7 +180,7 @@ function Submissions() {
   const [open, setOpen] = useState<{ ok: boolean; why: string }>({ ok: true, why: "" });
   const [mine, setMine] = useState<Item[] | null>(null);
   const [edit, setEdit] = useState<Item | null>(null);
-  const [fl, setFl] = useState(""); const [fs, setFs] = useState("");
+  const [fl, setFl] = useState(""); const [fs, setFs] = useState(""); const [fd, setFd] = useState("");
   const [login, setLogin] = useState(false);
   const list = levels.filter((l) => !!l.platformer === (mode === "platformer"));
   const lv = (id: string | number) => levels.find((l) => String(l.id) === String(id));
@@ -197,7 +218,7 @@ function Submissions() {
   });
   const errs = (m: { isTouched: boolean; isValid: boolean; errors: unknown[] }, tried: boolean): Errs => ((tried || m.isTouched) && !m.isValid ? (m.errors as { message?: string }[]) : null);
 
-  const shown = useMemo(() => (mine || []).filter((i) => (!fl || String(i.lvl) === fl) && (!fs || (fs === "pending" ? i.s === "pending" : fs === "accepted" ? i.s === "accepted" : i.s === "declined"))), [mine, fl, fs]);
+  const shown = useMemo(() => (mine || []).filter((i) => (!fl || String(i.lvl) === fl) && (!fs || statusOf(i) === fs) && (!fd || (i.dev || "PC") === fd)), [mine, fl, fs, fd]);
   return (
     <div className="flex flex-col lg:flex-row gap-3">
       <div className="w-full lg:w-7/12 lg:h-[calc(100vh-150px)] bg-background-dark rounded-xl py-2">
@@ -220,7 +241,7 @@ function Submissions() {
                     <Select id="mobile" label="Device" required value={f.state.value} errors={errs(f.state.meta, tried)} onChange={(v) => { f.handleChange(v as "PC" | "Mobile"); f.handleBlur(); }} placeholder="Select a device" options={[{ value: "PC", label: "PC" }, { value: "Mobile", label: "Mobile" }]} />
                   )}</form.Field>
                   <form.Field name="mod_menu">{(f) => (
-                    <Select id="mod_menu" label="Mod Menu" required value={f.state.value} errors={errs(f.state.meta, tried)} onChange={(v) => { f.handleChange(v); f.handleBlur(); }} placeholder="Select a mod menu" long options={MODS.map((m) => ({ value: m, label: m }))} />
+                    <Select id="mod_menu" label="Mod Menu" required value={f.state.value} errors={errs(f.state.meta, tried)} onChange={(v) => { f.handleChange(v); f.handleBlur(); }} placeholder="Select a mod menu" options={MODS.map((m) => ({ value: m, label: m }))} />
                   )}</form.Field>
                 </div>
                 <div className="w-full justify-center flex flex-wrap gap-3">
@@ -246,16 +267,18 @@ function Submissions() {
               ) : (
                 <div className="w-full mt-1">
                   <div className="flex p-2 flex-col gap-2 items-start lg:flex-row lg:justify-between lg:items-end">
-                    <div className="flex gap-2">
-                      <Select id="f_level" label="Level" value={fl} onChange={setFl} placeholder="All" long options={[{ value: "", label: "All" }, ...levels.map((l) => ({ value: String(l.id), label: l.name }))]} />
-                      <Select id="f_status" label="Status" value={fs} onChange={setFs} placeholder="All" options={[{ value: "", label: "All" }, { value: "pending", label: "Pending" }, { value: "accepted", label: "Accepted" }, { value: "declined", label: "Denied" }]} />
+                    {/* AREDL: Level opens the level picker, then Device and Status menus */}
+                    <div className="flex gap-2 ">
+                      <LevelFilter value={fl} onChange={setFl} options={levels.map((l) => ({ value: String(l.id), label: (l.position ? "#" + l.position + " " : "Pending - ") + l.name }))} />
+                      <Select id="mobile" label="Device" value={fd} onChange={setFd} placeholder="All" options={[{ value: "", label: "All" }, { value: "PC", label: "PC" }, { value: "Mobile", label: "Mobile" }]} />
+                      <Select id="status" label="Status" value={fs} onChange={setFs} placeholder="All" options={[{ value: "", label: "All" }, ...STATUSES.map(([value, label]) => ({ value, label }))]} />
                     </div>
                   </div>
                   {mine == null ? <p className="text-secondary-light p-2">Loading...</p> : shown.length ? shown.map((i) => { const l = lv(i.lvl); return (
                     <div key={i.id} className="relative cursor-pointer" role="button" tabIndex={0} aria-label={"Open your submission for " + (l?.name || i.ln || "this level")} onClickCapture={(e) => { e.preventDefault(); e.stopPropagation(); setEdit(i); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setEdit(i); } }}>
                       <LevelRow id={i.lvl} position={l?.position ?? null} name={l?.name || i.ln || "A level that is no longer on the list"} sub={i.v ? "" : ""} thumb={l?.thumbnail} />
                       <div className="absolute right-[clamp(0.25rem,-1.498rem+4.37vw,2rem)] top-1/2 -translate-y-1/2 flex items-center gap-[clamp(0.5rem,-1rem+3.75vw,2rem)] pointer-events-none">
-                        <div className={clsx("px-[clamp(0.25rem,-0.498rem+1.87vw,1rem)] py-1 backdrop-brightness-50 text-shadow-3 uppercase w-fit text-[clamp(0.5rem,-0.124rem+1.56vw,1.125rem)] rounded-lg font-semibold border text-secondary-foreground saturate-250", i.s === "declined" ? "bg-destructive-transparent border-destructive" : i.s === "accepted" ? "bg-confirm-transparent border-confirm" : "bg-pending-transparent border-pending")}><p className="text-shadow-3">{i.s === "declined" ? "Denied" : i.s === "accepted" ? "Accepted" : "Pending"}</p></div>
+                        <div className={clsx("px-[clamp(0.25rem,-0.498rem+1.87vw,1rem)] py-1 backdrop-brightness-50 text-shadow-3 uppercase w-fit text-[clamp(0.5rem,-0.124rem+1.56vw,1.125rem)] rounded-lg font-semibold border text-secondary-foreground saturate-250", i.s === "declined" ? "bg-destructive-transparent border-destructive" : i.s === "accepted" ? "bg-confirm-transparent border-confirm" : "bg-pending-transparent border-pending")}><p className="text-shadow-3">{statusLabel(i)}</p></div>
                         {i.ts ? <div className="flex flex-col justify-center text-right text-[clamp(0.5rem,-0.248rem+1.87vw,1.25rem)] font-medium text-shadow-3"><p className="text-[clamp(0.5rem,1.25vw,1rem)] font-thin text-nowrap">Last updated on:</p>{fmtDate(new Date(i.ts).toISOString())}</div> : null}
                       </div>
                     </div>
