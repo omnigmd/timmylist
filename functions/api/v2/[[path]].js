@@ -301,11 +301,12 @@ export async function onRequest(ctx) {
     }
     case "bounties": {
       // The Bounty Board: bounties, weekly, monthly and event levels posted by the list team.
+      const B = await badges(X, ctx.env, url.origin);
       const out = (M.bounties || []).map((b) => { const L = X.lv(b.lvl); if (!L) return null;
         const who = M.BASE.filter((r) => X.lv(r.lvl) === L && lower(r.user) !== lower(L.verifier));
         return { id: String(b.id || ""), kind: ["bounty", "weekly", "monthly", "event"].includes(b.kind) ? b.kind : "bounty", difficulty: ["easy", "medium", "hard"].includes(b.diff) ? b.diff : "medium",
           level: levelBrief(X, L), goal: +b.goal || 0, reward: b.reward ? String(b.reward) : null, ends_at: +b.until > 0 ? new Date(+b.until).toISOString() : null, added_at: +b.ts > 0 ? new Date(+b.ts).toISOString() : null, posted_by: b.by ? String(b.by) : null,
-          completions: who.map((r) => ({ name: r.user, country: X.cc(lower(r.user)), achieved_at: +r.at > 0 ? new Date(+r.at).toISOString() : null, video_url: /^https?:\/\//.test(str(r.video)) ? r.video : null })) };
+          completions: who.map((r) => ({ name: r.user, featured_badge: B.featured(r.user), country: X.cc(lower(r.user)), achieved_at: +r.at > 0 ? new Date(+r.at).toISOString() : null, video_url: /^https?:\/\//.test(str(r.video)) ? r.video : null })) };
       }).filter(Boolean);
       return json(out);
     }

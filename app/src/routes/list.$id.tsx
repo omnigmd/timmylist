@@ -1,4 +1,6 @@
 import { ScrollView } from "../components/ui/scroll";
+import { PartnerDialog } from "../components/PartnerDialog";
+import { tagDescription } from "../lib/tags";
 import { useMemo, useState, type ReactNode } from "react";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ChevronDown, ExternalLink, Info } from "lucide-react";
@@ -29,14 +31,21 @@ export const Route = createFileRoute("/list/$id")({
   ),
 });
 
+// a level tag; hovering shows AREDL's description of the tag
+function TagTip({ text, children }: { text?: string; children: ReactNode }) {
+  return text ? <Tip text={text} side="bottom">{children}</Tip> : <>{children}</>;
+}
+
 // one cell of AREDL's level stats; an info icon explains where the number comes from
-function Stat({ label, children, info }: { label: string; children: ReactNode; info?: string }) {
+function Stat({ label, children, info, partner }: { label: string; children: ReactNode; info?: string; partner?: string }) {
+  const [open, setOpen] = useState(false);
   return (
     <div className="flex-1 text-center uppercase p-1 border-r border-secondary-light last:border-none">
       <span className={clsx("flex justify-center items-center text-primary clamp-[text-xs-lg-clamp] whitespace-nowrap", label !== "LEVEL ID" && "gap-1")}>
         {label}
-        {info && <Tip text={info} side="top"><Info className="cursor-pointer" /></Tip>}
+        {info && <Tip text={info} side="top"><Info className="cursor-pointer" onClick={() => partner && setOpen(true)} /></Tip>}
       </span>
+      {open && partner && <PartnerDialog id={partner} onClose={() => setOpen(false)} />}
       {children}
     </div>
   );
@@ -187,9 +196,11 @@ function LevelPage() {
                     <div className="flex flex-wrap">
                      <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
                       {level.tags.map((t) => (
-                        <div key={t} role="button" data-state="closed" className="group bg-background-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors border border-secondary-light text-secondary-foreground clamp-[text-sm-lg-clamp] lg:text-md rounded-lg px-2 py-0.5">
+                        <TagTip key={t} text={tagDescription(t, !!level.platformer)}>
+                        <div role="button" tabIndex={0} className="group bg-background-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors border border-secondary-light text-secondary-foreground clamp-[text-sm-lg-clamp] lg:text-md rounded-lg px-2 py-0.5">
                           <p>{t}</p>
                         </div>
+                        </TagTip>
                       ))}
                      </div>
                     </div>
@@ -203,7 +214,7 @@ function LevelPage() {
                     </div>
                   </Stat>
                   <Stat label="list points"><span className={VAL}>{level.points}</span></Stat>
-                  <Stat label="edel enjoyment" info="The level's enjoyment rating on the EDEL (Extreme Demon Enjoyment List), out of 100."><span className={VAL}>{level.edel_enjoyment ?? "-"}</span></Stat>
+                  <Stat label="edel enjoyment" info="What is EDEL?" partner="EDEL"><span className={VAL}>{level.edel_enjoyment ?? "-"}</span></Stat>
                 </div>
                 <div className="flex mr-4 mb-2">
                   <Stat label="song">
@@ -217,8 +228,8 @@ function LevelPage() {
                       )}
                     </span>
                   </Stat>
-                  <Stat label="NLW Tier" info="The level's tier on the NLW (Non List Worthy) spreadsheet."><span className={VAL}>{level.nlw_tier ?? "-"}</span></Stat>
-                  <Stat label="gddl tier" info="The level's tier on the GDDL (Geometry Dash Demon Ladder)."><span className={VAL}>{level.gddl_tier ?? "-"}</span></Stat>
+                  <Stat label="NLW Tier" info="What is NLW?" partner="NLW"><span className={VAL}>{level.nlw_tier ?? "-"}</span></Stat>
+                  <Stat label="gddl tier" info="What is NLW?" partner="GDDL"><span className={VAL}>{level.gddl_tier ?? "-"}</span></Stat>
                 </div>
                 {showCopies && <Copies copies={copies} onClose={() => setShowCopies(false)} />}
                 <div className="relative flex min-h-0 flex-col overflow-hidden h-[20vh]">

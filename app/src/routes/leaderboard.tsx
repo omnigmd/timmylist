@@ -40,7 +40,7 @@ function Row({ to, children }: { to: { to: string; params?: Record<string, strin
     <tr className="border-b group relative cursor-pointer hover:bg-secondary transition-colors h-5">
       {children.map((c, i) => (
         <td key={i} className={clsx(TD, i >= 2 && "hidden lg:table-cell")}>
-          <div className="relative z-1 pointer-events-none [&_a]:pointer-events-auto">{c}</div>
+          <div className="relative z-1 pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_select]:pointer-events-auto [&_textarea]:pointer-events-auto [&_div[role=button]]:pointer-events-auto">{c}</div>
           <Link {...(to as { to: "/" })} className="absolute inset-0 z-0 cursor-pointer" tabIndex={i ? -1 : 0} aria-hidden={i ? true : undefined} />
         </td>
       ))}

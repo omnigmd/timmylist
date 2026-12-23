@@ -2,6 +2,9 @@ import { ScrollView } from "../components/ui/scroll";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Outlet, createFileRoute, useParams } from "@tanstack/react-router";
 import clsx from "clsx";
+import { Tooltip } from "radix-ui";
+
+const PACK_TIP = "z-50 overflow-hidden rounded-md border py-1.5 text-sm text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 px-3 bg-background-light border-none";
 import { useAuth } from "../lib/auth";
 import { BTN_PRIMARY, BTN_SECONDARY, CheckBox, Dialog, H3, Radios, SortArrow } from "../components/SettingsDialog";
 import { Funnel } from "lucide-react";
@@ -138,8 +141,9 @@ function Packs() {
                           {ps.map((p) => {
                             const on = params.id === packSlug(p.name) || (params.id && decodeURIComponent(params.id) === p.name);
                             return (
+                              <Tooltip.Root key={p.name}>
+                              <Tooltip.Trigger asChild>
                               <Link
-                                key={p.name}
                                 to="/packs/$id"
                                 params={{ id: p.name }}
                                 className={clsx("transition-all p-2 cursor-pointer rounded-lg text-left", on ? "bg-primary hover:bg-primary text-primary-foreground hover:text-primary-foreground" : "bg-background-dark hover:bg-background-light")}
@@ -151,6 +155,24 @@ function Packs() {
                                 </div>
                                 <div className="h-2 w-full flex items-center"><Progress pct={0} height={5} on={!!on} /></div>
                               </Link>
+                              </Tooltip.Trigger>
+                              {/* AREDL: hovering a pack shows its levels to the right */}
+                              <Tooltip.Portal>
+                                <Tooltip.Content side="right" sideOffset={4} className={PACK_TIP}>
+                                  <h3 className="text-xl font-semibold my-2">{p.name}</h3>
+                                  <ul className="flex flex-col gap-1">
+                                    {p.levels.map((l) => (
+                                      <li key={l.id} className="group bg-background-dark hover:bg-primary hover:text-primary-foreground transition-all p-2 rounded-lg pointer-cursor">
+                                        <Link className="flex gap-2 items-center justify-center " to="/list/$id" params={{ id: String(l.id) }}>
+                                          <span className="text-secondary-light group-hover:text-secondary-foreground transition-colors">{l.position ? "#" + l.position : "-"}</span>
+                                          <p className="grow">{l.name}</p>
+                                        </Link>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </Tooltip.Content>
+                              </Tooltip.Portal>
+                              </Tooltip.Root>
                             );
                           })}
                         </div>

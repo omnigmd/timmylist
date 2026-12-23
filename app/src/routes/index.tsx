@@ -1,5 +1,5 @@
 import { ScrollView } from "../components/ui/scroll";
-import { Dialog } from "../components/SettingsDialog";
+import { PartnerDialog } from "../components/PartnerDialog";
 import { useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Check, Code, Globe, ShieldCheck } from "lucide-react";
@@ -152,12 +152,7 @@ function Partners() {
           </button>
         ))}
       </div>
-      {p && (
-        <Dialog key={p.short} title={p.name} width="w-[90vw] max-w-2xl" subClass="text-sm text-muted-foreground py-4" onClose={() => setOpen(null)}
-          sub={<>{p.about.replace(/\s*their website!?$/, "")}{" "}<strong><a target="_blank" href={p.url} className="font-bold underline hover:text-primary transition-colors" rel="noreferrer">their website</a></strong>!</>}>
-          {null}
-        </Dialog>
-      )}
+      {p && <PartnerDialog key={p.short} id={p.short} onClose={() => setOpen(null)} />}
     </section>
   );
 }

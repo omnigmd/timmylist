@@ -1,0 +1,85 @@
+{
+ "IDL": {
+  "title": "Insane Demon List",
+  "lead": "The IDL (Insane Demon List) is a GD List that aims to rank the top 150 Insane Demons by difficulty. You can find more information on",
+  "href": "https://insanedemonlist.com/",
+  "link": "their website",
+  "tail": "!"
+ },
+ "NLW": {
+  "title": "Non List Worthy Spreadsheet",
+  "lead": "The NLW (Non List Worthy) Spreadsheet is an Extreme Demon resource that categorizes every single rated extreme demon not placed on Pointercrate into different tiers with difficulties, such as Beginner, Easy, etc. You can find more information on",
+  "href": "https://docs.google.com/spreadsheets/d/1YxUE2kkvhT2E6AjnkvTf-o8iu_shSLbuFkEFcZOvieA/",
+  "link": "their spreadsheet",
+  "tail": "!"
+ },
+ "2PL": {
+  "title": "2 Player List",
+  "lead": "This list keeps track of the hardest 2-player levels in Geometry Dash that have been done solo. Levels must have enough of it’s length or difficulty come from it’s 2p sections to place on the list. You can find more information on",
+  "href": "https://2plist.github.io/2plist/#/",
+  "link": "their website",
+  "tail": "!"
+ },
+ "UDL": {
+  "title": "Unrated Demons List",
+  "lead": "The UDL (Unrated Demons List) ranks the top 200 unrated demons in Geometry Dash by difficulty. You can find more information on",
+  "href": "https://udl.pages.dev/",
+  "link": "their website",
+  "tail": " ",
+  "extra": {
+   "pre": "or join their",
+   "href": "https://discord.gg/Uj8m4rr8WA",
+   "link": "Discord server",
+   "tail": "!"
+  }
+ },
+ "EDEL": {
+  "title": "Extreme Demon Enjoyments List",
+  "lead": "The EDEL (Extreme Demon Enjoyments List) is an Extreme Demon resource with over 50,000 enjoyment ratings. Check out",
+  "href": "https://docs.google.com/spreadsheets/d/1-2-n2aU__rQya_IESevHjEU0f1xbegKUZEslk7fV38Q/",
+  "link": "their spreadsheet",
+  "tail": " for more information and submit your own ratings!"
+ },
+ "EDEL_PENDING": {
+  "title": "Unreliable Rating",
+  "lead": "This level has limited enjoyments. Help improve its accuracy by submitting your ratings on the",
+  "href": "https://discord.gg/pdeZY2FU3U",
+  "link": "EDEL Discord",
+  "tail": "!"
+ },
+ "SFH": {
+  "title": "Song File Hub",
+  "lead": "SFH (Song File Hub) lets you search, find, and download NONGs or mashups for any GD level. You can find more information on",
+  "href": "https://songfilehub.com/home",
+  "link": "their website",
+  "tail": "!"
+ },
+ "PEMONLIST": {
+  "title": "Pemonlist",
+  "lead": "The Pemonlist ranks platformer demons up to 150 levels and includes level packs. You can find more information on",
+  "href": "https://pemonlist.com/",
+  "link": "their website",
+  "tail": "!"
+ },
+ "GDDL": {
+  "title": "Geometry Dash Demon Ladder",
+  "lead": "The GDDL provides a tier-based ranking system for demon levels to improve efficiently. You can find more information on",
+  "href": "https://gdladder.com",
+  "link": "their website",
+  "tail": "!"
+ },
+ "TSL": {
+  "title": "The Shitty List",
+  "lead": "The Shitty List is a collection of levels which have a 1.0 aesthetic, with the aim of making some of the hardest and most inaccessible levels more accessible to a less-skilled playerbase. You can find more information on",
+  "href": "https://tsl.pages.dev",
+  "link": "their website",
+  "tail": "!"
+ },
+ "GSV": {
+  "title": "Global Stats Viewer",
+  "lead": "Global Stats Viewer aims to be a stats viewer that unites major demon lists such as Pointercrate and AREDL with Geometry Dash itself. Any rated level completion contributes to a higher score. This website is good for those who want a ranking formula that measures skill while not being restricted to only the 150 hardest demons. Many features are planned to be added in the future, with more partnerships planned including with the GD World Tournament, Insane Demon List, and more. You can find more information on",
+  "href": "https://globalstatsviewer.com/",
+  "link": "their website",
+  "tail": "!"
+ }
+}

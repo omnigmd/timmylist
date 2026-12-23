@@ -1,4 +1,5 @@
 import { ScrollView } from "../components/ui/scroll";
+import { Tooltip } from "radix-ui";
 import { useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
@@ -33,11 +34,20 @@ export const Route = createFileRoute("/profile/user/$name")({
 const compact = () => { try { return localStorage.getItem("tml-compact") !== "0"; } catch { return true; } };
 const short = (n: number) => (n >= 1000 && compact() ? (n / 1000).toFixed(2).replace(/\.?0+$/, "") + "k" : fmtNum(n));
 
+const POINTS_TIP = "z-50 overflow-hidden rounded-md border bg-popover px-2 py-1.5 text-sm text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2";
 function BigStat({ label, value }: { label: string; value: number }) {
   return (
     <div className="text-center text-secondary-foreground">
       <p className="clamp-[text-xl-4xl-clamp] lg:clamp-[text-lg-xl-clamp] leading-[1!important] uppercase">{label}</p>
-      <span className="text-[clamp(2.25rem,0.75rem+3.75vw,3.75rem)] lg:text-[clamp(1.25rem,0.25rem+2.5vw,2.25rem)] leading-tight font-semibold text-secondary-foreground"><button type="button" title={fmtNum(value)}>{short(value)}</button></span>
+      <span className="text-[clamp(2.25rem,0.75rem+3.75vw,3.75rem)] lg:text-[clamp(1.25rem,0.25rem+2.5vw,2.25rem)] leading-tight font-semibold text-secondary-foreground">{value >= 1000 && compact() ? (
+        // AREDL: compact points show the exact value in a tooltip below
+        <Tooltip.Root>
+          <Tooltip.Trigger asChild><button type="button">{short(value)}</button></Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Content side="bottom" sideOffset={4} className={POINTS_TIP}><p>{Math.round(value * 10) / 10}</p></Tooltip.Content>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      ) : <button type="button">{short(value)}</button>}</span>
     </div>
   );
 }

@@ -5,10 +5,10 @@ import clsx from "clsx";
 import { get } from "../lib/api";
 import { Flag, YouTubeIcon, fmtDate } from "../components/aredl";
 import { Avatar } from "../components/Avatar";
-import type { Level } from "../lib/api";
+import type { Badge, Level } from "../lib/api";
 
 // AREDL's Bounty Board: Easy / Medium / Hard columns of bounties, weekly, monthly and event levels, and a side panel.
-type Bounty = { id: string; kind: "bounty" | "weekly" | "monthly" | "event"; difficulty: "easy" | "medium" | "hard"; level: Level; goal: number; reward: string | null; ends_at: string | null; added_at: string | null; posted_by: string | null; completions: { name: string; country: string; achieved_at: string | null; video_url: string | null }[] };
+type Bounty = { id: string; kind: "bounty" | "weekly" | "monthly" | "event"; difficulty: "easy" | "medium" | "hard"; level: Level; goal: number; reward: string | null; ends_at: string | null; added_at: string | null; posted_by: string | null; completions: { name: string; featured_badge?: Badge | null; country: string; achieved_at: string | null; video_url: string | null }[] };
 
 export const Route = createFileRoute("/games/bounty-board")({
   loader: () => get<Bounty[]>("/bounties").catch(() => [] as Bounty[]),
@@ -89,7 +89,7 @@ function BountyBoard() {
                         <div className="clamp-[min-w-4-16-clamp] clamp-[w-8-16-clamp] shrink-0">
                           {i === 0 ? <img alt="Top 1" src="/assets/top1.webp" /> : i === 1 ? <img alt="Top 2" className="clamp-[w-6-12-clamp] m-auto" src="/assets/top2.webp" /> : i === 2 ? <img alt="Top 3" className="clamp-[w-4-8-clamp] m-auto" src="/assets/top3.webp" /> : <span></span>}
                         </div>
-                        <Avatar name={c.name} className="clamp-[size-10-16-clamp]" />
+                        <Avatar name={c.name} badge={c.featured_badge} smallBadge className="clamp-[size-10-16-clamp]" />
                         <p className="clamp-[text-xs-base-clamp]">{c.name}</p>
                       </div>
                       <p className="text-secondary-light text-right clamp-[text-xs-base-clamp]">{c.achieved_at ? new Date(c.achieved_at).toLocaleString("en-US") : ""}</p>
