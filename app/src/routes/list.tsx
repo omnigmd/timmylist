@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, createFileRoute, useParams } from "@tanstack/react-router";
-import { Star } from "lucide-react";
+import { ClockFading, Funnel, Star } from "lucide-react";
 import clsx from "clsx";
 import { get, type Level } from "../lib/api";
 import { SearchBar, Tabs } from "../components/aredl";
@@ -14,12 +14,16 @@ export const Route = createFileRoute("/list")({
 function Sidebar({ levels }: { levels: Level[] }) {
   const [mode, setMode] = useState<"classic" | "platformer">("classic");
   const [q, setQ] = useState("");
+  const [filter, setFilter] = useState(false);
+  const [hidePending, setHidePending] = useState(false);
+  const [newest, setNewest] = useState(false);
   const params = useParams({ strict: false }) as { id?: string };
   const active = useRef<HTMLAnchorElement>(null);
   const shown = useMemo(() => {
     const k = q.trim().toLowerCase();
-    return levels.filter((l) => !!l.platformer === (mode === "platformer")).filter((l) => !k || l.name.toLowerCase().includes(k) || String(l.position) === k.replace("#", ""));
-  }, [levels, mode, q]);
+    const out = levels.filter((l) => !!l.platformer === (mode === "platformer")).filter((l) => !hidePending || !l.pending).filter((l) => !k || l.name.toLowerCase().includes(k) || String(l.position) === k.replace("#", ""));
+    return newest ? out.slice().reverse() : out;
+  }, [levels, mode, q, hidePending, newest]);
   useEffect(() => { active.current?.scrollIntoView({ block: "nearest" }); }, [params.id]);
   return (
     <section className="flex shrink-0 w-screen snap-center overflow-y-hidden lg:snap-none lg:shrink lg:basis-1/4 lg:min-w-0 lg:flex-col lg:w-max lg:flex-1 h-full lg:overflow-x-hidden bg-background-dark rounded-2xl">
@@ -29,6 +33,22 @@ function Sidebar({ levels }: { levels: Level[] }) {
         </div>
         <div className="flex justify-between items-center mb-2 w-11/12">
           <SearchBar value={q} onChange={setQ} />
+          <div className="relative flex">
+            <button type="button" aria-label="Filters" aria-expanded={filter} onClick={() => setFilter((f) => !f)} className={clsx("relative mx-2 transition-colors hover:text-secondary-foreground cursor-pointer", hidePending ? "text-primary" : "text-secondary-light")}>
+              <Funnel />
+            </button>
+            <button type="button" aria-label="Reverse the order" title="Reverse the order" onClick={() => setNewest((n) => !n)} className={clsx("relative mx-2 transition-colors hover:text-secondary-foreground cursor-pointer", newest ? "text-primary" : "text-secondary-light")}>
+              <ClockFading />
+            </button>
+            {filter && (
+              <div className="absolute right-0 top-full z-40 mt-2 w-56 rounded-xl border bg-background-light p-3 shadow-lg">
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input type="checkbox" checked={hidePending} onChange={(e) => setHidePending(e.target.checked)} className="accent-[hsl(var(--primary))]" />
+                  Hide pending levels
+                </label>
+              </div>
+            )}
+          </div>
         </div>
         <div className="relative flex min-h-0 flex-col overflow-hidden h-[calc(100vh-305px)] w-full">
           <div className="scroll-area min-h-0 flex-1 px-3 w-full">
@@ -42,7 +62,7 @@ function Sidebar({ levels }: { levels: Level[] }) {
                   params={{ id: String(l.id) }}
                   className={clsx(
                     "p-1.5 rounded-md my-0.5 group flex w-full items-center transition cursor-pointer focus-visible:bg-primary focus-visible:text-primary-foreground outline-none pl-3.5",
-                    on ? "bg-primary hover:bg-primary text-primary-foreground hover:text-primary-foreground transition-none" : "hover:bg-secondary-light",
+                    on ? "bg-primary hover:bg-primary text-primary-foreground hover:text-primary-foreground transition-none" : "bg-background-light-transparent hover:bg-secondary-light",
                   )}
                 >
                   <p className="w-20 text-center clamp-text-xl-2xl lg:text-[clamp(0.875rem,0.623rem+0.63vw,1.125rem)]">{l.position ? "#" + l.position : "-"}</p>

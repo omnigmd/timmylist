@@ -80,7 +80,7 @@ export function Header() {
             <ul className="group flex-1 list-none justify-center space-x-1 flex flex-row items-center gap-1">
               {NAV.map((n) => (
                 <li key={n.to}>
-                  <Link to={n.to} className={navLink} activeProps={{ className: "bg-primary text-primary-foreground!" }}>{n.label}</Link>
+                  <Link to={n.to} className={clsx(navLink, (path === n.to || path.startsWith(n.to + "/")) && "bg-primary text-primary-foreground!")}>{n.label}</Link>
                 </li>
               ))}
               <GamesMenu />

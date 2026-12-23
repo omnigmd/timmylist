@@ -163,7 +163,7 @@ function LevelPage() {
                   <Stat label="song">
                     {level.song.url ? (
                       <a className="flex items-center" href={level.song.url} target="_blank" rel="noopener">
-                        {level.song.newgrounds_id ? "NG" : "LINK"}<ExternalLink className="ml-1 w-4 h-4" />
+                        {level.song.newgrounds_id ?? "LINK"}<ExternalLink className="ml-1 w-4 h-4" />
                       </a>
                     ) : (
                       "-"
@@ -186,11 +186,6 @@ function LevelPage() {
                     </div>
                   </div>
                 </div>
-                {level.verification?.video_url && (
-                  <a className="inline-flex items-center gap-2 mt-4 text-secondary-light hover:text-primary transition-colors" href={level.verification.video_url} target="_blank" rel="noopener">
-                    <YouTubeIcon className="w-6 h-5" /> Verification video
-                  </a>
-                )}
                 <PositionHistory changes={history} />
               </div>
             </div>
