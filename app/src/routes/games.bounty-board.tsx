@@ -34,11 +34,11 @@ function BountyBoard() {
     <div className="mt-8 lg:mt-10 flex items-start justify-center">
       <div className="flex w-full h-[85vh] gap-4 overflow-x-scroll snap-x snap-mandatory lg:overflow-x-hidden lg:snap-none">
         <div className="shrink-0 w-screen snap-start lg:shrink lg:basis-2/3 lg:min-w-0 lg:w-auto lg:snap-none bg-background-dark rounded-xl p-[clamp(0.5rem,-1rem+3.75vw,2rem)] h-full flex flex-col items-center">
-          <div className="flex gap-2 items-center mb-2"><h2 className="text-center text-secondary-foreground clamp-text-xl-3xl font-bold">BOUNTY BOARD</h2></div>
+          <div className="flex gap-2 items-center mb-2"><h2 className="text-center text-secondary-foreground clamp-[text-xl-3xl-clamp] font-bold">BOUNTY BOARD</h2></div>
           <div className="flex justify-center border rounded-xl w-full flex-1 min-h-0">
             {cols.map(([d, items]) => (
               <div key={d} className="pr-1 py-2 flex flex-col flex-1 basis-0 min-w-0 first:border-none border-l">
-                <h3 className="text-center clamp-text-sm-2xl font-semibold uppercase">{d}</h3>
+                <h3 className="text-center clamp-[text-sm-2xl-clamp] font-semibold uppercase">{d}</h3>
                 <div className="scroll-area w-full flex-1 min-h-0 pt-2 px-3">
                   <div className="flex flex-col w-full gap-4">
                     {items.map((x) => {
@@ -47,7 +47,7 @@ function BountyBoard() {
                         <button key={x.id} type="button" onClick={() => setSel(x.id)} className={clsx("block w-full text-left p-[clamp(0.25rem,-0.002rem+0.63vw,0.5rem)] rounded-xl border-2 transition-colors", ev ? "border-yellow-500 bg-yellow-500" : clsx("hover:bg-background-light", x.kind === "bounty" ? "border-pending" : "border-yellow-500"), sel === x.id && !ev && "bg-background-light", !live && "opacity-50")}>
                           <div className={clsx("flex justify-between items-center mb-1.5", ev && "text-black")}>
                             <div className="min-w-0">
-                              <p className={clsx("font-semibold uppercase clamp-text-xs-base", ev ? "text-black" : x.kind === "bounty" ? "text-pending" : "text-yellow-500")}>{KIND[x.kind]}</p>
+                              <p className={clsx("font-semibold uppercase clamp-[text-xs-base-clamp]", ev ? "text-black" : x.kind === "bounty" ? "text-pending" : "text-yellow-500")}>{KIND[x.kind]}</p>
                               <p className="font-semibold text-[clamp(0.75rem,0.25rem+1.25vw,1.25rem)] leading-tight break-words"><span className={ev ? "text-black" : "text-secondary-light"}>{x.level.position ? "#" + x.level.position : "Pending"}</span> - {x.level.name}</p>
                               <p className="text-[clamp(0.75rem,0.626rem+0.31vw,0.875rem)] leading-tight">{x.kind !== "bounty" && x.ends_at ? (live ? endsIn(x.ends_at) : "Ended on " + fmtDate(x.ends_at)) : "Added on " + fmtDate(x.added_at)}</p>
                             </div>
@@ -72,7 +72,7 @@ function BountyBoard() {
             {b ? (
               <>
                 <div className="flex justify-between"><h2 className="uppercase font-semibold w-fit border-b-2 border-secondary-foreground pb-2 text-[1.75rem]">{KIND[b.kind]} Timmy Level</h2></div>
-                <Link to="/list/$id" params={{ id: String(b.level.id) }} className="text-secondary-foreground clamp-text-xl-3xl font-semibold"><span className="text-secondary-light">{b.level.position ? "#" + b.level.position : "Pending"} </span>{b.level.name}</Link>
+                <Link to="/list/$id" params={{ id: String(b.level.id) }} className="text-secondary-foreground clamp-[text-xl-3xl-clamp] font-semibold"><span className="text-secondary-light">{b.level.position ? "#" + b.level.position : "Pending"} </span>{b.level.name}</Link>
                 <div className="text-secondary-light text-sm space-y-1">
                   <p>{b.kind !== "bounty" && b.ends_at ? endsIn(b.ends_at) : "Added on " + fmtDate(b.added_at)}</p>
                   {b.goal > 0 && <p>Goal: {b.goal} completions</p>}

@@ -39,7 +39,7 @@ function PackPage() {
             </div>
             <div className="flex flex-col my-2 gap-4 lg:flex-row lg:justify-between w-full">
               <div className="flex gap-2 items-center">
-                <div className="group rounded-sm bg-background-light px-2 py-1 font-medium text-secondary-foreground clamp-text-xs-base" style={{ background: t.bg, textShadow: TEXT_SHADOW }}>
+                <div className="group rounded-sm bg-background-light px-2 py-1 font-medium text-secondary-foreground clamp-[text-xs-base-clamp]" style={{ background: t.bg, textShadow: TEXT_SHADOW }}>
                   <p>{t.label}</p>
                 </div>
                 <p>+{fmtNum(p.points)} points</p>
@@ -56,12 +56,12 @@ function PackPage() {
             <h3 className="text-3xl leading-16 font-semibold mt-4">Victors ({p.victors.length})</h3>
             <div className="min-h-0 w-full">
               {p.victors.map((v) => (
-                <Link key={v.name} to="/profile/user/$name" params={{ name: v.name }} className="flex justify-between items-center p-2 rounded-xl hover:bg-background-semi-light transition-colors clamp-text-xs-base">
+                <Link key={v.name} to="/profile/user/$name" params={{ name: v.name }} className="flex justify-between items-center p-2 rounded-xl hover:bg-background-semi-light transition-colors clamp-[text-xs-base-clamp]">
                   <div className="flex items-center gap-4">
-                    <Avatar name={v.name} badge={badgeOf(v.name)} className="clamp-size-10-16" />
-                    <p className="clamp-text-xs-base">{v.name}</p>
+                    <Avatar name={v.name} badge={badgeOf(v.name)} className="clamp-[size-10-16-clamp]" />
+                    <p className="clamp-[text-xs-base-clamp]">{v.name}</p>
                   </div>
-                  <p className="text-secondary-light text-right clamp-text-xs-base">{v.finished_at ? new Date(v.finished_at).toLocaleString("en-US") : ""}</p>
+                  <p className="text-secondary-light text-right clamp-[text-xs-base-clamp]">{v.finished_at ? new Date(v.finished_at).toLocaleString("en-US") : ""}</p>
                 </Link>
               ))}
               {!p.victors.length && <p className="text-secondary-light p-2">Nobody has finished this pack yet.</p>}

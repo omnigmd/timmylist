@@ -13,6 +13,9 @@ let shell = fs.readFileSync(path.join(out, "index.html"), "utf8");
 const css = fs.readdirSync(path.join(out, "_app")).filter((f) => f.endsWith(".css"));
 const links = css.map((f) => `<link rel="stylesheet" href="/_app/${f}"/>`).join("");
 if (!shell.includes(css[0] || "@none@")) shell = shell.replace("</head>", links + "</head>");
+// AREDL's own compiled stylesheet goes last, so its classes look exactly as on aredl.net
+const v = fs.statSync(path.join(out, "aredl.css")).mtimeMs | 0;
+shell = shell.replace(/<link rel="stylesheet" href="\/aredl\.css[^>]*>/g, "").replace("</head>", `<link rel="stylesheet" href="/aredl.css?v=${v}"/></head>`);
 fs.writeFileSync(path.join(out, "index.html"), shell);
 
 const oldIndex = path.join(root, "index.html"), classic = path.join(root, "classic.html");

@@ -35,7 +35,7 @@ function Alphabet() {
   const opts = [3, 5, 10].filter((n) => n < all.length);
   return (
     <div className="flex flex-col items-center mt-8 lg:mt-10 gap-4">
-      <div className="bg-background-dark py-[clamp(3rem,-1rem+10vw,7rem)] px-[clamp(1.5rem,-4rem+13.75vw,7rem)] rounded-xl shadow-lg w-full max-w-7xl backdrop-blur-md text-center">
+      <div className="bg-background-dark py-[clamp(3rem,-1rem+10vw,7rem)] px-[clamp(1.5rem,-4rem+13.75vw,7rem)] rounded-xl shadow-lg w-full max-w-7xl lg:h-160 backdrop-blur-md text-center">
         {!running && <h1 className="text-center mb-10 text-secondary-foreground text-5xl font-bold">TIMMY LEVEL<br />ALPHABET</h1>}
         {!s.on && (
           <>
@@ -78,7 +78,7 @@ function Alphabet() {
           </>
         )}
         <div className="flex flex-col items-center">
-          <SaveButtons value={s} onImport={(v) => setS(v)} onReset={() => setS({ ...START, ex: s.ex, pending: s.pending, plat: s.plat })} />
+          <SaveButtons value={s} empty={!s.on && !s.done.length} onImport={(v) => setS(v)} onReset={() => setS({ ...START, ex: s.ex, pending: s.pending, plat: s.plat })} />
           {s.on && <div className="flex justify-center mt-5"><button type="button" className={MENU_BTN} onClick={() => setS({ ...s, on: false })}>Return to Menu</button></div>}
         </div>
       </div>

@@ -26,7 +26,7 @@ export function BadgesDialog({ name, onClose }: { name: string; onClose: () => v
         <h2 className="text-2xl font-semibold mb-1">Badges</h2>
         <p className="text-secondary-light text-sm mb-3">{name}&apos;s badges. Hover a badge on a profile picture to see what it is.</p>
         {data && (
-          <Tabs size="text-lg" value={sec} onChange={(v) => { setSec(v); setOpen(null); }} tabs={[
+          <Tabs size="sm" value={sec} onChange={(v) => { setSec(v); setOpen(null); }} tabs={[
             { value: "single", label: "Single (" + data.single.filter((b) => b.unlocked).length + "/" + data.single.length + ")" },
             { value: "global", label: "Global (" + count(data.global) + "/" + total(data.global) + ")" },
             { value: "tags", label: "Tags (" + count(data.tags) + "/" + total(data.tags) + ")" },

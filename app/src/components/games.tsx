@@ -19,7 +19,8 @@ export function useSaved<T>(key: string, initial: T): [T, (v: T | ((p: T) => T))
   return [v, setV];
 }
 
-export function SaveButtons({ value, onImport, onReset }: { value: unknown; onImport: (v: never) => void; onReset: () => void }) {
+export function SaveButtons({ value, onImport, onReset, empty }: { value: unknown; onImport: (v: never) => void; onReset: () => void; empty?: boolean }) {
+  const none = empty ?? value == null; // AREDL greys out Export and Reset while there is nothing saved
   const [msg, setMsg] = useState("");
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -29,10 +30,10 @@ export function SaveButtons({ value, onImport, onReset }: { value: unknown; onIm
     <div className="flex flex-col items-center w-full">
       <div className="flex flex-wrap justify-center gap-[clamp(0.75rem,0.002rem+1.87vw,1.5rem)] w-full max-w-lg mt-10">
         <button type="button" className={clsx(ROW_BTN, "bg-secondary hover:bg-secondary")} onClick={() => setOpen((o) => !o)}>IMPORT</button>
-        <button type="button" className={clsx(ROW_BTN, "bg-confirm-transparent hover:bg-confirm-transparent")} onClick={() => {
+        <button type="button" disabled={none} className={clsx(ROW_BTN, "bg-confirm-transparent hover:bg-confirm-transparent")} onClick={() => {
           navigator.clipboard.writeText(code()).then(() => setMsg("Save copied. Paste it into Import on any device."), () => { setOpen(true); setText(code()); setMsg("Copy this save code:"); });
         }}>EXPORT</button>
-        <button type="button" className={clsx(ROW_BTN, "bg-destructive-transparent hover:bg-destructive-transparent")} onClick={() => { if (!armed) { setArmed(true); setMsg("Press RESET again to start over."); return; } setArmed(false); setMsg(""); onReset(); }}>{armed ? "SURE?" : "RESET"}</button>
+        <button type="button" disabled={none} className={clsx(ROW_BTN, "bg-destructive-transparent hover:bg-destructive-transparent")} onClick={() => { if (!armed) { setArmed(true); setMsg("Press RESET again to start over."); return; } setArmed(false); setMsg(""); onReset(); }}>{armed ? "SURE?" : "RESET"}</button>
       </div>
       {open && (
         <div className="flex gap-2 mt-4 w-full max-w-lg">

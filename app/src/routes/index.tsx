@@ -48,7 +48,7 @@ function LevelChip({ id, name, known }: { id: number | null; name: string | null
     </div>
   );
   return (
-    <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-text-xs-base">
+    <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
       {known && id != null ? <Link to="/list/$id" params={{ id: String(id) }}>{inner}</Link> : inner}
     </div>
   );
@@ -76,7 +76,7 @@ function ChangeLine({ c, known }: { c: Change; known: (id: number | null) => boo
 }
 
 const TAB =
-  "inline-flex min-w-25 data-[state=inactive]:text-secondary-light cursor-pointer items-center justify-center whitespace-nowrap border-b-4 border-transparent transition-all data-[state=inactive]:hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=active]:text-secondary-foreground text-lg flex-1 clamp-text-sm-2xl font-semibold text-center px-4 py-2";
+  "inline-flex min-w-25 data-[state=inactive]:text-secondary-light cursor-pointer items-center justify-center whitespace-nowrap border-b-4 border-transparent transition-all data-[state=inactive]:hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=active]:text-secondary-foreground text-lg flex-1 clamp-[text-sm-2xl-clamp] font-semibold text-center px-4 py-2";
 
 function Changelog({ changes, levels }: { changes: Change[]; levels: Level[] }) {
   const [tab, setTab] = useState<"classic" | "platformer">("classic");
@@ -199,7 +199,7 @@ function Chip({ name, icon, title }: { name: string; icon: keyof typeof ICONS; t
   return (
     <div className="flex items-center mb-1 p-1 rounded-md text-base bg-background-light hover:bg-primary hover:[&_p]:text-primary-foreground transition-colors">
       {IMG[icon] ? <img className="w-4 h-4 mr-1" src={IMG[icon]} alt={title} /> : I ? <I className="w-4 h-4 mr-1 text-white" aria-label={title} strokeWidth={2.5} /> : null}
-      <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-text-xs-base">
+      <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
         <Link to="/profile/user/$name" params={{ name }}>
           <div className="group rounded-sm px-1 cursor-pointer hover:text-primary-foreground transition-colors text-secondary-light bg-transparent border-none hover:bg-transparent">
             <p>{name}</p>

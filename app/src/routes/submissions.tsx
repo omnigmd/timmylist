@@ -15,14 +15,14 @@ export const Route = createFileRoute("/submissions")({
 });
 
 const MODS = ["None", "Mega Hack v9", "Mega Hack v8", "Mega Hack v7", "Mega Hack v6", "QOLMod", "Eclipse", "iCreate", "Prism Menu", "GDHM", "GDH", "Other (specify in notes)"];
-const FIELD = "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semi-light transition-colors placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
-const SELECT = clsx(FIELD, "appearance-none pr-10 cursor-pointer text-secondary-foreground w-full");
+const FIELD = "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semi-light transition-colors placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content";
+const SELECT = clsx(FIELD, "appearance-none pr-10 cursor-pointer text-secondary-foreground");
 type Item = { id: string; lvl: number; ln?: string; v?: string; s: string; r?: string; ts?: number; n?: string };
 
 function Select({ id, value, onChange, children, label, required }: { id: string; value: string; onChange: (v: string) => void; children: React.ReactNode; label: string; required?: boolean }) {
   return (
     <div className="flex flex-col">
-      <label htmlFor={id}>{label}{required && <span className="text-primary ml-0.5">*</span>}</label>
+      <label className={required ? "required" : ""} htmlFor={id}>{label}</label>
       <div className="relative">
         <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={clsx(SELECT, !value && "text-secondary-light")} required={required}>{children}</select>
         <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 min-h-5 min-w-5 max-h-5 max-w-5 text-primary" />
@@ -86,14 +86,14 @@ function Submissions() {
             <h1 className="text-3xl font-bold text-secondary-foreground">RECORD SUBMISSION</h1>
             <p className="text-center text-secondary-light py-2">{queue == null ? "\u00a0" : "There are currently " + queue + " submissions in the queue."}</p>
             {!open.ok && <p className="text-center text-destructive-light">Submissions are closed right now.{open.why ? " " + open.why : ""}</p>}
-            <div className="my-2 w-5/6"><Tabs size="text-[clamp(0.875rem,-0.501rem+3.44vw,2.25rem)]" tabs={[{ value: "classic", label: "Classic" }, { value: "platformer", label: "Platformer" }]} value={mode} onChange={(m) => { setMode(m); setLvl(""); }} /></div>
+            <div className="my-2 w-5/6"><Tabs size="lg" tabs={[{ value: "classic", label: "Classic" }, { value: "platformer", label: "Platformer" }]} value={mode} onChange={(m) => { setMode(m); setLvl(""); }} /></div>
             <form className="w-full flex flex-col gap-3 items-center justify-center p-6" onSubmit={submit}>
               <div className="flex w-full gap-3 justify-center flex-wrap">
                 <Select id="level" label="Level" required value={lvl} onChange={setLvl}>
                   <option value="" disabled hidden>Select a level</option>
                   {list.map((l) => <option key={String(l.id)} value={String(l.id)}>{l.position ? "#" + l.position + " " : "Pending - "}{l.name}</option>)}
                 </Select>
-                <div className="flex flex-col"><label htmlFor="video_url">Completion Link<span className="text-primary ml-0.5">*</span></label><input id="video_url" type="url" className={clsx(FIELD, "max-w-md")} placeholder="Video link to your completion" value={video} onChange={(e) => setVideo(e.target.value)} required /></div>
+                <div className="flex flex-col"><label className="required" htmlFor="video_url">Completion Link</label><input id="video_url" type="url" className={clsx(FIELD, "max-w-md")} placeholder="Video link to your completion" value={video} onChange={(e) => setVideo(e.target.value)} required /></div>
                 <Select id="mobile" label="Device" required value={dev} onChange={setDev}><option value="" disabled hidden>Select a device</option><option>PC</option><option>Mobile</option></Select>
                 <Select id="mod_menu" label="Mod Menu" required value={mod} onChange={setMod}><option value="" disabled hidden>Select a mod menu</option>{MODS.map((m) => <option key={m}>{m}</option>)}</Select>
               </div>
@@ -104,7 +104,7 @@ function Submissions() {
               </div>
               <p className="text-center text-secondary-foreground">By submitting this record, you acknowledge that it follows the <Link to="/guidelines" className="text-primary font-bold hover:underline transition-colors">submission guidelines</Link>.</p>
               {msg && <p className={clsx("text-center", msg.ok ? "text-confirm-light" : "text-destructive-light")} role="status">{msg.t}</p>}
-              <button type="submit" disabled={busy} className="cursor-pointer items-center whitespace-nowrap rounded-md font-medium transition-all hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 flex justify-center disabled:cursor-not-allowed disabled:opacity-50 clamp-text-sm-2xl p-6 w-1/2"><p>{!A.user ? "Log in to submit" : busy ? "Sending..." : "Submit Record"}</p></button>
+              <button type="submit" disabled={busy} className="cursor-pointer items-center whitespace-nowrap rounded-md font-medium transition-all hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 flex justify-center disabled:cursor-not-allowed disabled:opacity-50 clamp-[text-sm-2xl-clamp] p-6 w-1/2"><p>{!A.user ? "Log in to submit" : busy ? "Sending..." : "Submit Record"}</p></button>
             </form>
             <div className="w-full">
               <h2 className="mb-2">Previous Submissions</h2>
@@ -134,12 +134,14 @@ function Submissions() {
         </div>
       </div>
       <div className="w-full lg:w-5/12 lg:h-[calc(100vh-150px)] bg-background-dark rounded-xl flex flex-col py-9 px-8">
-        <div className="scroll-area pr-6 px-3">
-          <Link to="/guidelines" className="flex justify-center items-center gap-x-2 w-fit clamp-text-xl-3xl border-b border-secondary-foreground pb-3 group cursor-pointer">
-            <h1 className="clamp-text-xl-3xl leading-none text-white group-hover:text-primary transition-colors">Submission Guidelines</h1>
-            <ExternalLink className="text-white group-hover:text-primary transition-colors" />
-          </Link>
-          <div className="text-lg leading-relaxed text-justify space-y-3 mt-3">
+        <div className="relative flex min-h-0 flex-col overflow-hidden pr-6">
+        <div className="scroll-area min-h-0 flex-1 px-3 w-full">
+          <div className="flex justify-center items-center gap-x-2 w-fit clamp-[text-xl-3xl-clamp] border-b border-secondary-foreground pb-3 group cursor-pointer">
+            <h1 className="clamp-[text-xl-3xl-clamp] leading-none"><Link to="/guidelines" className="text-white group-hover:text-primary transition-colors">Submission Guidelines</Link></h1>
+            <ExternalLink size={30} className="text-white group-hover:text-primary transition-colors" />
+          </div>
+          <div className="text-lg leading-relaxed text-justify space-y-3">
+            <p className="py-2 font-semibold text-x1"></p>
             <h3 className="text-[1.1rem] pt-0 pb-[0.2rem]">We <strong>highly</strong> recommend you <Link to="/guidelines" className="font-bold underline text-primary">read the full guidelines here</Link>, but these are the main things you need to know.</h3>
             <ul className="list-disc pl-5 space-y-2">
               <li>Your completion video must show the whole run, from the start of the attempt to 100%.</li>
@@ -151,6 +153,7 @@ function Submissions() {
               <li>You get a notification when the list team accepts or declines your record.</li>
             </ul>
           </div>
+        </div>
         </div>
       </div>
       {login && <LoginDialog onClose={() => setLogin(false)} />}

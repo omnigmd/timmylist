@@ -1,18 +1,48 @@
 // Building blocks that AREDL uses on every page, with its exact Tailwind classes.
 import type { ReactNode } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import clsx from "clsx";
 
 export const TAB_CLASS =
-  "inline-flex min-w-25 data-[state=inactive]:text-secondary-light cursor-pointer items-center justify-center whitespace-nowrap border-b-4 border-transparent transition-all data-[state=inactive]:hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=active]:text-secondary-foreground text-lg flex-1 font-semibold text-center px-4 py-2";
+  "inline-flex min-w-25 data-[state=inactive]:text-secondary-light cursor-pointer items-center justify-center whitespace-nowrap border-b-4 border-transparent px-3 py-1.5 font-medium transition-all data-[state=inactive]:hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=active]:text-secondary-foreground text-lg";
+
+// AREDL's TabSwitch (TabSwitch.js on aredl.net): each label shrinks to fit its tab (never below 11px),
+// and every label in the group then uses the smallest of those sizes.
+const TAB_SIZES: Record<string, string> = { sm: "clamp-[text-sm-xl-clamp]", md: "clamp-[text-sm-2xl-clamp]", lg: "clamp-[text-sm-3xl-clamp]" };
+
+function useFitGroup(key: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = ref.current; if (!box) return;
+    let group: number | null = null;
+    const fit = () => {
+      const spans = [...box.querySelectorAll<HTMLSpanElement>(":scope > button > span")];
+      for (const e of spans) {
+        e.style.fontSize = ""; e.style.whiteSpace = "nowrap";
+        const n = parseFloat(getComputedStyle(e).fontSize || "16"), i = e.parentElement ? e.parentElement.clientWidth : e.clientWidth, a = e.scrollWidth;
+        const u = Math.max(11, a <= i || a === 0 || i === 0 ? n : (i / a) * n);
+        group = group == null ? u : Math.min(group, u);
+      }
+      if (group != null) for (const e of spans) e.style.fontSize = Math.max(11, group) + "px";
+    };
+    fit();
+    const ro = new ResizeObserver(() => { group = null; fit(); });
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [key]);
+  return ref;
+}
 
 export function Tabs<T extends string>(props: { tabs: { value: T; label: ReactNode }[]; value: T; onChange: (v: T) => void; size?: string }) {
+  const size = props.size ?? "sm";
+  const ref = useFitGroup(props.tabs.map((t) => String(t.value)).join("|") + "|" + size);
   return (
-    <div className="shrink-0 flex justify-center gap-4" role="tablist">
+    <div ref={ref} className="flex shrink-0 flex justify-center gap-4" role="tablist">
       {props.tabs.map((t) => (
-        <button key={t.value} type="button" role="tab" aria-selected={props.value === t.value} data-state={props.value === t.value ? "active" : "inactive"} onClick={() => props.onChange(t.value)} className={clsx(TAB_CLASS, props.size ?? "clamp-text-sm-2xl")}>
-          <span className="uppercase inline-block whitespace-nowrap pointer-events-none text-inherit align-middle">{t.label}</span>
+        <button key={t.value} type="button" role="tab" aria-selected={props.value === t.value} data-state={props.value === t.value ? "active" : "inactive"} onClick={() => props.onChange(t.value)} className={clsx(TAB_CLASS, "flex-1", TAB_SIZES[size] ?? size, "font-semibold text-center px-4 py-2")}>
+          <span className="uppercase inline-block whitespace-nowrap pointer-events-none color-[inherit] font-[inherit] leading-[inherit] tracking-[inherit] text-inherit align-middle">{t.label}</span>
         </button>
       ))}
     </div>
@@ -39,7 +69,7 @@ export function SearchBar(props: { value: string; onChange: (v: string) => void;
 // The little name "chip" AREDL puts around every level and player name.
 export function UserChip({ name, className }: { name: string; className?: string }) {
   return (
-    <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-text-xs-base">
+    <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
       <Link to="/profile/user/$name" params={{ name }}>
         <div className={clsx("group rounded-sm px-1 cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors", className ?? "text-secondary-light bg-background-light")}>
           <p>{name}</p>
@@ -87,7 +117,7 @@ export function LevelRow(props: { id: string | number; position: number | null; 
             <Link to="/profile/user/$name" params={{ name: props.by.name }} className="hidden md:block">
               <div className="flex flex-col justify-center items-end gap-1">
                 <p className="text-shadow-3 text-right">{props.by.label}</p>
-                <h3 className="clamp-text-sm-2xl font-medium transition-transform w-max hover:scale-105 text-right text-shadow-3">{props.by.name}</h3>
+                <h3 className="clamp-[text-sm-2xl-clamp] font-medium transition-transform w-max hover:scale-105 text-right text-shadow-3">{props.by.name}</h3>
               </div>
             </Link>
           )}

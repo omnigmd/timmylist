@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Funnel } from "lucide-react";
+import { Check } from "lucide-react";
 import clsx from "clsx";
 import { get, type Level } from "../lib/api";
 import { SearchBar } from "../components/aredl";
@@ -99,10 +100,12 @@ function Wheel() {
               <div className="scroll-area mb-2 min-h-0 px-3">
                 <div className="flex flex-col gap-1 pr-2">
                   {list.slice((page - 1) * PER, page * PER).map((l) => { const on = sel.includes(String(l.id)); return (
-                    <label key={String(l.id)} className="flex items-center justify-between px-3 py-1.5 rounded-md transition-colors hover:bg-muted cursor-pointer">
+                    <div key={String(l.id)} role="button" tabIndex={0} onClick={() => toggle(String(l.id))} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(String(l.id)); } }} className="flex items-center justify-between px-3 py-1.5 rounded-md transition-colors hover:bg-muted cursor-pointer">
                       <span className="min-w-0 flex-1 truncate text-left text-sm text-secondary-foreground">{l.position ? "#" + l.position : "-"} {l.name}</span>
-                      <input type="checkbox" checked={on} onChange={() => toggle(String(l.id))} className="h-4 w-4 cursor-pointer accent-[hsl(var(--primary))]" />
-                    </label>
+                      <button type="button" role="checkbox" aria-checked={on} data-state={on ? "checked" : "unchecked"} tabIndex={-1} className="peer h-4 w-4 cursor-pointer shrink-0 rounded-sm border border-secondary-foreground ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground">
+                        {on && <span className="flex items-center justify-center text-current"><Check className="h-4 w-4" /></span>}
+                      </button>
+                    </div>
                   ); })}
                 </div>
               </div>

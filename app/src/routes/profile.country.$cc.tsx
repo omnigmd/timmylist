@@ -1,4 +1,5 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { Link, createFileRoute, notFound } from "@tanstack/react-router";
+import { SquareArrowRight } from "lucide-react";
 import { get, type Level } from "../lib/api";
 import { GroupProfile, type Group } from "../components/GroupProfile";
 
@@ -20,9 +21,16 @@ function CountryPage() {
     <GroupProfile
       head={<img className="object-contain min-h-60 max-h-60 min-w-60 max-w-60" src={"/assets/flags/" + c.country + ".svg"} alt={c.country_name} />}
       title={c.country_name}
-      sub={<p className="text-secondary-light mb-2">Rank #{c.rank} on the country leaderboard</p>}
+      kind="country"
       group={c}
       levels={levels}
+      foot={
+        <div className="text-center mt-4">
+          <Link to="/leaderboard" search={{ country: c.country } as never} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg border border-input bg-background hover:bg-accent hover:text-primary-foreground h-10 px-4 py-2 m-4">
+            <SquareArrowRight className="mr-2" />Country members leaderboard
+          </Link>
+        </div>
+      }
     />
   );
 }

@@ -29,16 +29,16 @@ function Sidebar({ levels }: { levels: Level[] }) {
     <section className="flex shrink-0 w-screen snap-center overflow-y-hidden lg:snap-none lg:shrink lg:basis-1/4 lg:min-w-0 lg:flex-col lg:w-max lg:flex-1 h-full lg:overflow-x-hidden bg-background-dark rounded-2xl">
       <div className="flex flex-col items-center gap-4 w-full">
         <div className="pt-4 pb-2 w-5/6">
-          <Tabs size="text-[clamp(0.875rem,0.499rem+0.94vw,1.25rem)]" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={setMode} />
+          <Tabs size="md" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={setMode} />
         </div>
         <div className="flex justify-between items-center mb-2 w-11/12">
           <SearchBar value={q} onChange={setQ} />
           <div className="relative flex">
             <button type="button" aria-label="Filters" aria-expanded={filter} onClick={() => setFilter((f) => !f)} className={clsx("relative mx-2 transition-colors hover:text-secondary-foreground cursor-pointer", hidePending ? "text-primary" : "text-secondary-light")}>
-              <Funnel />
+              <Funnel size={32} />
             </button>
             <button type="button" aria-label="Reverse the order" title="Reverse the order" onClick={() => setNewest((n) => !n)} className={clsx("relative mx-2 transition-colors hover:text-secondary-foreground cursor-pointer", newest ? "text-primary" : "text-secondary-light")}>
-              <ClockFading />
+              <ClockFading size={32} />
             </button>
             {filter && (
               <div className="absolute right-0 top-full z-40 mt-2 w-56 rounded-xl border bg-background-light p-3 shadow-lg">
@@ -65,8 +65,8 @@ function Sidebar({ levels }: { levels: Level[] }) {
                     on ? "bg-primary hover:bg-primary text-primary-foreground hover:text-primary-foreground transition-none" : "bg-background-light-transparent hover:bg-secondary-light",
                   )}
                 >
-                  <p className="w-20 text-center clamp-text-xl-2xl lg:text-[clamp(0.875rem,0.623rem+0.63vw,1.125rem)]">{l.position ? "#" + l.position : "-"}</p>
-                  <p className="text-start clamp-text-xl-2xl lg:text-[clamp(0.875rem,0.623rem+0.63vw,1.125rem)] truncate">{l.name}</p>
+                  <p className="w-20 text-center clamp-[text-xl-2xl-clamp] lg:text-[clamp(0.875rem,0.623rem+0.63vw,1.125rem)]">{l.position ? "#" + l.position : "-"}</p>
+                  <p className="text-start clamp-[text-xl-2xl-clamp] lg:text-[clamp(0.875rem,0.623rem+0.63vw,1.125rem)] truncate">{l.name}</p>
                   <Star className="size-6.5 ml-auto cursor-pointer transition-opacity opacity-0 group-hover:opacity-80 hover:opacity-100" />
                 </Link>
               );

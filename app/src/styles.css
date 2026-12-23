@@ -62,6 +62,13 @@
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
+  /* AREDL's theme has no text-sm / base / lg / xl sizes: those classes leave the text at 16px there */
+  --text-sm: initial;
+  --text-base: initial;
+  --text-lg: initial;
+  --text-xl: initial;
+  --text-5xl: 2.25rem;
+  --text-5xl--line-height: 2.25rem;
   --text-2xl: 1.75rem;
   --text-2xl--line-height: 1.75rem;
   --text-3xl: 2.25rem;

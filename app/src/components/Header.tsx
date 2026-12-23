@@ -22,7 +22,7 @@ const NAV: { label: string; to: string }[] = [
   { label: "PACKS", to: "/packs" },
 ];
 
-function GamesMenu({ on }: { on: boolean }) {
+function GamesMenu() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -40,7 +40,7 @@ function GamesMenu({ on }: { on: boolean }) {
         data-state={open ? "open" : "closed"}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className={clsx(on && "bg-primary! text-primary-foreground!", "group inline-flex h-10 w-max items-center justify-center rounded-md px-4 py-2 hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=open]:bg-accent/50 bg-transparent text-lg font-semibold hover:scale-105 hover:shadow-xl transition-all text-secondary-light")}
+        className={clsx("group inline-flex h-10 w-max items-center justify-center rounded-md px-4 py-2 hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=open]:bg-accent/50 bg-transparent font-semibold hover:scale-105 hover:shadow-xl transition-all text-secondary-light")}
       >
         CHALLENGES/GAMES
         <ChevronDown className="relative top-px ml-1 size-5 transition duration-200 group-data-[state=open]:rotate-180" aria-hidden="true" />
@@ -124,7 +124,7 @@ export function Header() {
                   <Link to={n.to} className={clsx(navLink, (path === n.to || path.startsWith(n.to + "/")) && "bg-primary text-primary-foreground!")}>{n.label}</Link>
                 </li>
               ))}
-              <GamesMenu on={path.startsWith("/games")} />
+              <GamesMenu />
               <li>
                 <Link to="/submissions" className={clsx(navLink, path.startsWith("/submissions") && "bg-primary text-primary-foreground!")}>SUBMIT A RECORD</Link>
               </li>
@@ -178,7 +178,7 @@ export function Header() {
             <button type="button" onClick={() => { A.discord(); }} aria-label="Log in with Discord" title="Log in with Discord" className="w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110 flex items-center justify-center">
               <DiscordIcon size={28} />
             </button>
-            <button type="button" onClick={() => setLogin(true)} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-lg font-semibold ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2">
+            <button type="button" onClick={() => setLogin(true)} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-semibold ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2">
               LOGIN
             </button>
           </>

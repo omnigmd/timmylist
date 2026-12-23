@@ -11,7 +11,7 @@ type Country = { rank: number; country: string; country_name: string; total_poin
 type Clan = { tag: string | null; name: string | null; members: { name: string; total_points: number }[]; total_points: number };
 
 export const Route = createFileRoute("/leaderboard")({
-  validateSearch: (s: Record<string, unknown>): { tab?: Tab } => ({ tab: s.tab === "countries" || s.tab === "clans" ? s.tab : undefined }),
+  validateSearch: (s: Record<string, unknown>): { tab?: Tab; country?: string } => ({ tab: s.tab === "countries" || s.tab === "clans" ? s.tab : undefined, country: typeof s.country === "string" && /^[a-z]{2}$/i.test(s.country) ? s.country.toLowerCase() : undefined }),
   loader: async () => {
     const [board, countries, clans, levels] = await Promise.all([
       get<LeaderboardPage>("/leaderboard?per_page=200"),
@@ -25,8 +25,8 @@ export const Route = createFileRoute("/leaderboard")({
   component: Leaderboard,
 });
 
-const TH = "h-12 text-left align-middle font-medium bg-primary text-primary-foreground clamp-text-xs-base p-2";
-const TD = "align-middle relative clamp-text-xs-base p-2";
+const TH = "h-12 text-left align-middle font-medium bg-primary text-primary-foreground clamp-[text-xs-base-clamp] p-2";
+const TD = "align-middle relative clamp-[text-xs-base-clamp] p-2";
 const PAGE_BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm font-medium transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg rounded-md h-[clamp(2rem,1.748rem+0.63vw,2.25rem)] px-[clamp(0.625rem,0.501rem+0.31vw,0.75rem)] text-[clamp(0.75rem,0.626rem+0.31vw,0.875rem)]";
 const PER = 20;
 
@@ -68,7 +68,7 @@ function Leaderboard() {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState(false);
-  const [cc, setCc] = useState("");
+  const [cc, setCc] = useState(() => search.country ?? "");
   const [loadedAt] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
@@ -81,7 +81,7 @@ function Leaderboard() {
   const total = tab === "users" ? users.length : tab === "countries" ? cs.length : cl.length;
   const pages = Math.max(1, Math.ceil(total / PER));
   const slice = <T,>(a: T[]) => a.slice((page - 1) * PER, page * PER);
-  const tabs = <Tabs size="text-[clamp(0.875rem,-0.501rem+3.44vw,2.25rem)]" tabs={[{ value: "users", label: "Users" }, { value: "countries", label: "Countries" }, { value: "clans", label: "Clans" }]} value={tab} onChange={setTab} />;
+  const tabs = <Tabs size="lg" tabs={[{ value: "users", label: "Users" }, { value: "countries", label: "Countries" }, { value: "clans", label: "Clans" }]} value={tab} onChange={setTab} />;
 
   return (
     <div>
@@ -92,7 +92,7 @@ function Leaderboard() {
               <h1 className="text-secondary-foreground text-[clamp(3rem,2.252rem+1.87vw,3.75rem)] leading-[clamp(3rem,2.252rem+1.87vw,3.75rem)] font-semibold">Leaderboard</h1>
             </div>
             <div className="my-2">
-              <Tabs size="text-[clamp(0.875rem,-0.501rem+3.44vw,2.25rem)]" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={(m) => { setMode(m); setPage(1); }} />
+              <Tabs size="lg" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={(m) => { setMode(m); setPage(1); }} />
             </div>
           </div>
           <div className="hidden lg:flex self-end mr-4">Last updated {mins < 1 ? "just now" : mins + " minute" + (mins === 1 ? "" : "s") + " ago"}</div>
@@ -107,7 +107,7 @@ function Leaderboard() {
                     <SearchBar value={q} onChange={(v) => { setQ(v); setPage(1); }} />
                     <div className="flex gap-2 items-center relative">
                       <button type="button" aria-label="Filters" aria-expanded={filter} onClick={() => setFilter((f) => !f)}>
-                        <Funnel className={clsx("mx-2 transition-colors hover:text-secondary-foreground cursor-pointer", cc ? "text-primary" : "text-secondary-light")} />
+                        <Funnel size={40} className={clsx("mx-2 transition-colors hover:text-secondary-foreground cursor-pointer", cc ? "text-primary" : "text-secondary-light")} />
                       </button>
                       {filter && (
                         <div className="absolute left-0 top-full z-40 mt-2 w-64 rounded-xl border bg-background-light p-3 shadow-lg">
@@ -144,7 +144,7 @@ function Leaderboard() {
                           slice(users).map((u) => (
                             <Row key={u.name} to={{ to: "/profile/user/$name", params: { name: u.name } }}>
                               {[
-                                <h2 key="r" className="clamp-text-lg-2xl">#{u.rank}</h2>,
+                                <h2 key="r" className="clamp-[text-lg-2xl-clamp]">#{u.rank}</h2>,
                                 <div key="p" className="flex items-center gap-x-2">
                                   <Avatar name={u.name} badge={u.featured_badge} className="size-9 mr-1 z-30" />
                                   <Flag cc={u.country} />
@@ -177,7 +177,7 @@ function Leaderboard() {
                           slice(cs).map((c) => (
                             <Row key={c.country} to={{ to: "/profile/country/$cc", params: { cc: c.country } }}>
                               {[
-                                <h2 key="r" className="clamp-text-lg-2xl">#{c.rank}</h2>,
+                                <h2 key="r" className="clamp-[text-lg-2xl-clamp]">#{c.rank}</h2>,
                                 <div key="n" className="flex items-center gap-x-3"><img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain" src={"/assets/flags/" + c.country + ".svg"} alt="" /><h3 className="font-bold text-[1.3rem]">{c.country_name}</h3></div>,
                                 <h3 key="p" className="text-secondary-light font-bold text-[1.2em]">{fmtNum(c.total_points)} points</h3>,
                                 <h3 key="pl" className="text-secondary-light font-bold text-[1.2rem]">{c.players} players</h3>,
@@ -189,7 +189,7 @@ function Leaderboard() {
                           slice(cl).map((c, i) => (
                             <Row key={(c.tag || "") + i} to={{ to: "/profile/clan/$tag", params: { tag: c.tag || c.name || "" } }}>
                               {[
-                                <h2 key="r" className="clamp-text-lg-2xl">#{(page - 1) * PER + i + 1}</h2>,
+                                <h2 key="r" className="clamp-[text-lg-2xl-clamp]">#{(page - 1) * PER + i + 1}</h2>,
                                 <div key="n" className="flex items-center gap-x-2"><p className="text-[1.3rem] font-bold text-secondary-foreground">[{c.tag}]</p><h3 className="font-bold text-[1.3rem]">{c.name}</h3></div>,
                                 <h3 key="p" className="text-secondary-light font-bold text-[1.2em]">{fmtNum(c.total_points)} points</h3>,
                                 <h3 key="m" className="text-secondary-light font-bold text-[1.2rem]">{c.members.length} members</h3>,

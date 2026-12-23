@@ -7,6 +7,7 @@ import { Header } from "../components/Header";
 import { Footer } from "../components/Footer";
 import { AuthProvider } from "../lib/auth";
 import { useEffect } from "react";
+import { CircleQuestionMark } from "lucide-react";
 import { applyTheme, readTheme } from "../lib/theme";
 
 export const Route = createRootRoute({
@@ -59,13 +60,18 @@ function Layout() {
   );
 }
 
+// AREDL's "Not Found" page, exactly
 function NotFound() {
   return (
-    <div className="p-4">
-      <section className="p-8 rounded-xl bg-background-darker text-center">
-        <h2 className="text-2xl font-bold mb-4">PAGE NOT FOUND</h2>
-        <p className="text-secondary-light">This page doesn&apos;t exist (yet). It might still be on the <a className="underline hover:text-primary" href="/classic">classic site</a>.</p>
-      </section>
+    <div className="bg-background-dark w-full min-h-[calc(100vh-150px)] p-4 rounded-2xl flex flex-col items-center justify-center">
+      <div className="gap-2 flex flex-col items-center justify-center">
+        <div className="flex gap-2 w-full self-center items-center justify-center m-auto flex-row">
+          <CircleQuestionMark size={48} className="text-primary" aria-hidden="true" />
+          <div className="border-l-2 border-secondary-light p-2">
+            <p className="text-2xl text-secondary-foreground">Not Found</p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

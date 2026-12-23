@@ -43,14 +43,14 @@ function Packs() {
             <div className="flex flex-col lg:flex-row items-center lg:gap-8 pb-2">
               <h1 className="text-secondary-foreground text-[3rem] leading-[3rem] font-semibold">Packs</h1>
               <div className="my-2">
-                <Tabs tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={setMode} />
+                <Tabs size="md" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={setMode} />
               </div>
             </div>
             <div className="flex items-center justify-between">
               <div className="flex items-center w-full relative">
                 <SearchBar value={q} onChange={setQ} />
                 <button type="button" aria-label="Filters" aria-expanded={filter} onClick={() => setFilter((f) => !f)}>
-                  <Funnel className={clsx("mx-2 transition-colors hover:text-secondary-foreground cursor-pointer", tier ? "text-primary" : "text-secondary-light")} />
+                  <Funnel size={32} className={clsx("mx-2 transition-colors hover:text-secondary-foreground cursor-pointer", tier ? "text-primary" : "text-secondary-light")} />
                 </button>
                 {filter && (
                   <div className="absolute right-0 top-full z-40 mt-2 w-56 rounded-xl border bg-background-light p-3 shadow-lg">

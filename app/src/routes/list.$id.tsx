@@ -29,7 +29,7 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex-1 text-center uppercase p-1 border-r border-secondary-light last:border-none">
       <span className="flex justify-center items-center gap-1 text-primary text-[clamp(0.75rem,0.374rem+0.94vw,1.125rem)] whitespace-nowrap">{label}</span>
-      <span className="flex justify-center items-center text-secondary-foreground clamp-text-xl-3xl">{children}</span>
+      <span className="flex justify-center items-center text-secondary-foreground clamp-[text-xl-3xl-clamp]">{children}</span>
     </div>
   );
 }
@@ -76,7 +76,7 @@ function Records({ level }: { level: LevelDetails }) {
     <div className="shrink-0 snap-center w-screen lg:shrink lg:basis-1/4 lg:min-w-0 lg:w-max lg:snap-none lg:flex-col lg:flex-1">
       <div className="w-full h-full bg-background-dark rounded-xl items-center flex flex-col">
         <div className="flex flex-col w-11/12 mt-7 gap-2">
-          <h2 className="border-b border-secondary-light pb-2 clamp-text-xl-2xl font-medium">{recs.length ? "Records (" + recs.length + ")" : "No records"}</h2>
+          <h2 className="border-b border-secondary-light pb-2 clamp-[text-xl-2xl-clamp] font-medium">{recs.length ? "Records (" + recs.length + ")" : "No records"}</h2>
           {recs.length > 0 && (
             <>
               <SearchBar value={q} onChange={setQ} />
@@ -88,8 +88,8 @@ function Records({ level }: { level: LevelDetails }) {
                         <Flag cc={r.submitted_by.country} size="lg" />
                       </div>
                       <div className="flex flex-col flex-1">
-                        <UserChip name={r.submitted_by.name} className="py-0.5 px-1 ml-1 clamp-text-xs-base bg-transparent text-secondary-foreground" />
-                        <p className="clamp-text-xs-base text-secondary-light leading-none mb-1 ml-2">{fmtDate(r.achieved_at)}</p>
+                        <UserChip name={r.submitted_by.name} className="py-0.5 px-1 ml-1 clamp-[text-xs-base-clamp] bg-transparent text-secondary-foreground" />
+                        <p className="clamp-[text-xs-base-clamp] text-secondary-light leading-none mb-1 ml-2">{fmtDate(r.achieved_at)}</p>
                       </div>
                       <div className="flex justify-end gap-2 items-center">
                         {r.video_url && (

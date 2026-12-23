@@ -2,7 +2,7 @@
 // the levels its players beat and made on the right.
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Crown } from "lucide-react";
 import type { Badge, LeaderboardEntry, Level } from "../lib/api";
 import { LevelRow, SearchBar, Tabs, fmtDate, fmtNum } from "./aredl";
 import { Avatar } from "./Avatar";
@@ -12,9 +12,10 @@ export type Group = {
   members: (LeaderboardEntry & { featured_badge?: Badge | null })[];
   completed: { level: { id: number | string; position: number | null; name: string; points: number }; first_by: string; achieved_at: string | null; verifier: string | null; video_url: string | null }[];
   created: { id: number | string; position: number | null; name: string; points: number }[];
+  ranks?: { points: number | null; count: number | null; hardest: number | null; level_points: number };
 };
 
-export function GroupProfile({ head, title, sub, group, levels }: { head: ReactNode; title: string; sub?: ReactNode; group: Group; levels: Level[] }) {
+export function GroupProfile({ head, title, sub, group, levels, kind, leader, foot }: { head: ReactNode; title: string; sub?: ReactNode; group: Group; levels: Level[]; kind: "country" | "clan"; leader?: string | null; foot?: ReactNode }) {
   const [tab, setTab] = useState<"completed" | "created">("completed");
   const [mode, setMode] = useState<"classic" | "platformer">("classic");
   const [q, setQ] = useState("");
@@ -23,6 +24,7 @@ export function GroupProfile({ head, title, sub, group, levels }: { head: ReactN
   const plat = (id: number | string) => !!lv(id)?.platformer;
   const done = useMemo(() => group.completed.filter((c) => plat(c.level.id) === (mode === "platformer")), [group, mode, levels]);
   const shown = done.filter((c) => !q.trim() || c.level.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => ((a.level.position || 1e9) - (b.level.position || 1e9)) * (desc ? 1 : -1));
+  const members = useMemo(() => new Set(group.members.map((m) => m.name.toLowerCase())), [group]);
   const made = group.created.filter((c) => plat(c.id) === (mode === "platformer"));
   return (
     <main className="h-full flex justify-center">
@@ -33,42 +35,59 @@ export function GroupProfile({ head, title, sub, group, levels }: { head: ReactN
               <div className="scroll-area min-h-0 flex-1 px-3 w-full">
                 <div className="flex flex-col items-center text-center w-full">
                   {head}
-                  <div className="flex items-center justify-center gap-2 mb-2">
-                    <p className="text-[clamp(1.75rem,1.25rem+1.25vw,2.25rem)] leading-none font-medium text-secondary-foreground">{title}</p>
+                  <div className={"flex items-center justify-center gap-2 " + (kind === "clan" ? "mb-1" : "mb-2")}>
+                    <p className={"clamp-[text-2xl-4xl-clamp] lg:clamp-[text-2xl-3xl-clamp] font-medium text-secondary-foreground " + (kind === "clan" ? "leading-[1.5!important]" : "leading-[1!important]")}>{title}</p>
                   </div>
-                  {sub}
                 </div>
+                {sub}
                 <div className="w-10/12 mx-auto">
-                  <Tabs size="text-[clamp(0.875rem,0.499rem+0.94vw,1.25rem)]" tabs={[{ value: "classic", label: "Classic (" + group.completed.filter((c) => !plat(c.level.id)).length + ")" }, { value: "platformer", label: "Platformer (" + group.completed.filter((c) => plat(c.level.id)).length + ")" }]} value={mode} onChange={setMode} />
+                  <Tabs size="md" tabs={[{ value: "classic", label: "Classic (" + group.completed.filter((c) => !plat(c.level.id)).length + ")" }, { value: "platformer", label: "Platformer (" + group.completed.filter((c) => plat(c.level.id)).length + ")" }]} value={mode} onChange={setMode} />
                 </div>
-                <div className="flex justify-center items-center mt-6 gap-6">
-                  {[["Total Points", fmtNum(group.total_points)], ["Players", String(group.members.length)], ["Levels", String(done.length)]].map(([k, v]) => (
-                    <div key={k} className="text-center text-secondary-foreground">
-                      <p className="text-[clamp(1.125rem,1.001rem+0.31vw,1.25rem)] leading-none uppercase">{k}</p>
-                      <span className="text-[clamp(1.25rem,0.25rem+2.5vw,2.25rem)] leading-tight font-semibold text-secondary-foreground">{v}</span>
-                    </div>
-                  ))}
+                <div className="flex justify-evenly items-center mt-6">
+                  <div className="text-center text-secondary-foreground">
+                    <p className="clamp-[text-xl-4xl-clamp] lg:clamp-[text-lg-xl-clamp] leading-[1!important] uppercase">Level Points</p>
+                    <span className="clamp-[text-5xl-8xl-clamp] lg:clamp-[text-2xl-4xl-clamp] leading-[1.25!important] font-semibold text-secondary-foreground">{Math.round(group.ranks?.level_points ?? group.total_points)}</span>
+                  </div>
                 </div>
-                <div className="mt-8 text-center px-[clamp(0.75rem,0.002rem+1.87vw,1.5rem)]">
-                  <h3 className="text-[clamp(1.125rem,0.501rem+1.56vw,1.75rem)] font-semibold uppercase">Players</h3>
-                  <div className="mt-2 text-left">
-                    {group.members.map((m, i) => (
-                      <Link key={m.name} to="/profile/user/$name" params={{ name: m.name }} className="flex justify-between items-center p-2 rounded-xl hover:bg-background-semi-light transition-colors">
-                        <div className="flex items-center gap-3">
-                          <span className="text-secondary-light w-8">#{i + 1}</span>
-                          <Avatar name={m.name} badge={m.featured_badge} className="size-9" />
-                          <p>{m.name}</p>
-                        </div>
-                        <p className="text-secondary-light">{fmtNum(m.total_points)} pts</p>
-                      </Link>
+                <div className="mt-8 text-center clamp-[px-3-6-clamp]">
+                  <h3 className="clamp-[text-2xl-4xl-clamp] lg:clamp-[text-lg-2xl-clamp] font-semibold uppercase">
+                    <img className="inline h-6 mr-2" src="/icons/globalRank.svg" alt="global rank icon" />
+                    {kind === "clan" ? "Clan Rankings" : "Rankings"}
+                  </h3>
+                  <div className="mt-2">
+                    {([["Points Rank", group.ranks?.points], ["Timmy Count Rank", group.ranks?.count], ["Hardest Level Rank", group.ranks?.hardest]] as const).map(([k, v]) => (
+                      <div key={k} className="flex justify-between border-b py-2">
+                        <span className="text-secondary-foreground">{k}</span>
+                        <span>{v ? "#" + v : "-"}</span>
+                      </div>
                     ))}
                   </div>
                 </div>
+                {kind === "clan" && (
+                  <>
+                    <h2 className="clamp-[text-2xl-4xl-clamp] lg:clamp-[text-lg-2xl-clamp] font-semibold uppercase text-center my-4">Members ({group.members.length})</h2>
+                    <div className="flex w-full flex-wrap justify-center gap-x-8 gap-y-4 pr-4">
+                      {group.members.map((m) => (
+                        <Link key={m.name} to="/profile/user/$name" params={{ name: m.name }} className="inline-flex items-center flex-none hover:scale-105 transition-transform cursor-pointer p-2 rounded-lg">
+                          <Avatar name={m.name} badge={m.featured_badge} className="size-10" />
+                          <div className="ml-4">
+                            <div className="flex items-center gap-2">
+                              {leader && leader.toLowerCase() === m.name.toLowerCase() && <Crown fill="hsl(var(--primary))" stroke="hsl(var(--primary))" aria-hidden="true" />}
+                              <p className="truncate">{m.name}</p>
+                            </div>
+                            <p className="text-gray-500">+{Math.round(m.total_points * 10) / 10} points</p>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {foot}
               </div>
             </div>
           </div>
           <section className="w-full p-2 lg:px-8 lg:w-4/6 text-justify">
-            <Tabs size="text-[clamp(0.875rem,0.499rem+0.94vw,1.25rem)]" tabs={[{ value: "completed", label: "Completed (" + done.length + ")" }, { value: "created", label: "Created (" + made.length + ")" }]} value={tab} onChange={setTab} />
+            <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + done.length + ")" }, { value: "created", label: "Created (" + made.length + ")" }]} value={tab} onChange={setTab} />
             <div className="w-full h-[calc(100vh-240px)] mt-2">
               <div className="scroll-area h-full px-3 w-full">
                 {tab === "completed" && (
@@ -85,7 +104,7 @@ export function GroupProfile({ head, title, sub, group, levels }: { head: ReactN
                       </div>
                     </div>
                     {shown.map((c) => (
-                      <LevelRow key={String(c.level.id)} id={c.level.id} position={c.level.position} name={c.level.name} sub={"+" + fmtNum(c.level.points) + " points" + (c.achieved_at ? " | " + fmtDate(c.achieved_at) : "") + " | " + c.first_by} thumb={lv(c.level.id)?.thumbnail} video={c.video_url} by={c.verifier ? { label: "Verified by:", name: c.verifier } : null} />
+                      <LevelRow key={String(c.level.id)} id={c.level.id} position={c.level.position} name={c.level.name} sub={"+" + fmtNum(c.level.points) + " points" + (c.achieved_at ? " | " + fmtDate(c.achieved_at) : "")} thumb={lv(c.level.id)?.thumbnail} video={c.video_url} by={c.verifier && members.has(c.verifier.toLowerCase()) ? { label: "Verified by:", name: c.verifier } : { label: "First completed by:", name: c.first_by }} />
                     ))}
                     {!shown.length && <p className="text-secondary-light p-2">No levels yet.</p>}
                   </>

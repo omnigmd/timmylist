@@ -62,7 +62,7 @@ function Breakdown({ user, levels }: { user: Profile; levels: Level[] }) {
     <div className={SECTION}>
       <h3 className={SECTION_H}><img className="inline h-8 mr-2 align-[-6px]" src="/icons/tagsIcon.svg" alt="" />Records Breakdown</h3>
       <div className="mt-4">
-        <Tabs size="text-xl" tabs={[{ value: "tags", label: "Tags" }, { value: "creators", label: "Creators" }]} value={tab} onChange={setTab} />
+        <Tabs size="sm" tabs={[{ value: "tags", label: "Tags" }, { value: "creators", label: "Creators" }]} value={tab} onChange={setTab} />
         <div className="mt-4 text-left px-[clamp(0.75rem,0.002rem+1.87vw,1.5rem)]">
           <div className="flex flex-col gap-2">
             {rows.map(([name, n]) => (
@@ -168,14 +168,14 @@ function ProfilePage() {
                       <p className="text-[clamp(1.75rem,1.25rem+1.25vw,2.25rem)] lg:text-[clamp(1.75rem,1.25rem+1.25vw,2.25rem)] leading-[1.5] font-medium text-secondary-foreground">{user.name}</p>
                     </div>
                     {user.clan?.tag && (
-                      <span className="clamp-text-xl-3xl lg:text-[clamp(1.25rem,0.75rem+1.25vw,1.75rem)] leading-none text-primary uppercase hover:scale-110 transition-all">
+                      <span className="clamp-[text-xl-3xl-clamp] lg:text-[clamp(1.25rem,0.75rem+1.25vw,1.75rem)] leading-none text-primary uppercase hover:scale-110 transition-all">
                         <Link to="/profile/clan/$tag" params={{ tag: user.clan.tag }}>Clan: {user.clan.tag}</Link>
                       </span>
                     )}
                   </div>
                   <p className="text-center text-secondary-light mt-2">This user hasn&apos;t provided a description yet.</p>
                   <div className="w-10/12 mx-auto mt-2">
-                    <Tabs size="text-[clamp(0.875rem,0.499rem+0.94vw,1.25rem)]" tabs={[{ value: "classic", label: "Classic (" + user.records.length + ")" }, { value: "platformer", label: "Platformer (0)" }]} value={mode} onChange={setMode} />
+                    <Tabs size="md" tabs={[{ value: "classic", label: "Classic (" + user.records.length + ")" }, { value: "platformer", label: "Platformer (0)" }]} value={mode} onChange={setMode} />
                   </div>
                   <div className="flex justify-center items-center mt-6 gap-2">
                     <BigStat label="Level Points" value={user.level_points} />
@@ -190,7 +190,7 @@ function ProfilePage() {
               </div>
             </div>
             <section className="w-full p-2 lg:px-8 lg:w-4/6 text-justify">
-              <Tabs size="text-[clamp(0.875rem,0.499rem+0.94vw,1.25rem)]" tabs={[{ value: "completed", label: "Completed (" + done.length + ")" }, { value: "created", label: "Created (" + user.created.length + ")" }, { value: "packs", label: "Packs (" + user.packs.length + ")" }]} value={tab} onChange={setTab} />
+              <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + done.length + ")" }, { value: "created", label: "Created (" + user.created.length + ")" }, { value: "packs", label: "Packs (" + user.packs.length + ")" }]} value={tab} onChange={setTab} />
               <div className="w-full h-[calc(100vh-240px)] mt-2">
                 <div className="scroll-area h-full px-3 w-full">
                   {tab === "completed" && (

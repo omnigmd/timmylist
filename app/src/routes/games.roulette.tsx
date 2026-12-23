@@ -28,13 +28,13 @@ function Roulette() {
   if (!game) {
     return (
       <div className="mt-8 lg:mt-10 flex items-start justify-center">
-        <form className="bg-background-dark py-[clamp(1.5rem,-3rem+11.25vw,6rem)] px-[clamp(1.5rem,-4rem+13.75vw,7rem)] rounded-xl shadow-lg w-full max-w-7xl backdrop-blur-md" onSubmit={(e) => {
+        <form className="bg-background-dark py-[clamp(1.5rem,-3rem+11.25vw,6rem)] px-[clamp(1.5rem,-4rem+13.75vw,7rem)] rounded-xl shadow-lg w-full max-w-7xl lg:h-160 backdrop-blur-md" onSubmit={(e) => {
           e.preventDefault();
           const pool = inRange(levels, start, end, { pending, platformer: plat });
           if (!pool.length) { setErr("No levels in that range."); return; }
           setErr(""); setGame({ order: shuffle(pool).map((l) => l.id), history: [], need: 1, done: false, gaveUp: false });
         }}>
-          <h1 className="text-center mb-6 text-secondary-foreground font-bold">ROULETTE</h1>
+          <h1 className="text-center mb-6 text-secondary-foreground font-bold" style={{ fontSize: "3rem" }}>ROULETTE</h1>
           <p className="text-center mb-8 text-secondary-light text-lg">Select the level range to continue: (Leave empty for all levels)</p>
           <div className="flex gap-6 mb-6 justify-center">
             <div className="flex flex-col w-full max-w-xs"><label htmlFor="rs">Range Start</label><input id="rs" className={GAME_INPUT} placeholder="Range Start" inputMode="numeric" value={start} onChange={(e) => setStart(e.target.value)} /></div>

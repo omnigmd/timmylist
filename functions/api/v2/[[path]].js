@@ -113,6 +113,17 @@ function userOut(X, s, full) {
   return o;
 }
 // A country's or clan's page: its players, every level they beat (first one to beat it, and when) and the levels they made.
+// AREDL's country / clan rankings: by points, by levels completed, and by the hardest level completed.
+function groupRanks(X, groups, key) {
+  const rows = groups.map((g) => {
+    const ks = new Set(g.members.map((m) => m.key)), done = new Set();
+    for (const r of X.M.BASE) if (ks.has(lower(r.user))) { const L = X.lv(r.lvl); if (L) done.add(L); }
+    const hard = Math.min(1e9, ...[...done].map((L) => (L.rank > 0 ? L.rank : 1e9)));
+    return { k: g.k, pts: g.members.reduce((a, m) => a + m.total_points, 0), lp: g.members.reduce((a, m) => a + (m.level_points || 0), 0), n: done.size, hard };
+  });
+  const rank = (f, desc) => { const o = rows.slice().sort((a, b) => (desc ? f(b) - f(a) : f(a) - f(b))); const me = rows.find((r) => r.k === key); return me ? o.indexOf(me) + 1 : null; };
+  return { points: rank((r) => r.pts, true), count: rank((r) => r.n, true), hardest: rank((r) => r.hard, false), level_points: r2(rows.find((r) => r.k === key)?.lp || 0) };
+}
 function groupOut(X, members, B) {
   const ks = new Set(members.map((m) => m.key)), done = new Map();
   for (const r of X.M.BASE) {
@@ -258,7 +269,8 @@ export async function onRequest(ctx) {
         const c = lower(decodeURIComponent(parts[1])), o = out.find((x) => x.country === c);
         if (!o) return err(404, "No players from that country yet.");
         const B = await badges(X, ctx.env, url.origin);
-        return json(Object.assign({}, o, groupOut(X, X.board.filter((st) => X.cc(st.key) === c), B)));
+        const groups = out.map((x) => ({ k: x.country, members: X.board.filter((st) => X.cc(st.key) === x.country) }));
+        return json(Object.assign({}, o, groupOut(X, X.board.filter((st) => X.cc(st.key) === c), B), { ranks: groupRanks(X, groups, c) }));
       }
       return json(out);
     }
@@ -289,6 +301,8 @@ export async function onRequest(ctx) {
       if (!c) return err(404, "Clan not found.");
       const B = await badges(X, ctx.env, url.origin), mem = (c.members || []).map((m) => X.stats.get(lower(typeof m === "string" ? m : m && m.name))).filter(Boolean);
       const g = groupOut(X, mem, B);
+      const groups = M.clans.map((x) => ({ k: x, members: (x.members || []).map((m) => X.stats.get(lower(typeof m === "string" ? m : m && m.name))).filter(Boolean) }));
+      g.ranks = groupRanks(X, groups, c);
       return json(Object.assign({ tag: c.tag || null, name: c.name || null, description: c.desc || c.description || null, leader: c.leader || null, total_points: r2(mem.reduce((a, m) => a + m.total_points, 0)) }, g));
     } else return json(M.clans.map((c) => { const mem = (c.members || []).map((m) => { const s = X.stats.get(lower(m)); return { name: s ? s.name : m, total_points: s ? s.total_points : 0 }; }); return { tag: c.tag || null, name: c.name || null, description: c.desc || c.description || null, leader: c.leader || null, members: mem, total_points: r2(mem.reduce((a, m) => a + m.total_points, 0)) }; }).sort((a, b) => b.total_points - a.total_points));
     default: return err(404, "Unknown endpoint. See " + SITE + "/api/v2/docs");

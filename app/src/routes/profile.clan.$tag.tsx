@@ -18,9 +18,11 @@ function ClanPage() {
   const { c, levels } = Route.useLoaderData();
   return (
     <GroupProfile
-      head={<div className="min-h-40 flex items-center justify-center"><span className="text-[clamp(3rem,7.5vw,6rem)] leading-none font-bold text-primary">[{c.tag}]</span></div>}
-      title={c.name || c.tag || "Clan"}
-      sub={<p className="text-center text-secondary-light mt-1 mb-3">{c.description || "This clan hasn't provided a description yet."}</p>}
+      head={null}
+      title={"[ " + (c.tag || c.name || "Clan") + " ]"}
+      sub={<p className="text-center text-secondary-light">{c.name || c.tag}</p>}
+      kind="clan"
+      leader={c.leader}
       group={c}
       levels={levels}
     />
