@@ -11,12 +11,16 @@
 
 /* ---------- AREDL's design tokens (same names and values), with the Timmylist blue instead of orange ---------- */
 :root {
-  --primary: 219, 91%, 58%;
+  /* the Timmylist blue (#3478F6) put through AREDL's theme formula (lib/theme.ts) */
+  --primary: 218.96907216494844, 91.50943396226415%, 58.43137254901961%;
   --primary-foreground: 0, 0%, 100%;
-  --primary-light: 219, 91%, 58%, 0.2;
-  --accent: 219, 91%, 52%;
-  --accent-foreground: 219, 91%, 95%;
-  --ring: 219, 91%, 58%;
+  --primary-light: 218.96907216494844, 91.50943396226415%, 58.43137254901961%, 0.2;
+  --accent: 218.96907216494844, 91.50943396226415%, 53.43137254901961%;
+  --accent-foreground: 219, 100%, 95%;
+  --ring: 218.96907216494844, 91.50943396226415%, 58.43137254901961%;
+  --hue-rot: 192.8514368402897deg;
+  --brightness: 116.86274509803921%;
+  --saturation: 91.50943396226415%;
   --secondary: 0, 0%, 15%;
   --secondary-foreground: 0, 0%, 100%;
   --secondary-light: 270, 1%, 38%;
@@ -136,9 +140,6 @@
   button { cursor: pointer; }
 }
 
-/* The page background: the Timmylist swirl, fixed behind everything (AREDL's .image-bg-overlay) */
-.image-bg-overlay { z-index: -1; width: 100%; height: 100%; position: fixed; top: 0; left: 0; background: radial-gradient(circle at 24.1% 68.8%, #191919 0%, #0a0a0a 99.4%); color: hsla(219, 91%, 58%, 0.05); }
-.image-bg-overlay svg { width: 100%; height: 100%; display: block; }
 
 /* tailwind-clamp utilities AREDL uses, written out */
 @utility clamp-text-xs-base { font-size: clamp(0.75rem, 0.498rem + 0.63vw, 1rem); }
