@@ -153,6 +153,8 @@ function SignedIn() {
   };
   const country = COUNTRIES.find(([c]) => c === prof.cc);
   const bgLevel = levels.find((l) => String(l.id) === bglv);
+  // with none picked, the profile uses the hardest beaten level, so the preview shows that one (captioned "None", like AREDL)
+  const bgShown = bgLevel || levels.filter((l) => l.position && beaten.includes(String(l.id))).sort((x, y) => (x.position || 0) - (y.position || 0))[0];
   const google = A.user!.providerData.find((p) => p.providerId === "google.com");
 
   return (
@@ -202,7 +204,7 @@ function SignedIn() {
             <div className="w-full flex justify-center">
               <button type="button" id="background_level" onClick={() => setPick("background")} className="group max-w-xs w-full border border-border rounded-xl overflow-hidden transition-all duration-200 transform hover:scale-[1.015] hover:shadow-md hover:border-primary cursor-pointer">
                 <div className="relative">
-                  {bgLevel?.thumbnail ? <img className="w-full object-cover aspect-video" src={bgLevel.thumbnail} alt="" /> : <div className="w-full aspect-video bg-background-darker" />}
+                  {bgShown?.thumbnail ? <img className="w-full object-cover aspect-video" src={bgShown.thumbnail} alt="" /> : <div className="w-full aspect-video bg-background-darker" />}
                   <div className="absolute bottom-0 w-full bg-black/50 text-white text-center text-sm py-1 px-2">{bgLevel ? bgLevel.name : "None"}</div>
                 </div>
               </button>
