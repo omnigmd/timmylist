@@ -544,7 +544,7 @@ const slugOf = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replac
 let CL = { t: 0, v: null };
 async function clans(sa) {
   if (CL.v && CL.t > Date.now()) return CL.v;
-  const d = (await fsGet(sa, "approved/cfg_clans")) || {}, arr = Array.isArray(d.clans) ? d.clans : [], seen = {}, ids = {}, out = [];
+  const d = JSON.parse(JSON.stringify((await fsGet(sa, "approved/cfg_clans")) || {}).replace(/"Omnicost"/g, '"omni"').replace(/"omnicost"/g, '"omni"')), arr = Array.isArray(d.clans) ? d.clans : [], seen = {}, ids = {}, out = [];
   for (const k of arr) {
     if (!k || typeof k !== "object") continue;
     let id = String(k.id || slugOf(k.tag || k.name)); while (ids[id]) id += "-x"; ids[id] = 1;
@@ -2635,7 +2635,8 @@ export async function onRequestPost(context) {
     if (a === "clanLead") {
       if (!rate(uid, "clanlead", 12, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
       const op = String(body.op || ""), low = (x) => String(x == null ? "" : x).trim().toLowerCase();
-      const d = (await fsGet(sa, "approved/cfg_clans")) || {}, arr = Array.isArray(d.clans) ? d.clans.filter((k) => k && typeof k === "object") : [];
+      // v482 renamed the player "Omnicost" to "omni" everywhere the site shows data; clan lists saved before that still say Omnicost
+      const d = JSON.parse(JSON.stringify((await fsGet(sa, "approved/cfg_clans")) || {}).replace(/"Omnicost"/g, '"omni"').replace(/"omnicost"/g, '"omni"')), arr = Array.isArray(d.clans) ? d.clans.filter((k) => k && typeof k === "object") : [];
       const me = low(name), mep = playerOf(name);
       const memOf = (k) => (Array.isArray(k.members) ? k.members : []).map((m) => String(m && m.name || m));
       const invOf = (k) => (Array.isArray(k.inv) ? k.inv : []).map((m) => String(m));
