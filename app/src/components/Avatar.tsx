@@ -22,7 +22,7 @@ export function BadgeCard({ badge, showStatus = true, selected, onClick }: { bad
   );
 }
 
-export function Avatar({ name, badge, className, smallBadge, onBadgeClick }: { name: string; badge?: Badge | null; className?: string; smallBadge?: boolean; onBadgeClick?: () => void }) {
+export function Avatar({ name, badge, className, smallBadge, onBadgeClick, editEmpty }: { name: string; badge?: Badge | null; className?: string; smallBadge?: boolean; onBadgeClick?: () => void; editEmpty?: boolean }) {
   const [tip, setTip] = useState(false);
   return (
     <div className={clsx("relative inline-block shrink-0 overflow-visible", className)}>
@@ -44,6 +44,12 @@ export function Avatar({ name, badge, className, smallBadge, onBadgeClick }: { n
               <BadgeCard badge={badge} showStatus={false} />
             </span>
           )}
+        </button>
+      )}
+      {!badge && editEmpty && (
+        // AREDL: on your own profile with no featured badge, an edit button sits where the badge goes
+        <button type="button" aria-label="No badge selected" data-state="closed" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onBadgeClick?.(); }} className="absolute z-20 rounded-full object-cover p-0 border-0 bg-transparent -bottom-2/10 -right-2/10 size-3/5 cursor-pointer hover:scale-110 transition-transform">
+          <img src="/assets/badge-icons/edit.webp" alt="" className="h-full w-full object-cover" />
         </button>
       )}
     </div>

@@ -3,6 +3,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import clsx from "clsx";
 import { get } from "../lib/api";
 import { Flag, YouTubeIcon, fmtDate } from "../components/aredl";
+import { Avatar } from "../components/Avatar";
 import type { Level } from "../lib/api";
 
 // AREDL's Bounty Board: Easy / Medium / Hard columns of bounties, weekly, monthly and event levels, and a side panel.
@@ -79,13 +80,19 @@ function BountyBoard() {
                   {b.reward && <p>Reward: <span className="text-foreground">{b.reward}</span></p>}
                   {b.posted_by && <p>Posted by {b.posted_by}</p>}
                 </div>
-                <h3 className="text-xl font-semibold">Completions ({b.completions.length})</h3>
-                <div className="scroll-area flex-1 min-h-0">
-                  {b.completions.map((c) => (
-                    <div key={c.name} className="flex justify-between items-center p-2 rounded-xl hover:bg-background-semi-light transition-colors">
-                      <div className="flex items-center gap-2"><Flag cc={c.country} /><Link to="/profile/user/$name" params={{ name: c.name }} className="hover:text-primary">{c.name}</Link></div>
-                      <div className="flex items-center gap-3"><span className="text-secondary-light text-sm">{fmtDate(c.achieved_at)}</span>{c.video_url && <a href={c.video_url} target="_blank" rel="noopener" aria-label="Video"><YouTubeIcon className="w-8 h-7" /></a>}</div>
-                    </div>
+                <h3 className="text-lg font-semibold">Completed by: ({b.completions.length})</h3>
+                <div className="scroll-area flex-1 min-h-0 px-3 w-full">
+                  {[...b.completions].sort((x, y) => (Date.parse(x.achieved_at || "") || 0) - (Date.parse(y.achieved_at || "") || 0)).map((c, i) => (
+                    <Link key={c.name} to="/profile/user/$name" params={{ name: c.name }} className="flex justify-between items-center p-2 rounded-xl hover:bg-background-semilight transition-colors clamp-[text-xs-base-clamp]">
+                      <div className="flex items-center gap-4 ">
+                        <div className="clamp-[min-w-4-16-clamp] clamp-[w-8-16-clamp] shrink-0">
+                          {i === 0 ? <img alt="Top 1" src="/assets/top1.webp" /> : i === 1 ? <img alt="Top 2" className="clamp-[w-6-12-clamp] m-auto" src="/assets/top2.webp" /> : i === 2 ? <img alt="Top 3" className="clamp-[w-4-8-clamp] m-auto" src="/assets/top3.webp" /> : <span></span>}
+                        </div>
+                        <Avatar name={c.name} className="clamp-[size-10-16-clamp]" />
+                        <p className="clamp-[text-xs-base-clamp]">{c.name}</p>
+                      </div>
+                      <p className="text-secondary-light text-right clamp-[text-xs-base-clamp]">{c.achieved_at ? new Date(c.achieved_at).toLocaleString("en-US") : ""}</p>
+                    </Link>
                   ))}
                   {!b.completions.length && <p className="text-secondary-light">Nobody has completed it yet. Be the first!</p>}
                 </div>

@@ -141,7 +141,7 @@ function Partners() {
         {PARTNERS.map((x, i) => (
           <button key={x.short} type="button" onClick={() => setOpen(i)} className="flex flex-col items-center w-40 rounded-xl transition-transform duration-500 hover:scale-105 cursor-pointer bg-background-darker">
             {x.img && !broken[x.short] ? (
-              <img className="mt-8 rounded-full w-10 h-10 md:w-24 md:h-24" src={x.img} alt={x.name} loading="lazy" onError={() => setBroken((b) => ({ ...b, [x.short]: true }))} />
+              <img className={"mt-8 rounded-full w-10 h-10 md:w-24 md:h-24" + (x.short === "AREDL" ? " object-contain" : "")} src={x.img} alt={x.name} loading="lazy" onError={() => setBroken((b) => ({ ...b, [x.short]: true }))} />
             ) : (
               <span className="mt-8 rounded-full w-10 h-10 md:w-24 md:h-24 flex items-center justify-center bg-primary text-primary-foreground" aria-label={x.name}><Globe className="w-6 h-6 md:w-12 md:h-12" /></span>
             )}

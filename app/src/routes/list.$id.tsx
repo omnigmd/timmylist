@@ -3,6 +3,7 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ChevronDown, ExternalLink } from "lucide-react";
 import clsx from "clsx";
 import { get, type Change, type LevelDetails } from "../lib/api";
+import { usePageBackground } from "../components/Background";
 import { Flag, SearchBar, UserChip, YouTubeIcon, fmtDate } from "../components/aredl";
 
 export const Route = createFileRoute("/list/$id")({
@@ -112,6 +113,7 @@ function Records({ level }: { level: LevelDetails }) {
 
 function LevelPage() {
   const { level, changes } = Route.useLoaderData();
+  usePageBackground(level.thumbnail);
   const vid = level.verification?.youtube_id || level.records.find((r) => r.youtube_id)?.youtube_id || null;
   const history = changes.filter((c) => String(c.level.id) === String(level.id));
   const people: [string, string[]][] = [

@@ -7,6 +7,8 @@ import type { Badge, LeaderboardEntry, Level } from "../lib/api";
 import { LevelRow, SearchBar, Tabs, fmtDate, fmtNum } from "./aredl";
 import { Avatar } from "./Avatar";
 import { SortMenus } from "./Menu";
+import { ThemedImg } from "./ThemedImg";
+import { usePageBackground } from "./Background";
 
 export type Group = {
   total_points: number;
@@ -26,6 +28,9 @@ export function GroupProfile({ head, title, sub, group, levels, kind, leader, fo
   const plat = (id: number | string) => !!lv(id)?.platformer;
   const done = useMemo(() => group.completed.filter((c) => plat(c.level.id) === (mode === "platformer")), [group, mode, levels]);
   const shown = done.filter((c) => !q.trim() || c.level.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => (by === "date" ? (Date.parse(b.achieved_at || "") || 0) - (Date.parse(a.achieved_at || "") || 0) : (a.level.position || 1e9) - (b.level.position || 1e9)) * (desc ? 1 : -1));
+  // AREDL shows the group's hardest level, faded, as the page background
+  const top = [...group.completed].filter((c) => !plat(c.level.id)).sort((a, b) => (a.level.position || 1e9) - (b.level.position || 1e9))[0];
+  usePageBackground(top ? lv(top.level.id)?.thumbnail || (top.level as { thumbnail?: string | null }).thumbnail : null);
   const members = useMemo(() => new Set(group.members.map((m) => m.name.toLowerCase())), [group]);
   const made = group.created.filter((c) => plat(c.id) === (mode === "platformer"));
   return (
@@ -53,7 +58,7 @@ export function GroupProfile({ head, title, sub, group, levels, kind, leader, fo
                 </div>
                 <div className="mt-8 text-center clamp-[px-3-6-clamp]">
                   <h3 className="clamp-[text-2xl-4xl-clamp] lg:clamp-[text-lg-2xl-clamp] font-semibold uppercase">
-                    <img className="inline h-6 mr-2" src="/icons/globalRank.svg" alt="global rank icon" />
+                    <ThemedImg name="globalRank" alt="global rank icon" className="inline h-6 mr-2" />
                     {kind === "clan" ? "Clan Rankings" : "Rankings"}
                   </h3>
                   <div className="mt-2">

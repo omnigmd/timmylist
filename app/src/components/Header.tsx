@@ -98,7 +98,7 @@ function BellMenu() {
       label="Notifications"
       trigger={(open, toggle) => (
         <button type="button" aria-label="Notifications" aria-haspopup="menu" aria-expanded={open} data-state={open ? "open" : "closed"} onClick={() => { if (!open) load(); toggle(); }} className="relative block">
-          <Bell className="w-12 h-12 p-2.5 bg-primary text-primary-foreground rounded-full" />
+          <Bell fill="currentColor" className="w-12 h-12 p-2.5 bg-primary text-primary-foreground rounded-full" />
         </button>
       )}
     >

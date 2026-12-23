@@ -5,6 +5,8 @@ import { get, type LeaderboardPage, type Level, type Profile } from "../lib/api"
 import { Flag, LevelRow, SearchBar, Tabs, fmtDate, fmtNum } from "../components/aredl";
 import { Avatar } from "../components/Avatar";
 import { SortMenus } from "../components/Menu";
+import { useAuth } from "../lib/auth";
+import { ThemedImg } from "../components/ThemedImg";
 import { BadgesDialog } from "../components/BadgesDialog";
 import { tierOf, TEXT_SHADOW } from "../lib/packs";
 
@@ -41,7 +43,7 @@ const SECTION_H = "clamp-[text-2xl-4xl-clamp] lg:clamp-[text-lg-2xl-clamp] font-
 function RankBox({ title, icon, rows }: { title: string; icon: string; rows: [string, string][] }) {
   return (
     <div className={SECTION}>
-      <h3 className={SECTION_H}><img className="inline h-6 mr-2 align-[-3px]" src={"/icons/" + icon + ".svg"} alt="" />{title}</h3>
+      <h3 className={SECTION_H}><ThemedImg name={icon as "globalRank"} alt={icon === "globalRank" ? "global rank icon" : "country rank icon"} className="inline h-6 mr-2" />{title}</h3>
       <div className="mt-2">
         {rows.map(([k, v]) => (
           <div key={k} className="flex justify-between border-b py-2"><span className="text-secondary-foreground">{k}</span><span>{v}</span></div>
@@ -61,7 +63,7 @@ function Breakdown({ user, levels }: { user: Profile; levels: Level[] }) {
   const max = rows[0]?.[1] || 1;
   return (
     <div className={SECTION}>
-      <h3 className={SECTION_H}><img className="inline h-8 mr-2 align-[-6px]" src="/icons/tagsIcon.svg" alt="" />Records Breakdown</h3>
+      <h3 className={SECTION_H}><ThemedImg name="tagsIcon" alt="breakdown icon" className="inline h-8 mr-2" />Records Breakdown</h3>
       <div className="mt-4">
         <Tabs size="sm" tabs={[{ value: "tags", label: "Tags" }, { value: "creators", label: "Creators" }]} value={tab} onChange={setTab} />
         <div className="mt-4 text-left px-[clamp(0.75rem,0.002rem+1.87vw,1.5rem)]">
@@ -98,7 +100,7 @@ function Recommended({ user, levels }: { user: Profile; levels: Level[] }) {
   const OUTLINE = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg border border-input bg-transparent hover:bg-accent hover:text-primary-foreground h-10 px-4 py-2";
   return (
     <div className={SECTION}>
-      <h3 className={SECTION_H}><img className="inline h-10 mr-3 align-[-10px]" src="/icons/lightbulbIcon.svg" alt="" />Recommended Level</h3>
+      <h3 className={SECTION_H}><ThemedImg name="lightbulbIcon" alt="Recommended Level" className="inline h-10 mr-3" />Recommended Level</h3>
       <div className="mt-4 text-left bg-background-light p-4 rounded-xl shadow-lg space-y-4">
         {cur ? (
           <>
@@ -137,6 +139,7 @@ function ProfilePage() {
   const [desc, setDesc] = useState(true);
   const [by, setBy] = useState<"rank" | "date">("rank");
   const [badges, setBadges] = useState(false);
+  const A = useAuth();
   const lv = (id: number | string | undefined) => levels.find((l) => String(l.id) === String(id));
   const recs = useMemo(() => user.records.filter((r) => r.level && !!lv(r.level.id)?.platformer === (mode === "platformer")), [user, mode, levels]);
   const k = q.trim().toLowerCase();
@@ -163,7 +166,7 @@ function ProfilePage() {
               <div className="relative flex min-h-0 flex-col overflow-hidden lg:p-4 lg:h-[calc(100vh-150px)]">
                 <div className="scroll-area min-h-0 flex-1 px-3 w-full">
                   <div className="flex flex-col items-center text-center w-full mt-4">
-                    <Avatar name={user.name} badge={user.featured_badge} className="size-40 mb-2" smallBadge onBadgeClick={() => setBadges(true)} />
+                    <Avatar name={user.name} badge={user.featured_badge} className="size-40 mb-2" smallBadge editEmpty={!!A.profile && A.profile.username.toLowerCase() === user.name.toLowerCase()} onBadgeClick={() => setBadges(true)} />
                     {badges && <BadgesDialog name={user.name} onClose={() => setBadges(false)} />}
                     <div className="flex flex-wrap items-center justify-center gap-2">
                       <Flag cc={user.country} />
