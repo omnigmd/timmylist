@@ -176,7 +176,7 @@ function Submissions() {
   const EMPTY = { level: "", video_url: "", mobile: "" as "PC" | "Mobile", mod_menu: "", custom_copy_id: "", raw_url: "", user_notes: "" };
   const form = useForm({
     defaultValues: EMPTY,
-    validators: { onChange: schema, onSubmit: schema },
+    validators: { onChange: schema },
     onSubmit: async ({ value: v }) => {
       setMsg(null);
       if (!A.user || !A.profile) { setLogin(true); return; }

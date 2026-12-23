@@ -3,6 +3,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ChevronDown, Plus, RefreshCcw } from "lucide-react";
 import clsx from "clsx";
+import { useForm, useStore } from "@tanstack/react-form";
+import { z } from "zod";
+import { FieldLabel } from "../components/ui/form";
+import { clearReads } from "../lib/query";
 import { get, type LeaderboardPage, type Level } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { AVATAR_DEFAULT } from "../lib/avatar";
@@ -90,13 +94,21 @@ function Settings() {
   );
 }
 
+// AREDL's settings schemas (route-*.js for /settings), with its own messages. The username can't be changed
+// on Timmylist, so its field stays read-only and isn't part of the form.
+const profileSchema = z.object({
+  description: z.string().max(300, "Your description must be at most 300 characters."),
+  country: z.string().refine((v) => COUNTRIES.some(([c]) => c === v), "Invalid country code."),
+  background_level: z.string().refine((v) => v === "" || /^\d+$/.test(v), "Invalid background level."),
+});
+const listSchema = z.object({ clan_notifications: z.enum(["0", "1", "2"]) });
+
 function SignedIn() {
   const A = useAuth();
   const name = A.profile!.username, lower = A.profile!.lower;
-  const [bio, setBio] = useState(""); const [bio0, setBio0] = useState<string | null>(null);
+  const [bio0, setBio0] = useState<string | null>(null);
   const [prof, setProf] = useState<{ avatar: string; banner: string; cc: string; st: string }>({ avatar: "", banner: "", cc: "us", st: "" });
-  const [bglv, setBglv] = useState(""), [bglv0, setBglv0] = useState("");
-  const [cn, setCn] = useState(0);
+  const [bglv0, setBglv0] = useState("");
   const [unranked, setUnranked] = useState(false); const [full, setFull] = useState(true);
   const [busy, setBusy] = useState(false);
   const [dc, setDc] = useState<{ name?: string; at?: number } | null>(null);
@@ -109,8 +121,8 @@ function SignedIn() {
   const avIn = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    A.call<{ bio: string; bglv?: string }>("profGet", { u: name }).then((r) => { setBio(r.bio || ""); setBio0(r.bio || ""); setBglv(r.bglv || ""); setBglv0(r.bglv || ""); });
-    A.call<{ cn: number; delReq: number }>("mySet").then((r) => { setCn(Number(r.cn) || 0); setDelAt(Number(r.delReq) || 0); });
+    A.call<{ bio: string; bglv?: string }>("profGet", { u: name }).then((r) => { setBio0(r.bio || ""); setBglv0(r.bglv || ""); form.setFieldValue("description", r.bio || "", { dontUpdateMeta: true }); form.setFieldValue("background_level", r.bglv || "", { dontUpdateMeta: true }); });
+    A.call<{ cn: number; delReq: number }>("mySet").then((r) => { listForm.setFieldValue("clan_notifications", String(Number(r.cn) || 0), { dontUpdateMeta: true }); setDelAt(Number(r.delReq) || 0); });
     A.call<{ req: { target: string; st: string } | null }>("mergeMine").then((r) => setMergeReq(r.req || null));
     A.call<{ names?: string[]; part?: string[] }>("unranked").then((r) => { const me = name.toLowerCase(), low = (a?: string[]) => (a || []).map((x) => String(x).toLowerCase()); setUnranked(low(r.names).includes(me)); setFull(!low(r.part).includes(me)); });
     get<Level[]>("/levels").then(setLevels, () => {});
@@ -118,28 +130,44 @@ function SignedIn() {
     (async () => {
       const F = await import("firebase/firestore");
       const d = await F.getDoc(F.doc(A.db!, "profiles/" + lower)).catch(() => null);
-      if (d?.exists()) { const o = d.data() as Record<string, string>; setProf({ avatar: o.avatar || "", banner: o.banner || "", cc: o.cc || "us", st: o.st || "" }); }
+      if (d?.exists()) { const o = d.data() as Record<string, string>; setProf({ avatar: o.avatar || "", banner: o.banner || "", cc: o.cc || "us", st: o.st || "" }); form.setFieldValue("country", o.cc || "us", { dontUpdateMeta: true }); }
       const x = await F.getDoc(F.doc(A.db!, "discord/" + A.user!.uid)).catch(() => null);
       if (x?.exists()) { const o = x.data() as Record<string, unknown>; setDc({ name: String(o.name || o.username || o.n || ""), at: Number(o.at || o.ts || 0) }); }
     })();
   }, [name]);
   useEffect(() => { if (pick === "merge" && !players.length) get<LeaderboardPage>("/leaderboard?per_page=500").then((b) => setPlayers(b.data.map((u) => u.name)), () => {}); }, [pick]);
 
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault(); setBusy(true);
-    try {
-      if ((bio0 !== null && bio !== bio0) || bglv !== bglv0) {
-        const r = await A.call("profSet", { ...(bio !== bio0 ? { bio } : {}), ...(bglv !== bglv0 ? { bglv } : {}) });
-        if (!r.ok) throw new Error(r.message || "Couldn't save your profile.");
-        setBio0(bio); setBglv0(bglv);
-      }
-      const F = await import("firebase/firestore");
-      await F.setDoc(F.doc(A.db!, "profiles/" + lower), { uid: A.user!.uid, avatar: prof.avatar, banner: prof.banner, cc: prof.cc, st: prof.cc === "us" ? prof.st : "", ts: Date.now() });
-      toast("Profile updated successfully.");
-    } catch (err) { toast((err as Error).message || "Couldn't save. Try again.", true); }
-    setBusy(false);
-  };
-  const saveList = async (e: React.FormEvent) => { e.preventDefault(); const r = await A.call("profSet", { cn }); r.ok ? toast("Settings updated successfully.") : toast(r.message || "Couldn't save.", true); };
+  // AREDL's profile settings form: TanStack Form, checked with its schema on every change
+  const form = useForm({
+    defaultValues: { description: "", country: "us", background_level: "" },
+    validators: { onChange: profileSchema },
+    onSubmit: async ({ value }) => {
+      setBusy(true);
+      try {
+        const bio = value.description, bglv = value.background_level;
+        if ((bio0 !== null && bio !== bio0) || bglv !== bglv0) {
+          const r = await A.call("profSet", { ...(bio !== bio0 ? { bio } : {}), ...(bglv !== bglv0 ? { bglv } : {}) });
+          if (!r.ok) throw new Error(r.message || "Couldn't save your profile.");
+          setBio0(bio); setBglv0(bglv);
+        }
+        const F = await import("firebase/firestore");
+        const cc = value.country;
+        await F.setDoc(F.doc(A.db!, "profiles/" + lower), { uid: A.user!.uid, avatar: prof.avatar, banner: prof.banner, cc, st: cc === "us" ? prof.st : "", ts: Date.now() });
+        setProf((p) => ({ ...p, cc }));
+        clearReads();
+        toast("Profile updated successfully.");
+      } catch (err) { toast((err as Error).message || "Couldn't save. Try again.", true); }
+      setBusy(false);
+    },
+  });
+  // AREDL's list settings form (clan notifications)
+  const listForm = useForm({
+    defaultValues: { clan_notifications: "0" },
+    validators: { onChange: listSchema },
+    onSubmit: async ({ value }) => { const r = await A.call("profSet", { cn: Number(value.clan_notifications) }); r.ok ? toast("Settings updated successfully.") : toast(r.message || "Couldn't save.", true); },
+  });
+  const submitWith = (f: { handleSubmit: () => unknown }) => (e: React.FormEvent) => { e.preventDefault(); e.stopPropagation(); f.handleSubmit(); };
+  const errs = (m: { isTouched: boolean; isValid: boolean; errors: unknown[] }, tried: boolean) => ((tried || m.isTouched) && !m.isValid ? (m.errors as { message?: string }[]) : null);
   const linkDiscord = async () => {
     const t = await A.token();
     const j = await fetch("/api/discord-link?step=start", { method: "POST", headers: { Authorization: "Bearer " + t } }).then((r) => r.json()).catch(() => ({}));
@@ -150,26 +178,31 @@ function SignedIn() {
     const j = await fetch("/api/discord-link?step=unlink", { method: "POST", headers: { Authorization: "Bearer " + t } }).then((r) => r.json()).catch(() => ({}));
     if (j?.ok) setDc(null); else toast(j?.message || "Couldn't unlink.", true);
   };
-  const country = COUNTRIES.find(([c]) => c === prof.cc);
+  const cc = useStore(form.store, (st) => st.values.country), bglv = useStore(form.store, (st) => st.values.background_level);
+  const country = COUNTRIES.find(([c]) => c === cc);
   const bgLevel = levels.find((l) => String(l.id) === bglv);
   // with none picked, the profile uses the hardest beaten level, so the preview shows that one (captioned "None", like AREDL)
   const bgShown = bgLevel || levels.filter((l) => l.position && beaten.includes(String(l.id))).sort((x, y) => (x.position || 0) - (y.position || 0))[0];
+  const cnv = useStore(listForm.store, (st) => st.values.clan_notifications);
   const google = A.user!.providerData.find((p) => p.providerId === "google.com");
 
   return (
     <>
       <Section title="Profile">
-        <form id="submit-profile-settings" className="w-full flex flex-col gap-4 items-center py-6" onSubmit={save}>
+        <form id="submit-profile-settings" className="w-full flex flex-col gap-4 items-center py-6" onSubmit={submitWith(form)}>
+         <form.Subscribe selector={(st) => st.submissionAttempts > 0}>{(tried) => (<>
           <div className="flex flex-col lg:flex-row w-full gap-2">
             <div className="w-2/3">
               <div className="flex flex-col w-full">
                 <label htmlFor="global_name">Global name:</label>
                 <input id="global_name" type="text" className={clsx(FIELD, "field-sizing-content max-w-none")} placeholder="Enter your global name" value={name} disabled title="Usernames can't be changed. Ask a list admin if you need a different one." />
               </div>
-              <div className="flex flex-col w-full">
-                <label htmlFor="description">Description:</label>
-                <textarea id="description" maxLength={160} className={AREA} placeholder="Type a short description of your profile here" value={bio} disabled={bio0 === null} onChange={(e) => setBio(e.target.value)} />
-              </div>
+              <form.Field name="description">{(f) => (
+                <div className="flex flex-col w-full">
+                  <FieldLabel htmlFor="description" label="Description:" errors={errs(f.state.meta, tried)} />
+                  <textarea id="description" name="description" className={AREA} placeholder="Type a short description of your profile here" value={f.state.value} disabled={bio0 === null} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} />
+                </div>
+              )}</form.Field>
             </div>
             <div className="flex w-1/3 flex-col gap-4 items-center">
               <div className="relative inline-block shrink-0 overflow-visible size-32"><img className="size-9 rounded-full w-full h-full object-cover" src={prof.avatar || AVATAR_DEFAULT} alt="Avatar" /></div>
@@ -179,10 +212,10 @@ function SignedIn() {
             </div>
           </div>
           <div className="flex flex-col w-full">
-            <label htmlFor="country">Country:</label>
+            <form.Field name="country">{(f) => <FieldLabel htmlFor="country" label="Country:" errors={errs(f.state.meta, tried)} />}</form.Field>
             <p className={NOTE}>Your flag shows next to your name everywhere on the list. Pick the country you play from.</p>
             <button type="button" id="country" className={clsx(BTN_OUTLINE, "w-fit max-w-none")} onClick={() => setPick("country")}>
-              <span className="text-secondary-foreground flex gap-2 items-center"><img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain" src={"/assets/flags/" + prof.cc + ".svg"} alt="" />{country ? country[1] : prof.cc.toUpperCase()}</span>
+              <span className="text-secondary-foreground flex gap-2 items-center"><img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain" src={"/assets/flags/" + cc + ".svg"} alt="" />{country ? country[1] : cc.toUpperCase()}</span>
             </button>
           </div>
           <div className="flex flex-col w-full gap-2">
@@ -198,7 +231,7 @@ function SignedIn() {
             </div>
           </div>
           <div className="flex flex-col">
-            <label htmlFor="background_level">Profile background:</label>
+            <form.Field name="background_level">{(f) => <FieldLabel htmlFor="background_level" label="Profile background:" errors={errs(f.state.meta, tried)} />}</form.Field>
             <p className="text-secondary-light text-sm leading-snug">You can select here the background image that should be displayed on your profile, among the levels you&apos;ve beaten. If you don&apos;t select any, your hardest beaten level will be used as the default one.</p>
             <div className="w-full flex justify-center">
               <button type="button" id="background_level" onClick={() => setPick("background")} className="group max-w-xs w-full border border-border rounded-xl overflow-hidden transition-all duration-200 transform hover:scale-[1.015] hover:shadow-md hover:border-primary cursor-pointer">
@@ -209,23 +242,24 @@ function SignedIn() {
               </button>
             </div>
           </div>
+         </>)}</form.Subscribe>
           <button type="submit" disabled={busy} className={SUBMIT}><p>Save Changes</p></button>
         </form>
       </Section>
 
       <Section title="List Settings">
-        <form id="submit-list-settings" className="w-full flex flex-col gap-4 items-center py-2" onSubmit={saveList}>
+        <form id="submit-list-settings" className="w-full flex flex-col gap-4 items-center py-2" onSubmit={submitWith(listForm)}>
           <div className="flex flex-col">
             <label htmlFor="clan_notifications">Clan notifications</label>
             <p className={NOTE}>You can choose here if you want to receive notifications when submissions from other members of your clan get accepted (either only if no other member has completed the same level yet, or all completions</p>
             <Dropdown align="start" wrapClass="w-fit" trigger={(open) => (
               <button type="button" className="focus:outline-none">
                 <div id="clan_notifications" className="flex items-center max-w-full rounded-md bg-background-light p-4 text-lg ring-offset-background cursor-pointer hover:bg-background-semilight transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-secondary-foreground w-fit">
-                  {["None", "Only first clan completions", "All"][cn]}<ChevronDown className={clsx("min-h-5 min-w-5 max-h-5 max-w-5 transition-all text-primary", open && "transform rotate-180")} />
+                  {["None", "Only first clan completions", "All"][Number(cnv)] ?? "None"}<ChevronDown className={clsx("min-h-5 min-w-5 max-h-5 max-w-5 transition-all text-primary", open && "transform rotate-180")} />
                 </div>
               </button>
             )}>
-              <MenuRadios value={String(cn)} onChange={(v) => setCn(Number(v))} options={["None", "Only first clan completions", "All"].map((l, i) => ({ value: String(i), label: l }))} itemClass="relative flex select-none items-center rounded-sm py-1.5 pl-8 pr-2 outline-none transition-colors focus:bg-muted focus:text-foreground text-secondary-light hover:text-foreground text-lg cursor-pointer" />
+              <MenuRadios value={cnv} onChange={(v) => listForm.setFieldValue("clan_notifications", v)} options={["None", "Only first clan completions", "All"].map((l, i) => ({ value: String(i), label: l }))} itemClass="relative flex select-none items-center rounded-sm py-1.5 pl-8 pr-2 outline-none transition-colors focus:bg-muted focus:text-foreground text-secondary-light hover:text-foreground text-lg cursor-pointer" />
             </Dropdown>
           </div>
           <button type="submit" className={SUBMIT}><p>Save Changes</p></button>
@@ -300,8 +334,8 @@ function SignedIn() {
         </div>
       </Section>
 
-      {pick === "country" && <Picker title="Select Country" head="Country" value={prof.cc} items={COUNTRIES.map(([c, n]) => ({ key: c, label: n, img: "/assets/flags/" + c + ".svg" }))} onClose={() => setPick("")} onSave={(v) => { if (v) setProf((p) => ({ ...p, cc: v })); setPick(""); }} />}
-      {pick === "background" && <Picker title="Select Level" head="Level" value={bglv} items={levels.filter((l) => beaten.includes(String(l.id))).map((l) => ({ key: String(l.id), label: (l.position ? "#" + l.position + " " : "") + l.name }))} onClose={() => setPick("")} onSave={(v) => { setBglv(v); setPick(""); }} />}
+      {pick === "country" && <Picker title="Select Country" head="Country" value={cc} items={COUNTRIES.map(([c, n]) => ({ key: c, label: n, img: "/assets/flags/" + c + ".svg" }))} onClose={() => setPick("")} onSave={(v) => { if (v) { form.setFieldValue("country", v); form.setFieldMeta("country", (m) => ({ ...m, isTouched: true })); } setPick(""); }} />}
+      {pick === "background" && <Picker title="Select Level" head="Level" value={bglv} items={levels.filter((l) => beaten.includes(String(l.id))).map((l) => ({ key: String(l.id), label: (l.position ? "#" + l.position + " " : "") + l.name }))} onClose={() => setPick("")} onSave={(v) => { form.setFieldValue("background_level", v); form.setFieldMeta("background_level", (m) => ({ ...m, isTouched: true })); setPick(""); }} />}
       {pick === "merge" && <Picker title="Select User" head="User" value={merge} items={players.filter((p) => p.toLowerCase() !== name.toLowerCase()).map((p) => ({ key: p, label: p }))} onClose={() => setPick("")} onSave={(v) => { setMerge(v); setPick(""); }} />}
       {ask === "delete" && <Confirm title="Delete account" text="Are you sure you want to delete your account? The list staff will be asked to delete it. This action cannot be undone." destructive onClose={() => setAsk("")} onConfirm={async () => { const r = await A.call<{ t: number }>("delReq"); if (r.ok) { setDelAt(r.t || Date.now()); toast("Your request was sent. The staff will delete your account soon."); } else toast(r.message || "Couldn't send the request.", true); }} />}
       {ask === "revoke" && <Confirm title="Log out all sessions" text="Are you sure you want to log out of every device and revoke all your API keys? You will need to log in again." destructive onClose={() => setAsk("")} onConfirm={async () => { const r = await A.call("revokeAll"); if (r.ok) { toast("Logged out of all sessions."); A.signOut(); } else toast(r.message || "Couldn't log out your sessions.", true); }} />}

@@ -46,7 +46,7 @@ function ClanForm({ id, init, layout, area, onSubmit, button, show = true }: {
 }) {
   const form = useForm({
     defaultValues: { global_name: init.name, tag: init.tag, description: init.desc as string | null },
-    validators: { onChange: clanSchema, onSubmit: clanSchema },
+    validators: { onChange: clanSchema },
     onSubmit: ({ value }) => onSubmit({ name: value.global_name.trim(), tag: value.tag.trim(), desc: (value.description || "").trim() }),
   });
   const shown = (f: { state: { meta: { isTouched: boolean; isValid: boolean; errors: unknown[] } } }, tried: boolean) =>

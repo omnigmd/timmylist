@@ -1863,7 +1863,7 @@ export async function onRequestPost(context) {
       if (body.cn !== undefined) { const cn = Number(body.cn); if (![0, 1, 2].includes(cn)) return json({ error: "bad request" }, 400); ents.push([["cn"], cn || undefined]); }
       // v3: the level whose thumbnail is your profile background (empty = your hardest level, like AREDL)
       if (body.bglv !== undefined) { const v = String(body.bglv == null ? "" : body.bglv); if (v && !/^-?\d{1,14}$/.test(v)) return json({ error: "bad request" }, 400); ents.push([["bglv"], v || undefined]); }
-      if (body.bio !== undefined) ents.push([["bio"], oneLine(String(body.bio == null ? "" : body.bio).replace(/[ 	]{2,}/g, " "), 160) || undefined]);
+      if (body.bio !== undefined) ents.push([["bio"], oneLine(String(body.bio == null ? "" : body.bio).replace(/[ 	]{2,}/g, " "), 300) || undefined]);
       if (body.pin !== undefined) {
         const pin = String(body.pin || "");
         if (pin) { if (!okClip(pin)) return json({ error: "bad request" }, 400); const c = await fsGet(sa, "clips/" + pin); if (!c || c.st !== "ok" || c.o !== uid) return json({ error: "forbidden", message: "You can only pin your own finished videos." }, 403); }
