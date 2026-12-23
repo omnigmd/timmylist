@@ -8,6 +8,8 @@ import { get, type Level } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { LevelRow, Tabs, fmtDate } from "../components/aredl";
 import { LoginDialog } from "../components/LoginDialog";
+import { Dialog } from "../components/SettingsDialog";
+import { toast } from "../components/Toaster";
 
 // AREDL's record submission page: the form and your previous submissions on the left, the main rules on the right.
 export const Route = createFileRoute("/submissions")({
@@ -19,7 +21,7 @@ export const Route = createFileRoute("/submissions")({
 const MODS = ["None", "Mega Hack v9", "Mega Hack v8", "Mega Hack v7", "Mega Hack v6", "QOLMod", "Eclipse", "iCreate", "Prism Menu", "GDHM", "GDH", "Other (specify in notes)"];
 const FIELD = "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semi-light transition-colors placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content";
 const SELECT = clsx(FIELD, "appearance-none pr-10 cursor-pointer text-secondary-foreground");
-type Item = { id: string; lvl: number; ln?: string; v?: string; s: string; r?: string; ts?: number; n?: string };
+type Item = { id: string; lvl: number; ln?: string; v?: string; s: string; r?: string; ts?: number; n?: string; dev?: string; mod?: string; cid?: string; raw?: string; sts?: number; ps?: string; pr?: string; pt?: number; pst?: number; pn?: string; ed?: number };
 
 // AREDL's select fields: a field that opens a menu of radio items
 const SELECT_FIELD = "flex items-center w-full max-w-full rounded-md bg-background-light p-4 text-lg ring-offset-background cursor-pointer hover:bg-background-semilight transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-secondary-light";
@@ -49,6 +51,84 @@ function LevelField({ value, options, onChange }: { value: string; options: { va
   );
 }
 
+// AREDL's "Edit Submission" window: click one of your submissions to see its history (with the reviewer's reason)
+// and change it. A reviewed submission goes back into the queue as pending (/api/social "subUpdate").
+const CHIP: Record<string, { bg: string; fg: string }> = { Denied: { bg: "rgba(68,18,32,.85)", fg: "rgb(201,38,52)" }, Pending: { bg: "rgba(40,42,62,.85)", fg: "rgb(117,154,199)" }, Accepted: { bg: "rgba(16,40,25,.85)", fg: "rgb(0,201,80)" } };
+function history(it: Item) {
+  const h: { s: string; n: string; t?: number }[] = [];
+  if (it.s === "pending") {
+    h.push({ s: "Pending", n: "You: " + (it.n || ""), t: it.ed || it.ts });
+    if (it.ps) { const d = it.ps === "declined"; h.push({ s: d ? "Denied" : "Accepted", n: "Reviewer: " + (it.pr || ""), t: it.pt }); if (it.pst) h.push({ s: "Pending", n: "You: " + (it.pn || ""), t: it.pst }); }
+  } else {
+    const d = it.s === "declined";
+    h.push({ s: d ? "Denied" : "Accepted", n: "Reviewer: " + (it.r || ""), t: it.ts });
+    if (it.sts) h.push({ s: "Pending", n: "You: " + (it.n || ""), t: it.sts });
+  }
+  return h.filter((x) => x.t);
+}
+function EditSubmission({ it, name, onClose, onSaved }: { it: Item; name: string; onClose: () => void; onSaved: () => void }) {
+  const A = useAuth();
+  const [v, setV] = useState(it.v || ""), [dev, setDev] = useState(it.dev || ""), [mod, setMod] = useState(it.mod || "");
+  const [cid, setCid] = useState(it.cid || ""), [raw, setRaw] = useState(it.raw || ""), [notes, setNotes] = useState(it.n || "");
+  const [busy, setBusy] = useState(false);
+  const den = it.s === "declined", acc = it.s === "accepted";
+  const send = async () => {
+    if (!/^https?:\/\/\S{3,}$/.test(v.trim())) return toast("Enter a valid completion link", true);
+    if (!dev) return toast("Select a device", true);
+    if (!mod) return toast("Select a mod menu", true);
+    if (raw.trim() && !/^https?:\/\//.test(raw.trim())) return toast("Raw footage must be a link", true);
+    setBusy(true);
+    const j = await A.call("subUpdate", { id: it.id, video: v.trim(), dev, mod, cid: cid.replace(/\D/g, ""), raw: raw.trim(), notes: notes.trim() });
+    setBusy(false);
+    if (!j.ok) return toast(j.message || "Couldn't update your submission. Try again later.", true);
+    toast("Submission updated!"); onClose(); setTimeout(onSaved, 600);
+  };
+  const devs = ["PC", "Mobile"].concat(dev && !["PC", "Mobile"].includes(dev) ? [dev] : []);
+  const mods = MODS.concat(mod && !MODS.includes(mod) ? [mod] : []);
+  return (
+    <Dialog title="Edit Submission" sub="View and edit details of your submission. If your submission has already been reviewed and accepted/denied, editing it will make it go back into the queue as pending. It will however retain the position it had at the time it was initially reviewed." onClose={onClose}>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <div className="lg:col-span-7 min-w-0">
+          {den || acc ? (
+            <div className={clsx("my-4 px-4 py-2 rounded-lg border-2 text-white", den ? "border-[#ff0000] bg-[rgba(68,18,32,.85)]" : "border-[#00c950] bg-[rgba(16,40,25,.85)]")}>
+              This submission has been {den ? "rejected" : "accepted"}. You can update it here, and it will be reviewed again.
+            </div>
+          ) : <div className="h-4" />}
+          <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (!busy) send(); }}>
+            <div className="flex flex-col"><label>Level</label><div aria-disabled="true" className={clsx(FIELD, "opacity-50 cursor-not-allowed truncate")}>{name}</div></div>
+            <div className="flex flex-col"><label htmlFor="e_video">Completion Link</label><input id="e_video" type="url" className={FIELD} placeholder="Video link to your completion" value={v} onChange={(e) => setV(e.target.value)} /></div>
+            <div className="flex flex-wrap gap-3">
+              <Select id="e_dev" label="Device" value={dev} onChange={setDev} placeholder="Select a device" options={devs.map((d) => ({ value: d, label: d }))} />
+              <Select id="e_mod" label="Mod Menu" value={mod} onChange={setMod} placeholder="Select a mod menu" long options={mods.map((m) => ({ value: m, label: m }))} />
+              <div className="flex flex-col flex-1 basis-40"><label htmlFor="e_cid">Custom ID</label><input id="e_cid" inputMode="numeric" className={FIELD} placeholder="ID of the copy used" value={cid} onChange={(e) => setCid(e.target.value.replace(/\D/g, ""))} /></div>
+            </div>
+            <div className="flex flex-col"><label htmlFor="e_raw">Raw Footage</label><input id="e_raw" type="url" className={FIELD} placeholder="Link to your raw footage" value={raw} onChange={(e) => setRaw(e.target.value)} /></div>
+            <div className="flex flex-col"><label htmlFor="e_notes">Additional Notes</label><textarea id="e_notes" maxLength={300} className="flex w-full min-h-10 max-h-30 rounded-md bg-background-light hover:bg-background-semilight px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring field-sizing-content" placeholder="Anything you'd like the staff to know" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+            <button type="submit" disabled={busy} className="cursor-pointer items-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2 flex justify-center text-xl w-full lg:w-1/2 mx-auto mt-3">Update submission</button>
+          </form>
+        </div>
+        <div className="lg:col-span-5 min-w-0">
+          <h2 className="text-[28px] leading-7 font-bold">Submission History</h2>
+          <div className="mt-4 rounded-lg border overflow-hidden">
+            <table className="w-full caption-bottom text-sm">
+              <thead className="[&_tr]:border-b"><tr className="border-b">{["Status", "Notes", "Date"].map((h) => <th key={h} className="h-12 px-2 text-left align-middle font-medium text-secondary-light">{h}</th>)}</tr></thead>
+              <tbody>
+                {history(it).map((h, i) => (
+                  <tr key={i} className="border-b last:border-0 transition-colors hover:bg-white/[.03]">
+                    <td className="p-2 align-middle"><div className="inline-block px-2 py-1 rounded font-medium text-base whitespace-nowrap" style={{ background: CHIP[h.s].bg, color: CHIP[h.s].fg }}>{h.s}</div></td>
+                    <td className="p-2 align-middle"><p className="text-sm text-white break-words">{h.n}</p></td>
+                    <td className="p-2 align-middle text-base">{h.t ? new Date(h.t).toLocaleString("en-US") : ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 function Submissions() {
   const levels = Route.useLoaderData();
   const A = useAuth();
@@ -60,6 +140,7 @@ function Submissions() {
   const [queue, setQueue] = useState<number | null>(null);
   const [open, setOpen] = useState<{ ok: boolean; why: string }>({ ok: true, why: "" });
   const [mine, setMine] = useState<Item[] | null>(null);
+  const [edit, setEdit] = useState<Item | null>(null);
   const [fl, setFl] = useState(""); const [fs, setFs] = useState("");
   const [login, setLogin] = useState(false);
   const list = levels.filter((l) => !!l.platformer === (mode === "platformer"));
@@ -134,7 +215,7 @@ function Submissions() {
                     </div>
                   </div>
                   {mine == null ? <p className="text-secondary-light p-2">Loading...</p> : shown.length ? shown.map((i) => { const l = lv(i.lvl); return (
-                    <div key={i.id} className="relative">
+                    <div key={i.id} className="relative cursor-pointer" role="button" tabIndex={0} aria-label={"Open your submission for " + (l?.name || i.ln || "this level")} onClickCapture={(e) => { e.preventDefault(); e.stopPropagation(); setEdit(i); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setEdit(i); } }}>
                       <LevelRow id={i.lvl} position={l?.position ?? null} name={l?.name || i.ln || "A level that is no longer on the list"} sub={i.v ? "" : ""} thumb={l?.thumbnail} />
                       <div className="absolute right-[clamp(0.25rem,-1.498rem+4.37vw,2rem)] top-1/2 -translate-y-1/2 flex items-center gap-[clamp(0.5rem,-1rem+3.75vw,2rem)] pointer-events-none">
                         <div className={clsx("px-[clamp(0.25rem,-0.498rem+1.87vw,1rem)] py-1 backdrop-brightness-50 text-shadow-3 uppercase w-fit text-[clamp(0.5rem,-0.124rem+1.56vw,1.125rem)] rounded-lg font-semibold border text-secondary-foreground saturate-250", i.s === "declined" ? "bg-destructive-transparent border-destructive" : i.s === "accepted" ? "bg-confirm-transparent border-confirm" : "bg-pending-transparent border-pending")}><p className="text-shadow-3">{i.s === "declined" ? "Denied" : i.s === "accepted" ? "Accepted" : "Pending"}</p></div>
@@ -172,6 +253,7 @@ function Submissions() {
         </div>
       </div>
       {login && <LoginDialog onClose={() => setLogin(false)} />}
+      {edit && <EditSubmission it={edit} name={lv(edit.lvl)?.name || edit.ln || "A level that is no longer on the list"} onClose={() => setEdit(null)} onSaved={loadMine} />}
     </div>
   );
 }

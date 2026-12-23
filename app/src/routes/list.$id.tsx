@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ChevronDown, ExternalLink, Info } from "lucide-react";
 import { Dialog, Tip } from "../components/SettingsDialog";
+import { toast } from "../components/Toaster";
 import clsx from "clsx";
 import { get, type Change, type LevelDetails } from "../lib/api";
 import { usePageBackground } from "../components/Background";
@@ -41,17 +42,28 @@ function Stat({ label, children, info }: { label: string; children: ReactNode; i
 }
 const VAL = "flex justify-center items-center text-secondary-foreground clamp-[text-xl-3xl-clamp]";
 
-// "+ N custom copy": the copies of this level people can play instead, as the list staff saved them
+// AREDL's "Custom Copies" window: the approved copy IDs of a level, a "Check ID status" box, and cards that copy their ID
 function Copies({ copies, onClose }: { copies: NonNullable<LevelDetails["custom_copies"]>; onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const ok = q && copies.some((c) => String(c.id) === q);
+  const copy = (id: string) => navigator.clipboard.writeText(id).then(() => toast("Copied ID " + id + " to clipboard!"), () => toast("Copy blocked by browser", true));
   return (
-    <Dialog title="Custom copies" sub="Copies of this level that are accepted for records." onClose={onClose} width="w-xl">
-      <div className="flex flex-col gap-2 py-2">
-        {copies.map((c) => (
-          <div key={String(c.id)} className="flex flex-col rounded-md bg-background-light p-3">
-            <span className="text-secondary-foreground font-medium">{c.id}{c.type ? " (" + c.type + ")" : ""}</span>
-            {c.notes && <span className="text-secondary-light text-sm">{c.notes}</span>}
-          </div>
-        ))}
+    <Dialog title="Custom Copies" sub="These are custom copies for this level that have already been reviewed by our staff. Some copies are not shown here, so you can also try using the field below to check if a specific ID was previously allowed or not. If you want to use a copy that has not been reviewed yet for a submission, please contact our support on Discord to get it approved." onClose={onClose}>
+      <div className="flex flex-col gap-2">
+        <label htmlFor="copy_check">Check ID status</label>
+        <input id="copy_check" inputMode="numeric" autoComplete="off" placeholder="Search for a specific custom copy ID..." value={q} onChange={(e) => setQ(e.target.value.replace(/\D/g, ""))}
+          className="rounded-md bg-background-darker p-4 text-lg ring-offset-background transition-colors placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring w-fit field-sizing-content max-w-full" />
+        {q && <p aria-live="polite" className={ok ? "text-[rgb(0,102,0)]" : "text-[rgb(255,250,158)]"}>{ok ? "This copy was previously allowed." : "This copy has not been reviewed yet."}</p>}
+        <h3 className="mt-2 font-semibold">Allowed copies</h3>
+        <div className="flex flex-wrap items-start gap-2 py-2">
+          {copies.map((c) => (
+            <button key={String(c.id)} type="button" onClick={() => copy(String(c.id))} className="flex flex-col items-start gap-2 w-80 max-w-full p-2 border border-[#404040] rounded-xl bg-background-light hover:bg-background-semilight text-left cursor-pointer transition-colors">
+              {c.type && <span className="inline-block px-2 py-1 rounded font-medium uppercase" style={{ background: "rgba(40,42,62,.85)", color: "rgb(117,154,199)" }}>{c.type}</span>}
+              <b className="text-[28px] leading-7 font-semibold">ID: {c.id}</b>
+              {c.notes && <small className="-mt-2 text-base text-secondary-light break-words">Notes: {c.notes}</small>}
+            </button>
+          ))}
+        </div>
       </div>
     </Dialog>
   );
