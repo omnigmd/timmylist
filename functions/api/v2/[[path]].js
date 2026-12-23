@@ -108,16 +108,63 @@ const ENDPOINTS = [
 ];
 
 function openapi() {
-  const paths = {};
-  const p = (name, desc, extra) => Object.assign({ name, in: "query", required: false, description: desc, schema: { type: "string" } }, extra || {});
-  for (const [m, path, desc] of ENDPOINTS) {
-    const params = [];
-    for (const v of (path.match(/\{(\w+)\}/g) || [])) params.push({ name: v.slice(1, -1), in: "path", required: true, schema: { type: "string" } });
-    if (path.endsWith("/leaderboard")) params.push(p("page", "Page number (1 or more)"), p("per_page", "Rows per page (1 to 200, default 50)"), p("name_filter", "Only names containing this text"), p("country", "Two-letter country code"));
-    if (path.endsWith("/levels")) params.push(p("pending", "false to leave out pending levels"));
-    paths[path.replace("/api/v2", "")] = { [m.toLowerCase()]: { summary: desc, parameters: params, responses: { 200: { description: "OK", content: { "application/json": {} } }, 404: { description: "Not found" } } } };
-  }
-  return { openapi: "3.1.0", info: { title: "Timmylist API", version: VERSION, description: "Public, read-only API for the Timmylist. No key needed. Please cache what you can." }, servers: [{ url: SITE + "/api/v2" }], paths };
+  // Same layout as AREDL's api docs (RapiDoc reading an OpenAPI file): an overview written in markdown,
+  // tags for each group of endpoints, short names in the side bar and full response schemas.
+  const S = (props, req) => ({ type: "object", properties: props, required: req || Object.keys(props) });
+  const n = (d) => ({ type: "number", description: d }), i = (d) => ({ type: "integer", description: d }), t = (d) => ({ type: "string", description: d });
+  const nul = (x) => Object.assign({}, x, { type: [x.type, "null"] }), b = (d) => ({ type: "boolean", description: d }), ref = (k) => ({ $ref: "#/components/schemas/" + k }), arr = (x) => ({ type: "array", items: x });
+  const schemas = {
+    Error: S({ status: i("HTTP status code"), message: t("What went wrong") }),
+    Health: S({ status: t("ok when the API works"), version: t("API version"), online_data: b("true when the list saved by the admins was read"), levels: i("Number of levels"), records: i("Number of records"), players: i("Players on the leaderboard"), time: t("Server time (ISO 8601)") }),
+    LevelRef: S({ id: { type: ["integer", "string"], description: "Level ID" }, position: nul(i("Position on the list, null for pending levels")), name: t("Level name") }),
+    Song: S({ name: nul(t("Song as written on the site")), newgrounds_id: nul(i("Newgrounds song ID")), url: nul(t("Link to the song")) }),
+    Level: S({ id: { type: ["integer", "string"], description: "Level ID" }, position: nul(i("Position on the list, null for pending levels")), name: t("Level name"), points: n("List points (#1 = 500.0)"), pending: b("true for levels in the Pending list"), level_id: nul(i("In-game level ID")), verifier: nul(t("Verifier")), publisher: nul(t("Publisher")), creators: arr(t("Creator")), tags: arr(t("Tag")), song: ref("Song"), thumbnail: nul(t("Thumbnail image URL")), url: t("Link to the level on the site") }),
+    Record: S({ level: nul(ref("LevelRef")), submitted_by: S({ name: t("Player name"), country: t("Two-letter country code"), clan_tag: nul(t("Clan tag")) }), video_url: nul(t("Completion video")), youtube_id: nul(t("YouTube video ID")), is_verification: b("true when this is the verification"), achieved_at: nul(t("When it was added (ISO 8601), null for old records")) }),
+    LevelDetails: { allOf: [ref("Level"), S({ description: nul(t("Level description")), verification: nul(ref("Record")), records_count: i("Records including the verification"), records: arr(ref("Record")), packs: arr(S({ name: t("Pack name"), tier: t("Pack tier") })) })] },
+    LeaderboardEntry: S({ name: t("Player name"), rank: nul(i("Rank (tied players share a rank)")), country: t("Two-letter country code"), country_name: t("Country name"), clan: nul(S({ tag: nul(t("Clan tag")), name: nul(t("Clan name")) })), total_points: n("Level points plus pack points"), level_points: n("Points from completed levels"), pack_points: n("Half of the points of every finished pack"), extremes: i("Main list levels completed"), verifications: i("Levels verified"), hardest: nul(ref("LevelRef")), url: t("Profile link") }),
+    Profile: { allOf: [ref("LeaderboardEntry"), S({ records: arr(ref("Record")), packs: arr(S({ name: t("Pack name"), tier: t("Pack tier"), points: n("Pack points") })), created: arr(ref("LevelRef")) })] },
+    LeaderboardPage: S({ data: arr(ref("LeaderboardEntry")), page: i("Current page"), per_page: i("Rows per page"), pages: i("Number of pages"), total: i("Rows in total") }),
+    Country: S({ rank: i("Rank"), country: t("Two-letter country code"), country_name: t("Country name"), total_points: n("Total points of its players"), players: i("Players"), extremes: i("Levels completed by its players") }),
+    Pack: S({ name: t("Pack name"), tier: t("iron, silver (Gold), cobalt (Ruby), sapphire, pearl or diamond"), points: n("Bonus points for finishing it"), levels: arr(Object.assign({}, ref("LevelRef"))) }),
+    Clan: S({ tag: nul(t("Clan tag")), name: nul(t("Clan name")), description: nul(t("Description")), leader: nul(t("Leader")), members: arr(S({ name: t("Player"), total_points: n("Their points") })), total_points: n("Total points of the members") }),
+    Index: S({ name: t("API name"), version: t("Version"), docs: t("Documentation link"), endpoints: arr(S({ method: t("HTTP method"), path: t("Path"), description: t("What it does") })) })
+  };
+  const ok = (k, desc) => ({ 200: { description: desc || "Success", content: { "application/json": { schema: k } } } });
+  const nf = { 404: { description: "Not found", content: { "application/json": { schema: ref("Error") } } } };
+  const q = (name, desc, type) => ({ name, in: "query", required: false, description: desc, schema: { type: type || "string" } });
+  const pth = (name, desc) => ({ name, in: "path", required: true, description: desc, schema: { type: "string" } });
+  const op = (tag, summary, description, responses, parameters) => ({ get: { tags: [tag], summary, description, operationId: summary.replace(/\W+/g, "-").toLowerCase(), parameters: parameters || [], responses } });
+  const paths = {
+    "/": op("Overview", "API index", "Lists every endpoint of the API.", ok(ref("Index"))),
+    "/health": op("Overview", "Health check", "Whether the API is up and how much data it has.", ok(ref("Health"))),
+    "/levels": op("List - Levels", "List all levels", "Every level: the main list in order, then pending levels.", ok(arr(ref("Level"))), [q("pending", "false leaves out pending levels", "boolean")]),
+    "/levels/{id}": op("List - Levels", "Get level details", "One level with its verification, every record and the packs it is in.", Object.assign(ok(ref("LevelDetails")), nf), [pth("id", "The level ID (149250574), its position (#3, written %233) or its exact name")]),
+    "/levels/{id}/records": op("List - Records", "List records", "The records on one level, the verification included.", Object.assign(ok(arr(ref("Record"))), nf), [pth("id", "The level ID, its position (#3) or its exact name")]),
+    "/leaderboard": op("List", "Leaderboard", "Players ranked by total points (level points plus pack points).", ok(ref("LeaderboardPage")), [q("page", "Page number, from 1", "integer"), q("per_page", "Rows per page, 1 to 200 (default 50)", "integer"), q("name_filter", "Only names containing this text"), q("country", "Two-letter country code, e.g. us")]),
+    "/countries": op("List", "Leaderboard - Countries", "Countries ranked by the total points of their players.", ok(arr(ref("Country")))),
+    "/clans": op("List", "Leaderboard - Clans", "Clans with their members and total points.", ok(arr(ref("Clan")))),
+    "/users/{name}": op("List", "Profile", "One player: rank, points, country, clan, completed levels, created levels and finished packs.", Object.assign(ok(ref("Profile")), nf), [pth("name", "Player name (not case sensitive)")]),
+    "/packs": op("List - Pack Tiers", "Get packs", "Every pack with its tier, levels and bonus points.", ok(arr(ref("Pack"))))
+  };
+  const description = [
+    "", "# Welcome to the Timmylist API v2 Documentation!", "",
+    "## Useful Links",
+    "**Base URL**: " + SITE + "/api/v2  ",
+    "**Public Website**: " + SITE + "  ",
+    "**OpenAPI file**: " + SITE + "/api/v2/openapi.json  ", "",
+    "## Endpoints", "You can find below each category of endpoints and their description:", "",
+    "| Category | Description |", "|---|---|",
+    "| **Overview** | The API index and a health check |",
+    "| **List** | Leaderboards (players, countries, clans) and player profiles, worked out from the list |",
+    "| **List - Levels** | Endpoints for fetching the list and levels data on the Timmylist |",
+    "| **List - Records** | Endpoints for fetching the records of a level |",
+    "| **List - Pack Tiers** | Endpoints to fetch the Timmylist packs and their tiers |", "",
+    "## Usage",
+    "The API is public and read-only: no account or key is needed, and it can be called from any website. Data refreshes about every 90 seconds, so please cache what you can and link back to " + SITE + " when you show it. Points use the same table as the site (#1 = 500.0), and a player's total adds half of the points of every pack they finished, like the leaderboard.", ""
+  ].join("\n");
+  return { openapi: "3.1.0", info: { title: "Timmylist API", version: VERSION, description, license: { name: "MIT", identifier: "MIT" } }, servers: [{ url: SITE + "/api/v2", description: "Timmylist" }],
+    tags: [{ name: "Overview", description: "The API index and a health check" }, { name: "List", description: "Leaderboards and player profiles. For levels data, refer to [List - Levels.](#get-/levels)" }, { name: "List - Levels", description: "Endpoints for fetching levels on the Timmylist" }, { name: "List - Records", description: "Endpoints for fetching records" }, { name: "List - Pack Tiers", description: "Endpoints to fetch the Timmylist packs" }],
+    paths, components: { schemas } };
 }
 
 export async function onRequest(ctx) {
