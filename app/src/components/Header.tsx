@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { get } from "../lib/api";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronDown, Menu } from "lucide-react";
 import clsx from "clsx";
-import { mobileLink, navActive, navLink } from "../lib/ui";
+import { btn, mobileLink, navActive, navLink } from "../lib/ui";
+import { Dropdown, MENU_ITEM, MENU_SEPARATOR, NAV_CONTENT, NAV_ITEM, useDismiss } from "./Menu";
 import { DiscordIcon } from "./icons";
 import { useAuth } from "../lib/auth";
 import { LoginDialog } from "./LoginDialog";
@@ -24,15 +26,7 @@ const NAV: { label: string; to: string }[] = [
 
 function GamesMenu() {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLLIElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
-  }, [open]);
+  const ref = useDismiss<HTMLLIElement>(open, () => setOpen(false));
   return (
     <li className="relative" ref={ref}>
       <button
@@ -40,20 +34,18 @@ function GamesMenu() {
         data-state={open ? "open" : "closed"}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className={clsx("group inline-flex h-10 w-max items-center justify-center rounded-md px-4 py-2 hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=open]:bg-accent/50 bg-transparent font-semibold hover:scale-105 hover:shadow-xl transition-all text-secondary-light")}
+        className="group inline-flex h-10 w-max items-center justify-center rounded-md px-4 py-2 hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=open]:bg-accent/50 bg-transparent text-lg font-semibold hover:scale-105 hover:shadow-xl transition-all text-secondary-light"
       >
-        CHALLENGES/GAMES
+        CHALLENGES/GAMES{" "}
         <ChevronDown className="relative top-px ml-1 size-5 transition duration-200 group-data-[state=open]:rotate-180" aria-hidden="true" />
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-50 mt-1.5 w-56 rounded-md border bg-background-light p-1 shadow-lg" role="menu">
+        <div className={NAV_CONTENT} data-motion="from-end">
           {GAMES.map((g, i) =>
             g ? (
-              <Link key={g[1]} role="menuitem" to={g[1]} onClick={() => setOpen(false)} className="block rounded-sm px-3 py-2 text-sm font-semibold uppercase text-secondary-light transition-colors hover:bg-accent hover:text-primary-foreground">
-                {g[0]}
-              </Link>
+              <Link key={g[1]} to={g[1]} onClick={() => setOpen(false)} className={NAV_ITEM}>{g[0].toUpperCase()}</Link>
             ) : (
-              <div key={"sep" + i} className="my-1 h-px bg-border" />
+              <div key={"sep" + i} role="none" className={MENU_SEPARATOR} />
             ),
           )}
         </div>
@@ -62,33 +54,78 @@ function GamesMenu() {
   );
 }
 
+// AREDL's account menu: the avatar opens PROFILE / CLAN / SETTINGS / LOGOUT
 function UserMenu() {
   const A = useAuth();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
   const name = A.profile!.username;
-  const item = "block w-full text-left rounded-sm px-3 py-2 text-sm font-semibold uppercase text-secondary-light transition-colors hover:bg-accent hover:text-primary-foreground";
+  const [clan, setClan] = useState<string | null>(null);
+  useEffect(() => { get<{ clan: { tag: string | null } | null }>("/users/" + encodeURIComponent(name)).then((u) => setClan(u.clan?.tag || null), () => setClan(null)); }, [name]);
   return (
-    <div className="flex items-center relative" ref={ref}>
-      <button type="button" aria-label="Account menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="focus:outline-none size-12 rounded-full cursor-pointer transition-transform hover:scale-110 overflow-hidden">
-        <img className="size-12 rounded-full object-cover" src={avatarUrl(name)} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = AVATAR_DEFAULT; }} alt="Avatar" />
-      </button>
-      {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-52 rounded-md border bg-background-light p-1 shadow-lg" role="menu" onClick={() => setOpen(false)}>
-          <p className="px-3 py-2 text-xs text-secondary-light">Signed in as <span className="text-foreground font-semibold">{name}</span></p>
-          <Link to="/profile/user/$name" params={{ name }} className={item} role="menuitem">Profile</Link>
-          <Link to="/settings" className={item} role="menuitem">Settings</Link>
-          {A.isAdmin && <Link to="/staff" className={item} role="menuitem">Staff</Link>}
-          <button type="button" className={item} role="menuitem" onClick={() => A.signOut()}>Logout</button>
-        </div>
+    <Dropdown
+      wrapClass="flex items-center"
+      label="Account"
+      trigger={(open, toggle) => (
+        <button type="button" aria-label="Account menu" aria-haspopup="menu" aria-expanded={open} data-state={open ? "open" : "closed"} onClick={toggle} className="focus:outline-none size-12 rounded-full cursor-pointer transition-transform hover:scale-110">
+          <img className="size-12 rounded-full" src={avatarUrl(name)} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = AVATAR_DEFAULT; }} alt="Avatar" />
+        </button>
       )}
-    </div>
+    >
+      {(close) => (
+        <>
+          <Link to="/profile/user/$name" params={{ name }} className={MENU_ITEM} role="menuitem" onClick={close}>PROFILE</Link>
+          {clan && <Link to="/profile/clan/$tag" params={{ tag: clan }} className={MENU_ITEM} role="menuitem" onClick={close}>CLAN</Link>}
+          <Link to="/settings" className={MENU_ITEM} role="menuitem" onClick={close}>SETTINGS</Link>
+          {A.isAdmin && <Link to="/staff" className={MENU_ITEM} role="menuitem" onClick={close}>STAFF</Link>}
+          <button type="button" className={clsx(MENU_ITEM, "w-[calc(100%-1rem)] text-left")} role="menuitem" onClick={() => { close(); A.signOut(); }}>LOGOUT</button>
+        </>
+      )}
+    </Dropdown>
+  );
+}
+
+// AREDL's notifications bell: your records being accepted or denied, newest first
+type Note = { id: string; s: string; ts?: number; ln?: string; lvl: number; r?: string };
+const NOTE_COLORS: Record<string, string> = { accepted: "bg-confirm-transparent text-confirm-light border-confirm", declined: "bg-destructive-transparent text-destructive-light border-destructive" };
+function BellMenu() {
+  const A = useAuth();
+  const [notes, setNotes] = useState<Note[] | null>(null);
+  const load = () => A.call<{ items: Note[] }>("myRecords", { lite: true }).then((j) => setNotes((j.items || []).filter((i) => i.s === "accepted" || i.s === "declined")), () => setNotes([]));
+  const [cleared, setCleared] = useState(() => { try { return Number(localStorage.getItem("tml-notes-cleared")) || 0; } catch { return 0; } });
+  const shown = (notes || []).filter((n) => (n.ts || 0) > cleared);
+  return (
+    <Dropdown
+      wrapClass="focus:outline-none cursor-pointer transition-transform hover:scale-110"
+      label="Notifications"
+      trigger={(open, toggle) => (
+        <button type="button" aria-label="Notifications" aria-haspopup="menu" aria-expanded={open} data-state={open ? "open" : "closed"} onClick={() => { if (!open) load(); toggle(); }} className="relative block">
+          <Bell className="w-12 h-12 p-2.5 bg-primary text-primary-foreground rounded-full" />
+        </button>
+      )}
+    >
+      <div className="flex flex-col">
+        <div className="relative flex min-h-0 flex-col overflow-hidden">
+          <div className="scroll-area p-1 min-h-[25vh] max-h-[calc(100vh-600px)] w-[25vw] flex flex-col">
+            <div className="flex flex-1 flex-col gap-2 text-center w-full h-full">
+              {shown.length ? (
+                <>
+                  {shown.map((n) => (
+                    <div key={n.id} className={clsx("py-2 px-4 items-center rounded-sm border-opacity-50 border", NOTE_COLORS[n.s], "text-secondary-foreground")}>
+                      <p className="text-xs text-left text-neutral-400">{n.ts ? new Date(n.ts).toLocaleString() : ""}</p>
+                      <p className="text-left text-sm ">Your record on {n.ln || "a level"} has been {n.s === "accepted" ? "accepted" : "denied"}.{n.r ? " Reason: " + n.r : ""}</p>
+                    </div>
+                  ))}
+                  <button type="button" className={clsx(btn, "my-1 mx-4")} onClick={() => { const t = Date.now(); setCleared(t); try { localStorage.setItem("tml-notes-cleared", String(t)); } catch { /* not saved */ } }}>Clear all</button>
+                </>
+              ) : (
+                <div className="flex flex-1 items-center justify-center">
+                  <p className="text-secondary-foreground text-center">{notes == null ? "" : "You do not have any notifications."}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </Dropdown>
   );
 }
 
@@ -170,7 +207,7 @@ export function Header() {
         {A.user && A.profile ? (
           <>
             <Link to="/settings" hash="accounts" aria-label="Discord account" title="Discord account" className="w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110 flex items-center justify-center"><DiscordIcon size={28} /></Link>
-            <Link to="/submissions" aria-label="Your submissions" title="Your submissions" className="relative cursor-pointer transition-transform hover:scale-110"><Bell className="w-12 h-12 p-2.5 bg-primary text-primary-foreground rounded-full" /></Link>
+            <BellMenu />
             <UserMenu />
           </>
         ) : (

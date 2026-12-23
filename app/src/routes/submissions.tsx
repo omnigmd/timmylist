@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { MenuSelect } from "../components/Menu";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ChevronDown, ExternalLink } from "lucide-react";
 import clsx from "clsx";
@@ -19,14 +20,13 @@ const FIELD = "rounded-md bg-background-light p-4 text-lg ring-offset-background
 const SELECT = clsx(FIELD, "appearance-none pr-10 cursor-pointer text-secondary-foreground");
 type Item = { id: string; lvl: number; ln?: string; v?: string; s: string; r?: string; ts?: number; n?: string };
 
-function Select({ id, value, onChange, children, label, required }: { id: string; value: string; onChange: (v: string) => void; children: React.ReactNode; label: string; required?: boolean }) {
+// AREDL's select fields: a field that opens a menu of radio items
+const SELECT_FIELD = "flex items-center w-full max-w-full rounded-md bg-background-light p-4 text-lg ring-offset-background cursor-pointer hover:bg-background-semilight transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-secondary-light";
+function Select({ id, value, onChange, label, required, options, placeholder, long }: { id: string; value: string; onChange: (v: string) => void; label: string; required?: boolean; options: { value: string; label: string }[]; placeholder: string; long?: boolean }) {
   return (
     <div className="flex flex-col">
       <label className={required ? "required" : ""} htmlFor={id}>{label}</label>
-      <div className="relative">
-        <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={clsx(SELECT, !value && "text-secondary-light")} required={required}>{children}</select>
-        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 min-h-5 min-w-5 max-h-5 max-w-5 text-primary" />
-      </div>
+      <MenuSelect id={id} value={value} onChange={onChange} options={options} placeholder={placeholder} fieldClass={SELECT_FIELD} panelClass={long ? "max-h-80 overflow-y-auto!" : undefined} />
     </div>
   );
 }
@@ -89,13 +89,10 @@ function Submissions() {
             <div className="my-2 w-5/6"><Tabs size="lg" tabs={[{ value: "classic", label: "Classic" }, { value: "platformer", label: "Platformer" }]} value={mode} onChange={(m) => { setMode(m); setLvl(""); }} /></div>
             <form className="w-full flex flex-col gap-3 items-center justify-center p-6" onSubmit={submit}>
               <div className="flex w-full gap-3 justify-center flex-wrap">
-                <Select id="level" label="Level" required value={lvl} onChange={setLvl}>
-                  <option value="" disabled hidden>Select a level</option>
-                  {list.map((l) => <option key={String(l.id)} value={String(l.id)}>{l.position ? "#" + l.position + " " : "Pending - "}{l.name}</option>)}
-                </Select>
+                <Select id="level" label="Level" required value={lvl} onChange={setLvl} placeholder="Select a level" long options={list.map((l) => ({ value: String(l.id), label: (l.position ? "#" + l.position + " " : "Pending - ") + l.name }))} />
                 <div className="flex flex-col"><label className="required" htmlFor="video_url">Completion Link</label><input id="video_url" type="url" className={clsx(FIELD, "max-w-md")} placeholder="Video link to your completion" value={video} onChange={(e) => setVideo(e.target.value)} required /></div>
-                <Select id="mobile" label="Device" required value={dev} onChange={setDev}><option value="" disabled hidden>Select a device</option><option>PC</option><option>Mobile</option></Select>
-                <Select id="mod_menu" label="Mod Menu" required value={mod} onChange={setMod}><option value="" disabled hidden>Select a mod menu</option>{MODS.map((m) => <option key={m}>{m}</option>)}</Select>
+                <Select id="mobile" label="Device" required value={dev} onChange={setDev} placeholder="Select a device" options={[{ value: "PC", label: "PC" }, { value: "Mobile", label: "Mobile" }]} />
+                <Select id="mod_menu" label="Mod Menu" required value={mod} onChange={setMod} placeholder="Select a mod menu" long options={MODS.map((m) => ({ value: m, label: m }))} />
               </div>
               <div className="w-full justify-center flex flex-wrap gap-3">
                 <div className="flex flex-col"><label htmlFor="custom_copy_id">Custom ID</label><input id="custom_copy_id" inputMode="numeric" className={clsx(FIELD, "max-w-lg")} placeholder="ID of the level copy used" value={cid} onChange={(e) => setCid(e.target.value)} /></div>
@@ -114,8 +111,8 @@ function Submissions() {
                 <div className="w-full mt-1">
                   <div className="flex p-2 flex-col gap-2 items-start lg:flex-row lg:justify-between lg:items-end">
                     <div className="flex gap-2">
-                      <Select id="f_level" label="Level" value={fl} onChange={setFl}><option value="">All</option>{levels.map((l) => <option key={String(l.id)} value={String(l.id)}>{l.name}</option>)}</Select>
-                      <Select id="f_status" label="Status" value={fs} onChange={setFs}><option value="">All</option><option value="pending">Pending</option><option value="accepted">Accepted</option><option value="declined">Denied</option></Select>
+                      <Select id="f_level" label="Level" value={fl} onChange={setFl} placeholder="All" long options={[{ value: "", label: "All" }, ...levels.map((l) => ({ value: String(l.id), label: l.name }))]} />
+                      <Select id="f_status" label="Status" value={fs} onChange={setFs} placeholder="All" options={[{ value: "", label: "All" }, { value: "pending", label: "Pending" }, { value: "accepted", label: "Accepted" }, { value: "declined", label: "Denied" }]} />
                     </div>
                   </div>
                   {mine == null ? <p className="text-secondary-light p-2">Loading...</p> : shown.length ? shown.map((i) => { const l = lv(i.lvl); return (

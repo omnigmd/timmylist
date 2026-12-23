@@ -1,0 +1,1 @@
+import{X as e}from"./index-C3XhR1PX.js";var t=e(),n=()=>t.jsx(`section`,{className:`bg-background-dark rounded-2xl p-8 text-center`,children:t.jsx(`h2`,{className:`text-2xl mb-2`,children:`No players from this country yet`})});export{n as notFoundComponent};
