@@ -12,7 +12,8 @@ type Err = string | { message?: string } | undefined | null;
 export const errText = (e: Err) => (typeof e === "string" ? e : e?.message || "");
 
 export function FieldLabel({ htmlFor, label, required, errors, help }: { htmlFor: string; label: ReactNode; required?: boolean; errors?: Err[] | null; help?: ReactNode }) {
-  const list = (errors || []).filter((e) => errText(e));
+  // the form checks on change and on submit; the same message from both is listed once
+  const list = [...new Set((errors || []).map(errText).filter(Boolean))];
   return (
     <>
       <label className={clsx(required && "required")} htmlFor={htmlFor}>
@@ -26,7 +27,7 @@ export function FieldLabel({ htmlFor, label, required, errors, help }: { htmlFor
             </Tooltip.Trigger>
             <Tooltip.Portal>
               <Tooltip.Content align="start" side="top" sideOffset={4} className={ERR_TIP}>
-                <ul className=" list-disc">{list.map((e, i) => <li key={i} className="max-w-xs">{errText(e)}</li>)}</ul>
+                <ul className=" list-disc">{list.map((e, i) => <li key={i} className="max-w-xs">{e}</li>)}</ul>
               </Tooltip.Content>
             </Tooltip.Portal>
           </Tooltip.Root>
