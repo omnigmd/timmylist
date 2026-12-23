@@ -1,16 +1,18 @@
 /// <reference types="vite/client" />
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "../lib/query";
 import type { ReactNode } from "react";
 import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
 import "../styles.css";
 import { Background } from "../components/Background";
 import { Toaster } from "../components/Toaster";
+import { TipProvider } from "../components/SettingsDialog";
 import { Header } from "../components/Header";
 import { Footer } from "../components/Footer";
 import { AuthProvider } from "../lib/auth";
 import { useEffect, useState } from "react";
 import { CircleQuestionMark } from "lucide-react";
 import { applyTheme, readTheme } from "../lib/theme";
-import { startScrollbars } from "../lib/scrollbars";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -51,10 +53,11 @@ function Layout() {
   // header and footer are drawn once more after start-up; then the link to the page you're on is marked "active" like on AREDL.
   const [live, setLive] = useState(false);
   useEffect(() => setLive(true), []);
-  useEffect(() => startScrollbars(), []);
   useEffect(() => { applyTheme(readTheme()); try { document.documentElement.classList.toggle("no-thumbs", localStorage.getItem("tml-thumbs") === "0"); document.documentElement.classList.toggle("no-recdetails", localStorage.getItem("tml-recdetails") === "0"); } catch { /* ignore */ } }, []);
   return (
+    <QueryClientProvider client={queryClient}>
     <AuthProvider>
+      <TipProvider>
       <Background />
       <Toaster />
       <div className="flex min-h-dvh flex-col">
@@ -64,7 +67,9 @@ function Layout() {
         </div>
         <Footer key={live ? "live" : "shell"} />
       </div>
+      </TipProvider>
     </AuthProvider>
+    </QueryClientProvider>
   );
 }
 

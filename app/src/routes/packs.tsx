@@ -1,8 +1,9 @@
+import { ScrollView } from "../components/ui/scroll";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Outlet, createFileRoute, useParams } from "@tanstack/react-router";
 import clsx from "clsx";
 import { useAuth } from "../lib/auth";
-import { BTN_PRIMARY, BTN_SECONDARY, CheckBox, Dialog, H3, Radio, SortArrow } from "../components/SettingsDialog";
+import { BTN_PRIMARY, BTN_SECONDARY, CheckBox, Dialog, H3, Radios, SortArrow } from "../components/SettingsDialog";
 import { Funnel } from "lucide-react";
 import { get, type Pack } from "../lib/api";
 import { SearchBar, Tabs } from "../components/aredl";
@@ -42,10 +43,7 @@ function PackSettings({ packs, value, loggedIn, onApply, onClose }: { packs: Pac
       <div className="grid gap-4 md:grid-cols-6">
         <div className="md:col-span-2">
           <h3 className={H3}>Sort Type <SortArrow desc={o.desc} onClick={() => setO({ ...o, desc: !o.desc })} /></h3>
-          <div className="flex flex-col gap-2 bg-background-dark lg:h-[30vh] p-4 rounded-xl">
-            <Radio checked={o.sort === "name"} onChange={() => setO({ ...o, sort: "name" })} label="Pack Name" />
-            <Radio checked={o.sort === "points"} onChange={() => setO({ ...o, sort: "points" })} label="Points awarded" />
-          </div>
+          <Radios className="flex flex-col gap-2 bg-background-dark lg:h-[30vh] p-4 rounded-xl" value={o.sort} onChange={(k) => setO({ ...o, sort: k })} options={[["name", "Pack Name"], ["points", "Points awarded"]] as const} />
         </div>
         <div className="md:col-span-2">
           <h3 className={H3 + " "}>Filters</h3>
@@ -127,7 +125,7 @@ function Packs() {
             </div>
           </div>
           <div className="relative flex min-h-0 flex-col overflow-hidden lg:h-[calc(100vh-260px)] m-2 pt-4">
-            <div className="scroll-area min-h-0 flex-1 px-3 w-full">
+            <ScrollView className="min-h-0 flex-1 px-3 w-full">
               <div className="flex flex-col md:grid md:grid-cols-2 gap-3 px-4 lg:px-8">
                 {groups.map(({ t, packs: ps }) => (
                   <div key={t.key} className="gap-3 bg-background-dark rounded-xl">
@@ -135,7 +133,7 @@ function Packs() {
                       <h2 className="text-shadow-3">{t.label}</h2>
                     </div>
                     <div className="relative flex min-h-0 flex-col overflow-hidden my-2 pr-1 max-h-[60vh] lg:max-h-[40vh]">
-                      <div className="scroll-area min-h-0 flex-1 px-3 w-full">
+                      <ScrollView className="min-h-0 flex-1 px-3 w-full">
                         <div className="flex flex-col gap-2">
                           {ps.map((p) => {
                             const on = params.id === packSlug(p.name) || (params.id && decodeURIComponent(params.id) === p.name);
@@ -156,13 +154,13 @@ function Packs() {
                             );
                           })}
                         </div>
-                      </div>
+                      </ScrollView>
                     </div>
                   </div>
                 ))}
                 {!groups.length && <p className="text-secondary-light">{mode === "platformer" ? "No platformer packs yet." : "No packs found."}</p>}
               </div>
-            </div>
+            </ScrollView>
           </div>
         </main>
         <Outlet />

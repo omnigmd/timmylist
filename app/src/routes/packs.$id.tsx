@@ -1,3 +1,4 @@
+import { ScrollView } from "../components/ui/scroll";
 import { Link, createFileRoute, getRouteApi, notFound } from "@tanstack/react-router";
 import { get, type LeaderboardPage, type Level } from "../lib/api";
 import { LevelRow, fmtNum } from "../components/aredl";
@@ -30,7 +31,7 @@ function PackPage() {
     <aside className="h-full w-screen snap-start bg-background-dark rounded-xl p-4 pt-8 flex shrink-0 lg:w-max lg:snap-none lg:shrink lg:basis-1/2 lg:min-w-0 lg:flex-1">
       <div className="flex flex-col gap-3 w-full">
         <div className="relative min-h-0 overflow-hidden flex flex-col gap-3 items-start h-[calc(100vh-170px)] w-full">
-          <div className="scroll-area min-h-0 flex-1 px-3 w-full">
+          <ScrollView className="min-h-0 flex-1 px-3 w-full">
             <div className="flex justify-between">
               <h2 className="flex items-center gap-2 text-4xl">
                 {p.color && <i className="inline-block size-5 rounded-full" style={{ background: p.color }} aria-hidden="true" />}
@@ -69,7 +70,7 @@ function PackPage() {
               ))}
               {!p.victors.length && <p className="text-secondary-light p-2">Nobody has finished this pack yet.</p>}
             </div>
-          </div>
+          </ScrollView>
         </div>
       </div>
     </aside>

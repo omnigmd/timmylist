@@ -1,3 +1,4 @@
+import { ScrollView } from "../components/ui/scroll";
 import { useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import clsx from "clsx";
@@ -40,7 +41,7 @@ function BountyBoard() {
             {cols.map(([d, items]) => (
               <div key={d} className="pr-1 py-2 flex flex-col flex-1 basis-0 min-w-0 first:border-none border-l">
                 <h3 className="text-center clamp-[text-sm-2xl-clamp] font-semibold uppercase">{d}</h3>
-                <div className="scroll-area w-full flex-1 min-h-0 pt-2 px-3">
+                <ScrollView className="w-full flex-1 min-h-0 pt-2 px-3">
                   <div className="flex flex-col w-full gap-4">
                     {items.map((x) => {
                       const ev = x.kind === "event", n = x.completions.length, live = !x.ends_at || new Date(x.ends_at).getTime() > Date.now();
@@ -63,7 +64,7 @@ function BountyBoard() {
                     })}
                     {!items.length && <p className="text-center text-secondary-light text-sm">No bounties yet.</p>}
                   </div>
-                </div>
+                </ScrollView>
               </div>
             ))}
           </div>
@@ -81,7 +82,7 @@ function BountyBoard() {
                   {b.posted_by && <p>Posted by {b.posted_by}</p>}
                 </div>
                 <h3 className="text-lg font-semibold">Completed by: ({b.completions.length})</h3>
-                <div className="scroll-area flex-1 min-h-0 px-3 w-full">
+                <ScrollView className="flex-1 min-h-0 px-3 w-full">
                   {[...b.completions].sort((x, y) => (Date.parse(x.achieved_at || "") || 0) - (Date.parse(y.achieved_at || "") || 0)).map((c, i) => (
                     <Link key={c.name} to="/profile/user/$name" params={{ name: c.name }} className="flex justify-between items-center p-2 rounded-xl hover:bg-background-semilight transition-colors clamp-[text-xs-base-clamp]">
                       <div className="flex items-center gap-4 ">
@@ -95,7 +96,7 @@ function BountyBoard() {
                     </Link>
                   ))}
                   {!b.completions.length && <p className="text-secondary-light">Nobody has completed it yet. Be the first!</p>}
-                </div>
+                </ScrollView>
               </>
             ) : (
               <p className="text-secondary-light">There are no bounties right now. The list team posts them here.</p>

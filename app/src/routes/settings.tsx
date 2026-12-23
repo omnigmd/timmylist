@@ -1,3 +1,4 @@
+import { ScrollView } from "../components/ui/scroll";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ChevronDown, Plus, RefreshCcw } from "lucide-react";
@@ -6,9 +7,9 @@ import { get, type LeaderboardPage, type Level } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { AVATAR_DEFAULT } from "../lib/avatar";
 import { LoginDialog } from "../components/LoginDialog";
-import { Dropdown } from "../components/Menu";
+import { Dropdown, MenuRadios } from "../components/Menu";
 import { Picker } from "../components/Picker";
-import { BTN_DESTRUCTIVE, BTN_OUTLINE, BTN_PRIMARY, Confirm } from "../components/SettingsDialog";
+import { BTN_DESTRUCTIVE, BTN_OUTLINE, BTN_PRIMARY, Confirm, Toggle } from "../components/SettingsDialog";
 import { toast } from "../components/Toaster";
 import { applyTheme, readTheme, saveTheme, DEFAULT_HEX } from "../lib/theme";
 import { COUNTRIES } from "../lib/countries";
@@ -40,9 +41,7 @@ function Section({ title, children, className, danger }: { title: string; childr
 function Sw({ id, checked, onChange, label, wrap = "flex gap-2 py-2" }: { id: string; checked: boolean; onChange: (v: boolean) => void; label: string; wrap?: string }) {
   return (
     <div className={wrap}>
-      <button type="button" role="switch" id={id} aria-checked={checked} data-state={checked ? "checked" : "unchecked"} value="on" onClick={() => onChange(!checked)} className="peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-background-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary-light data-[state=unchecked]:bg-background-lighttransparent">
-        <span data-state={checked ? "checked" : "unchecked"} className="pointer-events-none block h-5 w-5 rounded-full bg-primary shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0" />
-      </button>
+      <Toggle id={id} checked={checked} onChange={onChange} />
       <label htmlFor={id} className="cursor-pointer">{label}</label>
     </div>
   );
@@ -68,7 +67,7 @@ function Settings() {
   if (!A.ready) return <div className="p-8 text-center text-secondary-light">Loading…</div>;
   return (
     <div className="w-full max-w-screen h-[calc(100vh-150px)] bg-background-dark rounded-xl flex flex-col box-border p-2 sm:p-4 md:p-6 lg:p-8 overflow-x-hidden">
-      <div className="scroll-area h-full px-3">
+      <ScrollView className="h-full px-3">
         <div className="py-6">
           <h1 className="text-secondary-foreground text-2xl sm:text-3xl lg:text-5xl font-bold mb-6 sm:mb-8 text-center wrap-break-word">Settings</h1>
           <div className="w-full overflow-x-auto px-0.5 sm:px-0">
@@ -85,7 +84,7 @@ function Settings() {
             </main>
           </div>
         </div>
-      </div>
+      </ScrollView>
       {login && <LoginDialog onClose={() => setLogin(false)} />}
     </div>
   );
@@ -219,18 +218,14 @@ function SignedIn() {
           <div className="flex flex-col">
             <label htmlFor="clan_notifications">Clan notifications</label>
             <p className={NOTE}>You can choose here if you want to receive notifications when submissions from other members of your clan get accepted (either only if no other member has completed the same level yet, or all completions</p>
-            <Dropdown align="start" wrapClass="w-fit" trigger={(open, toggle) => (
-              <button type="button" className="focus:outline-none" aria-haspopup="menu" aria-expanded={open} data-state={open ? "open" : "closed"} onClick={toggle}>
+            <Dropdown align="start" wrapClass="w-fit" trigger={(open) => (
+              <button type="button" className="focus:outline-none">
                 <div id="clan_notifications" className="flex items-center max-w-full rounded-md bg-background-light p-4 text-lg ring-offset-background cursor-pointer hover:bg-background-semilight transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-secondary-foreground w-fit">
                   {["None", "Only first clan completions", "All"][cn]}<ChevronDown className={clsx("min-h-5 min-w-5 max-h-5 max-w-5 transition-all text-primary", open && "transform rotate-180")} />
                 </div>
               </button>
             )}>
-              {(close) => <div>{["None", "Only first clan completions", "All"].map((l, i) => (
-                <div key={l} role="menuitemradio" aria-checked={cn === i} className="relative flex select-none items-center rounded-sm py-1.5 pl-8 pr-2 outline-none transition-colors focus:bg-muted focus:text-foreground text-secondary-light hover:text-foreground text-lg cursor-pointer" onClick={() => { setCn(i); close(); }}>
-                  <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">{cn === i && <span className="h-2 w-2 rounded-full bg-current" />}</span>{l}
-                </div>
-              ))}</div>}
+              <MenuRadios value={String(cn)} onChange={(v) => setCn(Number(v))} options={["None", "Only first clan completions", "All"].map((l, i) => ({ value: String(i), label: l }))} itemClass="relative flex select-none items-center rounded-sm py-1.5 pl-8 pr-2 outline-none transition-colors focus:bg-muted focus:text-foreground text-secondary-light hover:text-foreground text-lg cursor-pointer" />
             </Dropdown>
           </div>
           <button type="submit" className={SUBMIT}><p>Save Changes</p></button>

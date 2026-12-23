@@ -1,3 +1,4 @@
+import { ScrollView } from "../components/ui/scroll";
 import { useMemo, useState, type ReactNode } from "react";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ChevronDown, ExternalLink, Info } from "lucide-react";
@@ -116,7 +117,7 @@ function Records({ level }: { level: LevelDetails }) {
             <>
               <SearchBar value={q} onChange={setQ} />
               <div className="relative flex min-h-0 flex-col overflow-hidden w-full h-[calc(100vh-320px)] pr-3">
-                <div className="scroll-area min-h-0 flex-1 px-3 w-full">
+                <ScrollView className="min-h-0 flex-1 px-3 w-full">
                   {shown.map((r) => (
                     <div key={r.submitted_by.name} className="flex justify-between items-center">
                       <div className="flex gap-x-1 items-center justify-start">
@@ -135,7 +136,7 @@ function Records({ level }: { level: LevelDetails }) {
                       </div>
                     </div>
                   ))}
-                </div>
+                </ScrollView>
               </div>
             </>
           )}
@@ -165,7 +166,7 @@ function LevelPage() {
             <h1 className="flex justify-between border-b text-secondary-foreground border-secondary-light pb-2 w-full text-4xl box-border overflow-hidden text-ellipsis font-medium mb-2">{level.name}</h1>
           </div>
           <div className="relative flex min-h-0 flex-col overflow-hidden h-[calc(100vh-220px)] w-full">
-            <div className="scroll-area min-h-0 flex-1 px-3 w-full">
+            <ScrollView className="min-h-0 flex-1 px-3 w-full">
               {level.description && (
                 <div className="flex flex-col items-start w-full">
                   <p className="p-0 text-start w-full clamp-[text-sm-lg-clamp]">{level.description}</p>
@@ -221,7 +222,7 @@ function LevelPage() {
                 </div>
                 {showCopies && <Copies copies={copies} onClose={() => setShowCopies(false)} />}
                 <div className="relative flex min-h-0 flex-col overflow-hidden h-[20vh]">
-                  <div className="scroll-area min-h-0 flex-1 px-3 w-full">
+                  <ScrollView className="min-h-0 flex-1 px-3 w-full">
                     <div className="grid mt-2 mr-4 grid-cols-[max-content_3fr] grid-rows-auto gap-4 text-justify">
                       {people.filter(([, n]) => n.length).map(([label, names]) => (
                         <div key={label} className="contents">
@@ -232,11 +233,11 @@ function LevelPage() {
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </ScrollView>
                 </div>
                 <PositionHistory changes={history} />
               </div>
-            </div>
+            </ScrollView>
           </div>
         </div>
       </div>

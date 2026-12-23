@@ -1,3 +1,4 @@
+import { ScrollView } from "../components/ui/scroll";
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { GripVertical, X } from "lucide-react";
@@ -61,11 +62,11 @@ function LevelRank() {
         <div className="grid w-full grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)] lg:grid-rows-[minmax(0,1fr)] lg:min-h-0 lg:flex-1 gap-4">
           <section className={SEC}>
             <div className="mb-3 flex items-baseline justify-between gap-2 px-1"><h2 className="text-2xl font-bold text-foreground">Levels</h2><span className="text-sm text-secondary-light">{left.length} left</span></div>
-            <div className="scroll-area grow"><div className="flex flex-col gap-2 p-1 pr-4">{left.map((id) => <div key={String(id)}>{card(id)}</div>)}{!left.length && !game.checked && <p className="text-secondary-light text-sm p-2">All placed! Check your answers.</p>}</div></div>
+            <ScrollView className="grow"><div className="flex flex-col gap-2 p-1 pr-4">{left.map((id) => <div key={String(id)}>{card(id)}</div>)}{!left.length && !game.checked && <p className="text-secondary-light text-sm p-2">All placed! Check your answers.</p>}</div></ScrollView>
           </section>
           <section className={SEC}>
             <div className="mb-3 flex items-baseline justify-between gap-2 px-1"><h2 className="text-2xl font-bold text-foreground">Placements</h2><span className="text-sm text-secondary-light">{placed.size} / {order.length}</span></div>
-            <div className="scroll-area grow"><div className="flex flex-col gap-2 p-1 pr-4">
+            <ScrollView className="grow"><div className="flex flex-col gap-2 p-1 pr-4">
               {order.map((target, i) => { const id = game.slots[i]; const ok = game.checked && id != null && String(id) === String(target.id);
                 const tag = <span className={clsx("min-w-14 shrink-0 rounded-lg px-2 py-0.5 text-center font-bold tabular-nums", id != null ? "bg-black/55 text-white" : "bg-white/5 text-secondary-light")}>#{target.position}</span>;
                 return (
@@ -82,7 +83,7 @@ function LevelRank() {
                   </div>
                 );
               })}
-            </div></div>
+            </div></ScrollView>
           </section>
           <section className={SEC}>
             <div className="mb-3 flex items-baseline justify-between gap-2 px-1"><h2 className="text-2xl font-bold text-foreground">Video</h2></div>

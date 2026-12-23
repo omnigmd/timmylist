@@ -1,3 +1,4 @@
+import { queryClient } from "./query";
 // Reads the Timmylist public API (functions/api/v2 in this repo), the same data the old site shows.
 export const API = "/api/v2";
 
@@ -29,7 +30,12 @@ export type LeaderboardPage = { data: LeaderboardEntry[]; page: number; per_page
 
 // The API writes full https://www.timmylist.org/... links; make our own files relative so previews and local builds work.
 const SITE = /^https:\/\/www\.timmylist\.org(?=\/)/;
-export async function get<T>(path: string): Promise<T> {
+export function get<T>(path: string): Promise<T> {
+  // cached through TanStack Query (lib/query.ts); identical reads made at the same time share one request
+  return queryClient.fetchQuery({ queryKey: ["v2", path], queryFn: () => load<T>(path) });
+}
+
+async function load<T>(path: string): Promise<T> {
   const r = await fetch(API + path, { headers: { accept: "application/json" } });
   if (!r.ok) throw new Error((await r.json().catch(() => null))?.message || "Request failed (" + r.status + ")");
   const t = await r.text();

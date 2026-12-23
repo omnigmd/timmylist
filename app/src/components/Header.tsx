@@ -1,10 +1,12 @@
+import { ScrollView } from "./ui/scroll";
 import { useEffect, useState } from "react";
 import { get } from "../lib/api";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronDown, Menu } from "lucide-react";
 import clsx from "clsx";
+import { Collapsible, NavigationMenu } from "radix-ui";
 import { btn, mobileLink, navActive, navLink } from "../lib/ui";
-import { Dropdown, MENU_ITEM, MENU_SEPARATOR, NAV_CONTENT, NAV_ITEM, useDismiss } from "./Menu";
+import { Dropdown, MENU_SEPARATOR, MenuItem, NAV_CONTENT, NAV_ITEM } from "./Menu";
 import { DiscordIcon } from "./icons";
 import { useAuth } from "../lib/auth";
 import { LoginDialog } from "./LoginDialog";
@@ -24,33 +26,24 @@ const NAV: { label: string; to: string }[] = [
   { label: "PACKS", to: "/packs" },
 ];
 
+// AREDL's Radix NavigationMenu item: opens on hover or click, with Radix's motion and keyboard handling
 function GamesMenu() {
-  const [open, setOpen] = useState(false);
-  const ref = useDismiss<HTMLLIElement>(open, () => setOpen(false));
   return (
-    <li className="relative" ref={ref}>
-      <button
-        type="button"
-        data-state={open ? "open" : "closed"}
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className="group inline-flex h-10 w-max items-center justify-center rounded-md px-4 py-2 hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50 data-[active]:bg-accent/50 data-[state=open]:bg-accent/50 group bg-transparent text-lg font-semibold hover:scale-105 hover:shadow-xl transition-all text-secondary-light"
-      >
+    <NavigationMenu.Item className="relative">
+      <NavigationMenu.Trigger className="group inline-flex h-10 w-max items-center justify-center rounded-md px-4 py-2 hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50 data-[active]:bg-accent/50 data-[state=open]:bg-accent/50 group bg-transparent text-lg font-semibold hover:scale-105 hover:shadow-xl transition-all text-secondary-light">
         CHALLENGES/GAMES{" "}
         <ChevronDown className="relative top-px ml-1 size-5 transition duration-200 group-data-[state=open]:rotate-180" aria-hidden="true" />
-      </button>
-      {open && (
-        <div className={NAV_CONTENT} data-motion="from-end">
-          {GAMES.map((g, i) =>
-            g ? (
-              <Link key={g[1]} to={g[1]} onClick={() => setOpen(false)} className={NAV_ITEM}>{g[0].toUpperCase()}</Link>
-            ) : (
-              <div key={"sep" + i} role="none" className={MENU_SEPARATOR} />
-            ),
-          )}
-        </div>
-      )}
-    </li>
+      </NavigationMenu.Trigger>
+      <NavigationMenu.Content className={NAV_CONTENT}>
+        {GAMES.map((g, i) =>
+          g ? (
+            <NavigationMenu.Link key={g[1]} asChild><Link to={g[1]} className={NAV_ITEM}>{g[0].toUpperCase()}</Link></NavigationMenu.Link>
+          ) : (
+            <div key={"sep" + i} role="none" className={MENU_SEPARATOR} />
+          ),
+        )}
+      </NavigationMenu.Content>
+    </NavigationMenu.Item>
   );
 }
 
@@ -62,21 +55,17 @@ function UserMenu() {
     <Dropdown
       wrapClass="flex items-center"
       label="Account"
-      trigger={(open, toggle) => (
-        <button type="button" aria-label="Account menu" aria-haspopup="menu" aria-expanded={open} data-state={open ? "open" : "closed"} onClick={toggle} className="focus:outline-none size-12 rounded-full cursor-pointer transition-transform hover:scale-110">
+      trigger={() => (
+        <button type="button" aria-label="Account menu" className="focus:outline-none size-12 rounded-full cursor-pointer transition-transform hover:scale-110">
           <img className="size-12 rounded-full" src={avatarUrl(name)} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = AVATAR_DEFAULT; }} alt="Avatar" />
         </button>
       )}
     >
-      {(close) => (
-        <>
-          <Link to="/profile/user/$name" params={{ name }} className={MENU_ITEM} role="menuitem" onClick={close}>PROFILE</Link>
-          <Link to="/clan" className={MENU_ITEM} role="menuitem" onClick={close}>CLAN</Link>
-          <Link to="/settings" className={MENU_ITEM} role="menuitem" onClick={close}>SETTINGS</Link>
-          {A.isAdmin && <Link to="/staff" className={MENU_ITEM} role="menuitem" onClick={close}>STAFF</Link>}
-          <button type="button" className={clsx(MENU_ITEM, "w-[calc(100%-1rem)] text-left")} role="menuitem" onClick={() => { close(); A.signOut(); }}>LOGOUT</button>
-        </>
-      )}
+      <MenuItem asChild><Link to="/profile/user/$name" params={{ name }}>PROFILE</Link></MenuItem>
+      <MenuItem asChild><Link to="/clan">CLAN</Link></MenuItem>
+      <MenuItem asChild><Link to="/settings">SETTINGS</Link></MenuItem>
+      {A.isAdmin && <MenuItem asChild><Link to="/staff">STAFF</Link></MenuItem>}
+      <MenuItem onSelect={() => A.signOut()}>LOGOUT</MenuItem>
     </Dropdown>
   );
 }
@@ -94,15 +83,15 @@ function BellMenu() {
     <Dropdown
       wrapClass="focus:outline-none cursor-pointer transition-transform hover:scale-110"
       label="Notifications"
-      trigger={(open, toggle) => (
-        <button type="button" aria-label="Notifications" aria-haspopup="menu" aria-expanded={open} data-state={open ? "open" : "closed"} onClick={() => { if (!open) load(); toggle(); }} className="relative block">
+      trigger={(open) => (
+        <button type="button" aria-label="Notifications" onPointerDown={() => { if (!open) load(); }} onKeyDown={(e) => { if (!open && (e.key === "Enter" || e.key === " " || e.key === "ArrowDown")) load(); }} className="relative block">
           <Bell fill="currentColor" className="w-12 h-12 p-2.5 bg-primary text-primary-foreground rounded-full" />
         </button>
       )}
     >
       <div className="flex flex-col">
         <div className="relative flex min-h-0 flex-col overflow-hidden">
-          <div className="scroll-area p-1 min-h-[25vh] max-h-[calc(100vh-600px)] w-[25vw] flex flex-col">
+          <ScrollView className="p-1 min-h-[25vh] max-h-[calc(100vh-600px)] w-[25vw] flex flex-col">
             <div className="flex flex-1 flex-col gap-2 text-center w-full h-full">
               {shown.length ? (
                 <>
@@ -120,7 +109,7 @@ function BellMenu() {
                 </div>
               )}
             </div>
-          </div>
+          </ScrollView>
         </div>
       </div>
     </Dropdown>
@@ -152,19 +141,19 @@ export function Header() {
           </button>
         </div>
         <div className="hidden xl:flex items-center justify-start">
-          <nav className="relative z-30 flex max-w-max flex-1 items-center justify-start">
-            <ul className="group flex-1 list-none justify-center space-x-1 flex flex-row items-center gap-1">
+          <NavigationMenu.Root aria-label="Main" className="relative z-30 flex max-w-max flex-1 items-center justify-start">
+            <NavigationMenu.List className="group flex-1 list-none justify-center space-x-1 flex flex-row items-center gap-1">
               {NAV.map((n) => (
-                <li key={n.to}>
-                  <Link to={n.to} className={(path === n.to || path.startsWith(n.to + "/")) ? navActive : navLink}>{n.label}</Link>
-                </li>
+                <NavigationMenu.Item key={n.to}>
+                  <NavigationMenu.Link asChild><Link to={n.to} className={(path === n.to || path.startsWith(n.to + "/")) ? navActive : navLink}>{n.label}</Link></NavigationMenu.Link>
+                </NavigationMenu.Item>
               ))}
               <GamesMenu />
-              <li>
-                <Link to="/submissions" className={path.startsWith("/submissions") ? navActive : navLink}>SUBMIT A RECORD</Link>
-              </li>
-            </ul>
-          </nav>
+              <NavigationMenu.Item>
+                <NavigationMenu.Link asChild><Link to="/submissions" className={path.startsWith("/submissions") ? navActive : navLink}>SUBMIT A RECORD</Link></NavigationMenu.Link>
+              </NavigationMenu.Item>
+            </NavigationMenu.List>
+          </NavigationMenu.Root>
         </div>
         <div className={clsx("xl:hidden w-full overflow-hidden grid transition-[grid-template-rows,opacity] duration-300 ease-out", mobile ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
           <div className="min-h-0">
@@ -172,19 +161,19 @@ export function Header() {
               {NAV.map((n) => (
                 <Link key={n.to} to={n.to} className={mobileLink}>{n.label}</Link>
               ))}
-              <div className="w-full">
-                <button type="button" onClick={() => setGames((g) => !g)} className="flex w-fit items-center cursor-pointer! rounded-sm m-1 text-sm font-medium transition-all w-full px-4 py-2 justify-end gap-2 text-lg font-semibold text-secondary-light min-w-0">
+              <Collapsible.Root open={games} onOpenChange={setGames} className="w-full">
+                <Collapsible.Trigger className="flex w-fit items-center cursor-pointer! rounded-sm m-1 text-sm font-medium transition-all w-full px-4 py-2 flex items-center justify-end gap-2 text-lg font-semibold text-secondary-light min-w-0">
                   <span className="min-w-0 truncate text-right text-secondary-light">CHALLENGES/GAMES</span>
                   <ChevronDown className={clsx("h-4 w-4 transition-transform shrink-0", games && "rotate-180")} />
-                </button>
-                {games && (
+                </Collapsible.Trigger>
+                <Collapsible.Content className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
                   <div className="flex flex-col items-end">
                     {GAMES.filter(Boolean).map((g) => (
                       <Link key={g![1]} to={g![1]} className={clsx(mobileLink, "text-base")}>{g![0].toUpperCase()}</Link>
                     ))}
                   </div>
-                )}
-              </div>
+                </Collapsible.Content>
+              </Collapsible.Root>
               <Link to="/submissions" className={mobileLink}>SUBMIT A RECORD</Link>
               <div className="shrink-0 bg-border h-0.5 w-full my-4" />
               {A.user && A.profile ? (

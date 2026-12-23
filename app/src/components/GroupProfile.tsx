@@ -1,5 +1,6 @@
 // AREDL's country and clan profile pages: the flag (or clan tag), totals and members on the left,
 // the levels its players beat and made on the right.
+import { ScrollView } from "./ui/scroll";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, Crown } from "lucide-react";
@@ -39,7 +40,7 @@ export function GroupProfile({ head, title, sub, group, levels, kind, leader, fo
         <div className="flex flex-col lg:flex-row w-full justify-center items-center lg:items-start lg:justify-start">
           <div className="flex flex-col w-full lg:w-2/6 lg:px-2">
             <div className="relative flex min-h-0 flex-col overflow-hidden lg:p-4 lg:h-[calc(100vh-150px)]">
-              <div className="scroll-area min-h-0 flex-1 px-3 w-full">
+              <ScrollView className="min-h-0 flex-1 px-3 w-full">
                 <div className="flex flex-col items-center text-center w-full">
                   {head}
                   <div className={"flex items-center justify-center gap-2 " + (kind === "clan" ? "mb-1" : "mb-2")}>
@@ -90,13 +91,13 @@ export function GroupProfile({ head, title, sub, group, levels, kind, leader, fo
                   </>
                 )}
                 {foot}
-              </div>
+              </ScrollView>
             </div>
           </div>
           <section className="w-full p-2 lg:px-8 lg:w-4/6 text-justify">
             <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + done.length + ")" }, { value: "created", label: "Created (" + made.length + ")" }]} value={tab} onChange={setTab} />
             <div className="w-full h-[calc(100vh-240px)] mt-2">
-              <div className="scroll-area h-full px-3 w-full">
+              <ScrollView className="h-full px-3 w-full">
                 {tab === "completed" && (
                   <>
                     <div className="group relative z-10 px-2 shrink-0">
@@ -115,7 +116,7 @@ export function GroupProfile({ head, title, sub, group, levels, kind, leader, fo
                   </>
                 )}
                 {tab === "created" && (made.length ? made.map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub={"+" + fmtNum(l.points) + " points"} thumb={lv(l.id)?.thumbnail} />) : <p className="text-secondary-light p-2">No created levels.</p>)}
-              </div>
+              </ScrollView>
             </div>
           </section>
         </div>

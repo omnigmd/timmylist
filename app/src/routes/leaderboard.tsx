@@ -1,3 +1,4 @@
+import { ScrollView } from "../components/ui/scroll";
 import { Pager, Picker } from "../components/Picker";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -7,7 +8,7 @@ import { get, type LeaderboardPage, type Level } from "../lib/api";
 import { Flag, SearchBar, Tabs, fmtNum } from "../components/aredl";
 import { PAGER_BASE, PAGER_ON, PAGER_OUTLINE, PAGER_SIZE } from "../lib/ui";
 import { COUNTRIES } from "../lib/countries";
-import { BTN_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, CheckBox, Dialog, H3, Radio } from "../components/SettingsDialog";
+import { BTN_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, CheckBox, Dialog, H3, Radios, } from "../components/SettingsDialog";
 import { Avatar } from "../components/Avatar";
 
 type Tab = "users" | "countries" | "clans";
@@ -62,9 +63,7 @@ function LeaderboardSettings({ sortBy, cc, clan, clans, onApply, onClose }: { so
           <div>
             <h3 className={H3}>Sort By</h3>
             <div className="flex flex-col space-y-2">
-              <div role="radiogroup" className="flex flex-col gap-2 bg-background-dark h-[30vh] p-4 rounded-xl">
-                {([["total", "Points (with packs)"], ["points", "Points"], ["count", "Timmy Count"], ["hardest", "Hardest Level"]] as const).map(([k, l]) => <Radio key={k} checked={o.sortBy === k} onChange={() => setO({ ...o, sortBy: k })} label={l} />)}
-              </div>
+              <Radios className="flex flex-col gap-2 bg-background-dark h-[30vh] p-4 rounded-xl" value={o.sortBy} onChange={(k) => setO({ ...o, sortBy: k })} options={[["total", "Points (with packs)"], ["points", "Points"], ["count", "Timmy Count"], ["hardest", "Hardest Level"]] as const} />
             </div>
           </div>
           <div>
@@ -135,7 +134,7 @@ function Leaderboard() {
           <div className="hidden lg:flex self-end mr-4">Last updated {mins < 1 ? "just now" : mins + " minute" + (mins === 1 ? "" : "s") + " ago"}</div>
         </div>
         <div className="relative flex min-h-0 flex-col overflow-hidden w-full h-[calc(100vh-230px)]">
-          <div className="scroll-area min-h-0 flex-1 px-3 w-full">
+          <ScrollView className="min-h-0 flex-1 px-3 w-full">
             <div className="mr-4">
               <div className="relative w-full flex flex-col gap-2">
                 <div className="flex mx-auto lg:hidden">{tabs}</div>
@@ -235,7 +234,7 @@ function Leaderboard() {
                 <div className="flex justify-center md:hidden py-2"><Pager page={page} pages={pages} setPage={setPage} /></div>
               </div>
             </div>
-          </div>
+          </ScrollView>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 // Signing in, the same accounts as the classic site: Firebase (Discord, Google, or username + password),
 // a users/{uid} document with the username, and admins/{uid} for the list staff.
+import { clearReads } from "./query";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { FirebaseApp } from "firebase/app";
 import type { Auth, User } from "firebase/auth";
@@ -147,7 +148,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const h: Record<string, string> = { "content-type": "application/json" };
         if (t) h.Authorization = "Bearer " + t;
         const r = await fetch("/api/social", { method: "POST", headers: h, body: JSON.stringify(Object.assign({ a }, body)) });
-        return r.json().catch(() => ({ ok: false, message: "Something went wrong." }));
+        const j = await r.json().catch(() => ({ ok: false, message: "Something went wrong." }));
+        if (j && j.ok && !/^(profGet|myRecords|mine|unranked|mergeMine|notifs?|queueCount|subOpen)$/.test(a)) clearReads();
+        return j;
       },
     };
   }, [ready, user, profile, isAdmin, error, fb]);

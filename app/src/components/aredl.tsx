@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { Search, X } from "lucide-react";
 import clsx from "clsx";
+import { Tabs as RTabs } from "radix-ui";
 
 export const TAB_CLASS =
   "inline-flex min-w-25 data-[state=inactive]:text-secondary-light cursor-pointer items-center justify-center whitespace-nowrap border-b-4 border-transparent px-3 py-1.5 font-medium transition-all data-[state=inactive]:hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=active]:text-secondary-foreground text-lg";
@@ -39,13 +40,15 @@ export function Tabs<T extends string>(props: { tabs: { value: T; label: ReactNo
   const size = props.size ?? "sm";
   const ref = useFitGroup(props.tabs.map((t) => String(t.value)).join("|") + "|" + size);
   return (
-    <div ref={ref} className="flex shrink-0 flex justify-center gap-4" role="tablist">
-      {props.tabs.map((t) => (
-        <button key={t.value} type="button" role="tab" aria-selected={props.value === t.value} data-state={props.value === t.value ? "active" : "inactive"} onClick={() => props.onChange(t.value)} className={clsx(TAB_CLASS, "flex-1", TAB_SIZES[size] ?? size, "font-semibold text-center px-4 py-2")}>
-          <span className="uppercase inline-block whitespace-nowrap pointer-events-none color-[inherit] font-[inherit] leading-[inherit] tracking-[inherit] text-inherit align-middle">{t.label}</span>
-        </button>
-      ))}
-    </div>
+    <RTabs.Root value={props.value} onValueChange={(v) => props.onChange(v as T)} className="contents">
+      <RTabs.List ref={ref} className="shrink-0 flex justify-center gap-4" style={{ outline: "none" }}>
+        {props.tabs.map((t) => (
+          <RTabs.Trigger key={t.value} value={t.value} className={clsx(TAB_CLASS, "flex-1", TAB_SIZES[size] ?? size, "font-semibold text-center px-4 py-2")}>
+            <span className="uppercase inline-block whitespace-nowrap pointer-events-none color-[inherit] font-[inherit] leading-[inherit] tracking-[inherit] text-inherit align-middle">{t.label}</span>
+          </RTabs.Trigger>
+        ))}
+      </RTabs.List>
+    </RTabs.Root>
   );
 }
 

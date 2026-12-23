@@ -1,7 +1,7 @@
 // AREDL's dropdown menus (index.js on aredl.net): the Radix menu panel, its items, radio items and separators,
 // with AREDL's exact classes. Opens on click, closes on outside click / Escape / choosing an item.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { DropdownMenu } from "radix-ui";
 import { Circle } from "lucide-react";
 import clsx from "clsx";
 
@@ -31,36 +31,46 @@ export function useDismiss<T extends HTMLElement>(open: boolean, close: () => vo
   return ref;
 }
 
-// A trigger plus AREDL's menu panel under it (sideOffset 4), drawn on top of the page like Radix does,
-// so it is never cut off by a scrolling or hidden-overflow parent. align "end" lines its right edge up with the trigger.
+// AREDL's Radix DropdownMenu: a trigger plus the menu panel under it (sideOffset 4). Radix handles the opening and
+// closing animation, arrow keys, typing to jump to an item, flipping near the screen edge and giving focus back.
+// trigger(open, toggle): the element that opens it (toggle is kept for older callers; Radix opens it itself).
 export function Dropdown({ trigger, children, align = "end", className, wrapClass, label }: { trigger: (open: boolean, toggle: () => void) => ReactNode; children: ReactNode | ((close: () => void) => ReactNode); align?: "start" | "end"; className?: string; wrapClass?: string; label?: string }) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState({ top: 0, left: 0, right: 0 });
-  const wrap = useRef<HTMLDivElement>(null), panel = useRef<HTMLDivElement>(null);
   const close = () => setOpen(false);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => { const t = e.target as Node; if (!wrap.current?.contains(t) && !panel.current?.contains(t)) close(); };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
-    const move = () => close();
-    document.addEventListener("mousedown", down); document.addEventListener("keydown", key); window.addEventListener("resize", move);
-    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); window.removeEventListener("resize", move); };
-  }, [open]);
-  const toggle = () => {
-    const r = wrap.current?.getBoundingClientRect();
-    if (r) setPos({ top: r.bottom + 4, left: r.left, right: window.innerWidth - r.right });
-    setOpen((o) => !o);
-  };
   return (
-    <div ref={wrap} className={clsx("relative", wrapClass)}>
-      {trigger(open, toggle)}
-      {open && createPortal(
-        <div ref={panel} role="menu" aria-label={label} data-state="open" data-side="bottom" className={clsx(MENU_CONTENT, "fixed", className)} style={align === "end" ? { top: pos.top, right: pos.right } : { top: pos.top, left: pos.left }}>
-          {typeof children === "function" ? children(close) : children}
-        </div>,
-        document.body,
-      )}
+    <div className={clsx("relative", wrapClass)}>
+      <DropdownMenu.Root open={open} onOpenChange={setOpen} modal={false}>
+        <DropdownMenu.Trigger asChild>{trigger(open, () => {})}</DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content align={align} sideOffset={4} aria-label={label} className={clsx(MENU_CONTENT, className)}>
+            {typeof children === "function" ? children(close) : children}
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
     </div>
+  );
+}
+// a menu item (Radix: highlighted with the arrow keys, closes the menu when chosen). asChild lets a Link be the item.
+export function MenuItem({ className = MENU_ITEM, onSelect, children, asChild }: { className?: string; onSelect?: () => void; children: ReactNode; asChild?: boolean }) {
+  return <DropdownMenu.Item className={className} onSelect={onSelect} asChild={asChild}>{children}</DropdownMenu.Item>;
+}
+export function MenuSep({ className = MENU_SEPARATOR }: { className?: string }) {
+  return <DropdownMenu.Separator className={className} />;
+}
+export function MenuLabel({ children }: { children: ReactNode }) {
+  return <DropdownMenu.Label className="px-2 py-1.5 text-sm font-semibold">{children}</DropdownMenu.Label>;
+}
+// AREDL's radio items with a dot on the chosen one
+export function MenuRadios({ value, onChange, options, itemClass = MENU_RADIO }: { value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; itemClass?: string }) {
+  return (
+    <DropdownMenu.RadioGroup value={value} onValueChange={onChange}>
+      {options.map((o) => (
+        <DropdownMenu.RadioItem key={o.value} value={o.value} className={itemClass}>
+          <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center"><DropdownMenu.ItemIndicator><Circle className="h-2 w-2 fill-current" /></DropdownMenu.ItemIndicator></span>
+          {o.label}
+        </DropdownMenu.RadioItem>
+      ))}
+    </DropdownMenu.RadioGroup>
   );
 }
 
@@ -71,18 +81,13 @@ export function MenuSelect({ id, value, options, placeholder, onChange, fieldCla
     <Dropdown
       align="start"
       className={panelClass}
-      trigger={(open, toggle) => (
-        <button type="button" className="focus:outline-none" aria-haspopup="menu" aria-expanded={open} data-state={open ? "open" : "closed"} onClick={toggle}>
+      trigger={(open) => (
+        <button type="button" className="focus:outline-none" data-state={open ? "open" : "closed"}>
           <div id={id} className={clsx(fieldClass, !cur && "text-secondary-light")}>{children(cur ? cur.label : placeholder)}</div>
         </button>
       )}
     >
-      {(close) => options.map((o) => (
-        <div key={o.value} role="menuitemradio" aria-checked={o.value === value} tabIndex={-1} data-state={o.value === value ? "checked" : "unchecked"} className={MENU_RADIO} onClick={() => { onChange(o.value); close(); }}>
-          <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">{o.value === value && <Circle className="h-2 w-2 fill-current" />}</span>
-          {o.label}
-        </div>
-      ))}
+      <MenuRadios value={value} onChange={onChange} options={options} />
     </Dropdown>
   );
 }
@@ -102,8 +107,8 @@ function SortMenu<T extends string>({ value, options, onChange, id, shade }: { v
     <div className="flex flex-col">
       <Dropdown
         align="start"
-        trigger={(open, toggle) => (
-          <button type="button" className="focus:outline-none" aria-haspopup="menu" aria-expanded={open} data-state={open ? "open" : "closed"} onClick={toggle}>
+        trigger={(open) => (
+          <button type="button" className="focus:outline-none" data-state={open ? "open" : "closed"}>
             <div id={id} className={clsx(SORT_FIELD, shade, "rounded-xl")}>
               {options.find((o) => o[0] === value)?.[1]}
               <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={clsx("lucide lucide-chevron-down min-h-5 min-w-5 max-h-5 max-w-5 transition-all text-primary", open && "transform rotate-180")} aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
@@ -111,12 +116,7 @@ function SortMenu<T extends string>({ value, options, onChange, id, shade }: { v
           </button>
         )}
       >
-        {(close) => <div>{options.map(([k, l]) => (
-          <div key={k} role="menuitemradio" aria-checked={k === value} data-state={k === value ? "checked" : "unchecked"} className={MENU_RADIO.replace(" cursor-pointer", "") + " text-lg cursor-pointer"} onClick={() => { onChange(k); close(); }}>
-            <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">{k === value && <Circle className="h-2 w-2 fill-current" />}</span>
-            {l}
-          </div>
-        ))}</div>}
+        <MenuRadios value={value} onChange={(v) => onChange(v as T)} options={options.map(([k, l]) => ({ value: k, label: l }))} itemClass={MENU_RADIO.replace(" text-sm", "").replace(" cursor-pointer", "") + " text-lg cursor-pointer"} />
       </Dropdown>
     </div>
   );

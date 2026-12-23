@@ -1,3 +1,4 @@
+import { ScrollView } from "../components/ui/scroll";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, createFileRoute, useNavigate, useParams } from "@tanstack/react-router";
 import { ClockFading, Funnel, Star } from "lucide-react";
@@ -5,7 +6,7 @@ import clsx from "clsx";
 import { get, type Change, type Level } from "../lib/api";
 import { SearchBar, Tabs } from "../components/aredl";
 import { useAuth } from "../lib/auth";
-import { BTN_DESTRUCTIVE, BTN_PRIMARY, BTN_SECONDARY, Dialog, Radio, SortArrow, SwitchRow } from "../components/SettingsDialog";
+import { Box, BTN_DESTRUCTIVE, BTN_PRIMARY, BTN_SECONDARY, Dialog, Radios, SortArrow, SwitchRow } from "../components/SettingsDialog";
 import { NLW_BORDER, NLW_TEXT, NLW_TIERS } from "../lib/nlw";
 import { earliest, listAt } from "../lib/timeMachine";
 
@@ -28,15 +29,6 @@ const readView = (): View => { try { return { nlw_view_enabled: false, always_sh
 const FAV_KEY = (u: string) => "tml-favs:" + u.toLowerCase();
 
 const RANGE_INPUT = "p-4 text-lg ring-offset-background transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 rounded-none hover:bg-transparent clamp-[text-sm-lg-clamp] w-18 px-2 py-1 text-center bg-transparent border-b border-secondary-light text-secondary-foreground focus:outline-none focus:border-primary";
-const CHECK = "peer h-4 w-4 cursor-pointer shrink-0 rounded-sm border border-secondary-foreground ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground";
-function Box({ on, onClick, id, className }: { on: boolean; onClick: () => void; id: string; className?: string }) {
-  return (
-    <button type="button" role="checkbox" id={id} aria-checked={on} data-state={on ? "checked" : "unchecked"} onClick={onClick} className={clsx(CHECK, className)}>
-      {on && <span data-state="checked" className="flex items-center justify-center text-current"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-check h-4 w-4"><path d="M20 6 9 17l-5-5" /></svg></span>}
-    </button>
-  );
-}
-
 // AREDL's "List Search Settings" window
 function ListSettings({ levels, value, view, onApply, onClose }: { levels: Level[]; value: Filters; view: View; onApply: (f: Filters, v: View) => void; onClose: () => void }) {
   const [f, setF] = useState<Filters>(value);
@@ -71,9 +63,7 @@ function ListSettings({ levels, value, view, onApply, onClose }: { levels: Level
         <div className="md:col-span-2">
           <h3 id="sort-label" className={H}>Sort Type <SortArrow desc={!!f.desc} onClick={() => set({ desc: !f.desc })} /></h3>
           <div className="mb-4 bg-background-dark p-4 rounded-xl">
-            <div role="radiogroup" className="flex flex-col gap-2">
-              {([["rank", "Timmylist Rank"], ["enjoyment", "EDEL Enjoyment"], ["records", "Records count"], ["creation_date", "Creation Date"]] as const).map(([k, l]) => <Radio key={k} checked={(f.sort || "rank") === k} onChange={() => set({ sort: k })} label={l} />)}
-            </div>
+            <Radios className="flex flex-col gap-2" value={f.sort || "rank"} onChange={(k) => set({ sort: k })} options={[["rank", "Timmylist Rank"], ["enjoyment", "EDEL Enjoyment"], ["records", "Records count"], ["creation_date", "Creation Date"]] as const} />
           </div>
           <h3 className={H}>Settings</h3>
           <div className="flex flex-col gap-3 bg-background-dark p-4 rounded-xl">
@@ -86,12 +76,10 @@ function ListSettings({ levels, value, view, onApply, onClose }: { levels: Level
           <h3 className={H}>Filters</h3>
           <div className="mb-4 bg-background-dark p-2 rounded-xl lg:h-[40vh]">
             <div className="relative flex min-h-0 flex-col overflow-hidden h-full">
-              <div className="scroll-area min-h-0 flex-1 px-3 w-full">
+              <ScrollView className="min-h-0 flex-1 px-3 w-full">
                 <div className="mb-4 p-2">
                   <h3 className="clamp-[text-sm-lg-clamp] font-semibold">Completion status:</h3>
-                  <div role="radiogroup" className="flex flex-col gap-2 mb-2">
-                    {([["all", "All Levels"], ["user_completed", "Completed by User"], ["user_uncompleted", "Not completed by User"], ["clan_completed", "Completed by Clan"], ["clan_uncompleted", "Not completed by Clan"]] as const).map(([k, l]) => <Radio key={k} checked={f.completion_status === k} onChange={() => set({ completion_status: k })} label={l} />)}
-                  </div>
+                  <Radios className="flex flex-col gap-2 mb-2" value={f.completion_status} onChange={(k) => set({ completion_status: k })} options={[["all", "All Levels"], ["user_completed", "Completed by User"], ["user_uncompleted", "Not completed by User"], ["clan_completed", "Completed by Clan"], ["clan_uncompleted", "Not completed by Clan"]] as const} />
                   <Box id="favorited_by_user" on={f.favorited_by_user} onClick={() => set({ favorited_by_user: !f.favorited_by_user })} className="my-4" />
                   <label htmlFor="favorited_by_user" className="ml-2 clamp-[text-sm-lg-clamp] cursor-pointer" onClick={() => set({ favorited_by_user: !f.favorited_by_user })}>Only show favorite levels</label>
                   <h3 className="clamp-[text-sm-lg-clamp] font-semibold mb-2">NLW Tiers:</h3>
@@ -111,7 +99,7 @@ function ListSettings({ levels, value, view, onApply, onClose }: { levels: Level
                 {range("records", "records")}
                 {range("edel_enjoyment", "EDEL Enjoyment")}
                 {range("gddl_tier", "GDDL Tier")}
-              </div>
+              </ScrollView>
             </div>
           </div>
         </div>
@@ -119,13 +107,13 @@ function ListSettings({ levels, value, view, onApply, onClose }: { levels: Level
           <h3 className={H}>Tags</h3>
           <div className="bg-background-dark  lg:h-[40vh] rounded-lg p-4 w-full">
             <div className="relative flex min-h-0 flex-col overflow-hidden h-full">
-              <div className="scroll-area min-h-0 flex-1 px-3 w-full">
+              <ScrollView className="min-h-0 flex-1 px-3 w-full">
                 <div className="flex flex-wrap gap-2">
                   {tags.map((t) => (
                     <button key={t} type="button" onClick={() => cycle(t)} className={clsx("px-2 py-1 clamp-[text-xs-sm-clamp] font-medium rounded cursor-pointer transition-colors", !(t in f.tags) ? "bg-background-light text-secondary-light hover:bg-secondary hover:text-secondary-foreground" : f.tags[t] ? "bg-confirm text-secondary-foreground hover:bg-confirm-transparent" : "bg-destructive text-secondary-foreground hover:bg-destructive-transparent")}>{t}</button>
                   ))}
                 </div>
-              </div>
+              </ScrollView>
             </div>
           </div>
         </div>
@@ -269,7 +257,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
           {open === "time" && <TimeMachine value={sp.time_machine} first={earliest(changes)} onClose={() => setOpen("")} onApply={(iso) => { setSearch({ time_machine: iso }); setOpen(""); }} />}
         </div>
         <div className="relative flex min-h-0 flex-col overflow-hidden h-[calc(100vh-305px)] w-full">
-          <div className="scroll-area min-h-0 flex-1 px-3 w-full">
+          <ScrollView className="min-h-0 flex-1 px-3 w-full">
             {sections.map((s) => (
               <div key={s.tier || "all"}>
                 {s.tier && (
@@ -285,7 +273,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
               </div>
             ))}
             {!shown.length || !sections.length ? <p className="text-center text-secondary-light p-4">No levels found.</p> : null}
-          </div>
+          </ScrollView>
         </div>
       </div>
     </section>

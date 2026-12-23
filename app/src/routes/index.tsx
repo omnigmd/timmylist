@@ -1,3 +1,5 @@
+import { ScrollView } from "../components/ui/scroll";
+import { Dialog } from "../components/SettingsDialog";
 import { useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Check, Code, Globe, ShieldCheck } from "lucide-react";
@@ -107,7 +109,7 @@ function Changelog({ changes, levels }: { changes: Change[]; levels: Level[] }) 
         </div>
       </div>
       <div className="relative flex flex-col overflow-hidden w-full min-h-[30vh] max-h-[30vh] h-[30vh] my-4">
-        <div className="scroll-area min-h-0 flex-1 rounded-[inherit] px-3 w-full">
+        <ScrollView className="min-h-0 flex-1 rounded-[inherit] px-3 w-full">
           {days.length ? (
             days.map((d) => (
               <div key={d.date} className="mb-4 text-justify">
@@ -120,7 +122,7 @@ function Changelog({ changes, levels }: { changes: Change[]; levels: Level[] }) 
           ) : (
             <p className="text-secondary-light">No changes yet.</p>
           )}
-        </div>
+        </ScrollView>
       </div>
     </section>
   );
@@ -151,20 +153,10 @@ function Partners() {
         ))}
       </div>
       {p && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setOpen(null)}>
-          <div role="dialog" aria-modal="true" aria-label={p.name} className="w-full max-w-lg rounded-xl border bg-modal-background p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <h2 className="text-2xl font-bold mb-2">{p.short}</h2>
-            <p className="text-secondary-light mb-4">{p.name}</p>
-            <p className="mb-6">
-              {p.about.replace(/their website!?$/, "")}
-              <a className="text-primary underline" href={p.url} target="_blank" rel="noopener">their website</a>!
-            </p>
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setOpen(null)} className="inline-flex h-10 items-center rounded-md px-4 py-2 text-sm font-medium bg-secondary hover:bg-secondary/80 transition-all">Close</button>
-              <a href={p.url} target="_blank" rel="noopener" className={btn}>Visit</a>
-            </div>
-          </div>
-        </div>
+        <Dialog key={p.short} title={p.name} width="w-[90vw] max-w-2xl" subClass="text-sm text-muted-foreground py-4" onClose={() => setOpen(null)}
+          sub={<>{p.about.replace(/\s*their website!?$/, "")}{" "}<strong><a target="_blank" href={p.url} className="font-bold underline hover:text-primary transition-colors" rel="noreferrer">their website</a></strong>!</>}>
+          {null}
+        </Dialog>
       )}
     </section>
   );

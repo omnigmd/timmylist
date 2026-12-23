@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import clsx from "clsx";
+import { Dialog as RDialog } from "radix-ui";
 import { useAuth } from "../lib/auth";
 import { DiscordIcon } from "./icons";
 import { btn } from "../lib/ui";
@@ -13,13 +14,18 @@ export function LoginDialog({ onClose, initial = "in" }: { onClose: () => void; 
   const [mode, setMode] = useState<"in" | "up">(initial);
   const [u, setU] = useState(""); const [p, setP] = useState(""); const [p2, setP2] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, [onClose]);
+  // Radix Dialog: focus trap, Escape / outside click, and AREDL's open and close animation
+  const [open, setOpen] = useState(true);
+  const close = () => { setOpen(false); setTimeout(onClose, 190); };
   useEffect(() => { if (A.user && A.profile) onClose(); }, [A.user, A.profile, onClose]);
   const run = async (f: () => Promise<void>) => { setBusy(true); try { await f(); } catch { /* error shown */ } setBusy(false); };
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={A.needsName ? "Choose a username" : "Log in"} className="relative w-full max-w-md rounded-xl border bg-modal-background p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <button type="button" onClick={onClose} aria-label="Close" className="absolute right-4 top-4 opacity-70 hover:opacity-100"><X className="h-5 w-5" /></button>
+    <RDialog.Root open={open} onOpenChange={(v) => { if (!v) close(); }}>
+    <RDialog.Portal>
+      <RDialog.Overlay className="fixed inset-0 z-50 bg-black/80  data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+      <RDialog.Content aria-describedby={undefined} className="fixed left-[50%] top-[50%] z-50 translate-x-[-50%] translate-y-[-50%] w-[calc(100%-2rem)] max-w-md rounded-xl border bg-modal-background p-6 shadow-xl duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95">
+        <RDialog.Title className="sr-only">{A.needsName ? "Choose a username" : "Log in"}</RDialog.Title>
+        <RDialog.Close aria-label="Close" className="absolute right-4 top-4 opacity-70 hover:opacity-100 cursor-pointer"><X className="h-5 w-5" /></RDialog.Close>
         {A.needsName ? (
           <NamePicker />
         ) : (
@@ -45,8 +51,9 @@ export function LoginDialog({ onClose, initial = "in" }: { onClose: () => void; 
             </p>
           </>
         )}
-      </div>
-    </div>
+      </RDialog.Content>
+    </RDialog.Portal>
+    </RDialog.Root>
   );
 }
 

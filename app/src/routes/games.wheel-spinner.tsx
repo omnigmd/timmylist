@@ -1,3 +1,5 @@
+import { ScrollView } from "../components/ui/scroll";
+import { Box } from "../components/SettingsDialog";
 import { useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Funnel } from "lucide-react";
@@ -97,18 +99,16 @@ function Wheel() {
                   <button type="button" className={clsx("inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-destructive text-destructive-foreground", PAGER_SIZE, "text-xs px-4 py-2")} onClick={() => setSel([])}>Clear All</button>
                 </div>
               </div>
-              <div className="scroll-area mb-2 min-h-0 px-3">
+              <ScrollView className="mb-2 min-h-0 px-3">
                 <div className="flex flex-col gap-1 pr-2">
                   {list.slice((page - 1) * PER, page * PER).map((l) => { const on = sel.includes(String(l.id)); return (
                     <div key={String(l.id)} role="button" tabIndex={0} onClick={() => toggle(String(l.id))} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(String(l.id)); } }} className="flex items-center justify-between px-3 py-1.5 rounded-md transition-colors hover:bg-muted cursor-pointer">
                       <span className="min-w-0 flex-1 truncate text-left text-sm text-secondary-foreground">{l.position ? "#" + l.position : "-"} {l.name}</span>
-                      <button type="button" role="checkbox" aria-checked={on} data-state={on ? "checked" : "unchecked"} tabIndex={-1} className="peer h-4 w-4 cursor-pointer shrink-0 rounded-sm border border-secondary-foreground ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground">
-                        {on && <span className="flex items-center justify-center text-current"><Check className="h-4 w-4" /></span>}
-                      </button>
+                      <Box on={on} onClick={() => {}} className="pointer-events-none" />
                     </div>
                   ); })}
                 </div>
-              </div>
+              </ScrollView>
               <div className="flex items-center justify-center space-x-2">
                 <button type="button" className={clsx(PAGER_BASE, PAGER_OUTLINE, PAGER_SIZE)} disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
                 {Array.from({ length: pages }, (_, i) => i + 1).map((p) => <button key={p} type="button" className={clsx(PAGER_BASE, p === page ? PAGER_ON : PAGER_OUTLINE, PAGER_SIZE)} onClick={() => setPage(p)}>{p}</button>)}

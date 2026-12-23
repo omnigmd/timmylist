@@ -1,5 +1,6 @@
 // Pieces every AREDL game page uses: the IMPORT / EXPORT / RESET row, "Return to Menu", switches, inputs,
 // a YouTube embed, and saving the game in the browser.
+import { Toggle } from "./SettingsDialog";
 import { useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import type { Level } from "../lib/api";
@@ -52,9 +53,7 @@ export function Switch({ label, checked, onChange }: { label: string; checked: b
   return (
     <div className="flex flex-col">
       <label className="flex gap-2 py-2 items-center cursor-pointer">
-        <button type="button" role="switch" aria-checked={checked} data-state={checked ? "checked" : "unchecked"} onClick={() => onChange(!checked)} className="peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-background-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=checked]:bg-primary-light data-[state=unchecked]:bg-background-light-transparent">
-          <span data-state={checked ? "checked" : "unchecked"} className="pointer-events-none block h-5 w-5 rounded-full bg-primary shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0" />
-        </button>
+        <Toggle checked={checked} onChange={onChange} />
         <span className="text-foreground">{label}</span>
       </label>
     </div>

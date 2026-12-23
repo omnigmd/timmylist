@@ -1,11 +1,15 @@
+import { ScrollView } from "../components/ui/scroll";
 import { useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Check, Ellipsis, ExternalLink, LogOut, Plus, Trash, X } from "lucide-react";
 import clsx from "clsx";
+import { useForm } from "@tanstack/react-form";
+import { z } from "zod";
+import { FieldLabel } from "../components/ui/form";
 import { get, type LeaderboardPage } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { Avatar } from "../components/Avatar";
-import { Dropdown, MENU_ITEM, MENU_SEPARATOR } from "../components/Menu";
+import { Dropdown, MENU_ITEM, MENU_SEPARATOR, MenuItem, MenuLabel, MenuSep } from "../components/Menu";
 import { Picker } from "../components/Picker";
 import { BTN_DESTRUCTIVE, BTN_PRIMARY, Confirm, Tip } from "../components/SettingsDialog";
 import { LoginDialog } from "../components/LoginDialog";
@@ -27,20 +31,58 @@ const CELL = "relative z-1 pointer-events-none [&_a]:pointer-events-auto [&_butt
 const ROLE = ["Member", "Vice-Leader", "Leader"];
 const PH_NAME = "Full displayed name of your clan", PH_TAG = "Short tag for your clan, that will be displayed next to the members's name", PH_DESC = "Type a short description of your clan here";
 
-function Field({ id, label, value, onChange, placeholder, required, max = "max-w-lg", wrap = "" }: { id: string; label: string; value: string; onChange: (v: string) => void; placeholder: string; required?: boolean; max?: string; wrap?: string }) {
+// AREDL's clan schema (clan-*.js), word for word
+const blank = (v: string) => v.trim();
+export const clanSchema = z.object({
+  global_name: z.string().min(1, "The clan name must be at least 1 character.").max(100, "The clan name must be at most 100 characters.").transform(blank),
+  description: z.string().max(300, "The clan description must be at most 300 characters.").nullable().transform((v) => (v == null ? v : blank(v))),
+  tag: z.string().min(1, "The clan tag must be at least 1 character.").max(5, "The clan tag must be at most 5 characters.").transform(blank),
+});
+
+// the clan settings / create form: TanStack Form, checked with the schema on every change and on submit
+function ClanForm({ id, init, layout, area, onSubmit, button, show = true }: {
+  id: string; init: { name: string; tag: string; desc: string }; layout: string; area: string; button: string; show?: boolean;
+  onSubmit: (v: { name: string; tag: string; desc: string }) => void;
+}) {
+  const form = useForm({
+    defaultValues: { global_name: init.name, tag: init.tag, description: init.desc as string | null },
+    validators: { onChange: clanSchema, onSubmit: clanSchema },
+    onSubmit: ({ value }) => onSubmit({ name: value.global_name.trim(), tag: value.tag.trim(), desc: (value.description || "").trim() }),
+  });
+  const shown = (f: { state: { meta: { isTouched: boolean; isValid: boolean; errors: unknown[] } } }, tried: boolean) =>
+    (tried || f.state.meta.isTouched) && !f.state.meta.isValid ? (f.state.meta.errors as { message?: string }[]) : null;
   return (
-    <div className={clsx("flex flex-col", wrap)}>
-      <label htmlFor={id} className={required ? "required" : undefined}>{label}</label>
-      <input id={id} type="text" className={clsx(FIELD, max)} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
-    </div>
-  );
-}
-function Area({ value, onChange, max }: { value: string; onChange: (v: string) => void; max: string }) {
-  return (
-    <div className="flex flex-col w-full">
-      <label htmlFor="description">Description:</label>
-      <textarea id="description" className={clsx(AREA, max)} placeholder={PH_DESC} value={value} onChange={(e) => onChange(e.target.value)} />
-    </div>
+    <form id={id} className={clsx("w-full flex flex-col gap-4 py-6 px-2", id === "submit-clan-settings" && "items-center")} onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); form.handleSubmit(); }}>
+      <form.Subscribe selector={(st) => st.submissionAttempts > 0}>
+        {(tried) => (
+          <>
+            <div className={clsx("flex flex-col w-full gap-2", layout)}>
+              {(["global_name", "tag"] as const).map((k) => (
+                <form.Field key={k} name={k}>
+                  {(f) => (
+                    <div className={clsx("flex flex-col", id === "submit-clan-settings" && "w-full")}>
+                      <FieldLabel htmlFor={k} label={k === "tag" ? "Clan tag:" : "Global Name:"} required errors={shown(f, tried)} />
+                      <input id={k} name={k} type="text" className={clsx(FIELD, "max-w-lg")} placeholder={k === "tag" ? PH_TAG : PH_NAME}
+                        value={f.state.value} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} />
+                    </div>
+                  )}
+                </form.Field>
+              ))}
+            </div>
+            <form.Field name="description">
+              {(f) => (
+                <div className="flex flex-col w-full">
+                  <FieldLabel htmlFor="description" label="Description:" errors={shown(f, tried)} />
+                  <textarea id="description" name="description" className={clsx(AREA, area)} placeholder={PH_DESC}
+                    value={f.state.value || ""} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} />
+                </div>
+              )}
+            </form.Field>
+          </>
+        )}
+      </form.Subscribe>
+      {show && <button type="submit" className={SUBMIT}><p>{button}</p></button>}
+    </form>
   );
 }
 function UserCell({ name }: { name: string }) {
@@ -85,7 +127,7 @@ function ClanPage() {
   return (
     <div className="w-full lg:h-[calc(100vh-150px)] bg-background-dark rounded-xl flex flex-col clamp-[p-4-8-clamp]">
       <div className="relative flex min-h-0 flex-col overflow-hidden">
-        <div className="scroll-area min-h-0 flex-1 px-3 w-full">
+        <ScrollView className="min-h-0 flex-1 px-3 w-full">
           <h1 className="text-secondary-foreground clamp-[text-3xl-5xl-clamp] font-medium inline-flex">
             Your clan{" "}
             {clan && <Link to="/profile/clan/$tag" params={{ tag: clan.tag }} className="flex items-center"><ExternalLink height={40} width={40} className="ml-1 cursor-pointer hover:text-primary transition-colors" /></Link>}
@@ -93,34 +135,26 @@ function ClanPage() {
           <main>
             {!mine ? <p className="text-secondary-light py-6">Loading…</p> : clan ? <InClan key={clan.id} clan={clan} me={A.profile.username} busy={busy} run={run} /> : <NoClan invites={mine.invites} busy={busy} run={run} />}
           </main>
-        </div>
+        </ScrollView>
       </div>
     </div>
   );
 }
 
 function InClan({ clan, me, busy, run }: { clan: NonNullable<Mine["clan"]>; me: string; busy: boolean; run: (b: Record<string, unknown>, ok: string) => Promise<void> }) {
-  const [name, setName] = useState(clan.name), [tag, setTag] = useState(clan.tag), [desc, setDesc] = useState(clan.desc);
   const [ask, setAsk] = useState<null | { kind: "leave" | "delete" | "transfer" | "kick"; who?: string }>(null);
   const [invite, setInvite] = useState(false);
   const [players, setPlayers] = useState<string[]>([]);
   useEffect(() => { if (invite && !players.length) get<LeaderboardPage>("/leaderboard?per_page=500").then((b) => setPlayers(b.data.map((u) => u.name)), () => {}); }, [invite]);
   const leader = clan.role === 2, alone = clan.members.length <= 1;
   const members = useMemo(() => clan.members, [clan]);
-  const save = (e: React.FormEvent) => { e.preventDefault(); if (!busy) run({ op: "save", name, tag, desc }, "Clan settings saved."); };
   return (
     <div className="mr-4">
       <div className="flex flex-col items-center lg:flex-row lg:justify-between">
         <div className="w-full lg:w-[50%]">
           <fieldset disabled={!leader || busy}>
-            <form id="submit-clan-settings" className="w-full flex flex-col gap-4 items-center py-6 px-2" onSubmit={save}>
-              <div className="flex flex-col lg:flex-row w-full gap-2">
-                <Field id="global_name" label="Global Name:" required value={name} onChange={setName} placeholder={PH_NAME} wrap="w-full" />
-                <Field id="tag" label="Clan tag:" required value={tag} onChange={setTag} placeholder={PH_TAG} wrap="w-full" />
-              </div>
-              <Area value={desc} onChange={setDesc} max="max-w-none" />
-              {leader && <button type="submit" className={SUBMIT}><p>Save changes</p></button>}
-            </form>
+            <ClanForm id="submit-clan-settings" init={{ name: clan.name, tag: clan.tag, desc: clan.desc }} layout="lg:flex-row" area="max-w-none" button="Save changes" show={leader}
+              onSubmit={(v) => { if (!busy) run({ op: "save", ...v }, "Clan settings saved."); }} />
           </fieldset>
         </div>
         <div className="flex mb-4 lg:flex-col lg:mr-4 gap-2 ">
@@ -153,24 +187,20 @@ function InClan({ clan, me, busy, run }: { clan: NonNullable<Mine["clan"]>; me: 
                   <td className={clsx(TD, "clamp-[text-xs-base-clamp]")}>
                     <div className={CELL}>
                       {clan.role > m.role && m.name.toLowerCase() !== me.toLowerCase() && (
-                        <Dropdown align="end" trigger={(open, toggle) => (
-                          <button type="button" disabled={busy} aria-haspopup="menu" aria-expanded={open} data-state={open ? "open" : "closed"} onClick={toggle} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg hover:bg-accent hover:text-primary-foreground focus:ring-primary h-8 w-8 p-0">
+                        <Dropdown align="end" trigger={() => (
+                          <button type="button" disabled={busy} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg hover:bg-accent hover:text-primary-foreground focus:ring-primary h-8 w-8 p-0">
                             <span className="sr-only">Open menu</span><Ellipsis className="h-4 w-4" />
                           </button>
                         )}>
-                          {(close) => (
+                          <MenuLabel>Actions</MenuLabel>
+                          {leader && (
                             <>
-                              <div className="px-2 py-1.5 text-sm font-semibold">Actions</div>
-                              {leader && (
-                                <>
-                                  <div role="menuitem" className={MENU_ITEM.replace("text-lg", "text-sm")} onClick={() => { close(); run({ op: "role", user: m.name, role: m.role === 0 ? 1 : 0 }, m.role === 0 ? m.name + " is now a Vice-Leader." : m.name + " is now a Member."); }}>{m.role === 0 ? "Promote to Vice-Leader" : "Demote to Member"}</div>
-                                  <div role="menuitem" className={MENU_ITEM.replace("text-lg", "text-sm")} onClick={() => { close(); setAsk({ kind: "transfer", who: m.name }); }}>Transfer leadership</div>
-                                </>
-                              )}
-                              <div role="separator" className={MENU_SEPARATOR.replace("h-0.5", "h-1")} />
-                              <div role="menuitem" className={MENU_ITEM.replace("text-lg", "text-sm")} onClick={() => { close(); setAsk({ kind: "kick", who: m.name }); }}>Kick from clan</div>
+                              <MenuItem className={MENU_ITEM.replace("text-lg", "text-sm")} onSelect={() => run({ op: "role", user: m.name, role: m.role === 0 ? 1 : 0 }, m.role === 0 ? m.name + " is now a Vice-Leader." : m.name + " is now a Member.")}>{m.role === 0 ? "Promote to Vice-Leader" : "Demote to Member"}</MenuItem>
+                              <MenuItem className={MENU_ITEM.replace("text-lg", "text-sm")} onSelect={() => setAsk({ kind: "transfer", who: m.name })}>Transfer leadership</MenuItem>
                             </>
                           )}
+                          <MenuSep className={MENU_SEPARATOR.replace("h-0.5", "h-1")} />
+                          <MenuItem className={MENU_ITEM.replace("text-lg", "text-sm")} onSelect={() => setAsk({ kind: "kick", who: m.name })}>Kick from clan</MenuItem>
                         </Dropdown>
                       )}
                     </div>
@@ -196,9 +226,7 @@ function InClan({ clan, me, busy, run }: { clan: NonNullable<Mine["clan"]>; me: 
 }
 
 function NoClan({ invites, busy, run }: { invites: Mine["invites"]; busy: boolean; run: (b: Record<string, unknown>, ok: string) => Promise<void> }) {
-  const [name, setName] = useState(""), [tag, setTag] = useState(""), [desc, setDesc] = useState("");
   const [ask, setAsk] = useState<null | { kind: "accept" | "reject"; inv: Mine["invites"][number] }>(null);
-  const create = (e: React.FormEvent) => { e.preventDefault(); if (!busy) run({ op: "create", name, tag, desc }, "Clan created."); };
   return (
     <>
       <p className="text-xl mb-2 font-medium inline-flex text-stone-500">You are not currently in any clan. You can either create one or accept an invite.</p>
@@ -206,14 +234,8 @@ function NoClan({ invites, busy, run }: { invites: Mine["invites"]; busy: boolea
         <div className="flex flex-col w-full lg:w-[50%]">
           <h2 className="clamp-[text-2xl-3xl-clamp]">CREATE A NEW CLAN</h2>
           <fieldset disabled={busy}>
-            <form id="submit-clan-create" className="w-full flex flex-col gap-4 py-6 px-2" onSubmit={create}>
-              <div className="flex flex-col 2xl:flex-row w-full gap-2">
-                <Field id="global_name" label="Global Name:" required value={name} onChange={setName} placeholder={PH_NAME} />
-                <Field id="tag" label="Clan tag:" required value={tag} onChange={setTag} placeholder={PH_TAG} />
-              </div>
-              <Area value={desc} onChange={setDesc} max="max-w-2xl" />
-              <button type="submit" className={SUBMIT}><p>Create Clan</p></button>
-            </form>
+            <ClanForm id="submit-clan-create" init={{ name: "", tag: "", desc: "" }} layout="2xl:flex-row" area="max-w-2xl" button="Create Clan"
+              onSubmit={(v) => { if (!busy) run({ op: "create", ...v }, "Clan created."); }} />
           </fieldset>
         </div>
         <div className="flex flex-col w-full lg:w-[50%]">

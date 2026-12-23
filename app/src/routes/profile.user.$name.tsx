@@ -1,3 +1,4 @@
+import { ScrollView } from "../components/ui/scroll";
 import { useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
@@ -175,7 +176,7 @@ function ProfilePage() {
           <div className="flex flex-col lg:flex-row w-full justify-center items-center lg:items-start lg:justify-start">
             <div className="flex flex-col w-full lg:w-2/6 lg:px-2">
               <div className="relative flex min-h-0 flex-col overflow-hidden lg:p-4 lg:h-[calc(100vh-150px)]">
-                <div className="scroll-area min-h-0 flex-1 px-3 w-full">
+                <ScrollView className="min-h-0 flex-1 px-3 w-full">
                   <div className="flex flex-col items-center text-center w-full mt-4">
                     <Avatar name={user.name} badge={user.featured_badge} className="size-40 mb-2" smallBadge editEmpty={!!A.profile && A.profile.username.toLowerCase() === user.name.toLowerCase()} onBadgeClick={() => setBadges(true)} />
                     {badges && <BadgesDialog name={user.name} onClose={() => setBadges(false)} />}
@@ -202,13 +203,13 @@ function ProfilePage() {
                   <RankBox title="Country Rankings" icon="countryRank" rows={[["Points Rank (with packs)", countryRank], ["Country", user.country_name]]} />
                   <Breakdown user={user} levels={levels} />
                   <Recommended user={user} levels={levels} />
-                </div>
+                </ScrollView>
               </div>
             </div>
             <section className="w-full p-2 lg:px-8 lg:w-4/6 text-justify">
               <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + done.length + ")" }, { value: "created", label: "Created (" + user.created.length + ")" }, { value: "packs", label: "Packs (" + user.packs.length + ")" }]} value={tab} onChange={setTab} />
               <div className="w-full h-[calc(100vh-240px)] mt-2">
-                <div className="scroll-area h-full px-3 w-full">
+                <ScrollView className="h-full px-3 w-full">
                   {tab === "completed" && (
                     <>
                       <div className="group relative z-10 px-2 shrink-0">
@@ -245,7 +246,7 @@ function ProfilePage() {
                         })}
                       </div>
                     ) : <p className="text-secondary-light p-2">No finished packs.</p>)}
-                </div>
+                </ScrollView>
               </div>
             </section>
           </div>

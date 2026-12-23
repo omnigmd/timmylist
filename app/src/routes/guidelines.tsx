@@ -1,3 +1,4 @@
+import { ScrollView } from "../components/ui/scroll";
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import G from "../lib/guidelines.json";
@@ -22,7 +23,7 @@ function Guidelines() {
   return (
     <div className="flex flex-col lg:flex-row gap-9 px-[6vw]">
       <div className="lg:w-3/12 lg:h-[calc(100vh-150px)] bg-background-dark/80 backdrop-blur-md rounded-xl shadow-lg border border-gray-800">
-        <div className="scroll-area h-full px-4 py-5">
+        <ScrollView className="h-full px-4 py-5">
           <div className="px-3">
             <div className="mb-4"><Tabs size="sm" tabs={[{ value: "classic", label: "Classic" }, { value: "platformer", label: "Platformer" }]} value={mode} onChange={setMode} /></div>
             <div className="mb-6">
@@ -41,10 +42,10 @@ function Guidelines() {
               ))}
             </div>
           </div>
-        </div>
+        </ScrollView>
       </div>
       <div className="w-full lg:w-9/12 lg:h-[calc(100vh-150px)] rounded-md shadow-lg overflow-hidden">
-        <div className="scroll-area h-full px-3">
+        <ScrollView className="h-full px-3">
           {cards.map((c) => (
             <div key={c.id} className={CARD}>
               <h1 id={c.id} className="text-2xl font-bold py-4 text-center tracking-wide border-b border-gray-700">{c.title}</h1>
@@ -56,7 +57,7 @@ function Guidelines() {
               ))}
             </div>
           ))}
-        </div>
+        </ScrollView>
       </div>
     </div>
   );
