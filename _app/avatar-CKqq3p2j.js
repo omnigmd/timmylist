@@ -1,1 +1,0 @@
-var e=`/assets/avatar_default.svg`,t=e=>`/api/v2/avatars/`+encodeURIComponent(e);export{t as n,e as t};

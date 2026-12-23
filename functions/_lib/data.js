@@ -59,7 +59,7 @@ async function loadPage(env, origin) {
 
 const fsBase = (p) => "https://firestore.googleapis.com/v1/projects/" + p.pid + "/databases/(default)/documents/";
 const keyQ = (p) => (p.key ? "key=" + encodeURIComponent(p.key) : "");
-const MASK = ["cfg", "lvl", "user", "video", "ts", "at", "rm", "dt", "order", "patch", "added", "removed", "idmap", "packs", "clans", "players", "k", "cl", "team", "avatars"];
+const MASK = ["cfg", "lvl", "user", "video", "ts", "at", "rm", "dt", "order", "patch", "added", "removed", "idmap", "packs", "clans", "players", "k", "cl", "team", "avatars", "grants", "list"];
 
 async function loadApproved(p) {
   const docs = [];
@@ -90,7 +90,7 @@ export async function loadModel(env, origin) {
   const pg = await loadPage(env, origin), st = JSON.parse(JSON.stringify(pg.state));
   let LEVELS = (st.levels || []).map((l) => Object.assign({ _k: l.id }, l));
   let BASE = (Array.isArray(st.records) ? st.records : []).map((r) => Object.assign({}, r));
-  let changelog = Array.isArray(st.changelog) ? st.changelog.slice() : [], team = Array.isArray(st.team) ? st.team : [], avatars = Object.assign({}, st.avatars || {});
+  let changelog = Array.isArray(st.changelog) ? st.changelog.slice() : [], team = Array.isArray(st.team) ? st.team : [], avatars = Object.assign({}, st.avatars || {}), grants = {}, bounties = [];
   let packs = Array.isArray(st.packs) ? st.packs : null, clans = Array.isArray(st.clans) ? st.clans : null, players = st.players || {};
   let online = false;
   if (pg.pid) {
@@ -114,6 +114,8 @@ export async function loadModel(env, origin) {
       }
       if (cfg.team && Array.isArray(cfg.team.team)) team = cfg.team.team;
       if (cfg.avatars && cfg.avatars.avatars) Object.assign(avatars, cfg.avatars.avatars);
+      if (cfg.badges && cfg.badges.grants && typeof cfg.badges.grants === "object") grants = cfg.badges.grants;
+      if (cfg.bounties && Array.isArray(cfg.bounties.list)) bounties = cfg.bounties.list;
       if (cfg.packs && cfg.packs.packs) packs = cfg.packs.packs;
       if (cfg.clans && cfg.clans.clans) clans = cfg.clans.clans;
       if (cfg.players && cfg.players.players) players = cfg.players.players;
@@ -135,7 +137,7 @@ export async function loadModel(env, origin) {
   let n = 0;
   LEVELS.forEach((l, i) => { if (l.unverified) { l.rank = 0; } else { n++; l.rank = n; } });
   const lvById = new Map(LEVELS.map((l) => [l.id, l]));
-  const m = { LEVELS, BASE, packs: (packs || DEFAULT_PACKS).map((k) => ({ name: k.name, tier: k.tier || "iron", color: /^#[0-9a-f]{6}$/i.test(k.color || "") ? k.color : null, levels: (k.levels || []).filter((i) => lvById.has(i)) })).filter((k) => k.name && k.levels.length), clans: (clans || DEFAULT_CLANS), players, pg, online, lvById, changelog, team, avatars };
+  const m = { LEVELS, BASE, packs: (packs || DEFAULT_PACKS).map((k) => ({ name: k.name, tier: k.tier || "iron", color: /^#[0-9a-f]{6}$/i.test(k.color || "") ? k.color : null, levels: (k.levels || []).filter((i) => lvById.has(i)) })).filter((k) => k.name && k.levels.length), clans: (clans || DEFAULT_CLANS), players, pg, online, lvById, changelog, team, avatars, grants, bounties };
   MODEL = { t: Date.now() + 90000, v: m };
   return m;
 }

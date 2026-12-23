@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { Funnel } from "lucide-react";
 import { get, type LeaderboardPage, type Level } from "../lib/api";
 import { Flag, SearchBar, Tabs, fmtNum } from "../components/aredl";
-import { AVATAR_DEFAULT, avatarUrl } from "../lib/avatar";
+import { Avatar } from "../components/Avatar";
 
 type Tab = "users" | "countries" | "clans";
 type Country = { rank: number; country: string; country_name: string; total_points: number; players: number; extremes: number };
@@ -146,9 +146,7 @@ function Leaderboard() {
                               {[
                                 <h2 key="r" className="clamp-text-lg-2xl">#{u.rank}</h2>,
                                 <div key="p" className="flex items-center gap-x-2">
-                                  <div className="relative inline-block shrink-0 overflow-visible size-9 mr-1">
-                                    <img className="size-9 rounded-full w-full h-full" src={avatarUrl(u.name)} onError={(e) => { e.currentTarget.src = AVATAR_DEFAULT; }} alt="Avatar" />
-                                  </div>
+                                  <Avatar name={u.name} badge={u.featured_badge} className="size-9 mr-1 z-30" />
                                   <Flag cc={u.country} />
                                   <div className="hidden lg:flex items-center">
                                     {u.clan?.tag && (

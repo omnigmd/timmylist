@@ -3,7 +3,8 @@ import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { get, type LeaderboardPage, type Level, type Profile } from "../lib/api";
 import { Flag, LevelRow, SearchBar, Tabs, fmtDate, fmtNum } from "../components/aredl";
-import { AVATAR_DEFAULT, avatarUrl } from "../lib/avatar";
+import { Avatar } from "../components/Avatar";
+import { BadgesDialog } from "../components/BadgesDialog";
 import { tierOf, TEXT_SHADOW } from "../lib/packs";
 
 export const Route = createFileRoute("/profile/user/$name")({
@@ -133,6 +134,7 @@ function ProfilePage() {
   const [mode, setMode] = useState<"classic" | "platformer">("classic");
   const [q, setQ] = useState("");
   const [desc, setDesc] = useState(true);
+  const [badges, setBadges] = useState(false);
   const lv = (id: number | string | undefined) => levels.find((l) => String(l.id) === String(id));
   const recs = useMemo(() => user.records.filter((r) => r.level && !!lv(r.level.id)?.platformer === (mode === "platformer")), [user, mode, levels]);
   const k = q.trim().toLowerCase();
@@ -159,9 +161,8 @@ function ProfilePage() {
               <div className="relative flex min-h-0 flex-col overflow-hidden lg:p-4 lg:h-[calc(100vh-150px)]">
                 <div className="scroll-area min-h-0 flex-1 px-3 w-full">
                   <div className="flex flex-col items-center text-center w-full mt-4">
-                    <div className="relative inline-block shrink-0 overflow-visible size-40 mb-2">
-                      <img className="rounded-full w-full h-full object-cover" src={avatarUrl(user.name)} onError={(e) => { e.currentTarget.src = AVATAR_DEFAULT; }} alt="Avatar" />
-                    </div>
+                    <Avatar name={user.name} badge={user.featured_badge} className="size-40 mb-2" smallBadge onBadgeClick={() => setBadges(true)} />
+                    {badges && <BadgesDialog name={user.name} onClose={() => setBadges(false)} />}
                     <div className="flex flex-wrap items-center justify-center gap-2">
                       <Flag cc={user.country} />
                       <p className="text-[clamp(1.75rem,1.25rem+1.25vw,2.25rem)] lg:text-[clamp(1.75rem,1.25rem+1.25vw,2.25rem)] leading-[1.5] font-medium text-secondary-foreground">{user.name}</p>

@@ -14,6 +14,32 @@
 //   GET /api/v2/openapi.json         -> OpenAPI 3.1 description
 //   GET /api/v2/docs                 -> the documentation page
 import { loadModel, loadPts, ptsOf, lower, ytId, countryName, SITE } from "../../_lib/data.js";
+import { common as badgeCommon, compute as badgeCompute, featured as badgeFeatured, allBadges } from "../../_lib/badges.js";
+import { onRequestPost as social } from "../social.js";
+
+// Enjoyment votes and the badge each player picked live behind /api/social; ask it directly (cached for 5 minutes).
+let SOC = { t: 0, votes: {}, picked: {} };
+async function socialData(env, origin) {
+  if (SOC.t > Date.now()) return SOC;
+  const ask = async (a) => {
+    try {
+      const r = await social({ request: new Request(origin + "/api/social", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "api-v2" }, body: JSON.stringify({ a }) }), env });
+      return r.ok ? await r.json() : {};
+    } catch (e) { return {}; }
+  };
+  const [v, b] = await Promise.all([ask("votes"), ask("badgeAll")]);
+  SOC = { t: Date.now() + 300000, votes: (v && v.c) || {}, picked: (b && b.map) || {} };
+  return SOC;
+}
+async function badges(X, env, origin) {
+  if (X._bg) return X._bg;
+  const soc = await socialData(env, origin).catch(() => ({ votes: {}, picked: {} }));
+  const g = badgeCommon({ levels: X.M.LEVELS, records: X.M.BASE, packs: X.M.packs, board: X.board.map((s) => ({ name: s.name, rank: s.rank })), team: X.M.team, grants: X.M.grants, bounties: X.M.bounties, votes: soc.votes });
+  const memo = new Map();
+  const of = (name) => { const k = lower(name); if (!memo.has(k)) memo.set(k, badgeCompute(g, name)); return memo.get(k); };
+  X._bg = { of, featured: (name) => badgeFeatured(of(name), soc.picked[lower(name)] || ""), all: (name) => allBadges(of(name)) };
+  return X._bg;
+}
 
 const VERSION = "2.0.0";
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -96,6 +122,7 @@ function findLevel(X, raw) {
 
 const ENDPOINTS = [
   ["GET", "/api/v2/health", "Status of the API and how much data it has."],
+  ["GET", "/api/v2/users/{name}/badges", "A player's achievements (AREDL's badges): every badge, locked or unlocked, in AREDL's three sections."],
   ["GET", "/api/v2/levels", "Every level: main list in order, then pending levels. ?pending=false hides pending levels."],
   ["GET", "/api/v2/levels/{id}", "One level, with its verification and all records. {id} is the level ID, the position (#3) or the exact name."],
   ["GET", "/api/v2/levels/{id}/records", "The records on one level."],
@@ -143,6 +170,7 @@ function openapi() {
     "/leaderboard": op("List", "Leaderboard", "Players ranked by total points (level points plus pack points).", ok(ref("LeaderboardPage")), [q("page", "Page number, from 1", "integer"), q("per_page", "Rows per page, 1 to 200 (default 50)", "integer"), q("name_filter", "Only names containing this text"), q("country", "Two-letter country code, e.g. us")]),
     "/countries": op("List", "Leaderboard - Countries", "Countries ranked by the total points of their players.", ok(arr(ref("Country")))),
     "/clans": op("List", "Leaderboard - Clans", "Clans with their members and total points.", ok(arr(ref("Clan")))),
+    "/users/{name}/badges": op("List", "Achievements", "Every AREDL badge for one player, locked or unlocked, with the date it was unlocked and what earned it.", Object.assign(ok({ type: "object" }), nf), [pth("name", "Player name (not case sensitive)")]),
     "/users/{name}": op("List", "Profile", "One player: rank, points, country, clan, completed levels, created levels and finished packs.", Object.assign(ok(ref("Profile")), nf), [pth("name", "Player name (not case sensitive)")]),
     "/changelog": op("List", "Changelog", "Every placement, raise, lowering and removal on the list, newest first.", ok(arr(S({ date: nul(t("Date as M/D/YYYY")), kind: nul(t("placed, raised, lowered or removed")), level: S({ id: nul(i("Level ID")), name: nul(t("Level name")) }), from: nul(i("Old position")), to: nul(i("New position")), above: nul(S({ id: i("Level ID"), name: t("Level name") })), below: nul(S({ id: i("Level ID"), name: t("Level name") })), platformer: b("true when the level is a platformer level") })))),
     "/team": op("List", "List editors", "The list team, grouped by role.", ok(arr(S({ role: t("Role, e.g. Owner, Leaders, Verifiers"), members: arr(t("Player name")) })))),
@@ -195,13 +223,16 @@ export async function onRequest(ctx) {
     case "leaderboard": {
       let b = X.board; const nf = lower(q.get("name_filter") || "").trim(), c = lower(q.get("country") || "").trim();
       if (nf) b = b.filter((s) => s.key.includes(nf)); if (c) b = b.filter((s) => X.cc(s.key) === c);
-      const pg = paginate(b.map((s) => userOut(X, s, false)), q); return json(pg);
+      const B = await badges(X, ctx.env, url.origin);
+      const pg = paginate(b.map((s) => Object.assign(userOut(X, s, false), { featured_badge: B.featured(s.name) })), q); return json(pg);
     }
     case "users": {
       if (!parts[1]) return err(400, "Add a player name, e.g. /api/v2/users/omni");
       const k = lower(decodeURIComponent(parts[1])).trim(), s = X.stats.get(k);
-      if (!s) { const known = M.LEVELS.some((l) => lower(l.verifier) === k || lower(l.publisher) === k) || !!M.players[k]; if (!known) return err(404, "Player not found."); return json({ name: decodeURIComponent(parts[1]), rank: null, total_points: 0, records: [], country: X.cc(k) }); }
-      return json(userOut(X, s, true));
+      const B = await badges(X, ctx.env, url.origin);
+      if (parts[2] === "badges") { if (!s && !M.LEVELS.some((l) => lower(l.verifier) === k)) return err(404, "Player not found."); return json(Object.assign({ name: s ? s.name : decodeURIComponent(parts[1]), featured_badge: B.featured(k) }, B.all(k))); }
+      if (!s) { const known = M.LEVELS.some((l) => lower(l.verifier) === k || lower(l.publisher) === k) || !!M.players[k]; if (!known) return err(404, "Player not found."); return json({ name: decodeURIComponent(parts[1]), rank: null, total_points: 0, level_points: 0, pack_points: 0, extremes: 0, verifications: 0, hardest: null, clan: null, records: [], packs: [], created: [], country: X.cc(k), country_name: countryName(M, X.cc(k)), featured_badge: B.featured(k) }); }
+      return json(Object.assign(userOut(X, s, true), { featured_badge: B.featured(s.name) }));
     }
     case "countries": {
       const by = new Map(); for (const s of X.board) { const c = X.cc(s.key); const o = by.get(c) || { country: c, country_name: countryName(M, c), total_points: 0, players: 0, extremes: 0 }; o.total_points = r2(o.total_points + s.total_points); o.players++; o.extremes += s.main; by.set(c, o); }

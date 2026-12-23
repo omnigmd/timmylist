@@ -1,14 +1,17 @@
 import { Link, createFileRoute, getRouteApi, notFound } from "@tanstack/react-router";
-import { get, type Level } from "../lib/api";
+import { get, type LeaderboardPage, type Level } from "../lib/api";
 import { LevelRow, fmtNum } from "../components/aredl";
 import { TEXT_SHADOW, tierOf } from "../lib/packs";
-import { AVATAR_DEFAULT, avatarUrl } from "../lib/avatar";
+import { Avatar } from "../components/Avatar";
 import { Progress, type PackFull } from "./packs";
 
 const parent = getRouteApi("/packs");
 
 export const Route = createFileRoute("/packs/$id")({
-  loader: async () => ({ levels: await get<Level[]>("/levels").catch(() => [] as Level[]) }),
+  loader: async () => {
+    const [levels, board] = await Promise.all([get<Level[]>("/levels").catch(() => [] as Level[]), get<LeaderboardPage>("/leaderboard?per_page=200").catch(() => null)]);
+    return { levels, board: board?.data ?? [] };
+  },
   head: ({ params }) => ({ meta: [{ title: decodeURIComponent(params.id) }] }),
   component: PackPage,
 });
@@ -16,7 +19,8 @@ export const Route = createFileRoute("/packs/$id")({
 function PackPage() {
   const packs = parent.useLoaderData() as PackFull[];
   const { id } = Route.useParams();
-  const { levels } = Route.useLoaderData();
+  const { levels, board } = Route.useLoaderData();
+  const badgeOf = (n: string) => board.find((b) => b.name.toLowerCase() === n.toLowerCase())?.featured_badge ?? null;
   const name = (() => { try { return decodeURIComponent(id); } catch { return id; } })();
   const p = packs.find((x) => x.name === name || x.name === id);
   if (!p) throw notFound();
@@ -54,9 +58,7 @@ function PackPage() {
               {p.victors.map((v) => (
                 <Link key={v.name} to="/profile/user/$name" params={{ name: v.name }} className="flex justify-between items-center p-2 rounded-xl hover:bg-background-semi-light transition-colors clamp-text-xs-base">
                   <div className="flex items-center gap-4">
-                    <div className="relative inline-block shrink-0 overflow-visible clamp-size-10-16">
-                      <img className="rounded-full w-full h-full" src={avatarUrl(v.name)} onError={(e) => { e.currentTarget.src = AVATAR_DEFAULT; }} alt="Avatar" />
-                    </div>
+                    <Avatar name={v.name} badge={badgeOf(v.name)} className="clamp-size-10-16" />
                     <p className="clamp-text-xs-base">{v.name}</p>
                   </div>
                   <p className="text-secondary-light text-right clamp-text-xs-base">{v.finished_at ? new Date(v.finished_at).toLocaleString("en-US") : ""}</p>
