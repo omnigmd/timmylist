@@ -144,3 +144,6 @@
 .scroll-area::-webkit-scrollbar { display: none; }
 
 .text-shadow-3 { text-shadow: 0.2rem 0.2rem 0.5rem rgba(0, 0, 0, 0.5), 0.2rem 0.2rem 0.5rem rgba(0, 0, 0, 0.5), 0.2rem 0.2rem 0.5rem rgba(0, 0, 0, 0.5), 0.2rem 0.2rem 0.5rem rgba(0, 0, 0, 0.5), 0.2rem 0.2rem 0.5rem rgba(0, 0, 0, 0.5); }
+
+/* Settings > Display: level thumbnails off */
+.no-thumbs .lvl-thumb { display: none; }

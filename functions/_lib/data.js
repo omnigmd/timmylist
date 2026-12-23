@@ -76,6 +76,21 @@ async function loadApproved(p) {
   return docs;
 }
 
+async function loadProfiles(p) {
+  const out = {};
+  let token = "";
+  for (let i = 0; i < 4; i++) {
+    const url = fsBase(p) + "profiles?pageSize=300&mask.fieldPaths=avatar&mask.fieldPaths=cc&mask.fieldPaths=ts" + (token ? "&pageToken=" + encodeURIComponent(token) : "") + "&" + keyQ(p);
+    const r = await timed(url, 3500);
+    if (!r.ok) break;
+    const j = await r.json();
+    for (const d of j.documents || []) { const id = decodeURIComponent(String(d.name || "").split("/").pop()); out[id] = docObj(d); }
+    token = j.nextPageToken || "";
+    if (!token) break;
+  }
+  return out;
+}
+
 const DEFAULT_PACKS = [
   { name: "Top 3 Pack", tier: "sapphire", levels: [149250574, 148610891, 150579680] },
   { name: "Hard Pack", tier: "cobalt", levels: [151371019, 148056777, -9] },
@@ -114,6 +129,7 @@ export async function loadModel(env, origin) {
       }
       if (cfg.team && Array.isArray(cfg.team.team)) team = cfg.team.team;
       if (cfg.avatars && cfg.avatars.avatars) Object.assign(avatars, cfg.avatars.avatars);
+      try { const pf = await loadProfiles(pg); for (const k of Object.keys(pf)) { const a = String(pf[k].avatar || ""); if (/^data:image\//.test(a) || /^https:\/\//.test(a)) avatars[k] = a; } } catch (e) { /* pictures from index.html only */ }
       if (cfg.badges && cfg.badges.grants && typeof cfg.badges.grants === "object") grants = cfg.badges.grants;
       if (cfg.bounties && Array.isArray(cfg.bounties.list)) bounties = cfg.bounties.list;
       if (cfg.packs && cfg.packs.packs) packs = cfg.packs.packs;

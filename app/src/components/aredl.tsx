@@ -71,7 +71,7 @@ export function YouTubeIcon({ className }: { className?: string }) {
 export function LevelRow(props: { id: string | number; position: number | null; name: string; sub: string; thumb?: string | null; grey?: boolean; video?: string | null; by?: { label: string; name: string } | null }) {
   return (
     <div className={clsx("h-[clamp(3.5rem,1rem+6.25vw,6rem)] px-2 py-4 flex justify-between w-full items-center gap-2 relative overflow-hidden rounded-xl text-white hover:bg-inherit scale-[0.99] hover:scale-[1.00] cursor-pointer transition-transform mb-1", props.grey && "grayscale")} role="button">
-      {props.thumb ? <img className="absolute -z-10 inset-0 w-full h-full object-cover" src={props.thumb} alt="" loading="lazy" /> : <div className="absolute -z-10 inset-0 bg-background-light" />}
+      <div className="absolute -z-10 inset-0 bg-background-light" />{props.thumb ? <img className="lvl-thumb absolute -z-10 inset-0 w-full h-full object-cover" src={props.thumb} alt="" loading="lazy" /> : null}
       <Link to="/list/$id" params={{ id: String(props.id) }}>
         <div className="flex items-center gap-2">
           <p className="text-[clamp(0.75rem,-0.25rem+2.5vw,1.75rem)] font-medium text-shadow-3 w-[clamp(2rem,-2rem+10vw,6rem)] text-center">{props.position ? "#" + props.position : "—"}</p>

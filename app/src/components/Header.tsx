@@ -2,8 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronDown, Menu } from "lucide-react";
 import clsx from "clsx";
-import { classic, mobileLink, navLink } from "../lib/ui";
+import { mobileLink, navLink } from "../lib/ui";
 import { DiscordIcon } from "./icons";
+import { useAuth } from "../lib/auth";
+import { LoginDialog } from "./LoginDialog";
+import { AVATAR_DEFAULT, avatarUrl } from "../lib/avatar";
+import { Bell } from "lucide-react";
 
 // The games, in AREDL's order (separators group them the same way). Not rebuilt yet: they open in the classic site.
 const GAMES: ([string, string] | null)[] = [
@@ -58,7 +62,40 @@ function GamesMenu({ on }: { on: boolean }) {
   );
 }
 
+function UserMenu() {
+  const A = useAuth();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+  const name = A.profile!.username;
+  const item = "block w-full text-left rounded-sm px-3 py-2 text-sm font-semibold uppercase text-secondary-light transition-colors hover:bg-accent hover:text-primary-foreground";
+  return (
+    <div className="flex items-center relative" ref={ref}>
+      <button type="button" aria-label="Account menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="focus:outline-none size-12 rounded-full cursor-pointer transition-transform hover:scale-110 overflow-hidden">
+        <img className="size-12 rounded-full object-cover" src={avatarUrl(name)} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = AVATAR_DEFAULT; }} alt="Avatar" />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-50 mt-2 w-52 rounded-md border bg-background-light p-1 shadow-lg" role="menu" onClick={() => setOpen(false)}>
+          <p className="px-3 py-2 text-xs text-secondary-light">Signed in as <span className="text-foreground font-semibold">{name}</span></p>
+          <Link to="/profile/user/$name" params={{ name }} className={item} role="menuitem">Profile</Link>
+          <Link to="/settings" className={item} role="menuitem">Settings</Link>
+          {A.isAdmin && <Link to="/staff" className={item} role="menuitem">Staff</Link>}
+          <button type="button" className={item} role="menuitem" onClick={() => A.signOut()}>Logout</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Header() {
+  const A = useAuth();
+  const [login, setLogin] = useState(false);
+  useEffect(() => { if (A.needsName || (A.error && !A.user)) setLogin(true); }, [A.needsName, A.error, A.user]);
   const [mobile, setMobile] = useState(false);
   const [games, setGames] = useState(false);
   const loc = useRouterState({ select: (s) => s.location.pathname });
@@ -89,7 +126,7 @@ export function Header() {
               ))}
               <GamesMenu on={path.startsWith("/games")} />
               <li>
-                <a href={classic("sub")} className={navLink}>SUBMIT A RECORD</a>
+                <Link to="/submissions" className={clsx(navLink, path.startsWith("/submissions") && "bg-primary text-primary-foreground!")}>SUBMIT A RECORD</Link>
               </li>
             </ul>
           </nav>
@@ -113,21 +150,41 @@ export function Header() {
                   </div>
                 )}
               </div>
-              <a href={classic("sub")} className={mobileLink}>SUBMIT A RECORD</a>
+              <Link to="/submissions" className={mobileLink}>SUBMIT A RECORD</Link>
               <div className="shrink-0 bg-border h-0.5 w-full my-4" />
-              <a href={classic("legacy-login")} className={mobileLink}>LOGIN</a>
+              {A.user && A.profile ? (
+                <>
+                  <Link to="/profile/user/$name" params={{ name: A.profile.username }} className={mobileLink}>PROFILE</Link>
+                  <Link to="/settings" className={mobileLink}>SETTINGS</Link>
+                  {A.isAdmin && <Link to="/staff" className={mobileLink}>STAFF</Link>}
+                  <button type="button" className={mobileLink} onClick={() => A.signOut()}>LOGOUT</button>
+                </>
+              ) : (
+                <button type="button" className={mobileLink} onClick={() => setLogin(true)}>LOGIN</button>
+              )}
             </div>
           </div>
         </div>
       </nav>
       <div className="hidden xl:flex flex-row items-center gap-2">
-        <a href={classic("")} aria-label="Log in with Discord" title="Log in with Discord" className="w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110 flex items-center justify-center">
-          <DiscordIcon size={28} />
-        </a>
-        <a href={classic("legacy-login")} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-lg font-semibold ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2">
-          LOGIN
-        </a>
+        {A.user && A.profile ? (
+          <>
+            <Link to="/settings" hash="accounts" aria-label="Discord account" title="Discord account" className="w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110 flex items-center justify-center"><DiscordIcon size={28} /></Link>
+            <Link to="/submissions" aria-label="Your submissions" title="Your submissions" className="relative cursor-pointer transition-transform hover:scale-110"><Bell className="w-12 h-12 p-2.5 bg-primary text-primary-foreground rounded-full" /></Link>
+            <UserMenu />
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={() => { A.discord(); }} aria-label="Log in with Discord" title="Log in with Discord" className="w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110 flex items-center justify-center">
+              <DiscordIcon size={28} />
+            </button>
+            <button type="button" onClick={() => setLogin(true)} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-lg font-semibold ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2">
+              LOGIN
+            </button>
+          </>
+        )}
       </div>
+      {login && <LoginDialog onClose={() => setLogin(false)} />}
     </header>
   );
 }

@@ -5,6 +5,9 @@ import "../styles.css";
 import { Background } from "../components/Background";
 import { Header } from "../components/Header";
 import { Footer } from "../components/Footer";
+import { AuthProvider } from "../lib/auth";
+import { useEffect } from "react";
+import { applyTheme, readTheme } from "../lib/theme";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -41,8 +44,9 @@ function Shell({ children }: { children: ReactNode }) {
 }
 
 function Layout() {
+  useEffect(() => { applyTheme(readTheme()); try { document.documentElement.classList.toggle("no-thumbs", localStorage.getItem("tml-thumbs") === "0"); } catch { /* ignore */ } }, []);
   return (
-    <>
+    <AuthProvider>
       <Background />
       <div className="flex min-h-dvh flex-col">
         <div className="mx-2 md:mx-10 mb-4 flex-1">
@@ -51,7 +55,7 @@ function Layout() {
         </div>
         <Footer />
       </div>
-    </>
+    </AuthProvider>
   );
 }
 
