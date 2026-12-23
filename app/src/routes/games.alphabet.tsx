@@ -42,12 +42,12 @@ function Alphabet() {
             <div className="flex flex-wrap justify-center gap-4 mb-6">
               {opts.map((n) => <button key={n} type="button" className={clsx(EX, s.ex === n ? "bg-destructive-transparent text-white" : "bg-background-dark text-foreground hover:bg-destructive-transparent hover:text-white")} onClick={() => setS({ ...s, ex: s.ex === n ? 0 : n })}>Exclude Top {n}</button>)}
             </div>
-            <div className="flex justify-center gap-8 mb-6 flex-wrap">
+            <div className="flex justify-center gap-8 mb-6">
               <Switch label="Include Pending Levels" checked={s.pending} onChange={(v) => setS({ ...s, pending: v })} />
               <Switch label="Include Platformer Levels" checked={s.plat} onChange={(v) => setS({ ...s, plat: v })} />
             </div>
-            <p className="text-secondary-light text-lg">Ready to tackle a level starting with &quot;A&quot;? Click start!</p>
-            <div className="flex justify-center"><button type="button" className={START_BTN} onClick={() => setS(s.i > 0 && s.i < LET.length && s.cur ? { ...s, on: true } : pick({ ...s, on: true, i: 0, done: [] }))}><p>{s.i > 0 && s.i < LET.length ? "CONTINUE" : "START"}</p></button></div>
+            <p className="text-center mb-10 text-secondary-light text-lg">Ready to tackle a level starting with &quot;A&quot;? Click start!</p>
+            <div className="flex flex-col items-center gap-2"><button type="button" className="cursor-pointer items-center whitespace-nowrap text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary hover:bg-accent h-10 px-4 flex justify-center disabled:cursor-not-allowed max-w-60 py-8 text-foreground font-semibold rounded-xl transition w-full" onClick={() => setS(s.i > 0 && s.i < LET.length && s.cur ? { ...s, on: true } : pick({ ...s, on: true, i: 0, done: [] }))}><p>{s.i > 0 && s.i < LET.length ? "CONTINUE" : "START"}</p></button></div>
           </>
         )}
         {s.on && s.i >= LET.length && (
@@ -77,14 +77,14 @@ function Alphabet() {
             </div>
           </>
         )}
-        <div className="flex flex-col items-center">
+        <div className="flex flex-col items-center w-full max-w-lg -mt-2 mx-auto">
           <SaveButtons value={s} empty={!s.on && !s.done.length} onImport={(v) => setS(v)} onReset={() => setS({ ...START, ex: s.ex, pending: s.pending, plat: s.plat })} />
           {s.on && <div className="flex justify-center mt-5"><button type="button" className={MENU_BTN} onClick={() => setS({ ...s, on: false })}>Return to Menu</button></div>}
         </div>
       </div>
       {s.on && (
         <div className="w-full lg:w-1/2 p-[clamp(0.5rem,1.25vw,1rem)] bg-background-dark rounded-xl shadow-md mx-auto">
-          <h2 className="text-[clamp(1.75rem,1.25rem+1.25vw,2.25rem)] font-bold text-center text-foreground mb-2">Level History</h2>
+          <h2 className="clamp-[text-2xl-3xl-clamp] font-bold text-center  text-foreground">Level History</h2>
           {s.done.filter((d) => d.id).length ? (
             <div className="space-y-2">{s.done.filter((d) => d.id).slice().reverse().map((d) => { const l = lv(d.id); if (!l) return null; return (
               <div key={d.l} className="relative rounded-xl overflow-hidden p-[clamp(0.5rem,-0.5rem+2.5vw,1.5rem)] bg-black/20">

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronDown, Menu } from "lucide-react";
 import clsx from "clsx";
-import { mobileLink, navLink } from "../lib/ui";
+import { mobileLink, navActive, navLink } from "../lib/ui";
 import { DiscordIcon } from "./icons";
 import { useAuth } from "../lib/auth";
 import { LoginDialog } from "./LoginDialog";
@@ -113,7 +113,7 @@ export function Header() {
       <nav className="text-secondary-light font-semibold uppercase">
         <div className="xl:hidden flex items-center justify-end p-4">
           <button type="button" aria-label="Menu" aria-expanded={mobile} onClick={() => setMobile((m) => !m)} className="cursor-pointer transition-transform hover:scale-110">
-            <Menu />
+            <Menu size={32} />
           </button>
         </div>
         <div className="hidden xl:flex items-center justify-start">
@@ -121,12 +121,12 @@ export function Header() {
             <ul className="group flex-1 list-none justify-center space-x-1 flex flex-row items-center gap-1">
               {NAV.map((n) => (
                 <li key={n.to}>
-                  <Link to={n.to} className={clsx(navLink, (path === n.to || path.startsWith(n.to + "/")) && "bg-primary text-primary-foreground!")}>{n.label}</Link>
+                  <Link to={n.to} className={(path === n.to || path.startsWith(n.to + "/")) ? navActive : navLink}>{n.label}</Link>
                 </li>
               ))}
               <GamesMenu />
               <li>
-                <Link to="/submissions" className={clsx(navLink, path.startsWith("/submissions") && "bg-primary text-primary-foreground!")}>SUBMIT A RECORD</Link>
+                <Link to="/submissions" className={path.startsWith("/submissions") ? navActive : navLink}>SUBMIT A RECORD</Link>
               </li>
             </ul>
           </nav>

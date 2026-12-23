@@ -28,14 +28,14 @@ const short = (n: number) => (n >= 1000 ? (n / 1000).toFixed(2).replace(/\.?0+$/
 function BigStat({ label, value }: { label: string; value: number }) {
   return (
     <div className="text-center text-secondary-foreground">
-      <p className="text-[clamp(1.25rem,0.25rem+2.5vw,2.25rem)] lg:text-[clamp(1.125rem,1.001rem+0.31vw,1.25rem)] leading-none uppercase">{label}</p>
+      <p className="clamp-[text-xl-4xl-clamp] lg:clamp-[text-lg-xl-clamp] leading-[1!important] uppercase">{label}</p>
       <span className="text-[clamp(2.25rem,0.75rem+3.75vw,3.75rem)] lg:text-[clamp(1.25rem,0.25rem+2.5vw,2.25rem)] leading-tight font-semibold text-secondary-foreground"><button type="button" title={fmtNum(value)}>{short(value)}</button></span>
     </div>
   );
 }
 
 const SECTION = "mt-8 text-center px-[clamp(0.75rem,0.002rem+1.87vw,1.5rem)]";
-const SECTION_H = "text-[clamp(1.75rem,1.25rem+1.25vw,2.25rem)] lg:text-[clamp(1.125rem,0.501rem+1.56vw,1.75rem)] font-semibold uppercase";
+const SECTION_H = "clamp-[text-2xl-4xl-clamp] lg:clamp-[text-lg-2xl-clamp] font-semibold uppercase";
 
 function RankBox({ title, icon, rows }: { title: string; icon: string; rows: [string, string][] }) {
   return (
@@ -165,10 +165,10 @@ function ProfilePage() {
                     {badges && <BadgesDialog name={user.name} onClose={() => setBadges(false)} />}
                     <div className="flex flex-wrap items-center justify-center gap-2">
                       <Flag cc={user.country} />
-                      <p className="text-[clamp(1.75rem,1.25rem+1.25vw,2.25rem)] lg:text-[clamp(1.75rem,1.25rem+1.25vw,2.25rem)] leading-[1.5] font-medium text-secondary-foreground">{user.name}</p>
+                      <p className="clamp-[text-2xl-4xl-clamp] lg:clamp-[text-2xl-3xl-clamp] leading-[1.5!important] font-medium text-secondary-foreground">{user.name}</p>
                     </div>
                     {user.clan?.tag && (
-                      <span className="clamp-[text-xl-3xl-clamp] lg:text-[clamp(1.25rem,0.75rem+1.25vw,1.75rem)] leading-none text-primary uppercase hover:scale-110 transition-all">
+                      <span className="clamp-[text-xl-3xl-clamp] lg:clamp-[text-xl-2xl-clamp] leading-[1!important] text-primary uppercase hover:scale-110 transition-all">
                         <Link to="/profile/clan/$tag" params={{ tag: user.clan.tag }}>Clan: {user.clan.tag}</Link>
                       </span>
                     )}

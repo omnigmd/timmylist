@@ -100,31 +100,33 @@ export function YouTubeIcon({ className }: { className?: string }) {
 // A level row on a thumbnail, as on AREDL's pack and profile pages.
 export function LevelRow(props: { id: string | number; position: number | null; name: string; sub: string; thumb?: string | null; grey?: boolean; video?: string | null; by?: { label: string; name: string } | null }) {
   return (
-    <div className={clsx("h-[clamp(3.5rem,1rem+6.25vw,6rem)] px-2 py-4 flex justify-between w-full items-center gap-2 relative overflow-hidden rounded-xl text-white hover:bg-inherit scale-[0.99] hover:scale-[1.00] cursor-pointer transition-transform mb-1", props.grey && "grayscale")} role="button">
+    <div className={clsx("clamp-[h-14-24-clamp] px-2 py-4 flex justify-between w-full items-center gap-2 relative overflow-hidden rounded-xl text-white hover:bg-inherit scale-[0.99] hover:scale-[1.00] cursor-pointer transition-transform mb-1", props.grey && "grayscale")} role="button">
       <div className="absolute -z-10 inset-0 bg-background-light" />{props.thumb ? <img className="lvl-thumb absolute -z-10 inset-0 w-full h-full object-cover" src={props.thumb} alt="" loading="lazy" /> : null}
       <Link to="/list/$id" params={{ id: String(props.id) }}>
-        <div className="flex items-center gap-2">
-          <p className="text-[clamp(0.75rem,-0.25rem+2.5vw,1.75rem)] font-medium text-shadow-3 w-[clamp(2rem,-2rem+10vw,6rem)] text-center">{props.position ? "#" + props.position : "—"}</p>
+        <div className="flex items-center gap-2 clamp-[min-h-12-24-clamp]">
+          <p className="clamp-[text-xs-2xl-clamp] font-medium text-shadow-3 clamp-[w-8-24-clamp] text-center">{props.position ? "#" + props.position : "—"}</p>
           <div>
-            <h3 className="text-[clamp(0.75rem,-0.25rem+2.5vw,1.75rem)] font-medium transition-transform hover:scale-105 text-left text-shadow-3">{props.name}</h3>
-            <p className="text-shadow-3 text-[clamp(0.75rem,0.374rem+0.94vw,1.125rem)]">{props.sub}</p>
+            <h3 className="clamp-[text-xs-2xl-clamp] font-medium transition-transform hover:scale-105 text-left text-shadow-3">{props.name}</h3>
+            <p className="text-shadow-3 clamp-[text-xs-lg-clamp]">{props.sub}</p>
           </div>
         </div>
       </Link>
       {(props.video || props.by) && (
-        <div className="flex items-center gap-[clamp(0.5rem,-1rem+3.75vw,2rem)] justify-end mr-[clamp(0.25rem,-1.498rem+4.37vw,2rem)]">
+        <div className="flex items-center clamp-[gap-2-8-clamp] justify-end clamp-[mr-1-8-clamp]">
           {props.by && (
+            <div className="flex flex-col">
             <Link to="/profile/user/$name" params={{ name: props.by.name }} className="hidden md:block">
               <div className="flex flex-col justify-center items-end gap-1">
                 <p className="text-shadow-3 text-right">{props.by.label}</p>
                 <h3 className="clamp-[text-sm-2xl-clamp] font-medium transition-transform w-max hover:scale-105 text-right text-shadow-3">{props.by.name}</h3>
               </div>
             </Link>
+            </div>
           )}
           {props.video && (
             <div className="relative inline-block hover:scale-105 transition-transform align-middle">
-              <div className="absolute text-black blur-sm z-0"><YouTubeIcon className="w-13 h-11" /></div>
-              <a className="relative z-10" href={props.video} target="_blank" rel="noopener" aria-label="Watch on YouTube"><YouTubeIcon className="w-13 h-11" /></a>
+              <div className="absolute text-black blur-sm z-0" aria-hidden="true"><YouTubeIcon className="w-16 h-16" /></div>
+              <a className="relative z-10" href={props.video} target="_blank" rel="noopener" aria-label="Open completion video"><YouTubeIcon className="w-14 h-14" /></a>
             </div>
           )}
         </div>

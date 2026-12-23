@@ -41,7 +41,7 @@ function Packs() {
         <main className="bg-background-dark rounded-xl flex-col flex shrink-0 w-screen snap-start overflow-y-hidden lg:snap-none lg:shrink lg:basis-1/2 lg:min-w-0 lg:flex-col lg:w-max lg:flex-1 h-full lg:overflow-x-hidden">
           <div className="px-4 lg:px-12 pt-4">
             <div className="flex flex-col lg:flex-row items-center lg:gap-8 pb-2">
-              <h1 className="text-secondary-foreground text-[3rem] leading-[3rem] font-semibold">Packs</h1>
+              <h1 className="text-secondary-foreground text-[3rem] font-semibold">Packs</h1>
               <div className="my-2">
                 <Tabs size="md" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={setMode} />
               </div>

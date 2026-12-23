@@ -1,0 +1,1 @@
+import{t as e}from"./GroupProfile-CToPC_EI.js";import{Y as t,r as n}from"./index--0wfLxTI.js";var r=t();function i(){let{c:t,levels:i}=n.useLoaderData();return r.jsx(e,{head:null,title:`[ `+(t.tag||t.name||`Clan`)+` ]`,sub:r.jsx(`p`,{className:`text-center text-secondary-light`,children:t.name||t.tag}),kind:`clan`,leader:t.leader,group:t,levels:i})}export{i as component};

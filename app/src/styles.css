@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@plugin "@tailwindcss/typography";
+/* AREDL has no typography plugin: its "prose" classes do nothing, so neither do ours */
 
 /* ---------- Poppins, served from the site's own /assets/fonts ---------- */
 @font-face { font-family: "Poppins"; font-style: normal; font-display: swap; font-weight: 400; src: url(/assets/fonts/poppins-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
@@ -67,14 +67,19 @@
   --text-base: initial;
   --text-lg: initial;
   --text-xl: initial;
-  --text-5xl: 2.25rem;
-  --text-5xl--line-height: 2.25rem;
   --text-2xl: 1.75rem;
   --text-2xl--line-height: 1.75rem;
   --text-3xl: 2.25rem;
   --text-3xl--line-height: 2.25rem;
-  --text-4xl: 2.25rem;
-  --text-4xl--line-height: 2.25rem;
+  /* nor text-4xl and up */
+  --text-4xl: initial;
+  --text-5xl: initial;
+  --text-6xl: initial;
+  --text-7xl: initial;
+  --text-8xl: initial;
+  --text-9xl: initial;
+  --text-2xs: 0.5rem;
+  --text-2xs--line-height: 0.75rem;
 
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));

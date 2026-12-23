@@ -40,7 +40,7 @@ function Roulette() {
             <div className="flex flex-col w-full max-w-xs"><label htmlFor="rs">Range Start</label><input id="rs" className={GAME_INPUT} placeholder="Range Start" inputMode="numeric" value={start} onChange={(e) => setStart(e.target.value)} /></div>
             <div className="flex flex-col w-full max-w-xs"><label htmlFor="re">Range End</label><input id="re" className={GAME_INPUT} placeholder="Range End" inputMode="numeric" value={end} onChange={(e) => setEnd(e.target.value)} /></div>
           </div>
-          <div className="flex justify-center gap-8 mb-6 flex-wrap">
+          <div className="flex justify-center gap-8 mb-6">
             <Switch label="Include Pending Levels" checked={pending} onChange={setPending} />
             <Switch label="Include Platformer Levels" checked={plat} onChange={setPlat} />
           </div>
@@ -92,7 +92,7 @@ function Roulette() {
         <div className="flex justify-center mt-5"><button type="button" className={MENU_BTN} onClick={() => setGame(null)}>Return to Menu</button></div>
       </div>
       <div className="w-full lg:w-1/2 p-[clamp(0.5rem,1.25vw,1rem)] bg-background-dark rounded-xl shadow-md mx-auto">
-        <h2 className="text-[clamp(1.75rem,1.25rem+1.25vw,2.25rem)] font-bold text-center text-foreground mb-2">Level History</h2>
+        <h2 className="clamp-[text-2xl-3xl-clamp] font-bold text-center  text-foreground">Level History</h2>
         {game.history.length ? (
           <div className="space-y-2">
             {game.history.slice().reverse().map((h, i) => { const l = lv(h.id); return (

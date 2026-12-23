@@ -100,7 +100,7 @@ function Changelog({ changes, levels }: { changes: Change[]; levels: Level[] }) 
           <div className="shrink-0 flex justify-center gap-4" role="tablist">
             {(["classic", "platformer"] as const).map((t) => (
               <button key={t} type="button" role="tab" aria-selected={tab === t} data-state={tab === t ? "active" : "inactive"} onClick={() => setTab(t)} className={TAB}>
-                <span className="uppercase inline-block whitespace-nowrap pointer-events-none text-inherit align-middle">{t === "classic" ? "Classic" : "Platformer"}</span>
+                <span className="uppercase inline-block whitespace-nowrap pointer-events-none color-[inherit] font-[inherit] leading-[inherit] tracking-[inherit] text-inherit align-middle">{t === "classic" ? "Classic" : "Platformer"}</span>
               </button>
             ))}
           </div>
@@ -133,7 +133,7 @@ function Partners() {
   const p = open == null ? null : PARTNERS[open];
   return (
     <section className="my-4 p-8 rounded-xl bg-background-darker">
-      <h2 className="text-2xl font-bold mb-4">OTHER WEBSITES/PARTNERS</h2>
+      <h2 className="text-2xl font-bold  mb-4">OTHER WEBSITES/PARTNERS</h2>
       <p className="text-secondary-light mb-4">
         You can find below different lists/websites/resources integrated on our website and/or partnered with us! Click on their icon for more information about them!
       </p>
@@ -182,7 +182,7 @@ function GitHub() {
           Head over there if you&apos;re curious about how the website works, want to report a bug, or even contribute to the project!
         </p>
       </section>
-      <button type="button" onClick={() => window.open("https://github.com/omnigmd/timmylist", "_blank", "noopener")} className={clsx(btn, "flex items-center gap-2 ml-1")}>
+      <button type="button" onClick={() => window.open("https://github.com/omnigmd/timmylist", "_blank", "noopener")} className="cursor-pointer justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2 flex items-center gap-2 ml-1">
         <GitHubIcon />
         The Repository
       </button>

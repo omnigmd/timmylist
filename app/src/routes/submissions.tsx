@@ -142,7 +142,7 @@ function Submissions() {
           </div>
           <div className="text-lg leading-relaxed text-justify space-y-3">
             <p className="py-2 font-semibold text-x1"></p>
-            <h3 className="text-[1.1rem] pt-0 pb-[0.2rem]">We <strong>highly</strong> recommend you <Link to="/guidelines" className="font-bold underline text-primary">read the full guidelines here</Link>, but these are the main things you need to know.</h3>
+            <h3 className="text-[1.1rem] pt-0 pb-[0.2rem]">We <strong>highly</strong> recommend you <Link to="/guidelines" className="font-bold underline text-primary transition-colors">read the full guidelines here</Link>, but these are the main things you need to know.</h3>
             <ul className="list-disc pl-5 space-y-2">
               <li>Your completion video must show the whole run, from the start of the attempt to 100%.</li>
               <li>Upload the video to YouTube or another video site, and keep it online after your record is accepted.</li>

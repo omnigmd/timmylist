@@ -32,22 +32,25 @@ function PackPage() {
         <div className="relative min-h-0 overflow-hidden flex flex-col gap-3 items-start h-[calc(100vh-170px)] w-full">
           <div className="scroll-area min-h-0 flex-1 px-3 w-full">
             <div className="flex justify-between">
-              <h2 className="flex items-center gap-2 text-4xl leading-[2.5rem]">
+              <h2 className="flex items-center gap-2 text-4xl">
                 {p.color && <i className="inline-block size-5 rounded-full" style={{ background: p.color }} aria-hidden="true" />}
                 {p.name}
               </h2>
             </div>
             <div className="flex flex-col my-2 gap-4 lg:flex-row lg:justify-between w-full">
               <div className="flex gap-2 items-center">
-                <div className="group rounded-sm bg-background-light px-2 py-1 font-medium text-secondary-foreground clamp-[text-xs-base-clamp]" style={{ background: t.bg, textShadow: TEXT_SHADOW }}>
-                  <p>{t.label}</p>
+                <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
+                  <div className="group rounded-sm bg-background-light px-2 py-1 font-medium text-secondary-foreground" style={{ background: t.bg, textShadow: TEXT_SHADOW }}>
+                    <p>{t.label}</p>
+                  </div>
                 </div>
                 <p>+{fmtNum(p.points)} points</p>
               </div>
               <div className="flex items-center"><p className="text-xl">{p.levels.length} levels</p></div>
             </div>
             <div className="w-full"><Progress pct={0} height={10} /></div>
-            <h3 className="text-3xl leading-16 font-semibold">Levels</h3>
+            <p className="mt-2"></p>
+            <h3 className="text-3xl/16 font-semibold">Levels</h3>
             <div className="flex flex-col">
               {p.levels.map((l) => (
                 <LevelRow key={l.id} id={l.id} position={l.position} name={l.name} sub={"+" + fmtNum(l.points) + " points"} thumb={thumb(l.id)} />

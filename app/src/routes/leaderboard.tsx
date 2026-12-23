@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { Funnel } from "lucide-react";
 import { get, type LeaderboardPage, type Level } from "../lib/api";
 import { Flag, SearchBar, Tabs, fmtNum } from "../components/aredl";
+import { PAGER_BASE, PAGER_ON, PAGER_OUTLINE, PAGER_SIZE } from "../lib/ui";
 import { Avatar } from "../components/Avatar";
 
 type Tab = "users" | "countries" | "clans";
@@ -25,9 +26,8 @@ export const Route = createFileRoute("/leaderboard")({
   component: Leaderboard,
 });
 
-const TH = "h-12 text-left align-middle font-medium bg-primary text-primary-foreground clamp-[text-xs-base-clamp] p-2";
+const TH = "h-12 text-left align-middle font-medium has-[[role=checkbox]]:pr-0 bg-primary text-primary-foreground !clamp-[text-xs-base-clamp] p-2";
 const TD = "align-middle relative clamp-[text-xs-base-clamp] p-2";
-const PAGE_BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm font-medium transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg rounded-md h-[clamp(2rem,1.748rem+0.63vw,2.25rem)] px-[clamp(0.625rem,0.501rem+0.31vw,0.75rem)] text-[clamp(0.75rem,0.626rem+0.31vw,0.875rem)]";
 const PER = 20;
 
 // A table row that is a link as a whole, like AREDL's (an absolute <a> under the cell content).
@@ -46,14 +46,13 @@ function Row({ to, children }: { to: { to: string; params?: Record<string, strin
 
 function Pager({ page, pages, setPage }: { page: number; pages: number; setPage: (n: number) => void }) {
   const nums = [...new Set([1, page - 1, page, page + 1, pages])].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
-  const plain = "border border-input bg-transparent hover:bg-accent hover:text-primary-foreground";
   return (
     <div className="flex items-center justify-center space-x-2">
-      <button type="button" className={clsx(PAGE_BTN, plain)} disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+      <button type="button" className={clsx(PAGER_BASE, PAGER_OUTLINE, PAGER_SIZE)} disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
       {nums.map((n) => (
-        <button key={n} type="button" className={clsx(PAGE_BTN, n === page ? "bg-primary text-primary-foreground hover:bg-accent" : plain)} onClick={() => setPage(n)} aria-current={n === page ? "page" : undefined}>{n}</button>
+        <button key={n} type="button" className={clsx(PAGER_BASE, n === page ? PAGER_ON : PAGER_OUTLINE, PAGER_SIZE)} onClick={() => setPage(n)} aria-current={n === page ? "page" : undefined}>{n}</button>
       ))}
-      <button type="button" className={clsx(PAGE_BTN, plain)} disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
+      <button type="button" className={clsx(PAGER_BASE, PAGER_OUTLINE, PAGER_SIZE)} disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
     </div>
   );
 }

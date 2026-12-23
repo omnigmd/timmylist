@@ -65,8 +65,8 @@ function Sidebar({ levels }: { levels: Level[] }) {
                     on ? "bg-primary hover:bg-primary text-primary-foreground hover:text-primary-foreground transition-none" : "bg-background-light-transparent hover:bg-secondary-light",
                   )}
                 >
-                  <p className="w-20 text-center clamp-[text-xl-2xl-clamp] lg:text-[clamp(0.875rem,0.623rem+0.63vw,1.125rem)]">{l.position ? "#" + l.position : "-"}</p>
-                  <p className="text-start clamp-[text-xl-2xl-clamp] lg:text-[clamp(0.875rem,0.623rem+0.63vw,1.125rem)] truncate">{l.name}</p>
+                  <p className="w-20 text-center clamp-[text-xl-2xl-clamp] lg:clamp-[text-sm-lg-clamp]">{l.position ? "#" + l.position : "-"}</p>
+                  <p className="text-start clamp-[text-xl-2xl-clamp] lg:clamp-[text-sm-lg-clamp] truncate">{l.name}</p>
                   <Star className="size-6.5 ml-auto cursor-pointer transition-opacity opacity-0 group-hover:opacity-80 hover:opacity-100" />
                 </Link>
               );

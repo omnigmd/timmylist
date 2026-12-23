@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Funnel } from "lucide-react";
 import { Check } from "lucide-react";
+import { PAGER_BASE, PAGER_ON, PAGER_OUTLINE, PAGER_SIZE } from "../lib/ui";
 import clsx from "clsx";
 import { get, type Level } from "../lib/api";
 import { SearchBar } from "../components/aredl";
@@ -14,7 +15,6 @@ export const Route = createFileRoute("/games/wheel-spinner")({
   component: Wheel,
 });
 
-const SMALL = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap font-medium transition-all hover:scale-105 hover:shadow-lg rounded-md h-[clamp(2rem,1.748rem+0.63vw,2.25rem)] text-xs px-4 py-2";
 const COLORS = ["#1f5fe0", "#3478f6", "#5b93f8", "#2a66d9", "#7cb0ff", "#154fc4"];
 const PER = 20;
 
@@ -72,7 +72,7 @@ function Wheel() {
             ) : (
               <p className="text-secondary-light italic mt-4">Please select at least one level to spin.</p>
             )}
-            <button type="button" onClick={spin} disabled={!n || spinning} className="inline-flex cursor-pointer items-center justify-center transition-all hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 mt-4 px-6 py-3 rounded-lg font-semibold disabled:opacity-50 disabled:pointer-events-none">{spinning ? "Spinning..." : "Spin the Wheel"}</button>
+            <button type="button" onClick={spin} disabled={!n || spinning} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 mt-4 px-6 py-3 rounded-lg font-semibold transition-opacity">{spinning ? "Spinning..." : "Spin the Wheel"}</button>
             {winner && (
               <div className="text-center">
                 <p className="text-secondary-light">The wheel picked</p>
@@ -93,8 +93,8 @@ function Wheel() {
                   )}
                 </div>
                 <div className="flex w-full items-center justify-end gap-3">
-                  <button type="button" className={clsx(SMALL, "bg-primary text-primary-foreground hover:bg-accent")} onClick={() => setSel([...new Set([...sel, ...list.map((l) => String(l.id))])])}>Select All</button>
-                  <button type="button" className={clsx(SMALL, "bg-destructive text-destructive-foreground")} onClick={() => setSel([])}>Clear All</button>
+                  <button type="button" className={clsx("inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent", PAGER_SIZE, "text-xs px-4 py-2")} onClick={() => setSel([...new Set([...sel, ...list.map((l) => String(l.id))])])}>Select All</button>
+                  <button type="button" className={clsx("inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-destructive text-destructive-foreground", PAGER_SIZE, "text-xs px-4 py-2")} onClick={() => setSel([])}>Clear All</button>
                 </div>
               </div>
               <div className="scroll-area mb-2 min-h-0 px-3">
@@ -110,16 +110,16 @@ function Wheel() {
                 </div>
               </div>
               <div className="flex items-center justify-center space-x-2">
-                <button type="button" className={clsx(SMALL, "border border-input hover:bg-accent")} disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
-                {Array.from({ length: pages }, (_, i) => i + 1).map((p) => <button key={p} type="button" className={clsx(SMALL, p === page ? "bg-primary text-primary-foreground" : "border border-input hover:bg-accent")} onClick={() => setPage(p)}>{p}</button>)}
-                <button type="button" className={clsx(SMALL, "border border-input hover:bg-accent")} disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
+                <button type="button" className={clsx(PAGER_BASE, PAGER_OUTLINE, PAGER_SIZE)} disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+                {Array.from({ length: pages }, (_, i) => i + 1).map((p) => <button key={p} type="button" className={clsx(PAGER_BASE, p === page ? PAGER_ON : PAGER_OUTLINE, PAGER_SIZE)} onClick={() => setPage(p)}>{p}</button>)}
+                <button type="button" className={clsx(PAGER_BASE, PAGER_OUTLINE, PAGER_SIZE)} disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
               </div>
             </div>
           </div>
         </div>
       </div>
       <div className="w-full lg:w-1/2 p-[clamp(0.5rem,1.25vw,1rem)] bg-background-dark rounded-xl shadow-md mx-auto">
-        <h2 className="text-[clamp(1.75rem,1.25rem+1.25vw,2.25rem)] font-bold text-center text-foreground mb-2">Spin History</h2>
+        <h2 className="clamp-[text-2xl-3xl-clamp] font-bold text-center  text-foreground">Spin History</h2>
         {history.length ? (
           <div className="space-y-2">
             {history.map((id, i) => { const l = all.find((x) => String(x.id) === String(id)); if (!l) return null; return (
