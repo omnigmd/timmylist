@@ -7,9 +7,9 @@ import { DiscordIcon } from "./icons";
 
 // The games, in AREDL's order (separators group them the same way). Not rebuilt yet: they open in the classic site.
 const GAMES: ([string, string] | null)[] = [
-  ["Bounty Board", "bounty"], null,
-  ["Roulette", "roulette"], ["Alphabet", "alphabet"], null,
-  ["Timmydle", "daily"], ["Higher or Lower", "hol"], ["Level Rank", "levelrank"], ["Wheel Spinner", "wheel"],
+  ["Bounty Board", "/games/bounty-board"], null,
+  ["Roulette", "/games/roulette"], ["Alphabet", "/games/alphabet"], null,
+  ["Timmydle", "/games/timmydle"], ["Higher or Lower", "/games/higher-lower"], ["Level Rank", "/games/level-rank"], ["Wheel Spinner", "/games/wheel-spinner"],
 ];
 
 const NAV: { label: string; to: string }[] = [
@@ -18,7 +18,7 @@ const NAV: { label: string; to: string }[] = [
   { label: "PACKS", to: "/packs" },
 ];
 
-function GamesMenu() {
+function GamesMenu({ on }: { on: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -36,7 +36,7 @@ function GamesMenu() {
         data-state={open ? "open" : "closed"}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="group inline-flex h-10 w-max items-center justify-center rounded-md px-4 py-2 hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=open]:bg-accent/50 bg-transparent text-lg font-semibold hover:scale-105 hover:shadow-xl transition-all text-secondary-light"
+        className={clsx(on && "bg-primary! text-primary-foreground!", "group inline-flex h-10 w-max items-center justify-center rounded-md px-4 py-2 hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=open]:bg-accent/50 bg-transparent text-lg font-semibold hover:scale-105 hover:shadow-xl transition-all text-secondary-light")}
       >
         CHALLENGES/GAMES
         <ChevronDown className="relative top-px ml-1 size-5 transition duration-200 group-data-[state=open]:rotate-180" aria-hidden="true" />
@@ -45,9 +45,9 @@ function GamesMenu() {
         <div className="absolute left-0 top-full z-50 mt-1.5 w-56 rounded-md border bg-background-light p-1 shadow-lg" role="menu">
           {GAMES.map((g, i) =>
             g ? (
-              <a key={g[1]} role="menuitem" href={classic(g[1])} className="block rounded-sm px-3 py-2 text-sm font-semibold uppercase text-secondary-light transition-colors hover:bg-accent hover:text-primary-foreground">
+              <Link key={g[1]} role="menuitem" to={g[1]} onClick={() => setOpen(false)} className="block rounded-sm px-3 py-2 text-sm font-semibold uppercase text-secondary-light transition-colors hover:bg-accent hover:text-primary-foreground">
                 {g[0]}
-              </a>
+              </Link>
             ) : (
               <div key={"sep" + i} className="my-1 h-px bg-border" />
             ),
@@ -87,7 +87,7 @@ export function Header() {
                   <Link to={n.to} className={clsx(navLink, (path === n.to || path.startsWith(n.to + "/")) && "bg-primary text-primary-foreground!")}>{n.label}</Link>
                 </li>
               ))}
-              <GamesMenu />
+              <GamesMenu on={path.startsWith("/games")} />
               <li>
                 <a href={classic("sub")} className={navLink}>SUBMIT A RECORD</a>
               </li>
@@ -108,7 +108,7 @@ export function Header() {
                 {games && (
                   <div className="flex flex-col items-end">
                     {GAMES.filter(Boolean).map((g) => (
-                      <a key={g![1]} href={classic(g![1])} className={clsx(mobileLink, "text-base")}>{g![0].toUpperCase()}</a>
+                      <Link key={g![1]} to={g![1]} className={clsx(mobileLink, "text-base")}>{g![0].toUpperCase()}</Link>
                     ))}
                   </div>
                 )}

@@ -84,13 +84,16 @@ async function model(env, origin) {
   let prev = null, rk = 0; board.forEach((s, i) => { if (!prev || s.total_points !== prev.total_points) rk = i + 1; s.rank = rk; prev = s; });
   const cc = (k) => { const p = M.players[k] || {}; return p.cc || "us"; };
   const clanOf = (k) => M.clans.find((c) => (c.members || []).some((m) => lower(m) === k)) || null;
-  return { M, tbl, lv, pts, stats, board, packOut, cc, clanOf };
+  const vids = new Map();
+  for (const r of M.BASE) { const L = lv(r.lvl), y = ytId(r.video); if (!L || !y) continue; const isVer = lower(r.user) === lower(L.verifier); if (!vids.has(L.id) || isVer) { if (!vids.has(L.id) || !vids.get(L.id).v) vids.set(L.id, { y, v: isVer }); } }
+  const vid = (l) => (vids.get(l.id) || {}).y || (ytId(l.video || l.verification || "") || null);
+  return { M, tbl, lv, pts, stats, board, packOut, cc, clanOf, vid };
 }
 
 function levelBrief(X, l) {
   return { id: l.id, position: l.rank > 0 ? l.rank : null, name: l.name, points: X.pts(l), pending: !!l.unverified || !(l.rank > 0), platformer: /plat/i.test(str(l.mode || "")), level_id: /^\d+$/.test(str(l.id)) && +l.id > 0 ? +l.id : null,
     verifier: l.verifier || null, publisher: l.publisher || null, creators: list(l.creators).map(nameOf).filter(Boolean), tags: list(l.tags).map(String),
-    song: songOf(l), thumbnail: img(l), url: SITE + "/#/level/" + encodeURIComponent(l.id) };
+    song: songOf(l), thumbnail: img(l), youtube_id: X.vid(l), url: SITE + "/#/level/" + encodeURIComponent(l.id) };
 }
 function recordOut(X, r) {
   const L = X.lv(r.lvl), k = lower(r.user), cl = X.clanOf(k);
@@ -136,6 +139,7 @@ function findLevel(X, raw) {
 const ENDPOINTS = [
   ["GET", "/api/v2/health", "Status of the API and how much data it has."],
   ["GET", "/api/v2/users/{name}/badges", "A player's achievements (AREDL's badges): every badge, locked or unlocked, in AREDL's three sections."],
+  ["GET", "/api/v2/bounties", "The Bounty Board: bounties, weekly, monthly and event levels, with who completed them."],
   ["GET", "/api/v2/levels", "Every level: main list in order, then pending levels. ?pending=false hides pending levels."],
   ["GET", "/api/v2/levels/{id}", "One level, with its verification and all records. {id} is the level ID, the position (#3) or the exact name."],
   ["GET", "/api/v2/levels/{id}/records", "The records on one level."],
@@ -269,6 +273,16 @@ export async function onRequest(ctx) {
       if (m) { const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0)); return new Response(bin, { headers: { "content-type": m[1], "cache-control": "public, max-age=300", "access-control-allow-origin": "*" } }); }
       if (/^https:\/\//.test(v)) return new Response(null, { status: 302, headers: { location: v, "cache-control": "public, max-age=300" } });
       return new Response(null, { status: 302, headers: { location: "/assets/avatar_default.svg", "cache-control": "public, max-age=300" } });
+    }
+    case "bounties": {
+      // The Bounty Board: bounties, weekly, monthly and event levels posted by the list team.
+      const out = (M.bounties || []).map((b) => { const L = X.lv(b.lvl); if (!L) return null;
+        const who = M.BASE.filter((r) => X.lv(r.lvl) === L && lower(r.user) !== lower(L.verifier));
+        return { id: String(b.id || ""), kind: ["bounty", "weekly", "monthly", "event"].includes(b.kind) ? b.kind : "bounty", difficulty: ["easy", "medium", "hard"].includes(b.diff) ? b.diff : "medium",
+          level: levelBrief(X, L), goal: +b.goal || 0, reward: b.reward ? String(b.reward) : null, ends_at: +b.until > 0 ? new Date(+b.until).toISOString() : null, added_at: +b.ts > 0 ? new Date(+b.ts).toISOString() : null, posted_by: b.by ? String(b.by) : null,
+          completions: who.map((r) => ({ name: r.user, country: X.cc(lower(r.user)), achieved_at: +r.at > 0 ? new Date(+r.at).toISOString() : null, video_url: /^https?:\/\//.test(str(r.video)) ? r.video : null })) };
+      }).filter(Boolean);
+      return json(out);
     }
     case "clans": if (parts[1]) {
       const t = lower(decodeURIComponent(parts[1])), c = M.clans.find((x) => lower(x.tag) === t || lower(x.name) === t);

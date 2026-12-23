@@ -1,0 +1,101 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link, createFileRoute } from "@tanstack/react-router";
+import clsx from "clsx";
+import { get } from "../lib/api";
+import { Flag, YouTubeIcon, fmtDate } from "../components/aredl";
+import type { Level } from "../lib/api";
+
+// AREDL's Bounty Board: Easy / Medium / Hard columns of bounties, weekly, monthly and event levels, and a side panel.
+type Bounty = { id: string; kind: "bounty" | "weekly" | "monthly" | "event"; difficulty: "easy" | "medium" | "hard"; level: Level; goal: number; reward: string | null; ends_at: string | null; added_at: string | null; posted_by: string | null; completions: { name: string; country: string; achieved_at: string | null; video_url: string | null }[] };
+
+export const Route = createFileRoute("/games/bounty-board")({
+  loader: () => get<Bounty[]>("/bounties").catch(() => [] as Bounty[]),
+  head: () => ({ meta: [{ title: "Bounty Board" }] }),
+  component: BountyBoard,
+});
+
+const KIND = { bounty: "Bounty", weekly: "Weekly", monthly: "Monthly", event: "Event" } as const;
+function endsIn(iso: string) {
+  let s = Math.max(0, Math.round((new Date(iso).getTime() - Date.now()) / 1000)); if (!s) return "Ended";
+  const d = Math.floor(s / 86400), w = Math.floor(d / 7), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), p: string[] = [];
+  if (w) p.push(w + " week" + (w > 1 ? "s" : "")); if (d % 7) p.push((d % 7) + " day" + (d % 7 > 1 ? "s" : "")); if (h) p.push(h + " hour" + (h > 1 ? "s" : "")); p.push(m + " minute" + (m !== 1 ? "s" : ""));
+  return "Ends in " + (p.length > 1 ? p.slice(0, -1).join(" ") + " and " + p[p.length - 1] : p[0]);
+}
+
+function BountyBoard() {
+  const list = Route.useLoaderData();
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60000); return () => clearInterval(t); }, []);
+  const order = { event: 0, monthly: 1, weekly: 2, bounty: 3 };
+  const [sel, setSel] = useState<string>(() => (list.filter((b) => b.kind === "event").pop() || list[list.length - 1])?.id || "");
+  const b = list.find((x) => x.id === sel) || null;
+  const cols = useMemo(() => (["easy", "medium", "hard"] as const).map((d) => [d, list.filter((x) => x.difficulty === d).sort((a, c) => order[a.kind] - order[c.kind] || (c.added_at || "").localeCompare(a.added_at || ""))] as const), [list]);
+  return (
+    <div className="mt-8 lg:mt-10 flex items-start justify-center">
+      <div className="flex w-full h-[85vh] gap-4 overflow-x-scroll snap-x snap-mandatory lg:overflow-x-hidden lg:snap-none">
+        <div className="shrink-0 w-screen snap-start lg:shrink lg:basis-2/3 lg:min-w-0 lg:w-auto lg:snap-none bg-background-dark rounded-xl p-[clamp(0.5rem,-1rem+3.75vw,2rem)] h-full flex flex-col items-center">
+          <div className="flex gap-2 items-center mb-2"><h2 className="text-center text-secondary-foreground clamp-text-xl-3xl font-bold">BOUNTY BOARD</h2></div>
+          <div className="flex justify-center border rounded-xl w-full flex-1 min-h-0">
+            {cols.map(([d, items]) => (
+              <div key={d} className="pr-1 py-2 flex flex-col flex-1 basis-0 min-w-0 first:border-none border-l">
+                <h3 className="text-center clamp-text-sm-2xl font-semibold uppercase">{d}</h3>
+                <div className="scroll-area w-full flex-1 min-h-0 pt-2 px-3">
+                  <div className="flex flex-col w-full gap-4">
+                    {items.map((x) => {
+                      const ev = x.kind === "event", n = x.completions.length, live = !x.ends_at || new Date(x.ends_at).getTime() > Date.now();
+                      return (
+                        <button key={x.id} type="button" onClick={() => setSel(x.id)} className={clsx("block w-full text-left p-[clamp(0.25rem,-0.002rem+0.63vw,0.5rem)] rounded-xl border-2 transition-colors", ev ? "border-yellow-500 bg-yellow-500" : clsx("hover:bg-background-light", x.kind === "bounty" ? "border-pending" : "border-yellow-500"), sel === x.id && !ev && "bg-background-light", !live && "opacity-50")}>
+                          <div className={clsx("flex justify-between items-center mb-1.5", ev && "text-black")}>
+                            <div className="min-w-0">
+                              <p className={clsx("font-semibold uppercase clamp-text-xs-base", ev ? "text-black" : x.kind === "bounty" ? "text-pending" : "text-yellow-500")}>{KIND[x.kind]}</p>
+                              <p className="font-semibold text-[clamp(0.75rem,0.25rem+1.25vw,1.25rem)] leading-tight break-words"><span className={ev ? "text-black" : "text-secondary-light"}>{x.level.position ? "#" + x.level.position : "Pending"}</span> - {x.level.name}</p>
+                              <p className="text-[clamp(0.75rem,0.626rem+0.31vw,0.875rem)] leading-tight">{x.kind !== "bounty" && x.ends_at ? (live ? endsIn(x.ends_at) : "Ended on " + fmtDate(x.ends_at)) : "Added on " + fmtDate(x.added_at)}</p>
+                            </div>
+                          </div>
+                          <div className="relative overflow-hidden rounded shrink-0 bg-secondary-light h-4">
+                            <div className={clsx("block h-full", ev ? "bg-white" : x.kind === "bounty" ? "bg-pending" : "bg-yellow-500")} style={{ width: (x.goal ? Math.min(100, (n * 100) / x.goal) : n ? 100 : 0) + "%" }}>
+                              <span className={clsx("absolute inset-0 flex items-center justify-center font-medium text-[0.625rem] lg:text-xs", ev ? "text-black" : "text-white")}>{x.goal ? n + " / " + x.goal + " completions" : n + " completion" + (n === 1 ? "" : "s")}</span>
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                    {!items.length && <p className="text-center text-secondary-light text-sm">No bounties yet.</p>}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="shrink-0 w-screen snap-start lg:shrink lg:basis-1/3 lg:min-w-0 lg:w-auto lg:snap-none bg-background-dark rounded-xl p-2">
+          <div className="p-4 w-full h-full flex flex-col gap-4">
+            {b ? (
+              <>
+                <div className="flex justify-between"><h2 className="uppercase font-semibold w-fit border-b-2 border-secondary-foreground pb-2 text-[1.75rem]">{KIND[b.kind]} Timmy Level</h2></div>
+                <Link to="/list/$id" params={{ id: String(b.level.id) }} className="text-secondary-foreground clamp-text-xl-3xl font-semibold"><span className="text-secondary-light">{b.level.position ? "#" + b.level.position : "Pending"} </span>{b.level.name}</Link>
+                <div className="text-secondary-light text-sm space-y-1">
+                  <p>{b.kind !== "bounty" && b.ends_at ? endsIn(b.ends_at) : "Added on " + fmtDate(b.added_at)}</p>
+                  {b.goal > 0 && <p>Goal: {b.goal} completions</p>}
+                  {b.reward && <p>Reward: <span className="text-foreground">{b.reward}</span></p>}
+                  {b.posted_by && <p>Posted by {b.posted_by}</p>}
+                </div>
+                <h3 className="text-xl font-semibold">Completions ({b.completions.length})</h3>
+                <div className="scroll-area flex-1 min-h-0">
+                  {b.completions.map((c) => (
+                    <div key={c.name} className="flex justify-between items-center p-2 rounded-xl hover:bg-background-semi-light transition-colors">
+                      <div className="flex items-center gap-2"><Flag cc={c.country} /><Link to="/profile/user/$name" params={{ name: c.name }} className="hover:text-primary">{c.name}</Link></div>
+                      <div className="flex items-center gap-3"><span className="text-secondary-light text-sm">{fmtDate(c.achieved_at)}</span>{c.video_url && <a href={c.video_url} target="_blank" rel="noopener" aria-label="Video"><YouTubeIcon className="w-8 h-7" /></a>}</div>
+                    </div>
+                  ))}
+                  {!b.completions.length && <p className="text-secondary-light">Nobody has completed it yet. Be the first!</p>}
+                </div>
+              </>
+            ) : (
+              <p className="text-secondary-light">There are no bounties right now. The list team posts them here.</p>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
