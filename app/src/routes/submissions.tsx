@@ -232,8 +232,8 @@ function Submissions() {
     fetch("/api/social", { method: "POST", body: JSON.stringify({ a: "queueCount" }) }).then((r) => r.json()).then((j) => j?.ok && setQueue(j.n)).catch(() => {});
     fetch("/api/social", { method: "POST", body: JSON.stringify({ a: "subOpen" }) }).then((r) => r.json()).then((j) => j?.ok && setOpen({ ok: j.open !== false, why: j.why || "" })).catch(() => {});
   }, []);
-  const loadMine = () => { if (A.user && A.profile) A.call<{ items: Item[] }>("myRecords", {}).then((j) => setMine(j.items || []), () => setMine([])); };
-  useEffect(loadMine, [A.user, A.profile]);
+  const loadMine = () => { if (A.ready && !A.user) { setMine([]); return; } if (A.user && A.profile) A.call<{ items: Item[] }>("myRecords", {}).then((j) => setMine(j.items || []), () => setMine([])); };
+  useEffect(loadMine, [A.ready, A.user, A.profile]);
 
   const pos = (id: string) => levels.find((l) => String(l.id) === id)?.position ?? null;
   const schema = useMemo(() => subSchema(mode, pos), [mode, levels]);

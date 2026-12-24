@@ -70,8 +70,8 @@ function Settings() {
   const [login, setLogin] = useState(false);
   if (!A.ready) return <div className="p-8 text-center text-secondary-light">Loading…</div>;
   return (
-    <div className="w-full max-w-screen h-[calc(100vh-150px)] bg-background-dark rounded-xl flex flex-col box-border p-2 sm:p-4 md:p-6 lg:p-8 overflow-x-hidden">
-      <ScrollView className="h-full px-3">
+    <div className="w-full max-w-screen h-[calc(100vh-150px)] bg-background-dark rounded-xl flex flex-col box-border wrap-break-word p-2 sm:p-4 md:p-6 lg:p-8 overflow-x-hidden">
+      <ScrollView root="relative flex min-h-0 flex-col overflow-hidden w-full h-[calc(100vh-150px)] overflow-x-hidden"><div className="pt-2 pb-2">
         <div className="py-6">
           <h1 className="text-secondary-foreground text-2xl sm:text-3xl lg:text-5xl font-bold mb-6 sm:mb-8 text-center wrap-break-word">Settings</h1>
           <div className="w-full overflow-x-auto px-0.5 sm:px-0">
@@ -88,7 +88,7 @@ function Settings() {
             </main>
           </div>
         </div>
-      </ScrollView>
+      </div></ScrollView>
       {login && <LoginDialog onClose={() => setLogin(false)} />}
     </div>
   );
@@ -111,6 +111,7 @@ function SignedIn() {
   const [bglv0, setBglv0] = useState("");
   const [unranked, setUnranked] = useState(false); const [full, setFull] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [ccLocked, setCcLocked] = useState(false); // AREDL: once a country is set, only staff can change it
   const [dc, setDc] = useState<{ name?: string; at?: number } | null>(null);
   const [pick, setPick] = useState<"" | "country" | "background" | "merge">("");
   const [levels, setLevels] = useState<Level[]>([]), [beaten, setBeaten] = useState<string[]>([]);
@@ -130,7 +131,7 @@ function SignedIn() {
     (async () => {
       const F = await import("firebase/firestore");
       const d = await F.getDoc(F.doc(A.db!, "profiles/" + lower)).catch(() => null);
-      if (d?.exists()) { const o = d.data() as Record<string, string>; setProf({ avatar: o.avatar || "", banner: o.banner || "", cc: o.cc || "us", st: o.st || "" }); form.setFieldValue("country", o.cc || "us", { dontUpdateMeta: true }); }
+      if (d?.exists()) { const o = d.data() as Record<string, string>; setProf({ avatar: o.avatar || "", banner: o.banner || "", cc: o.cc || "us", st: o.st || "" }); setCcLocked(!!o.cc); form.setFieldValue("country", o.cc || "us", { dontUpdateMeta: true }); }
       const x = await F.getDoc(F.doc(A.db!, "discord/" + A.user!.uid)).catch(() => null);
       if (x?.exists()) { const o = x.data() as Record<string, unknown>; setDc({ name: String(o.name || o.username || o.n || ""), at: Number(o.at || o.ts || 0) }); }
     })();
@@ -213,8 +214,8 @@ function SignedIn() {
           </div>
           <div className="flex flex-col w-full">
             <form.Field name="country">{(f) => <FieldLabel htmlFor="country" label="Country:" errors={errs(f.state.meta, tried)} />}</form.Field>
-            <p className={NOTE}>Your flag shows next to your name everywhere on the list. Pick the country you play from.</p>
-            <button type="button" id="country" className={clsx(BTN_OUTLINE, "w-fit max-w-none")} onClick={() => setPick("country")}>
+            <p className={NOTE}>{ccLocked ? "Note: You have already set your country. Please contact a staff member to be able to change it." : "Your flag shows next to your name everywhere on the list. Pick the country you play from."}</p>
+            <button type="button" id="country" disabled={ccLocked} className={clsx(BTN_OUTLINE, "w-fit max-w-none", ccLocked && "opacity-50 cursor-not-allowed")} onClick={() => setPick("country")}>
               <span className="text-secondary-foreground flex gap-2 items-center"><img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain" src={"/assets/flags/" + cc + ".svg"} alt="" />{country ? country[1] : cc.toUpperCase()}</span>
             </button>
           </div>

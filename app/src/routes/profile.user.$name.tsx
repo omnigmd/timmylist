@@ -14,7 +14,14 @@ import { ThemedImg } from "../components/ThemedImg";
 import { BadgesDialog } from "../components/BadgesDialog";
 import { tierOf, TEXT_SHADOW } from "../lib/packs";
 
+// AREDL keeps the open tabs in the address (?list=platformer&breakdown=nlw&tab=packs); defaults are left out
+type ProfileSearch = { list?: "platformer"; breakdown?: "nlw"; tab?: "created" | "packs" };
 export const Route = createFileRoute("/profile/user/$name")({
+  validateSearch: (s: Record<string, unknown>): ProfileSearch => ({
+    ...(s.list === "platformer" ? { list: "platformer" as const } : {}),
+    ...(s.breakdown === "nlw" ? { breakdown: "nlw" as const } : {}),
+    ...(s.tab === "created" || s.tab === "packs" ? { tab: s.tab } : {}),
+  }),
   loader: async ({ params }) => {
     const [user, levels, board] = await Promise.all([
       get<Profile>("/users/" + encodeURIComponent(params.name)).catch(() => { throw notFound(); }),
@@ -70,7 +77,10 @@ function RankBox({ title, icon, rows }: { title: string; icon: string; rows: [st
 
 // AREDL's "Records Breakdown": how many of the player's levels carry each tag.
 function Breakdown({ user, levels }: { user: Profile; levels: Level[] }) {
-  const [tab, setTab] = useState<"tags" | "nlw">("tags");
+  const search = Route.useSearch();
+  const go = Route.useNavigate();
+  const tab: "tags" | "nlw" = search.breakdown ?? "tags";
+  const setTab = (v: "tags" | "nlw") => go({ search: (o: ProfileSearch) => ({ ...o, breakdown: v === "nlw" ? "nlw" : undefined }), replace: true, resetScroll: false });
   const done = user.records.map((r) => levels.find((l) => String(l.id) === String(r.level?.id))).filter(Boolean) as Level[];
   const count = new Map<string, number>();
   if (tab === "nlw") for (const t of NLW_TIERS) count.set(t, 0);
@@ -151,8 +161,12 @@ function Recommended({ user, levels }: { user: Profile; levels: Level[] }) {
 
 function ProfilePage() {
   const { user, levels, board } = Route.useLoaderData();
-  const [tab, setTab] = useState<"completed" | "created" | "packs">("completed");
-  const [mode, setMode] = useState<"classic" | "platformer">("classic");
+  const search = Route.useSearch();
+  const go = Route.useNavigate();
+  const tab: "completed" | "created" | "packs" = search.tab ?? "completed";
+  const setTab = (v: "completed" | "created" | "packs") => go({ search: (o: ProfileSearch) => ({ ...o, tab: v === "completed" ? undefined : v }), replace: true, resetScroll: false });
+  const mode: "classic" | "platformer" = search.list ?? "classic";
+  const setMode = (v: "classic" | "platformer") => go({ search: (o: ProfileSearch) => ({ ...o, list: v === "platformer" ? "platformer" : undefined }), replace: true, resetScroll: false });
   const [q, setQ] = useState("");
   const [desc, setDesc] = useState(true);
   const [by, setBy] = useState<"rank" | "date">("rank");

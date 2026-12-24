@@ -19,6 +19,24 @@ const CELL = "rounded-lg px-2 py-2 text-center text-sm font-semibold flex items-
 
 function untilReset() { const n = new Date(); const t = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate() + 1) - n.getTime(); const h = Math.floor(t / 3600000), m = Math.floor((t % 3600000) / 60000), s = Math.floor((t % 60000) / 1000); return [h, m, s].map((x) => String(x).padStart(2, "0")).join(":"); }
 
+/** AREDLE's little clock: its hands show the time left until the daily reset. */
+function ResetClock({ clock }: { clock: string }) {
+  const [h, m, sec] = clock.split(":").map(Number);
+  const hr = (h % 12) * 30 + m / 2, mn = m * 6 + sec / 10, sc = sec * 6;
+  return (
+    <svg viewBox="0 0 100 100" className="h-11 w-11 shrink-0" aria-hidden="true">
+      <circle cx="50" cy="50" r="47" className="fill-black/20 stroke-white/15" strokeWidth="2" />
+      {Array.from({ length: 12 }, (_, i) => <line key={i} x1="50" y1="8" x2="50" y2="14" className="stroke-white/25" strokeWidth="2" transform={"rotate(" + i * 30 + " 50 50)"} />)}
+      <line x1="50" y1="50" x2="50" y2="31" className="stroke-secondary-foreground" strokeWidth="4.5" strokeLinecap="round" transform={"rotate(" + hr + " 50 50)"} />
+      <line x1="50" y1="50" x2="50" y2="22" className="stroke-secondary-foreground" strokeWidth="3" strokeLinecap="round" transform={"rotate(" + mn + " 50 50)"} />
+      <line x1="50" y1="50" x2="50" y2="18" className="stroke-primary" strokeWidth="1.5" strokeLinecap="round" transform={"rotate(" + sc + " 50 50)"} />
+      <circle cx="50" cy="50" r="3.5" className="fill-primary" />
+    </svg>
+  );
+}
+
+const INP = "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content max-w-lg text-center";
+
 function Timmydle() {
   const all = Route.useLoaderData();
   const ranked = all.filter((l) => l.position && !l.platformer);
@@ -40,26 +58,26 @@ function Timmydle() {
           <div className="grid lg:grid-cols-2 gap-5 items-stretch flex-1">
             <div className="flex flex-col text-center bg-background-darker rounded-xl p-4 lg:min-h-[24rem]">
               <h2 className="text-secondary-foreground text-xl font-bold">Daily Challenge</h2>
-              <p className="mt-3 text-sm text-secondary-light">Everyone gets the same level every single day, with a fresh one at midnight (UTC).</p>
-              <div className="flex-1 flex flex-col justify-evenly gap-4 py-4">
-                <div className="self-center flex flex-col leading-tight"><span className="font-mono text-base font-semibold tabular-nums text-secondary-foreground">{clock}</span><span className="text-[0.6rem] font-semibold uppercase tracking-[0.15em] text-secondary-light">Until reset</span></div>
+              <p className="mt-3 text-sm text-secondary-light">Everyone gets the same level every single day, with a fresh level selection being picked specifically at midnight UTC.</p>
+              <div className="flex-1 flex flex-col justify-evenly">
+                <div className="self-center flex items-center gap-2.5"><ResetClock clock={clock} /><div className="flex flex-col leading-tight"><span className="font-mono text-base font-semibold tabular-nums text-secondary-foreground">{clock}</span><span className="text-[0.6rem] font-semibold uppercase tracking-[0.15em] text-secondary-light">Until reset</span></div></div>
                 <div className="self-center flex items-center gap-2.5 rounded-full border border-white/10 bg-black/20 px-4 py-1.5 shadow-lg"><span className="rounded-full bg-white/6 px-9 py-1.5 text-sm font-semibold uppercase tracking-[0.18em] text-secondary-light leading-none">Streak</span><span className="h-6 w-px bg-white/10" /><span className="min-w-6 text-center text-xl font-bold leading-none text-white">{st.streak}</span></div>
                 <div className="flex flex-col items-center gap-2"><CalendarDays className="w-12 h-12 text-primary" /><p className="text-secondary-foreground text-lg font-semibold">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p><p className="text-secondary-light text-base">{playedToday ? (st.daily!.solved ? "Solved in " + st.daily!.guesses + " guesses" : "Not solved") : "Not played yet"}</p></div>
               </div>
-              <button type="button" disabled={!dailyAnswer} onClick={() => setSt({ ...st, run: { mode: "daily", answer: dailyAnswer!.id, guesses: [], over: playedToday, gaveUp: false, day: today() } })} className="cursor-pointer transition-all hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 flex items-center justify-center gap-3 py-4 text-base font-semibold rounded-xl w-full"><CalendarDays className="w-5 h-5" />{playedToday ? "SEE TODAY'S LEVEL" : "PLAY DAILY"}</button>
+              <div className="flex flex-col gap-2"><button disabled={!dailyAnswer} onClick={() => setSt({ ...st, run: { mode: "daily", answer: dailyAnswer!.id, guesses: [], over: playedToday, gaveUp: false, day: today() } })} className="cursor-pointer whitespace-nowrap ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 flex items-center justify-center gap-3 py-4 text-base font-semibold rounded-xl w-full"><CalendarDays className="w-5 h-5" />{playedToday ? "SEE TODAY'S LEVEL" : "PLAY DAILY"}</button></div>
             </div>
-            <form className="flex flex-col bg-background-darker rounded-xl p-4 lg:min-h-[24rem]" onSubmit={(e) => { e.preventDefault(); const pool = inRange(all, start, end, { pending }); if (!pool.length) return; const a = pool[Math.floor(Math.random() * pool.length)]; setSt({ ...st, run: { mode: "practice", answer: a.id, guesses: [], over: false, gaveUp: false } }); }}>
+            <form id="start-timmydle-practice" className="flex flex-col bg-background-darker rounded-xl p-4 lg:min-h-[24rem]" onSubmit={(e) => { e.preventDefault(); const pool = inRange(all, start, end, { pending }); if (!pool.length) return; const a = pool[Math.floor(Math.random() * pool.length)]; setSt({ ...st, run: { mode: "practice", answer: a.id, guesses: [], over: false, gaveUp: false } }); }}>
               <h2 className="text-center text-secondary-foreground text-xl font-bold">Practice</h2>
-              <p className="mt-3 text-center text-sm text-secondary-light">Completely random levels, as many as you would like to try.</p>
-              <div className="flex-1 flex flex-col justify-evenly gap-4 py-4">
+              <p className="mt-3 text-center text-sm text-secondary-light">Completely random levels, as many as you would like to try. You can leave the range empty for the whole list.</p>
+              <div className="flex-1 flex flex-col justify-evenly">
                 <div className="self-center flex items-center gap-2.5 rounded-full border border-white/10 bg-black/20 px-4 py-1.5 shadow-lg"><span className="rounded-full bg-white/6 px-9 py-1.5 text-sm font-semibold uppercase tracking-[0.18em] text-secondary-light leading-none">Solved</span><span className="h-6 w-px bg-white/10" /><span className="min-w-6 text-center text-xl font-bold leading-none text-white">{st.solved}</span></div>
                 <div className="flex gap-4">
-                  <div className="flex flex-col w-full text-center"><label htmlFor="ts">Range Start</label><input id="ts" className={clsx(GAME_INPUT, "rounded-md bg-background-light text-center w-full min-w-0 px-2")} placeholder="Start" value={start} onChange={(e) => setStart(e.target.value)} /></div>
-                  <div className="flex flex-col w-full text-center"><label htmlFor="te">Range End</label><input id="te" className={clsx(GAME_INPUT, "rounded-md bg-background-light text-center w-full min-w-0 px-2")} placeholder="End" value={end} onChange={(e) => setEnd(e.target.value)} /></div>
+                  <div className="flex flex-col w-full text-center"><label htmlFor="rangeStart">Range Start</label><input className={INP} inputMode="numeric" id="rangeStart" placeholder="Start" type="text" value={start} onChange={(e) => setStart(e.target.value)} /></div>
+                  <div className="flex flex-col w-full text-center"><label htmlFor="rangeEnd">Range End</label><input className={INP} inputMode="numeric" id="rangeEnd" placeholder="End" type="text" value={end} onChange={(e) => setEnd(e.target.value)} /></div>
                 </div>
-                <div className="self-center"><Switch label="Include Pending Levels" checked={pending} onChange={setPending} /></div>
+                <div className="self-center flex flex-col gap-1"><Switch label="Include Pending Levels" checked={pending} onChange={setPending} /></div>
               </div>
-              <button type="submit" className="cursor-pointer transition-all hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 flex justify-center items-center py-4 font-semibold rounded-xl w-full"><p>START PRACTICE</p></button>
+              <button className="cursor-pointer items-center whitespace-nowrap text-sm ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 flex justify-center disabled:cursor-not-allowed py-4 font-semibold rounded-xl w-full" type="submit"><p>START PRACTICE</p></button>
             </form>
           </div>
         </div>
