@@ -186,8 +186,15 @@ function GitHub() {
 
 /* ---------- 5. list editors ---------- */
 // AREDL's own staff icons (white), and white lucide icons for the roles AREDL doesn't have.
-const ICONS = { crown: null, mod: ShieldCheck, check: Check, build: Code, star: null } as const;
-const IMG: Partial<Record<keyof typeof ICONS, string>> = { crown: "/assets/staff-icons/Leader.svg", star: "/staff-icons/Plus.svg" };
+const ICONS = { crown: null, dev: null, headmod: null, moderator: null, helper: null, mod: ShieldCheck, check: Check, build: Code, star: null } as const;
+const IMG: Partial<Record<keyof typeof ICONS, string>> = {
+  crown: "/assets/staff-icons/Leader.svg", star: "/staff-icons/Plus.svg",
+  dev: "/assets/staff-icons/Developer.svg", headmod: "/assets/staff-icons/Head Moderator.svg",
+  moderator: "/assets/staff-icons/Moderator.svg", helper: "/assets/staff-icons/Helper.svg",
+};
+// AREDL's staff roles, in AREDL's order; a team role named like one of these gets its icon.
+const ROLES: [RegExp, keyof typeof ICONS][] = [[/^developers?$/i, "dev"], [/^head ?moderators?$/i, "headmod"], [/^moderators?$/i, "moderator"], [/^helpers?$/i, "helper"]];
+const roleRank = (r: string) => { const i = ROLES.findIndex(([re]) => re.test(r.trim())); return i < 0 ? ROLES.length : i; };
 function Chip({ name, icon, title }: { name: string; icon: keyof typeof ICONS; title: string }) {
   const I = ICONS[icon];
   return (
@@ -217,7 +224,10 @@ function Editors({ levels, team, board }: { levels: Level[]; team: TeamGroup[]; 
   };
   add("Owner", ["omni"], "crown");
   add("Leaders", ["zZephyrGMD"], "crown");
-  for (const t of team) if (!/^supporters?$/i.test(t.role.trim())) add(t.role, t.members, "mod");
+  for (const t of [...team].sort((a, b) => roleRank(a.role) - roleRank(b.role))) {
+    if (/^supporters?$/i.test(t.role.trim())) continue;
+    add(t.role, t.members, ROLES.find(([re]) => re.test(t.role.trim()))?.[1] ?? "mod");
+  }
   add("Verifiers", levels.map((l) => l.verifier), "check");
   add("Creators", levels.flatMap((l) => [l.publisher, ...(l.creators || [])]), "build");
   const supporters = team.filter((t) => /^supporters?$/i.test(t.role.trim())).flatMap((t) => t.members);
