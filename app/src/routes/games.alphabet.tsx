@@ -14,7 +14,7 @@ export const Route = createFileRoute("/games/alphabet")({
 const LET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 type State = { on: boolean; i: number; cur: string | number | null; done: { l: string; id: string | number | null }[]; ex: number; pending: boolean; plat: boolean };
 const START: State = { on: false, i: 0, cur: null, done: [], ex: 0, pending: false, plat: false };
-const EX = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm transition-all hover:scale-105 hover:shadow-lg h-10 px-6 py-2 font-semibold rounded-xl";
+const EX = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm ring-offset-background transition focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg h-10 px-6 py-2 font-semibold rounded-xl";
 
 function Alphabet() {
   const all = Route.useLoaderData();

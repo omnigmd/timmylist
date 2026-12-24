@@ -163,6 +163,9 @@ function ProfilePage() {
   const { user, levels, board } = Route.useLoaderData();
   const search = Route.useSearch();
   const go = Route.useNavigate();
+  const A = useAuth();
+  const [unranked, setUnranked] = useState(false);
+  useEffect(() => { A.call<{ names?: string[] }>("unranked").then((r) => setUnranked((r.names || []).some((n) => String(n).toLowerCase() === user.name.toLowerCase())), () => {}); }, [user.name]);
   const tab: "completed" | "created" | "packs" = search.tab ?? "completed";
   const setTab = (v: "completed" | "created" | "packs") => go({ search: (o: ProfileSearch) => ({ ...o, tab: v === "completed" ? undefined : v }), replace: true, resetScroll: false });
   const mode: "classic" | "platformer" = search.list ?? "classic";
@@ -171,7 +174,6 @@ function ProfilePage() {
   const [desc, setDesc] = useState(true);
   const [by, setBy] = useState<"rank" | "date">("rank");
   const [badges, setBadges] = useState(false);
-  const A = useAuth();
   // AREDL: the profile's background is the level the player picked in Settings, or else their hardest beaten level, faded
   const [bglv, setBglv] = useState("");
   useEffect(() => { setBglv(""); A.call<{ bglv?: string }>("profGet", { u: user.name }).then((r) => setBglv(r.bglv || ""), () => {}); }, [user.name]);
@@ -214,9 +216,12 @@ function ProfilePage() {
                         <Link to="/profile/clan/$tag" params={{ tag: user.clan.tag }}>Clan: {user.clan.tag}</Link>
                       </span>
                     )}
+                    {unranked && (
+                      <div className="my-1"><div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className="group rounded-sm px-2 py-1 font-medium bg-claimed-transparent text-claimed-light border-claimed"><p>UNRANKED</p></div></div></div>
+                    )}
                   </div>
                   <p className="text-center text-secondary-light mt-2">This user hasn&apos;t provided a description yet.</p>
-                  <div className="w-10/12 mx-auto mt-2">
+                  <div className="w-10/12 mx-auto">
                     <Tabs size="md" tabs={[{ value: "classic", label: "Classic (" + user.records.length + ")" }, { value: "platformer", label: "Platformer (0)" }]} value={mode} onChange={setMode} />
                   </div>
                   <div className="flex justify-center items-center mt-6 gap-2">

@@ -10,7 +10,7 @@ const uniq = (c: string) => [...new Set(c.split(/\s+/).filter(Boolean))].join(" 
 export function ScrollView({ className, children, root, viewRef }: { className?: string; children: ReactNode; root?: string; viewRef?: Ref<HTMLDivElement> }) {
   return (
     <ScrollArea.Root type="hover" scrollHideDelay={100} className={root ?? "contents"}>
-      <ScrollArea.Viewport ref={viewRef} className={uniq("min-h-0 flex-1 rounded-[inherit] [&>div]:block! px-3 w-full " + (className || ""))}>{children}</ScrollArea.Viewport>
+      <ScrollArea.Viewport ref={viewRef} className={uniq("min-h-0 flex-1 rounded-[inherit] [&>div]:block! " + (/(^|\s)px-/.test(className || "") ? "" : "px-3 ") + "w-full " + (className || ""))}>{children}</ScrollArea.Viewport>
       <ScrollArea.Scrollbar orientation="vertical" className="bg-background-lighttransparent transition-colors h-full w-2.5">
         <ScrollArea.Thumb className="bg-primary rounded-full transition-colors w-2.5 h-full" />
       </ScrollArea.Scrollbar>

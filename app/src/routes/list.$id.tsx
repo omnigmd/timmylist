@@ -142,11 +142,12 @@ function PositionHistory({ level, all, changes }: { level: Level; all: Level[]; 
     }
     return r;
   }, [level, all, changes, group, hide]);
+  const [histOpen, setHistOpen] = useState(false);
   return (
-    <Collapsible.Root className="mt-6 mr-4 text-left">
-      <Collapsible.Trigger className="flex w-fit items-center cursor-pointer! rounded-sm m-1 text-sm font-medium transition-all group">
+    <Collapsible.Root className="mt-6 mr-4 text-left" open={histOpen} onOpenChange={setHistOpen}>
+      <Collapsible.Trigger className="flex w-fit items-center cursor-pointer! rounded-sm m-1 text-sm font-medium transition-all">
         <h2 className="transition-colors text-3xl font-medium px-0.5 hover:text-secondary-light">Position History</h2>
-        <ChevronDown className="w-6 h-6 transition-transform text-primary group-data-[state=open]:rotate-180" />
+        <ChevronDown className={clsx("w-6 h-6 transition-transform text-primary", histOpen && "rotate-180")} />
       </Collapsible.Trigger>
       <Collapsible.Content className="overflow-hidden">
         <div className="p-2">

@@ -77,13 +77,13 @@ export function GroupProfile({ head, title, sub, group, levels, kind, leader, fo
                     <div className="flex w-full flex-wrap justify-center gap-x-8 gap-y-4 pr-4">
                       {group.members.map((m) => (
                         <Link key={m.name} to="/profile/user/$name" params={{ name: m.name }} className="inline-flex items-center flex-none hover:scale-105 transition-transform cursor-pointer p-2 rounded-lg">
-                          <Avatar name={m.name} badge={m.featured_badge} className="size-10" />
+                          <Avatar name={m.name} className="size-10" />
                           <div className="ml-4">
                             <div className="flex items-center gap-2">
                               {leader && leader.toLowerCase() === m.name.toLowerCase() && <Crown fill="hsl(var(--primary))" stroke="hsl(var(--primary))" aria-hidden="true" />}
-                              <p className="truncate">{m.name}</p>
+                              <p className="truncate text-xl ">{m.name}</p>
                             </div>
-                            <p className="text-gray-500">+{Math.round(m.total_points * 10) / 10} points</p>
+                            <p className="text-md text-gray-500">+{Math.round(m.total_points * 10) / 10} points</p>
                           </div>
                         </Link>
                       ))}
@@ -96,8 +96,8 @@ export function GroupProfile({ head, title, sub, group, levels, kind, leader, fo
           </div>
           <section className="w-full p-2 lg:px-8 lg:w-4/6 text-justify">
             <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + done.length + ")" }, { value: "created", label: "Created (" + made.length + ")" }]} value={tab} onChange={setTab} />
-            <div className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 w-full h-[calc(100vh-240px)]">
-              <ScrollView className="h-full px-3 w-full">
+            <div role="tabpanel" className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"><div role="tabpanel" className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 w-full h-[calc(100vh-240px)]">
+              <ScrollView root="relative flex flex-col overflow-hidden h-full min-h-0 w-full">
                 {tab === "completed" && (
                   <>
                     <div className="group relative z-10 px-2 shrink-0">
@@ -109,15 +109,17 @@ export function GroupProfile({ head, title, sub, group, levels, kind, leader, fo
                         </div>
                       </div>
                     </div>
+                    <div className="min-h-0 flex-1 w-full">
                     {shown.map((c) => (
                       <LevelRow key={String(c.level.id)} id={c.level.id} position={c.level.position} name={c.level.name} sub={"+" + fmtNum(c.level.points) + " points" + (c.achieved_at ? " | " + fmtDate(c.achieved_at) : "")} thumb={lv(c.level.id)?.thumbnail} video={c.video_url} by={c.verifier && members.has(c.verifier.toLowerCase()) ? { label: "Verified by:", name: c.verifier } : { label: "First completed by:", name: c.first_by }} />
                     ))}
                     {!shown.length && <p className="my-6 italic opacity-50 text-center">No levels yet.</p>}
+                    </div>
                   </>
                 )}
                 {tab === "created" && (made.length ? made.map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub={"+" + fmtNum(l.points) + " points"} thumb={lv(l.id)?.thumbnail} />) : <p className="text-secondary-light p-2">No created levels.</p>)}
               </ScrollView>
-            </div>
+            </div></div>
           </section>
         </div>
       </div>

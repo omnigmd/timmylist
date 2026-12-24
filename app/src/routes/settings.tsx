@@ -23,7 +23,7 @@ import { COUNTRIES } from "../lib/countries";
 // (profiles/<name> in the database and the site's /api/social server).
 export const Route = createFileRoute("/settings")({ head: () => ({ meta: [{ title: "Settings" }] }), component: Settings });
 
-const SECTION = "w-full max-w-full flex flex-col gap-3 sm:gap-4 p-4 sm:p-6 box-border rounded-lg border border-border bg-background shadow-sm overflow-x-hidden";
+const SECTION = "w-full max-w-full flex flex-col gap-3 sm:gap-4 p-4 sm:p-6 box-border rounded-lg border bg-background shadow-sm overflow-x-hidden";
 const FIELD = "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
 const AREA = "flex w-full min-h-10 max-h-30 rounded-md bg-background-light hover:bg-background-semilight px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content max-w-none";
 const SUBMIT = "cursor-pointer items-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2 flex justify-center disabled:cursor-not-allowed w-full";
@@ -206,7 +206,7 @@ function SignedIn() {
               )}</form.Field>
             </div>
             <div className="flex w-1/3 flex-col gap-4 items-center">
-              <div className="relative inline-block shrink-0 overflow-visible size-32"><img className="size-9 rounded-full w-full h-full object-cover" src={prof.avatar || AVATAR_DEFAULT} alt="Avatar" /></div>
+              <div className="relative inline-block shrink-0 overflow-visible size-32"><img alt="Avatar" className="size-9 rounded-full w-full h-full" referrerPolicy="no-referrer" src={prof.avatar || AVATAR_DEFAULT} /></div>
               <input ref={avIn} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) { try { const v = await readImage(f); setProf((p) => ({ ...p, avatar: v })); toast("New picture ready. Press Save Changes to keep it."); } catch { toast("Couldn't read that image.", true); } } e.target.value = ""; }} />
               <button type="button" className={BTN_PRIMARY} onClick={() => avIn.current?.click()}><RefreshCcw />Refresh Avatar</button>
               {prof.avatar && <button type="button" className="text-secondary-light text-sm hover:text-secondary-foreground hover:underline cursor-pointer" onClick={() => setProf((p) => ({ ...p, avatar: "" }))}>Remove picture</button>}
@@ -392,7 +392,7 @@ function ThemeSection() {
     window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
   };
   return (
-    <section className={clsx(SECTION, "lg:w-[30%] min-w-0 self-stretch")}>
+    <section className={clsx(SECTION, "border-border lg:w-[30%] min-w-0 self-stretch")}>
       <h2 className="text-xl sm:text-2xl font-semibold text-secondary-foreground">Website Theme</h2>
       <div role="none" className="shrink-0 h-0.5 w-12 sm:w-16 bg-secondary-foreground" />
       <div className="flex flex-col w-fit gap-2">

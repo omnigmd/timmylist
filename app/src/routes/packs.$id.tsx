@@ -53,11 +53,11 @@ function PackPage() {
             <div className="w-full"><Progress pct={done && p.levels.length ? (p.levels.filter((l) => done.has(String(l.id))).length * 100) / p.levels.length : 0} height={10} /></div>
             <p className="mt-2"></p>
             <h3 className="text-3xl/16 font-semibold">Levels</h3>
-            <div className="flex flex-col">
+            <div className="flex h-full min-h-0 w-full flex-col"><div className="min-h-0 flex-1 w-full">
               {p.levels.map((l) => (
                 <LevelRow key={l.id} id={l.id} position={l.position} name={l.name} sub={"+" + fmtNum(l.points) + " points"} thumb={thumb(l.id)} grey={!!done && !done.has(String(l.id))} />
               ))}
-            </div>
+            </div></div>
             <h3 className="text-3xl/16 font-semibold mt-4">Victors ({p.victors.length})</h3>
             <div className="min-h-0 w-full">
               {p.victors.map((v) => (

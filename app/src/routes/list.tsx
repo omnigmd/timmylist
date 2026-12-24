@@ -220,6 +220,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
         to="/list/$id"
         params={{ id: String(l.id) }}
         search={(old: Search) => old}
+        activeProps={{}}
         className={clsx(
           "p-1.5 rounded-md my-0.5 group flex w-full items-center transition cursor-pointer focus-visible:bg-primary focus-visible:text-primary-foreground outline-none",
           tier ? "border-l-8 " + NLW_BORDER[tier] : "pl-3.5",

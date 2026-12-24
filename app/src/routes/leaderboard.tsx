@@ -31,13 +31,13 @@ export const Route = createFileRoute("/leaderboard")({
 });
 
 const TH = "h-12 text-left align-middle font-medium has-[[role=checkbox]]:pr-0 bg-primary text-primary-foreground !clamp-[text-xs-base-clamp] p-2";
-const TD = "align-middle relative clamp-[text-xs-base-clamp] p-2";
+const TD = "p-2 align-middle has-[[role=checkbox]]:pr-0 !clamp-[text-xs-base-clamp] relative";
 const PER = 20;
 
 // A table row that is a link as a whole, like AREDL's (an absolute <a> under the cell content).
 function Row({ to, children }: { to: { to: string; params?: Record<string, string> }; children: ReactNode[] }) {
   return (
-    <tr className="border-b group relative cursor-pointer hover:bg-secondary transition-colors h-5">
+    <tr className="border-b data-[state=selected]:bg-muted group relative cursor-pointer hover:bg-secondary transition-colors h-5" data-state="false">
       {children.map((c, i) => (
         <td key={i} className={clsx(TD, i >= 2 && "hidden lg:table-cell")}>
           <div className="relative z-1 pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_select]:pointer-events-auto [&_textarea]:pointer-events-auto [&_div[role=button]]:pointer-events-auto">{c}</div>

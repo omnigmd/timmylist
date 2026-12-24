@@ -23,7 +23,7 @@ export const Route = createFileRoute("/submissions")({
 });
 
 const MODS = ["None", "Mega Hack v9", "Mega Hack v8", "Mega Hack v7", "Mega Hack v6", "QOLMod", "Eclipse", "iCreate", "Prism Menu", "GDHM", "GDH", "Other (specify in notes)"];
-const FIELD = "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semilight transition-colors placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content";
+const FIELD = "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content";
 const SELECT = clsx(FIELD, "appearance-none pr-10 cursor-pointer text-secondary-foreground");
 // AREDL's submission statuses, in its order; Timmylist's queue stages map onto them
 const STATUSES: [string, string][] = [["Pending", "Pending"], ["Claimed", "Claimed"], ["UnderConsideration", "Under Consideration"], ["UnderReview", "Under Review"], ["CopyReview", "Copy Review"], ["Denied", "Denied"], ["Accepted", "Accepted"]];
@@ -268,7 +268,7 @@ function Submissions() {
   return (
     <div className="flex flex-col lg:flex-row gap-3">
       <div className="w-full lg:w-7/12 lg:h-[calc(100vh-150px)] bg-background-dark rounded-xl py-2">
-        <ScrollView className="h-full px-3">
+        <ScrollView root="relative flex min-h-0 flex-col overflow-hidden h-full">
           <div className="h-full items-center flex flex-col mx-3 clamp-[pt-4-14-clamp]">
             <h1 className="text-3xl font-bold text-secondary-foreground">RECORD SUBMISSION</h1>
             <p className="text-center text-secondary-light py-2">{queue == null ? "\u00a0" : "There are currently " + queue + " submissions in the queue."}</p>
@@ -307,7 +307,7 @@ function Submissions() {
               </>)}</form.Subscribe>
               <p className="text-center text-secondary-foreground">By submitting this record, you acknowledge that it follows the <Link to="/guidelines" className="text-primary font-bold hover:underline transition-colors">submission guidelines</Link>.</p>
               {msg && <p className={clsx("text-center", msg.ok ? "text-confirm-light" : "text-destructive-light")} role="status">{msg.t}</p>}
-              <button type="submit" disabled={busy} className="cursor-pointer items-center whitespace-nowrap rounded-md font-medium transition-all hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 flex justify-center disabled:cursor-not-allowed disabled:opacity-50 clamp-[text-sm-2xl-clamp] p-6 w-1/2"><p>{!A.user ? "Log in to submit" : busy ? "Sending..." : "Submit Record"}</p></button>
+              <button type="submit" disabled={busy} className="cursor-pointer items-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 flex justify-center disabled:cursor-not-allowed clamp-[text-sm-2xl-clamp] p-6 w-1/2"><p>{!A.user ? "Log in to submit" : busy ? "Sending..." : "Submit Record"}</p></button>
             </form>
             <h2>Previous Submissions</h2>
             {/* AREDL: the heading sits straight in the centred column */}
@@ -352,7 +352,7 @@ function Submissions() {
           </div>
           <div className="text-lg leading-relaxed text-justify space-y-3">
             <p className="py-2 font-semibold text-x1"></p>
-            <h3 className="text-[1.1rem] pt-0 pb-[0.2rem]">We <strong>highly</strong> recommend you <Link to="/guidelines" className="font-bold underline text-primary transition-colors">read the full guidelines here</Link>, but these are the main things you need to know.</h3>
+            <h3 className="text-[1.1rem] pt-0 pb-[0.2rem]">We <strong>highly</strong> recommend you <a href="/guidelines/" target="_blank" rel="noreferrer" className="font-bold underline text-primary transition-colors">read the full guidelines here</a>, but these are the main things you need to know.</h3>
             <ul className="list-disc pl-5 space-y-2">
               <li>Your completion video must show the whole run, from the start of the attempt to 100%.</li>
               <li>Upload the video to YouTube or another video site, and keep it online after your record is accepted.</li>
