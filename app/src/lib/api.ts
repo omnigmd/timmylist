@@ -15,7 +15,7 @@ export type Record = {
   video_url: string | null; youtube_id: string | null; is_verification: boolean; achieved_at: string | null;
 };
 export type LevelDetails = Level & { description: string | null; verification: Record | null; records_count: number; records: Record[]; packs: { name: string; tier: string }[] };
-export type Badge = { code: string; tier: number; tiers?: number; title: string; description: string; icon: string; section: string; unlocked?: boolean; unlocked_at?: string | null; earned_for?: string | null };
+export type Badge = { code: string; tier: number; tiers?: number; title: string; description: string; icon: string; section: string; unlocked?: boolean; unlocked_at?: string | null; earned_for?: string | null; progress?: { value: number; max: number } };
 export type BadgeSet = { name: string; featured_badge: Badge | null; single: Badge[]; global: { code: string; tiers: Badge[] }[]; tags: { code: string; tiers: Badge[] }[] };
 export type LeaderboardEntry = {
   featured_badge?: Badge | null;

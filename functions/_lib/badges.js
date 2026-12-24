@@ -125,7 +125,8 @@ export function compute(g, name) {
   g.L.forEach((l) => { if (low(l.verifier) === u && !(l.id in comp)) comp[l.id] = 0; });
   const list = Object.keys(comp).map((id) => ({ id: lvl(id).id, at: comp[id], l: lvl(id) })).sort((a, b) => a.at - b.at);
   const nth = (arr, n) => (arr.length >= n ? arr[n - 1].at || 0 : 0);
-  const counted = (arr, nums) => nums.map((n) => ({ ok: arr.length >= n, at: arr.length >= n ? nth(arr, n) : 0 }));
+  // v/n: how much the player has and how much the tier needs (AREDL's progress bar, e.g. 3/5)
+  const counted = (arr, nums) => nums.map((n) => ({ ok: arr.length >= n, at: arr.length >= n ? nth(arr, n) : 0, v: Math.min(arr.length, n), n }));
   const out = {};
   const tagged = g.allTags.length > 0 && g.allTags.every((t) => list.some((x) => tagsOf(x.l).indexOf(t) >= 0));
   const letters = {}; list.forEach((x) => { const c = String(x.l.name || "").trim().charAt(0).toUpperCase(); if (/[A-Z]/.test(c)) letters[c] = 1; });
@@ -134,15 +135,15 @@ export function compute(g, name) {
   const ver = g.L.filter((l) => low(l.verifier) === u);
   const eq = g.bands.length > 0 && g.bands.every((b) => list.some((x) => { const r = g.cr[x.id]; return r >= b[0] && r <= b[1]; }));
   const hi = list.filter((x) => { const e = g.enjoy(x.id); return e !== null && e >= 90; }), lo = list.filter((x) => { const e = g.enjoy(x.id); return e !== null && e <= 40; });
-  const one = (ok, at, x) => ({ tiers: [{ ok: !!ok, at: ok ? at || 0 : 0, x: ok ? x || "" : "" }] });
-  out.tagged = one(tagged, 0);
-  out.alpha = one(Object.keys(letters).length === 26, 0);
+  const one = (ok, at, x, v, n) => ({ tiers: [{ ok: !!ok, at: ok ? at || 0 : 0, x: ok ? x || "" : "", v: ok ? n || 1 : Math.min(v || 0, (n || 1)), n: n || 1 }] });
+  out.tagged = one(tagged, 0, "", g.allTags.filter((t) => list.some((x) => tagsOf(x.l).indexOf(t) >= 0)).length, g.allTags.length);
+  out.alpha = one(Object.keys(letters).length === 26, 0, "", Object.keys(letters).length, 26);
   out.firstvic = one(fv.length, fv.reduce((m, l) => { const a = g.first[l.id].at; return a && (!m || a < m) ? a : m; }, 0), "Awarded for being the first Timmylist victor of " + andList(fv.map((l) => l.name)) + ".");
   out.creator = one(cre.length, 0, "Awarded for creating/publishing " + andList(cre.map((l) => l.name)) + ".");
   out.verifier = one(ver.length, 0, "Awarded for verifying " + andList(ver.map((l) => l.name)) + ".");
-  out.equil = one(eq, 0);
-  out.fanfav = one(hi.length >= 3, nth(hi, 3));
-  out.never = one(lo.length >= 3, nth(lo, 3));
+  out.equil = one(eq, 0, "", g.bands.filter((b) => list.some((x) => { const r = g.cr[x.id]; return r >= b[0] && r <= b[1]; })).length, g.bands.length);
+  out.fanfav = one(hi.length >= 3, nth(hi, 3), "", hi.length, 3);
+  out.never = one(lo.length >= 3, nth(lo, 3), "", lo.length, 3);
   out.ambi = one(false); out.wr = one(false);
   const pk = g.P.map((p) => { const all = p.levels.every((id) => id in comp), ats = p.levels.map((id) => comp[id] || 0);
     return { p, ok: all, at: all && ats.every(Boolean) ? Math.max(...ats) : 0 }; }).filter((x) => x.ok).sort((a, b) => a.at - b.at);
@@ -168,11 +169,13 @@ export function compute(g, name) {
   const isAdm = !!g.adm[u], gv = g.grants[u] || {};
   Object.keys(out).forEach((k) => { out[k].tiers.forEach((t, i) => {
     if (t.ok) return;
-    if (isAdm) { t.ok = true; t.at = 0; t.x = ""; }
-    else if (gv[k] && i <= (+gv[k].i || 0)) { t.ok = true; t.at = +gv[k].t || 0; t.x = "Given by the list staff."; }
+    if (isAdm) { t.ok = true; t.at = 0; t.x = ""; t.v = t.n || 1; }
+    else if (gv[k] && i <= (+gv[k].i || 0)) { t.ok = true; t.at = +gv[k].t || 0; t.x = "Given by the list staff."; t.v = t.n || 1; }
   }); });
   return out;
 }
+// { value, max } for AREDL's progress bar; tiers with no count (rank, top-N, pack tier) are 0/1 or 1/1
+const prog = (t) => { const n = +t.n || 1; return { value: t.ok ? n : Math.max(0, Math.min(+t.v || 0, n)), max: n }; };
 const top = (res) => { let t = -1; res.tiers.forEach((x, i) => { if (x.ok) t = i; }); return t; };
 function parseKey(s) { const m = /^([a-z0-9_]+)(?::(\d+))?$/.exec(String(s || "")); return m && DEF[m[1]] ? { k: m[1], i: +(m[2] || 0) } : null; }
 
@@ -190,7 +193,7 @@ export function featured(res, picked) {
 // Everything for the profile's Badges window, in AREDL's three sections.
 export function allBadges(res) {
   const iso = (at) => (at ? new Date(at).toISOString() : null);
-  const single = SINGLE.map((s) => { const t = res[s.k].tiers[0]; return Object.assign(info(s.k, 0), { unlocked: !!t.ok, unlocked_at: iso(t.at), earned_for: t.x || null }); });
-  const tiered = (arr) => arr.map((o) => ({ code: o.k, tiers: o.t.map((_, i) => { const t = res[o.k].tiers[i] || {}; return Object.assign(info(o.k, i), { unlocked: !!t.ok, unlocked_at: iso(t.at), earned_for: t.x || null }); }) }));
+  const single = SINGLE.map((s) => { const t = res[s.k].tiers[0]; return Object.assign(info(s.k, 0), { unlocked: !!t.ok, unlocked_at: iso(t.at), earned_for: t.x || null, progress: prog(t) }); });
+  const tiered = (arr) => arr.map((o) => ({ code: o.k, tiers: o.t.map((_, i) => { const t = res[o.k].tiers[i] || {}; return Object.assign(info(o.k, i), { unlocked: !!t.ok, unlocked_at: iso(t.at), earned_for: t.x || null, progress: prog(t) }); }) }));
   return { single, global: tiered(GLOBAL), tags: tiered(TAGS) };
 }

@@ -7,14 +7,17 @@ import { ScrollArea } from "radix-ui";
 // pass `root` to give it real classes instead.
 // AREDL's viewport classes plus the caller's, each once
 const uniq = (c: string) => [...new Set(c.split(/\s+/).filter(Boolean))].join(" ");
-export function ScrollView({ className, children, root, viewRef }: { className?: string; children: ReactNode; root?: string; viewRef?: Ref<HTMLDivElement> }) {
+// noBar: no scrollbar at all (AREDL's badges window scrolls without one)
+export function ScrollView({ className, children, root, viewRef, noBar }: { className?: string; children: ReactNode; root?: string; viewRef?: Ref<HTMLDivElement>; noBar?: boolean }) {
   return (
     <ScrollArea.Root type="hover" scrollHideDelay={100} className={root ?? "contents"}>
       <ScrollArea.Viewport ref={viewRef} className={uniq("min-h-0 flex-1 rounded-[inherit] [&>div]:block! " + (/(^|\s)px-/.test(className || "") ? "" : "px-3 ") + "w-full " + (className || ""))}>{children}</ScrollArea.Viewport>
-      <ScrollArea.Scrollbar orientation="vertical" className="bg-background-lighttransparent transition-colors h-full w-2.5">
-        <ScrollArea.Thumb className="bg-primary rounded-full transition-colors w-2.5 h-full" />
-      </ScrollArea.Scrollbar>
-      <ScrollArea.Corner />
+      {!noBar && (
+        <ScrollArea.Scrollbar orientation="vertical" className="bg-background-lighttransparent transition-colors h-full w-2.5">
+          <ScrollArea.Thumb className="bg-primary rounded-full transition-colors w-2.5 h-full" />
+        </ScrollArea.Scrollbar>
+      )}
+      {!noBar && <ScrollArea.Corner />}
     </ScrollArea.Root>
   );
 }
