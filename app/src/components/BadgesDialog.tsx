@@ -83,6 +83,9 @@ function Bar({ value, max }: { value: number; max: number }) {
   );
 }
 
+// AREDL keeps its badges window mounted, so reopening it shows the badge you last looked at (until the page reloads)
+const LAST = new Map<string, string>();
+
 export function BadgesDialog({ name, onClose }: { name: string; onClose: () => void }) {
   const [data, setData] = useState<BadgeSet | null>(null);
   const [err, setErr] = useState("");
@@ -91,7 +94,12 @@ export function BadgesDialog({ name, onClose }: { name: string; onClose: () => v
   const A = useAuth();
   const mine = !!A.profile && A.profile.username.toLowerCase() === name.toLowerCase();
   const [feat, setFeat] = useState<string | null>(null), [busy, setBusy] = useState(false);
-  const load = () => get<BadgeSet>("/users/" + encodeURIComponent(name) + "/badges").then((d) => { setData(d); setFeat(d.featured_badge ? d.featured_badge.code : ""); }, (e) => setErr(String(e.message || e)));
+  const load = () => get<BadgeSet>("/users/" + encodeURIComponent(name) + "/badges").then((d) => {
+    setData(d); setFeat(d.featured_badge ? d.featured_badge.code : "");
+    const last = LAST.get(name.toLowerCase());
+    if (last) setPick((p) => p || [...d.single, ...d.global.flatMap((g) => g.tiers), ...d.tags.flatMap((g) => g.tiers)].find((b) => b.code === last) || null);
+  }, (e) => setErr(String(e.message || e)));
+  useEffect(() => { if (pick) LAST.set(name.toLowerCase(), pick.code); else LAST.delete(name.toLowerCase()); }, [pick, name]);
   useEffect(() => { load(); }, [name]); // eslint-disable-line react-hooks/exhaustive-deps
   const select = async (b: Badge) => {
     setBusy(true);
