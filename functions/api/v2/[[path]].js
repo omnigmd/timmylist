@@ -114,11 +114,14 @@ function recordOut(X, r) {
   return { level: L ? { id: L.id, position: L.rank > 0 ? L.rank : null, name: L.name } : null, submitted_by: { name: r.user, country: X.cc(k), clan_tag: cl ? cl.tag || null : null },
     video_url: /^https?:\/\//.test(str(r.video)) ? r.video : null, youtube_id: ytId(r.video) || null, is_verification: !!(L && lower(L.verifier) === k), achieved_at: +r.at > 0 ? new Date(+r.at).toISOString() : null };
 }
+// AREDL's field: the Discord avatar decoration asset (picture: https://cdn.discordapp.com/avatar-decoration-presets/<asset>.png), or null
+const decoOf = (M, key) => { const m = /avatar-decoration-presets\/([A-Za-z0-9_-]+)\.png/.exec(String((M.decos || {})[lower(key)] || "")); return m ? m[1] : null; };
 function userOut(X, s, full) {
   const cl = X.clanOf(s.key), c = X.cc(s.key);
   const o = { name: s.name, rank: s.rank || null, country: c, country_name: countryName(X.M, c), clan: cl ? { tag: cl.tag || null, name: cl.name || null } : null,
     total_points: s.total_points, level_points: s.level_points, pack_points: s.pack_points, extremes: s.main, verifications: s.verified,
-    hardest: s.hardest ? { id: s.hardest.id, position: s.hardest.rank, name: s.hardest.name } : null, url: SITE + "/#/player/" + encodeURIComponent(s.name) };
+    hardest: s.hardest ? { id: s.hardest.id, position: s.hardest.rank, name: s.hardest.name } : null, url: SITE + "/#/player/" + encodeURIComponent(s.name),
+    discord_avatar_decoration: decoOf(X.M, s.key) };
   if (full) {
     o.records = s.records.map((r) => recordOut(X, r)).sort((a, b) => (a.level && a.level.position || 1e9) - (b.level && b.level.position || 1e9));
     o.packs = s.packs.map((p) => ({ name: p.name, tier: p.tier, points: p.points }));
@@ -190,7 +193,7 @@ function openapi() {
     Level: S({ id: { type: ["integer", "string"], description: "Level ID" }, position: nul(i("Position on the list, null for pending levels")), name: t("Level name"), points: n("List points (#1 = 500.0)"), pending: b("true for levels in the Pending list"), platformer: b("true for platformer levels"), level_id: nul(i("In-game level ID")), verifier: nul(t("Verifier")), publisher: nul(t("Publisher")), creators: arr(t("Creator")), tags: arr(t("Tag")), song: ref("Song"), thumbnail: nul(t("Thumbnail image URL")), url: t("Link to the level on the site") }),
     Record: S({ level: nul(ref("LevelRef")), submitted_by: S({ name: t("Player name"), country: t("Two-letter country code"), clan_tag: nul(t("Clan tag")) }), video_url: nul(t("Completion video")), youtube_id: nul(t("YouTube video ID")), is_verification: b("true when this is the verification"), achieved_at: nul(t("When it was added (ISO 8601), null for old records")) }),
     LevelDetails: { allOf: [ref("Level"), S({ description: nul(t("Level description")), verification: nul(ref("Record")), records_count: i("Records including the verification"), records: arr(ref("Record")), packs: arr(S({ name: t("Pack name"), tier: t("Pack tier") })) })] },
-    LeaderboardEntry: S({ name: t("Player name"), rank: nul(i("Rank (tied players share a rank)")), country: t("Two-letter country code"), country_name: t("Country name"), clan: nul(S({ tag: nul(t("Clan tag")), name: nul(t("Clan name")) })), total_points: n("Level points plus pack points"), level_points: n("Points from completed levels"), pack_points: n("Half of the points of every finished pack"), extremes: i("Main list levels completed"), verifications: i("Levels verified"), hardest: nul(ref("LevelRef")), url: t("Profile link") }),
+    LeaderboardEntry: S({ name: t("Player name"), discord_avatar_decoration: nul(t("Discord avatar decoration asset of the player (from their linked Discord account, kept current through AREDL). Picture: https://cdn.discordapp.com/avatar-decoration-presets/<asset>.png")), rank: nul(i("Rank (tied players share a rank)")), country: t("Two-letter country code"), country_name: t("Country name"), clan: nul(S({ tag: nul(t("Clan tag")), name: nul(t("Clan name")) })), total_points: n("Level points plus pack points"), level_points: n("Points from completed levels"), pack_points: n("Half of the points of every finished pack"), extremes: i("Main list levels completed"), verifications: i("Levels verified"), hardest: nul(ref("LevelRef")), url: t("Profile link") }),
     Profile: { allOf: [ref("LeaderboardEntry"), S({ records: arr(ref("Record")), packs: arr(S({ name: t("Pack name"), tier: t("Pack tier"), points: n("Pack points") })), created: arr(ref("LevelRef")) })] },
     LeaderboardPage: S({ data: arr(ref("LeaderboardEntry")), page: i("Current page"), per_page: i("Rows per page"), pages: i("Number of pages"), total: i("Rows in total") }),
     Country: S({ rank: i("Rank"), country: t("Two-letter country code"), country_name: t("Country name"), total_points: n("Total points of its players"), players: i("Players"), extremes: i("Levels completed by its players") }),
@@ -274,7 +277,7 @@ export async function onRequest(ctx) {
       const k = lower(decodeURIComponent(parts[1])).trim(), s = X.stats.get(k);
       const B = await badges(X, ctx.env, url.origin);
       if (parts[2] === "badges") { if (!s && !M.LEVELS.some((l) => lower(l.verifier) === k)) return err(404, "Player not found."); return json(Object.assign({ name: s ? s.name : decodeURIComponent(parts[1]), featured_badge: B.featured(k) }, B.all(k))); }
-      if (!s) { const known = M.LEVELS.some((l) => lower(l.verifier) === k || lower(l.publisher) === k) || !!M.players[k]; if (!known) return err(404, "Player not found."); return json({ name: decodeURIComponent(parts[1]), rank: null, total_points: 0, level_points: 0, pack_points: 0, extremes: 0, verifications: 0, hardest: null, clan: null, records: [], packs: [], created: [], country: X.cc(k), country_name: countryName(M, X.cc(k)), featured_badge: B.featured(k) }); }
+      if (!s) { const known = M.LEVELS.some((l) => lower(l.verifier) === k || lower(l.publisher) === k) || !!M.players[k]; if (!known) return err(404, "Player not found."); return json({ name: decodeURIComponent(parts[1]), discord_avatar_decoration: decoOf(M, k), rank: null, total_points: 0, level_points: 0, pack_points: 0, extremes: 0, verifications: 0, hardest: null, clan: null, records: [], packs: [], created: [], country: X.cc(k), country_name: countryName(M, X.cc(k)), featured_badge: B.featured(k) }); }
       return json(Object.assign(userOut(X, s, true), { featured_badge: B.featured(s.name) }));
     }
     case "countries": {
