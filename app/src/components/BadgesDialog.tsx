@@ -99,7 +99,7 @@ export function BadgesDialog({ name, onClose }: { name: string; onClose: () => v
     const last = LAST.get(name.toLowerCase());
     if (last) setPick((p) => p || [...d.single, ...d.global.flatMap((g) => g.tiers), ...d.tags.flatMap((g) => g.tiers)].find((b) => b.code === last) || null);
   }, (e) => setErr(String(e.message || e)));
-  useEffect(() => { if (pick) LAST.set(name.toLowerCase(), pick.code); else LAST.delete(name.toLowerCase()); }, [pick, name]);
+  useEffect(() => { if (pick) LAST.set(name.toLowerCase(), pick.code); }, [pick, name]);
   useEffect(() => { load(); }, [name]); // eslint-disable-line react-hooks/exhaustive-deps
   const select = async (b: Badge) => {
     setBusy(true);
@@ -157,7 +157,7 @@ export function BadgesDialog({ name, onClose }: { name: string; onClose: () => v
                         <Avatar name={name} badge={pick} smallBadge className="size-32" />
                         <div className="flex gap-2 justify-around mt-8">
                           <button className={BTN_PRIMARY} disabled={busy || !pick.unlocked || feat === pick.code} onClick={() => select(pick)}>Select Badge</button>
-                          <button className={BTN_CANCEL} onClick={() => setPick(null)}>Cancel</button>
+                          <button className={BTN_CANCEL} onClick={() => { LAST.delete(name.toLowerCase()); setPick(null); }}>Cancel</button>
                         </div>
                       </div>
                     )}
