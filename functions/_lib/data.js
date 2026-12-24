@@ -91,18 +91,35 @@ async function loadProfiles(p) {
   return out;
 }
 
-// Linked Discord accounts: account id -> decoration picture (AREDL shows Discord's avatar decoration over the profile picture)
+// Linked Discord accounts: account id -> decoration picture (AREDL shows Discord's avatar decoration over the profile picture).
+// The decoration is looked up on AREDL's public API by Discord ID (AREDL updates it on every login there);
+// the copy saved when the player linked Discord on Timmylist is used when AREDL has none.
+const DECO_URL = (asset) => "https://cdn.discordapp.com/avatar-decoration-presets/" + asset + ".png";
+const AREDL_DECO = new Map(); // discord id -> { v: asset or "", t: expiry }
+async function aredlDeco(did) {
+  const hit = AREDL_DECO.get(did);
+  if (hit && hit.t > Date.now()) return hit.v;
+  let v = hit ? hit.v : "";
+  try {
+    const r = await timed("https://api.aredl.net/v2/api/users/" + did, 2500);
+    if (r.ok) { const j = await r.json(); v = /^[A-Za-z0-9_-]{1,64}$/.test(String(j.discord_avatar_decoration || "")) ? String(j.discord_avatar_decoration) : ""; }
+    else if (r.status === 404) v = "";
+  } catch (e) { /* keep the last answer */ }
+  AREDL_DECO.set(did, { v, t: Date.now() + 30 * 60 * 1000 });
+  return v;
+}
 async function loadDecos(p) {
   const out = {};
-  const r = await timed(fsBase(p) + "discord?pageSize=300&mask.fieldPaths=deco&" + keyQ(p), 3500);
+  const r = await timed(fsBase(p) + "discord?pageSize=300&mask.fieldPaths=deco&mask.fieldPaths=id&" + keyQ(p), 3500);
   if (!r.ok) return out;
   const j = await r.json();
-  for (const d of j.documents || []) {
-    const id = decodeURIComponent(String(d.name || "").split("/").pop()), v = String(docObj(d).deco || "");
-    // AREDL uses the plain decoration picture (no size or animation options)
-    const m = /^(https:\/\/cdn\.discordapp\.com\/avatar-decoration-presets\/[A-Za-z0-9_-]+\.png)/.exec(v);
-    if (m) out[id] = m[1];
-  }
+  await Promise.all((j.documents || []).map(async (d) => {
+    const id = decodeURIComponent(String(d.name || "").split("/").pop()), o = docObj(d), did = String(o.id || "");
+    const own = /^(https:\/\/cdn\.discordapp\.com\/avatar-decoration-presets\/[A-Za-z0-9_-]+\.png)/.exec(String(o.deco || ""));
+    const fromAredl = /^\d{5,25}$/.test(did) ? await aredlDeco(did) : "";
+    if (fromAredl) out[id] = DECO_URL(fromAredl);
+    else if (own) out[id] = own[1];
+  }));
   return out;
 }
 
