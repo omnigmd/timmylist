@@ -1,6 +1,7 @@
 // Pieces every AREDL game page uses: the IMPORT / EXPORT / RESET row, "Return to Menu", switches, inputs,
 // a YouTube embed, and saving the game in the browser.
 import { Toggle } from "./SettingsDialog";
+import { toast } from "./Toaster";
 import { useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import type { Level } from "../lib/api";
@@ -20,42 +21,43 @@ export function useSaved<T>(key: string, initial: T): [T, (v: T | ((p: T) => T))
   return [v, setV];
 }
 
-export function SaveButtons({ value, onImport, onReset, empty }: { value: unknown; onImport: (v: never) => void; onReset: () => void; empty?: boolean }) {
+// AREDL's IMPORT / EXPORT / RESET row: Import loads a .json progress file, Export downloads one,
+// Reset clears the progress straight away (keeping the settings)
+export function SaveButtons({ name, value, onImport, onReset, empty }: { name: string; value: unknown; onImport: (v: never) => void; onReset: () => void; empty?: boolean }) {
   const none = empty ?? value == null; // AREDL greys out Export and Reset while there is nothing saved
-  const [msg, setMsg] = useState("");
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState("");
-  const [armed, setArmed] = useState(false);
-  const code = () => btoa(unescape(encodeURIComponent(JSON.stringify(value))));
+  const importData = () => {
+    const input = document.createElement("input");
+    input.type = "file"; input.accept = ".json";
+    input.onchange = async () => {
+      const f = input.files?.[0]; if (!f) return;
+      try { onImport(JSON.parse(await f.text()) as never); toast("Import successful!"); } catch { toast("Invalid file format.", true); }
+    };
+    input.click();
+  };
+  const exportData = () => {
+    if (none) { toast("There is no round in progress to export.", "info"); return; }
+    const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, "\t")], { type: "application/json" }));
+    const a = document.createElement("a"); a.href = url; a.download = name + "-progress.json"; a.click(); URL.revokeObjectURL(url);
+    toast("Progress exported.");
+  };
   return (
-    <div className="flex flex-col items-center w-full">
-      <div className="flex flex-wrap justify-center gap-[clamp(0.75rem,0.002rem+1.87vw,1.5rem)] w-full max-w-lg mt-10">
-        <button type="button" className={clsx(ROW_BTN, "bg-secondary hover:bg-secondary")} onClick={() => setOpen((o) => !o)}>IMPORT</button>
-        <button type="button" disabled={none} className={clsx(ROW_BTN, "bg-confirm-transparent hover:bg-confirm-transparent")} onClick={() => {
-          navigator.clipboard.writeText(code()).then(() => setMsg("Save copied. Paste it into Import on any device."), () => { setOpen(true); setText(code()); setMsg("Copy this save code:"); });
-        }}>EXPORT</button>
-        <button type="button" disabled={none} className={clsx(ROW_BTN, "bg-destructive-transparent hover:bg-destructive-transparent")} onClick={() => { if (!armed) { setArmed(true); setMsg("Press RESET again to start over."); return; } setArmed(false); setMsg(""); onReset(); }}>{armed ? "SURE?" : "RESET"}</button>
-      </div>
-      {open && (
-        <div className="flex gap-2 mt-4 w-full max-w-lg">
-          <input className={clsx(GAME_INPUT, "flex-1 py-2 text-sm")} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste a save code" />
-          <button type="button" className={clsx(ROW_BTN, "bg-primary text-primary-foreground hover:bg-accent px-6")} onClick={() => {
-            try { onImport(JSON.parse(decodeURIComponent(escape(atob(text.trim())))) as never); setOpen(false); setMsg("Save loaded."); } catch { setMsg("That save doesn't look right."); }
-          }}>LOAD</button>
-        </div>
-      )}
-      {msg && <p className="text-secondary-light text-sm mt-3" role="status">{msg}</p>}
+    <div className="flex flex-wrap justify-center clamp-[gap-3-6-clamp] w-full max-w-lg mt-10">
+      <button type="button" className={clsx(ROW_BTN, "bg-secondary hover:bg-secondary")} onClick={importData}>IMPORT</button>
+      <button type="button" disabled={none} className={clsx(ROW_BTN, "bg-confirm-transparent hover:bg-confirm-transparent")} onClick={exportData}>EXPORT</button>
+      <button type="button" disabled={none} className={clsx(ROW_BTN, "bg-destructive-transparent hover:bg-destructive-transparent")} onClick={() => { onReset(); toast("Progress reset.", "warn"); }}>RESET</button>
     </div>
   );
 }
 
 export function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  const id = label.replace(/\W+(\w)/g, (_, c: string) => c.toUpperCase()).replace(/^\w/, (c) => c.toLowerCase()).replace(/\W/g, "");
   return (
+    // AREDL: a plain row with the switch and a label pointing at it
     <div className="flex flex-col">
-      <label className="flex gap-2 py-2 items-center cursor-pointer">
-        <Toggle checked={checked} onChange={onChange} />
-        <span className="text-foreground">{label}</span>
-      </label>
+      <div className="flex gap-2 py-2">
+        <Toggle id={id} checked={checked} onChange={onChange} />
+        <label htmlFor={id}>{label}</label>
+      </div>
     </div>
   );
 }

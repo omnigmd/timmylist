@@ -1,5 +1,6 @@
 import { ScrollView } from "../components/ui/scroll";
 import { PartnerDialog } from "../components/PartnerDialog";
+import { Pager } from "../components/Picker";
 import { useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Check, Code, Globe, ShieldCheck } from "lucide-react";
@@ -82,18 +83,21 @@ const TAB =
 
 function Changelog({ changes, levels }: { changes: Change[]; levels: Level[] }) {
   const [tab, setTab] = useState<"classic" | "platformer">("classic");
+  const [page, setPage] = useState(1);
   const ids = useMemo(() => new Set(levels.map((l) => String(l.id))), [levels]);
   const known = (id: number | null) => id != null && ids.has(String(id));
+  // AREDL shows 20 changes a page, grouped by day
+  const mine = useMemo(() => changes.filter((c) => !!c.platformer === (tab === "platformer")), [changes, tab]);
+  const pages = Math.max(1, Math.ceil(mine.length / 20));
   const days = useMemo(() => {
     const out: { date: string; items: Change[] }[] = [];
-    for (const c of changes) {
-      if (!!c.platformer !== (tab === "platformer")) continue;
+    for (const c of mine.slice((page - 1) * 20, page * 20)) {
       const d = c.date || "";
       if (!out.length || out[out.length - 1].date !== d) out.push({ date: d, items: [] });
       out[out.length - 1].items.push(c);
     }
     return out;
-  }, [changes, tab]);
+  }, [mine, page]);
   return (
     <section className="my-4 p-8 rounded-xl bg-background-darker">
       <div className="flex flex-col lg:flex-row items-center gap-2 mb-4">
@@ -101,7 +105,7 @@ function Changelog({ changes, levels }: { changes: Change[]; levels: Level[] }) 
         <div className="my-2">
           <div className="shrink-0 flex justify-center gap-4" role="tablist">
             {(["classic", "platformer"] as const).map((t) => (
-              <button key={t} type="button" role="tab" aria-selected={tab === t} data-state={tab === t ? "active" : "inactive"} onClick={() => setTab(t)} className={TAB}>
+              <button key={t} type="button" role="tab" aria-selected={tab === t} data-state={tab === t ? "active" : "inactive"} onClick={() => { setTab(t); setPage(1); }} className={TAB}>
                 <span className="uppercase inline-block whitespace-nowrap pointer-events-none color-[inherit] font-[inherit] leading-[inherit] tracking-[inherit] text-inherit align-middle">{t === "classic" ? "Classic" : "Platformer"}</span>
               </button>
             ))}
@@ -111,14 +115,17 @@ function Changelog({ changes, levels }: { changes: Change[]; levels: Level[] }) 
       <div className="relative flex flex-col overflow-hidden w-full min-h-[30vh] max-h-[30vh] h-[30vh] my-4">
         <ScrollView className="min-h-0 flex-1 rounded-[inherit] px-3 w-full">
           {days.length ? (
-            days.map((d) => (
-              <div key={d.date} className="mb-4 text-justify">
-                <h3 className="font-bold text-primary mb-2">{d.date}</h3>
-                <ul className="pl-4 mr-8 list-disc">
-                  {d.items.map((c, i) => <ChangeLine key={i} c={c} known={known} />)}
-                </ul>
-              </div>
-            ))
+            <>
+              {days.map((d) => (
+                <div key={d.date} className="mb-4 text-justify">
+                  <h3 className="font-bold text-primary mb-2">{d.date}</h3>
+                  <ul className="pl-4 mr-8 list-disc">
+                    {d.items.map((c, i) => <ChangeLine key={i} c={c} known={known} />)}
+                  </ul>
+                </div>
+              ))}
+              <Pager page={page} pages={pages} setPage={setPage} />
+            </>
           ) : (
             <p className="text-secondary-light">No changes yet.</p>
           )}
@@ -141,7 +148,7 @@ function Partners() {
       </p>
       <div className="flex flex-wrap gap-2 justify-start">
         {PARTNERS.map((x, i) => (
-          <button key={x.short} type="button" onClick={() => setOpen(i)} className="flex flex-col items-center w-40 rounded-xl transition-transform duration-500 hover:scale-105 cursor-pointer bg-background-darker">
+          <div key={x.short} role="button" tabIndex={0} onClick={() => setOpen(i)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(i); } }} className="flex flex-col items-center w-40 rounded-xl transition-transform duration-500 hover:scale-105 cursor-pointer bg-background-darker">
             {x.img && !broken[x.short] ? (
               <img className={"mt-8 rounded-full w-10 h-10 md:w-24 md:h-24" + (x.short === "AREDL" ? " object-contain" : "")} src={x.img} alt={x.name} loading="lazy" onError={() => setBroken((b) => ({ ...b, [x.short]: true }))} />
             ) : (
@@ -149,7 +156,7 @@ function Partners() {
             )}
             <h3 className="text-lg md:text-2xl mt-2 font-bold text-center">{x.short}</h3>
             <p className="text-sm md:text-base p-3 mt-1 text-center text-secondary-light">{x.name}</p>
-          </button>
+          </div>
         ))}
       </div>
       {p && <PartnerDialog key={p.short} id={p.short} onClose={() => setOpen(null)} />}

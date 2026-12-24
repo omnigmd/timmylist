@@ -20,6 +20,17 @@ export const Route = createFileRoute("/packs")({
   component: Packs,
 });
 
+/** The levels the signed-in player has beaten (null when signed out). */
+export function useDone() {
+  const A = useAuth();
+  const [done, setDone] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    const n = A.profile?.username; if (!n) { setDone(null); return; }
+    get<{ records: { level: { id: number | string } | null }[] }>("/users/" + encodeURIComponent(n)).then((u) => setDone(new Set(u.records.map((r) => String(r.level?.id)))), () => setDone(null));
+  }, [A.profile?.username]);
+  return done;
+}
+
 function Progress({ pct, height, on }: { pct: number; height: number; on?: boolean }) {
   return (
     <div className="relative overflow-hidden rounded shrink-0 bg-secondary-light" role="progressbar" aria-valuenow={Math.round(pct)} style={{ width: "100%", height }}>
@@ -91,12 +102,7 @@ function Packs() {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState(false);
   const [opt, setOpt] = useState<PackOpts>(PACK_DEFAULT);
-  const A = useAuth();
-  const [done, setDone] = useState<Set<string> | null>(null);
-  useEffect(() => {
-    const n = A.profile?.username; if (!n) { setDone(null); return; }
-    get<{ records: { level: { id: number | string } | null }[] }>("/users/" + encodeURIComponent(n)).then((u) => setDone(new Set(u.records.map((r) => String(r.level?.id)))), () => setDone(null));
-  }, [A.profile?.username]);
+  const done = useDone();
   const k = q.trim().toLowerCase();
   const groups = useMemo(() => {
     const ok = (p: Pack) => (!k || p.name.toLowerCase().includes(k))
@@ -135,7 +141,7 @@ function Packs() {
                     <div className="flex justify-between w-full p-2 rounded-t-xl" style={{ background: t.bg }}>
                       <h2 className="text-shadow-3">{t.label}</h2>
                     </div>
-                    <div className="relative flex min-h-0 flex-col overflow-hidden my-2 pr-1 max-h-[60vh] lg:max-h-[40vh]">
+                    <div className="relative flex min-h-0 flex-col overflow-hidden my-2 pr-1 h-[60vh] lg:h-[40vh]">
                       <ScrollView className="min-h-0 flex-1 px-3 w-full">
                         <div className="flex flex-col gap-2">
                           {ps.map((p) => {

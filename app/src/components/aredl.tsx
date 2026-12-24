@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { Tabs as RTabs } from "radix-ui";
 
 export const TAB_CLASS =
-  "inline-flex min-w-25 data-[state=inactive]:text-secondary-light cursor-pointer items-center justify-center whitespace-nowrap border-b-4 border-transparent px-3 py-1.5 font-medium transition-all data-[state=inactive]:hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=active]:text-secondary-foreground text-lg";
+  "inline-flex min-w-25 data-[state=inactive]:text-secondary-light cursor-pointer items-center justify-center whitespace-nowrap border-b-4 border-transparent transition-all data-[state=inactive]:hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=active]:text-secondary-foreground text-lg";
 
 // AREDL's TabSwitch (TabSwitch.js on aredl.net): each label shrinks to fit its tab (never below 11px),
 // and every label in the group then uses the smallest of those sizes.
@@ -111,10 +111,12 @@ export function YouTubeIcon({ className }: { className?: string }) {
 }
 
 // A level row on a thumbnail, as on AREDL's pack and profile pages.
-export function LevelRow(props: { id: string | number; position: number | null; name: string; sub: string; thumb?: string | null; grey?: boolean; video?: string | null; by?: { label: string; name: string } | null }) {
+export function LevelRow(props: { id: string | number; position: number | null; name: string; sub: string; thumb?: string | null; grey?: boolean; video?: string | null; by?: { label: string; name: string } | null; extra?: ReactNode; onClick?: () => void; label?: string }) {
   return (
-    <div className={clsx("clamp-[h-14-24-clamp] px-2 py-4 flex justify-between w-full items-center gap-2 relative overflow-hidden rounded-xl text-white hover:bg-inherit scale-[0.99] hover:scale-[1.00] cursor-pointer transition-transform mb-1", props.grey && "grayscale")} role="button">
-      <div className="absolute -z-10 inset-0 bg-background-light" />{props.thumb ? <img className="lvl-thumb absolute -z-10 inset-0 w-full h-full object-cover" src={props.thumb} alt="" loading="lazy" /> : null}
+    // AREDL: each row sits in a fade-in box
+    <div className="h-full transition-opacity duration-700 ease-in-out opacity-100">
+    <div className={clsx("clamp-[h-14-24-clamp] px-2 py-4 flex justify-between w-full items-center gap-2 relative overflow-hidden rounded-xl text-white hover:bg-inherit scale-[0.99] hover:scale-[1.00] cursor-pointer transition-transform mb-1", props.grey && "grayscale")} role="button" tabIndex={0} aria-label={props.label} onClick={props.onClick} onKeyDown={props.onClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); props.onClick!(); } } : undefined}>
+      {props.thumb ? <img alt="" aria-hidden="true" className="lvl-thumb absolute -z-10 inset-0 w-full h-full object-cover" decoding="async" src={props.thumb} /> : null}
       <Link to="/list/$id" params={{ id: String(props.id) }}>
         <div className="flex items-center gap-2 clamp-[min-h-12-24-clamp]">
           <p className="clamp-[text-xs-2xl-clamp] font-medium text-shadow-3 clamp-[w-8-24-clamp] text-center">{props.position ? "#" + props.position : "—"}</p>
@@ -124,26 +126,26 @@ export function LevelRow(props: { id: string | number; position: number | null; 
           </div>
         </div>
       </Link>
-      {(props.video || props.by) && (
-        <div className="flex items-center clamp-[gap-2-8-clamp] justify-end clamp-[mr-1-8-clamp]">
+      <div className="flex items-center clamp-[gap-2-8-clamp] justify-end clamp-[mr-1-8-clamp]">
+          <div className="flex flex-col">
           {props.by && (
-            <div className="flex flex-col">
             <Link to="/profile/user/$name" params={{ name: props.by.name }} className="hidden md:block">
               <div className="flex flex-col justify-center items-end gap-1">
                 <p className="text-shadow-3 text-right">{props.by.label}</p>
                 <h3 className="clamp-[text-sm-2xl-clamp] font-medium transition-transform w-max hover:scale-105 text-right text-shadow-3">{props.by.name}</h3>
               </div>
             </Link>
-            </div>
           )}
+          </div>
+          {props.extra}
           {props.video && (
             <div className="relative inline-block hover:scale-105 transition-transform align-middle">
               <div className="absolute text-black blur-sm z-0" aria-hidden="true"><YouTubeIcon className="w-16 h-16" /></div>
               <a className="relative z-10" href={props.video} target="_blank" rel="noopener" aria-label="Open completion video"><YouTubeIcon className="w-14 h-14" /></a>
             </div>
           )}
-        </div>
-      )}
+      </div>
+    </div>
     </div>
   );
 }

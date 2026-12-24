@@ -7,7 +7,7 @@ import { useAuth } from "../lib/auth";
 import { DiscordIcon } from "./icons";
 import { btn } from "../lib/ui";
 
-const INPUT = "rounded-md border border-input bg-background-darker p-3 text-base ring-offset-background hover:bg-background-semi-light transition-colors placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring w-full";
+const INPUT = "rounded-md border border-input bg-background-darker p-3 text-base ring-offset-background hover:bg-background-semilight transition-colors placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring w-full";
 
 export function LoginDialog({ onClose, initial = "in" }: { onClose: () => void; initial?: "in" | "up" }) {
   const A = useAuth();

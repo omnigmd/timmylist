@@ -39,7 +39,7 @@ function BigStat({ label, value }: { label: string; value: number }) {
   return (
     <div className="text-center text-secondary-foreground">
       <p className="clamp-[text-xl-4xl-clamp] lg:clamp-[text-lg-xl-clamp] leading-[1!important] uppercase">{label}</p>
-      <span className="text-[clamp(2.25rem,0.75rem+3.75vw,3.75rem)] lg:text-[clamp(1.25rem,0.25rem+2.5vw,2.25rem)] leading-tight font-semibold text-secondary-foreground">{value >= 1000 && compact() ? (
+      <span className="clamp-[text-4xl-6xl-clamp] leading-[1.25!important] lg:clamp-[text-xl-4xl-clamp] font-semibold text-secondary-foreground">{value >= 1000 && compact() ? (
         // AREDL: compact points show the exact value in a tooltip below
         <Tooltip.Root>
           <Tooltip.Trigger asChild><button type="button">{short(value)}</button></Tooltip.Trigger>
@@ -52,7 +52,7 @@ function BigStat({ label, value }: { label: string; value: number }) {
   );
 }
 
-const SECTION = "mt-8 text-center px-[clamp(0.75rem,0.002rem+1.87vw,1.5rem)]";
+const SECTION = "mt-8 text-center clamp-[px-3-6-clamp]";
 const SECTION_H = "clamp-[text-2xl-4xl-clamp] lg:clamp-[text-lg-2xl-clamp] font-semibold uppercase";
 
 function RankBox({ title, icon, rows }: { title: string; icon: string; rows: [string, string][] }) {
@@ -83,6 +83,7 @@ function Breakdown({ user, levels }: { user: Profile; levels: Level[] }) {
       <h3 className={SECTION_H}><ThemedImg name="tagsIcon" alt="breakdown icon" className="inline h-8 mr-2" />Records Breakdown</h3>
       <div className="mt-4">
         <Tabs size="sm" tabs={[{ value: "tags", label: "Tags" }, { value: "nlw", label: "NLW Tiers" }]} value={tab} onChange={setTab} />
+        {!rows.length ? <p className="text-neutral-400 mt-4">Not enough tag data to display breakdown.</p> : (
         <div className="mt-4 text-left clamp-[px-3-6-clamp]">
           <div className="flex flex-col gap-2">
             {rows.map(([name, n]) => (
@@ -94,9 +95,9 @@ function Breakdown({ user, levels }: { user: Profile; levels: Level[] }) {
                 <div className="text-xs text-neutral-400 w-8 text-right">{n}</div>
               </div>
             ))}
-            {!rows.length && <p className="text-sm text-secondary-light text-center">None of these levels have tags yet.</p>}
           </div>
         </div>
+        )}
       </div>
     </div>
   );
@@ -218,7 +219,7 @@ function ProfilePage() {
             </div>
             <section className="w-full p-2 lg:px-8 lg:w-4/6 text-justify">
               <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + done.length + ")" }, { value: "created", label: "Created (" + user.created.length + ")" }, { value: "packs", label: "Packs (" + user.packs.length + ")" }]} value={tab} onChange={setTab} />
-              <div className="w-full h-[calc(100vh-240px)] mt-2">
+              <div className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 w-full h-[calc(100vh-240px)]">
                 <ScrollView className="h-full px-3 w-full">
                   {tab === "completed" && (
                     <>
@@ -234,18 +235,18 @@ function ProfilePage() {
                       {done.map((r) => (
                         <LevelRow key={String(r.level!.id)} id={r.level!.id} position={r.level!.position} name={r.level!.name} sub={"+" + fmtNum(lv(r.level!.id)?.points ?? 0) + " points" + (r.achieved_at ? " | " + fmtDate(r.achieved_at) : "") + (r.is_verification ? " | Verified" : "")} thumb={lv(r.level!.id)?.thumbnail} video={r.video_url} />
                       ))}
-                      {!done.length && <p className="text-secondary-light p-2">No completed levels.</p>}
+                      {!done.length && <p className="my-6 italic opacity-50 text-center">This player does not have any records.</p>}
                     </>
                   )}
                   {tab === "created" &&
-                    (user.created.length ? user.created.map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub={"+" + fmtNum(lv(l.id)?.points ?? 0) + " points"} thumb={lv(l.id)?.thumbnail} />) : <p className="text-secondary-light p-2">No created levels.</p>)}
+                    (user.created.length ? user.created.map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub={"+" + fmtNum(lv(l.id)?.points ?? 0) + " points"} thumb={lv(l.id)?.thumbnail} />) : <p className="my-6 italic opacity-50 text-center">This player has not created any Timmy levels.</p>)}
                   {tab === "packs" &&
                     (user.packs.length ? (
                       <div className="flex flex-col gap-2">
                         {user.packs.map((p) => {
                           const t = tierOf(p.tier);
                           return (
-                            <Link key={p.name} to="/packs/$id" params={{ id: p.name }} className="flex justify-between items-center p-3 rounded-xl bg-background-light hover:bg-background-semi-light transition-colors">
+                            <Link key={p.name} to="/packs/$id" params={{ id: p.name }} className="flex justify-between items-center p-3 rounded-xl bg-background-light hover:bg-background-semilight transition-colors">
                               <div className="flex items-center gap-3">
                                 <div className="rounded-sm px-2 py-1 font-medium text-secondary-foreground text-sm" style={{ background: t.bg, textShadow: TEXT_SHADOW }}>{t.label}</div>
                                 <p className="text-xl font-semibold">{p.name}</p>
@@ -255,7 +256,7 @@ function ProfilePage() {
                           );
                         })}
                       </div>
-                    ) : <p className="text-secondary-light p-2">No finished packs.</p>)}
+                    ) : <p className="my-6 italic opacity-50 text-center">This player has not completed any packs.</p>)}
                 </ScrollView>
               </div>
             </section>

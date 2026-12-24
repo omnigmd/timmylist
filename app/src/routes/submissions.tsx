@@ -1,7 +1,7 @@
 import { ScrollView } from "../components/ui/scroll";
 import { useEffect, useMemo, useState } from "react";
 import { MenuSelect } from "../components/Menu";
-import { Picker } from "../components/Picker";
+import { Pager, Picker } from "../components/Picker";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ChevronDown, ExternalLink } from "lucide-react";
 import clsx from "clsx";
@@ -23,12 +23,16 @@ export const Route = createFileRoute("/submissions")({
 });
 
 const MODS = ["None", "Mega Hack v9", "Mega Hack v8", "Mega Hack v7", "Mega Hack v6", "QOLMod", "Eclipse", "iCreate", "Prism Menu", "GDHM", "GDH", "Other (specify in notes)"];
-const FIELD = "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semi-light transition-colors placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content";
+const FIELD = "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semilight transition-colors placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content";
 const SELECT = clsx(FIELD, "appearance-none pr-10 cursor-pointer text-secondary-foreground");
 // AREDL's submission statuses, in its order; Timmylist's queue stages map onto them
 const STATUSES: [string, string][] = [["Pending", "Pending"], ["Claimed", "Claimed"], ["UnderConsideration", "Under Consideration"], ["UnderReview", "Under Review"], ["CopyReview", "Copy Review"], ["Denied", "Denied"], ["Accepted", "Accepted"]];
 const statusOf = (i: { s: string; qs?: string }) => i.s === "declined" ? "Denied" : i.s === "accepted" ? "Accepted" : i.qs === "claimed" ? "Claimed" : i.qs === "consider" ? "UnderConsideration" : i.qs === "review" ? "UnderReview" : "Pending";
 const statusLabel = (i: { s: string; qs?: string }) => (STATUSES.find(([k]) => k === statusOf(i)) || ["", "Pending"])[1];
+
+// AREDL's status colours (its row label uses bg-X-transparent border-X)
+const ROW_STATUS: Record<string, string> = { Pending: "bg-pending-transparent border-pending", Claimed: "bg-claimed-transparent border-claimed", UnderConsideration: "bg-claimed-transparent border-claimed", UnderReview: "bg-purple-transparent border-purple", CopyReview: "bg-cyan-transparent border-cyan", Denied: "bg-destructive-transparent border-destructive", Accepted: "bg-confirm-transparent border-confirm" };
+const PER_PAGE = 10;
 
 type Errs = { message?: string }[] | null;
 // AREDL's submission rules (submission-*.js / submissions-*.js), with its own messages
@@ -257,12 +261,15 @@ function Submissions() {
   });
   const errs = (m: { isTouched: boolean; isValid: boolean; errors: unknown[] }, tried: boolean): Errs => ((tried || m.isTouched) && !m.isValid ? (m.errors as { message?: string }[]) : null);
 
+  const [page, setPage] = useState(1);
   const shown = useMemo(() => (mine || []).filter((i) => (!fl || String(i.lvl) === fl) && (!fs || statusOf(i) === fs) && (!fd || (i.dev || "PC") === fd)), [mine, fl, fs, fd]);
+  const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
+  useEffect(() => { setPage(1); }, [fl, fs, fd]);
   return (
     <div className="flex flex-col lg:flex-row gap-3">
       <div className="w-full lg:w-7/12 lg:h-[calc(100vh-150px)] bg-background-dark rounded-xl py-2">
         <ScrollView className="h-full px-3">
-          <div className="h-full items-center flex flex-col mx-3 pt-[clamp(1rem,-1.5rem+6.25vw,3.5rem)]">
+          <div className="h-full items-center flex flex-col mx-3 clamp-[pt-4-14-clamp]">
             <h1 className="text-3xl font-bold text-secondary-foreground">RECORD SUBMISSION</h1>
             <p className="text-center text-secondary-light py-2">{queue == null ? "\u00a0" : "There are currently " + queue + " submissions in the queue."}</p>
             {!open.ok && <p className="text-center text-destructive-light">Submissions are closed right now.{open.why ? " " + open.why : ""}</p>}
@@ -315,16 +322,22 @@ function Submissions() {
                       <Select id="mobile" label="Device" value={fd} onChange={setFd} placeholder="All" options={[{ value: "", label: "All" }, { value: "PC", label: "PC" }, { value: "Mobile", label: "Mobile" }]} />
                       <Select id="status" label="Status" value={fs} onChange={setFs} placeholder="All" options={[{ value: "", label: "All" }, ...STATUSES.map(([value, label]) => ({ value, label }))]} />
                     </div>
+                    <Pager page={page} pages={pages} setPage={setPage} />
                   </div>
-                  {mine == null ? <p className="text-secondary-light p-2">Loading...</p> : shown.length ? shown.map((i) => { const l = lv(i.lvl); return (
-                    <div key={i.id} className="relative cursor-pointer" role="button" tabIndex={0} aria-label={"Open your submission for " + (l?.name || i.ln || "this level")} onClickCapture={(e) => { e.preventDefault(); e.stopPropagation(); setEdit(i); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setEdit(i); } }}>
-                      <LevelRow id={i.lvl} position={l?.position ?? null} name={l?.name || i.ln || "A level that is no longer on the list"} sub={i.v ? "" : ""} thumb={l?.thumbnail} />
-                      <div className="absolute right-[clamp(0.25rem,-1.498rem+4.37vw,2rem)] top-1/2 -translate-y-1/2 flex items-center gap-[clamp(0.5rem,-1rem+3.75vw,2rem)] pointer-events-none">
-                        <div className={clsx("px-[clamp(0.25rem,-0.498rem+1.87vw,1rem)] py-1 backdrop-brightness-50 text-shadow-3 uppercase w-fit text-[clamp(0.5rem,-0.124rem+1.56vw,1.125rem)] rounded-lg font-semibold border text-secondary-foreground saturate-250", i.s === "declined" ? "bg-destructive-transparent border-destructive" : i.s === "accepted" ? "bg-confirm-transparent border-confirm" : "bg-pending-transparent border-pending")}><p className="text-shadow-3">{statusLabel(i)}</p></div>
-                        {i.ts ? <div className="flex flex-col justify-center text-right text-[clamp(0.5rem,-0.248rem+1.87vw,1.25rem)] font-medium text-shadow-3"><p className="text-[clamp(0.5rem,1.25vw,1rem)] font-thin text-nowrap">Last updated on:</p>{fmtDate(new Date(i.ts).toISOString())}</div> : null}
-                      </div>
+                  <div className="flex h-full min-h-0 w-full flex-col">
+                    <div className="min-h-0 flex-1 w-full">
+                      {mine == null ? <p className="text-secondary-light p-2">Loading...</p> : shown.length ? shown.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((i) => { const l = lv(i.lvl); const st = statusOf(i); return (
+                        <LevelRow key={i.id} id={i.lvl} position={l?.position ?? null} name={l?.name || i.ln || "A level that is no longer on the list"} sub="" thumb={l?.thumbnail}
+                          label={"Open your submission for " + (l?.name || i.ln || "this level")} onClick={() => setEdit(i)}
+                          extra={<>
+                            {/* AREDL: the status label and when it last changed */}
+                            <div className={clsx("clamp-[px-1-4-clamp] py-1 backdrop-brightness-50 text-shadow-3 uppercase w-fit clamp-[text-2xs-lg-clamp] rounded-lg font-semibold", ROW_STATUS[st], "text-secondary-foreground saturate-250 brightness-100 border")}><p className="text-shadow-3">{statusLabel(i)}</p></div>
+                            <div className="flex flex-col justify-center clamp-[px-0-2-clamp] text-right clamp-[text-2xs-xl-clamp] font-medium text-shadow-3"><p className="clamp-[text-2xs-base-clamp] font-thin text-shadow-3 text-nowrap">Last updated on:</p>{i.ts ? fmtDate(new Date(i.ts).toISOString()) : ""}</div>
+                          </>} />
+                      ); }) : <p className="my-6 italic opacity-50 text-center">No submissions found.</p>}
                     </div>
-                  ); }) : <p className="text-secondary-light p-2">No submissions yet.</p>}
+                  </div>
+                  <div className="p-2"><Pager page={page} pages={pages} setPage={setPage} /></div>
                 </div>
               )}
           </div>

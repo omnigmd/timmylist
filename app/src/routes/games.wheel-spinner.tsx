@@ -118,14 +118,14 @@ function Wheel() {
           </div>
         </div>
       </div>
-      <div className="w-full lg:w-1/2 p-[clamp(0.5rem,1.25vw,1rem)] bg-background-dark rounded-xl shadow-md mx-auto">
+      <div className="w-full lg:w-1/2 clamp-[p-2-4-clamp] bg-background-dark rounded-xl shadow-md mx-auto">
         <h2 className="clamp-[text-2xl-3xl-clamp] font-bold text-center  text-foreground">Spin History</h2>
         {history.length ? (
           <div className="space-y-2">
             {history.map((id, i) => { const l = all.find((x) => String(x.id) === String(id)); if (!l) return null; return (
-              <div key={i} className="relative rounded-xl overflow-hidden p-[clamp(0.5rem,-0.5rem+2.5vw,1.5rem)] bg-black/20">
+              <div key={i} className="relative rounded-xl overflow-hidden clamp-[p-2-6-clamp] bg-black/20">
                 {l.thumbnail && <img className="absolute inset-0 w-full h-full object-cover" src={l.thumbnail} alt="" />}
-                <div className="relative z-10 flex justify-between items-center h-full px-4"><h3 className="text-[clamp(0.875rem,0.499rem+0.94vw,1.25rem)] font-bold text-shadow-3">{l.position ? "#" + l.position + " - " : ""}{l.name}</h3></div>
+                <div className="relative z-10 flex justify-between items-center h-full px-4"><h3 className="clamp-[text-sm-xl-clamp] font-bold text-shadow-3">{l.position ? "#" + l.position + " - " : ""}{l.name}</h3></div>
               </div>
             ); })}
           </div>

@@ -96,7 +96,7 @@ export function GroupProfile({ head, title, sub, group, levels, kind, leader, fo
           </div>
           <section className="w-full p-2 lg:px-8 lg:w-4/6 text-justify">
             <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + done.length + ")" }, { value: "created", label: "Created (" + made.length + ")" }]} value={tab} onChange={setTab} />
-            <div className="w-full h-[calc(100vh-240px)] mt-2">
+            <div className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 w-full h-[calc(100vh-240px)]">
               <ScrollView className="h-full px-3 w-full">
                 {tab === "completed" && (
                   <>
@@ -112,7 +112,7 @@ export function GroupProfile({ head, title, sub, group, levels, kind, leader, fo
                     {shown.map((c) => (
                       <LevelRow key={String(c.level.id)} id={c.level.id} position={c.level.position} name={c.level.name} sub={"+" + fmtNum(c.level.points) + " points" + (c.achieved_at ? " | " + fmtDate(c.achieved_at) : "")} thumb={lv(c.level.id)?.thumbnail} video={c.video_url} by={c.verifier && members.has(c.verifier.toLowerCase()) ? { label: "Verified by:", name: c.verifier } : { label: "First completed by:", name: c.first_by }} />
                     ))}
-                    {!shown.length && <p className="text-secondary-light p-2">No levels yet.</p>}
+                    {!shown.length && <p className="my-6 italic opacity-50 text-center">No levels yet.</p>}
                   </>
                 )}
                 {tab === "created" && (made.length ? made.map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub={"+" + fmtNum(l.points) + " points"} thumb={lv(l.id)?.thumbnail} />) : <p className="text-secondary-light p-2">No created levels.</p>)}

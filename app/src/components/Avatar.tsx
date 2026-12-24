@@ -27,7 +27,7 @@ export function BadgeCard({ badge, showStatus = true, selected, onClick }: { bad
 export function Avatar({ name, badge, className, smallBadge, onBadgeClick, editEmpty }: { name: string; badge?: Badge | null; className?: string; smallBadge?: boolean; onBadgeClick?: () => void; editEmpty?: boolean }) {
   return (
     <div className={clsx("relative inline-block shrink-0 overflow-visible", className)}>
-      <img className="size-9 rounded-full w-full h-full object-cover" src={avatarUrl(name)} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = AVATAR_DEFAULT; }} alt="Avatar" />
+      <img alt="Avatar" className="size-9 rounded-full w-full h-full" referrerPolicy="no-referrer" src={avatarUrl(name)} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = AVATAR_DEFAULT; }}/>
       {badge && (
         // AREDL: a Radix tooltip to the right of the badge with its picture, name and what it's for
         <Tooltip.Root>

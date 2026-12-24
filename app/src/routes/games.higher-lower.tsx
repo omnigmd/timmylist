@@ -28,9 +28,9 @@ function Card({ l, tag, show }: { l: Level; tag: string; show: boolean }) {
           <div className="space-y-3 max-w-[min(100%,28rem)]">
             <div>
               <p className="text-base font-semibold tracking-[0.18em] text-white/78 uppercase lg:text-lg">Placement</p>
-              <h2 className="mt-1 font-black leading-none text-white text-shadow-3 tabular-nums text-[clamp(2.25rem,1.502rem+1.87vw,3rem)]">{show ? "#" + l.position : "???"}</h2>
+              <h2 className="mt-1 font-black leading-none text-white text-shadow-3 tabular-nums clamp-[text-3xl-5xl-clamp]">{show ? "#" + l.position : "???"}</h2>
             </div>
-            <h3 className="text-[clamp(1.75rem,0.498rem+3.13vw,3rem)] font-bold text-white text-shadow-3 leading-tight break-words">{l.name}</h3>
+            <h3 className="clamp-[text-2xl-5xl-clamp] font-bold text-white text-shadow-3 leading-tight break-words">{l.name}</h3>
           </div>
         </div>
       </div>
@@ -49,7 +49,7 @@ function HigherLower() {
   if (!game) {
     return (
       <div className="mt-8 lg:mt-10 flex items-start justify-center">
-        <div className="bg-background-dark py-[clamp(1.5rem,-3rem+11.25vw,6rem)] px-[clamp(1.5rem,-4rem+13.75vw,7rem)] rounded-xl shadow-lg w-full max-w-7xl text-center">
+        <div className="bg-background-dark clamp-[py-6-24-clamp] clamp-[px-6-28-clamp] rounded-xl shadow-lg w-full max-w-7xl text-center">
           <h1 className="text-center mb-6 text-secondary-foreground font-bold">HIGHER OR LOWER</h1>
           <p className="text-center mb-8 text-secondary-light text-lg">Is the next level placed higher or lower on the list than the one you know? See how long a streak you can get.</p>
           <div className="flex justify-center mb-6"><Switch label="Include Platformer Levels" checked={plat} onChange={setPlat} /></div>

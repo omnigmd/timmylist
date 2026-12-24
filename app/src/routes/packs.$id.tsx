@@ -4,7 +4,7 @@ import { get, type LeaderboardPage, type Level } from "../lib/api";
 import { LevelRow, fmtNum } from "../components/aredl";
 import { TEXT_SHADOW, tierOf } from "../lib/packs";
 import { Avatar } from "../components/Avatar";
-import { Progress, type PackFull } from "./packs";
+import { Progress, useDone, type PackFull } from "./packs";
 
 const parent = getRouteApi("/packs");
 
@@ -21,6 +21,7 @@ function PackPage() {
   const packs = parent.useLoaderData() as PackFull[];
   const { id } = Route.useParams();
   const { levels, board } = Route.useLoaderData();
+  const done = useDone();
   const badgeOf = (n: string) => board.find((b) => b.name.toLowerCase() === n.toLowerCase())?.featured_badge ?? null;
   const name = (() => { try { return decodeURIComponent(id); } catch { return id; } })();
   const p = packs.find((x) => x.name === name || x.name === id);
@@ -49,18 +50,18 @@ function PackPage() {
               </div>
               <div className="flex items-center"><p className="text-xl">{p.levels.length} levels</p></div>
             </div>
-            <div className="w-full"><Progress pct={0} height={10} /></div>
+            <div className="w-full"><Progress pct={done && p.levels.length ? (p.levels.filter((l) => done.has(String(l.id))).length * 100) / p.levels.length : 0} height={10} /></div>
             <p className="mt-2"></p>
             <h3 className="text-3xl/16 font-semibold">Levels</h3>
             <div className="flex flex-col">
               {p.levels.map((l) => (
-                <LevelRow key={l.id} id={l.id} position={l.position} name={l.name} sub={"+" + fmtNum(l.points) + " points"} thumb={thumb(l.id)} />
+                <LevelRow key={l.id} id={l.id} position={l.position} name={l.name} sub={"+" + fmtNum(l.points) + " points"} thumb={thumb(l.id)} grey={!!done && !done.has(String(l.id))} />
               ))}
             </div>
-            <h3 className="text-3xl leading-16 font-semibold mt-4">Victors ({p.victors.length})</h3>
+            <h3 className="text-3xl/16 font-semibold mt-4">Victors ({p.victors.length})</h3>
             <div className="min-h-0 w-full">
               {p.victors.map((v) => (
-                <Link key={v.name} to="/profile/user/$name" params={{ name: v.name }} className="flex justify-between items-center p-2 rounded-xl hover:bg-background-semi-light transition-colors clamp-[text-xs-base-clamp]">
+                <Link key={v.name} to="/profile/user/$name" params={{ name: v.name }} className="flex justify-between items-center p-2 rounded-xl hover:bg-background-semilight transition-colors clamp-[text-xs-base-clamp]">
                   <div className="flex items-center gap-4">
                     <Avatar name={v.name} badge={badgeOf(v.name)} className="clamp-[size-10-16-clamp]" />
                     <p className="clamp-[text-xs-base-clamp]">{v.name}</p>

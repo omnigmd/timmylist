@@ -34,7 +34,7 @@ function Timmydle() {
   if (!run) {
     return (
       <div className="flex justify-center min-h-[calc(100dvh-16rem)] py-6">
-        <div className="bg-background-dark py-[clamp(1.25rem,0.502rem+1.87vw,2rem)] px-[clamp(1.5rem,-2rem+8.75vw,5rem)] rounded-xl shadow-lg w-full max-w-7xl backdrop-blur-md flex flex-col">
+        <div className="bg-background-dark clamp-[py-5-8-clamp] clamp-[px-6-20-clamp] rounded-xl shadow-lg w-full max-w-7xl backdrop-blur-md flex flex-col">
           <h1 className="text-center text-secondary-foreground font-bold">TIMMYDLE</h1>
           <p className="text-center my-4 text-secondary-light text-base max-w-2xl mx-auto">Guess the Timmy level. Each guess gives information about how close you are: its placement, verifier, creator, points and tags.</p>
           <div className="grid lg:grid-cols-2 gap-5 items-stretch flex-1">
@@ -99,8 +99,8 @@ function Timmydle() {
   };
   const won = run.guesses.some((g) => String(g) === String(ans.id));
   return (
-    <div className="flex flex-col items-center mt-8 pb-16 px-[clamp(0.5rem,-1rem+3.75vw,2rem)]">
-      <div className="w-full max-w-5xl bg-background-dark rounded-xl shadow-lg p-[clamp(1rem,-0.5rem+3.75vw,2.5rem)] flex flex-col items-center gap-5">
+    <div className="flex flex-col items-center mt-8 pb-16 clamp-[px-2-8-clamp]">
+      <div className="w-full max-w-5xl bg-background-dark rounded-xl shadow-lg clamp-[p-4-10-clamp] flex flex-col items-center gap-5">
         <div className="flex flex-col items-center gap-1"><h1 className="text-5xl font-bold text-secondary-foreground">TIMMYDLE</h1><p className="text-secondary-light">{run.mode === "daily" ? "Daily Challenge" : "Practice"} · {run.guesses.length} guesses</p></div>
         {!run.over ? (
           <div className="relative w-full max-w-xl">

@@ -121,11 +121,11 @@ function Leaderboard() {
 
   return (
     <div>
-      <div className="bg-background-dark rounded-2xl py-4 px-[clamp(0.5rem,-2rem+6.25vw,3rem)]">
+      <div className="bg-background-dark rounded-2xl py-4 clamp-[px-2-12-clamp]">
         <div className="flex flex-col lg:flex-row items-center justify-between mr-3">
           <div className="flex flex-col lg:flex-row items-center lg:gap-12">
             <div className="flex items-center">
-              <h1 className="text-secondary-foreground text-[clamp(3rem,2.252rem+1.87vw,3.75rem)] leading-[clamp(3rem,2.252rem+1.87vw,3.75rem)] font-semibold">Leaderboard</h1>
+              <h1 className="text-secondary-foreground clamp-[text-5xl-6xl-clamp] font-semibold">Leaderboard</h1>
             </div>
             <div className="my-2">
               <Tabs size="lg" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={(m) => { setMode(m); setPage(1); }} />
@@ -158,13 +158,13 @@ function Leaderboard() {
                     <table className="w-full caption-bottom text-sm">
                       <thead className="[&_tr]:border-b">
                         {tab === "users" && (
-                          <tr className="border-b"><th className={TH}>Rank</th><th className={TH}>Player</th><th className={clsx(TH, "hidden lg:table-cell")}>Points (with packs)</th><th className={clsx(TH, "hidden lg:table-cell")}>Hardest</th><th className={clsx(TH, "hidden lg:table-cell")}>Timmy count</th></tr>
+                          <tr className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"><th className={TH}>Rank</th><th className={TH}>Player</th><th className={clsx(TH, "hidden lg:table-cell")}>Points (with packs)</th><th className={clsx(TH, "hidden lg:table-cell")}>Hardest</th><th className={clsx(TH, "hidden lg:table-cell")}>Timmy count</th></tr>
                         )}
                         {tab === "countries" && (
-                          <tr className="border-b"><th className={TH}>Rank</th><th className={TH}>Country</th><th className={clsx(TH, "hidden lg:table-cell")}>Points</th><th className={clsx(TH, "hidden lg:table-cell")}>Players</th><th className={clsx(TH, "hidden lg:table-cell")}>Timmy count</th></tr>
+                          <tr className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"><th className={TH}>Rank</th><th className={TH}>Country</th><th className={clsx(TH, "hidden lg:table-cell")}>Points</th><th className={clsx(TH, "hidden lg:table-cell")}>Players</th><th className={clsx(TH, "hidden lg:table-cell")}>Timmy count</th></tr>
                         )}
                         {tab === "clans" && (
-                          <tr className="border-b"><th className={TH}>Rank</th><th className={TH}>Clan</th><th className={clsx(TH, "hidden lg:table-cell")}>Points</th><th className={clsx(TH, "hidden lg:table-cell")}>Members</th></tr>
+                          <tr className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"><th className={TH}>Rank</th><th className={TH}>Clan</th><th className={clsx(TH, "hidden lg:table-cell")}>Points</th><th className={clsx(TH, "hidden lg:table-cell")}>Members</th></tr>
                         )}
                       </thead>
                       <tbody>
@@ -174,28 +174,28 @@ function Leaderboard() {
                               {[
                                 <h2 key="r" className="clamp-[text-lg-2xl-clamp]">#{u.rank}</h2>,
                                 <div key="p" className="flex items-center gap-x-2">
-                                  <Avatar name={u.name} badge={u.featured_badge} className="size-9 mr-1 z-30" />
+                                  <Avatar name={u.name} badge={u.featured_badge} className="size-9 mr-1 z-100" />
                                   <Flag cc={u.country} />
                                   <div className="hidden lg:flex items-center">
                                     {u.clan?.tag && (
-                                      <Link to="/profile/clan/$tag" params={{ tag: u.clan.tag }}><div className="group rounded-sm cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors text-[1.3rem] font-bold text-secondary-foreground bg-transparent p-1"><p>[{u.clan.tag}]</p></div></Link>
+                                      <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><Link to="/profile/clan/$tag" params={{ tag: u.clan.tag }}><div className="group rounded-sm cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors text-[1.3rem] font-bold text-secondary-foreground bg-transparent p-1"><p>[{u.clan.tag}]</p></div></Link></div>
                                     )}
                                     <h3 className="font-bold text-[1.3rem]">{u.name}</h3>
                                   </div>
                                   <div className="flex-col lg:hidden py-[0.2rem]">
                                     <div className="flex items-center">
-                                      {u.clan?.tag && <div className="rounded-sm text-[1.1rem] font-bold text-secondary-foreground p-1"><p>[{u.clan.tag}]</p></div>}
+                                      {u.clan?.tag && <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><Link to="/profile/clan/$tag" params={{ tag: u.clan.tag }}><div className="group rounded-sm cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors text-[1.1rem] font-bold text-secondary-foreground bg-transparent p-1"><p>[{u.clan.tag}]</p></div></Link></div>}
                                       <h3 className="font-bold text-[1.1rem]">{u.name}</h3>
                                     </div>
                                     <div className="h-1" />
-                                    <h3 className="text-secondary-light text-[1.2em]">{fmtNum(u.total_points)}pts</h3>
+                                    <h3 className="text-secondary-light text-[1.2em]">{fmtNum(u.total_points)} pts</h3>
                                   </div>
                                 </div>,
                                 <h3 key="pt" className="text-secondary-light font-bold text-[1.2em]">{fmtNum(u.total_points)} points</h3>,
                                 u.hardest ? (
-                                  <Link key="h" to="/list/$id" params={{ id: String(u.hardest.id) }}>
-                                    <div className="group rounded-sm cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors font-bold text-[1.2rem] text-secondary-light p-1 bg-transparent w-fit"><p>{u.hardest.name}</p></div>
-                                  </Link>
+                                  <div key="h" className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><Link to="/list/$id" params={{ id: String(u.hardest.id) }}>
+                                    <div className="group rounded-sm cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors font-bold text-[1.2rem] text-secondary-light p-1 bg-transparent"><p>{u.hardest.name}</p></div>
+                                  </Link></div>
                                 ) : <span key="h" className="text-secondary-light">-</span>,
                                 <h3 key="c" className="text-secondary-light font-bold text-[1.2rem]">{u.extremes} timmys</h3>,
                               ]}

@@ -202,7 +202,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
     return out;
   }, [base, mode, sp.search, filters, done, clanDone, favs]);
   // NLW View: one section per tier, hardest first; levels with no tier are left out, like AREDL
-  const sections = useMemo(() => (view.nlw_view_enabled ? NLW_TIERS.map((t) => ({ tier: t as string, rows: shown.filter((l) => l.nlw_tier === t) })).filter((s) => s.rows.length) : [{ tier: "", rows: shown }]), [shown, view.nlw_view_enabled]);
+  const sections = useMemo(() => (view.nlw_view_enabled ? NLW_TIERS.map((t) => ({ tier: t as string, label: "", rows: shown.filter((l) => l.nlw_tier === t) })).filter((s) => s.rows.length) : [{ tier: "", label: "", rows: shown.filter((l) => l.position) }, { tier: "", label: "Pending", rows: shown.filter((l) => !l.position) }].filter((s) => s.rows.length)), [shown, view.nlw_view_enabled]);
   // bring the open level into view inside the list only (scrollIntoView would also nudge the phone layout sideways)
   useEffect(() => {
     const el = active.current, sc = el?.closest("[data-radix-scroll-area-viewport]") as HTMLElement | null;
@@ -259,7 +259,17 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
         <div className="relative flex min-h-0 flex-col overflow-hidden h-[calc(100vh-305px)] w-full">
           <ScrollView className="min-h-0 flex-1 px-3 w-full">
             {sections.map((s) => (
-              <div key={s.tier || "all"}>
+              <div key={s.tier || s.label || "all"}>
+                {/* AREDL: unplaced levels sit under a grey PENDING divider */}
+                {s.label && (
+                  <div className="py-2">
+                    <div className="flex items-center gap-3 text-gray-400">
+                      <div data-orientation="horizontal" role="none" className="w-full flex-1 bg-current h-1" />
+                      <span className="font-semibold uppercase text-center text-inherit">{s.label}</span>
+                      <div data-orientation="horizontal" role="none" className="w-full flex-1 bg-current h-1" />
+                    </div>
+                  </div>
+                )}
                 {s.tier && (
                   <div className="py-2">
                     <div className={clsx("flex items-center gap-3", NLW_TEXT[s.tier])}>

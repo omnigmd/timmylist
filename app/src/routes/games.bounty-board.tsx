@@ -67,7 +67,7 @@ function BountyBoard() {
   return (
     <div className="mt-8 lg:mt-10 flex items-start justify-center">
       <div className="flex w-full h-[85vh] gap-4 overflow-x-scroll snap-x snap-mandatory lg:overflow-x-hidden lg:snap-none">
-        <div className="shrink-0 w-screen snap-start lg:shrink lg:basis-2/3 lg:min-w-0 lg:w-auto lg:snap-none bg-background-dark rounded-xl p-[clamp(0.5rem,-1rem+3.75vw,2rem)] h-full flex flex-col items-center">
+        <div className="shrink-0 w-screen snap-start lg:shrink lg:basis-2/3 lg:min-w-0 lg:w-auto lg:snap-none bg-background-dark rounded-xl clamp-[p-2-8-clamp] h-full flex flex-col items-center">
           <div className="flex gap-2 items-center mb-2"><h2 className="text-center text-secondary-foreground clamp-[text-xl-3xl-clamp] font-bold">BOUNTY BOARD</h2></div>
           <div className="flex justify-center border rounded-xl w-full flex-1 min-h-0">
             {cols.map(([d, items]) => (
