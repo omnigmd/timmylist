@@ -295,7 +295,7 @@ export async function onRequest(ctx) {
     case "team": return json((M.team || []).filter((t) => t && t.role).map((t) => ({ role: String(t.role), members: (t.names || []).filter(Boolean).map(String) })));
     case "decorations":
       // Discord avatar decorations of players who linked Discord: { player name (lowercase): picture URL }
-      return new Response(JSON.stringify(M.decos || {}), { headers: { "content-type": "application/json", "cache-control": "public, max-age=300", "access-control-allow-origin": "*" } });
+      return new Response(JSON.stringify(M.decos || {}), { headers: { "content-type": "application/json", "cache-control": "public, max-age=60", "access-control-allow-origin": "*" } });
     case "avatars": {
       // A player's profile picture as an image (the site keeps them as data: URLs); the default one if there is none.
       const key = lower(decodeURIComponent(parts[1] || "")), av = Object.keys(M.avatars || {}).find((n) => lower(n) === key);
