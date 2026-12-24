@@ -187,7 +187,7 @@ function GitHub() {
 /* ---------- 5. list editors ---------- */
 // AREDL's own staff icons (white), and white lucide icons for the roles AREDL doesn't have.
 const ICONS = { crown: null, mod: ShieldCheck, check: Check, build: Code, star: null } as const;
-const IMG: Partial<Record<keyof typeof ICONS, string>> = { crown: "/staff-icons/Leader.svg", star: "/staff-icons/Plus.svg" };
+const IMG: Partial<Record<keyof typeof ICONS, string>> = { crown: "/assets/staff-icons/Leader.svg", star: "/staff-icons/Plus.svg" };
 function Chip({ name, icon, title }: { name: string; icon: keyof typeof ICONS; title: string }) {
   const I = ICONS[icon];
   return (
