@@ -216,6 +216,7 @@ function openapi() {
     "/users/{name}": op("List", "Profile", "One player: rank, points, country, clan, completed levels, created levels and finished packs.", Object.assign(ok(ref("Profile")), nf), [pth("name", "Player name (not case sensitive)")]),
     "/changelog": op("List", "Changelog", "Every placement, raise, lowering and removal on the list, newest first.", ok(arr(S({ date: nul(t("Date as M/D/YYYY")), kind: nul(t("placed, raised, lowered or removed")), level: S({ id: nul(i("Level ID")), name: nul(t("Level name")) }), from: nul(i("Old position")), to: nul(i("New position")), above: nul(S({ id: i("Level ID"), name: t("Level name") })), below: nul(S({ id: i("Level ID"), name: t("Level name") })), platformer: b("true when the level is a platformer level") })))),
     "/team": op("List", "List editors", "The list team, grouped by role.", ok(arr(S({ role: t("Role, e.g. Owner, Leaders, Verifiers"), members: arr(t("Player name")) })))),
+    "/decorations": op("List", "Avatar decorations", "Discord avatar decorations of players who linked their Discord account, keyed by lowercase player name.", ok({ type: "object", additionalProperties: t("Decoration picture URL") })),
     "/packs": op("List - Pack Tiers", "Get packs", "Every pack with its tier, levels and bonus points.", ok(arr(ref("Pack"))))
   };
   const description = [
@@ -292,6 +293,9 @@ export async function onRequest(ctx) {
       victors: [...X.stats.values()].filter((st) => st.packs.includes(p)).map((st) => { const at = Math.max(0, ...st.records.filter((r) => p.levels.some((l) => l.id === X.lv(r.lvl)?.id)).map((r) => +r.at || 0)); return { name: st.name, country: X.cc(st.key), finished_at: at > 0 ? new Date(at).toISOString() : null }; }).sort((a, b) => (a.finished_at || "~").localeCompare(b.finished_at || "~")) })));
     case "changelog": return json(M.changelog.map((c) => ({ date: c.d || null, kind: c.k || null, level: { id: c.id ?? null, name: c.n || null }, from: c.from ?? null, to: c.to ?? null, above: c.above ? { id: c.above.id, name: c.above.n } : null, below: c.below ? { id: c.below.id, name: c.below.n } : null, platformer: !!(c.plat || (M.lvById.get(c.id) && /plat/i.test(String(M.lvById.get(c.id).mode || "")))) })).reverse());
     case "team": return json((M.team || []).filter((t) => t && t.role).map((t) => ({ role: String(t.role), members: (t.names || []).filter(Boolean).map(String) })));
+    case "decorations":
+      // Discord avatar decorations of players who linked Discord: { player name (lowercase): picture URL }
+      return new Response(JSON.stringify(M.decos || {}), { headers: { "content-type": "application/json", "cache-control": "public, max-age=300", "access-control-allow-origin": "*" } });
     case "avatars": {
       // A player's profile picture as an image (the site keeps them as data: URLs); the default one if there is none.
       const key = lower(decodeURIComponent(parts[1] || "")), av = Object.keys(M.avatars || {}).find((n) => lower(n) === key);

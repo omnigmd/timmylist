@@ -15,6 +15,8 @@ import { Dropdown, MenuRadios } from "../components/Menu";
 import { Picker } from "../components/Picker";
 import { BTN_DESTRUCTIVE, BTN_OUTLINE, BTN_PRIMARY, Confirm, Toggle } from "../components/SettingsDialog";
 import { toast } from "../components/Toaster";
+import { useDecoration } from "../components/Avatar";
+import { useQueryClient } from "@tanstack/react-query";
 import { applyTheme, readTheme, saveTheme, DEFAULT_HEX } from "../lib/theme";
 import { COUNTRIES } from "../lib/countries";
 
@@ -46,7 +48,7 @@ function Sw({ id, checked, onChange, label, wrap = "flex gap-2 py-2" }: { id: st
   return (
     <div className={wrap}>
       <Toggle id={id} checked={checked} onChange={onChange} />
-      <label htmlFor={id} className="cursor-pointer">{label}</label>
+      <label htmlFor={id}>{label}</label>
     </div>
   );
 }
@@ -169,6 +171,24 @@ function SignedIn() {
   });
   const submitWith = (f: { handleSubmit: () => unknown }) => (e: React.FormEvent) => { e.preventDefault(); e.stopPropagation(); f.handleSubmit(); };
   const errs = (m: { isTouched: boolean; isValid: boolean; errors: unknown[] }, tried: boolean) => ((tried || m.isTouched) && !m.isValid ? (m.errors as { message?: string }[]) : null);
+  // AREDL's Refresh Avatar: pulls your picture (and decoration) from Discord again. Without Discord linked, pick a picture instead.
+  const myDeco = useDecoration(name);
+  const qc = useQueryClient();
+  const refreshAvatar = async () => {
+    if (!dc) { avIn.current?.click(); return; }
+    try {
+      const t = await A.token();
+      await fetch("/api/discord-link?step=refresh", { method: "POST", headers: { Authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify({ uid: A.user!.uid, force: true }) }).catch(() => null);
+      const F = await import("firebase/firestore");
+      const x = await F.getDoc(F.doc(A.db!, "discord/" + A.user!.uid));
+      const av = x.exists() ? String((x.data() as Record<string, unknown>).avatar || "") : "";
+      if (!av) { toast("Couldn't refresh your avatar.", true); return; }
+      await F.setDoc(F.doc(A.db!, "profiles/" + lower), { uid: A.user!.uid, avatar: av, ts: Date.now() }, { merge: true });
+      setProf((p) => ({ ...p, avatar: av }));
+      clearReads(); qc.invalidateQueries({ queryKey: ["decorations"] });
+      toast("Avatar refreshed successfully.");
+    } catch (err) { toast((err as Error).message || "Couldn't refresh your avatar.", true); }
+  };
   const linkDiscord = async () => {
     const t = await A.token();
     const j = await fetch("/api/discord-link?step=start", { method: "POST", headers: { Authorization: "Bearer " + t } }).then((r) => r.json()).catch(() => ({}));
@@ -206,16 +226,16 @@ function SignedIn() {
               )}</form.Field>
             </div>
             <div className="flex w-1/3 flex-col gap-4 items-center">
-              <div className="relative inline-block shrink-0 overflow-visible size-32"><img alt="Avatar" className="size-9 rounded-full w-full h-full" referrerPolicy="no-referrer" src={prof.avatar || AVATAR_DEFAULT} /></div>
+              <div className="relative inline-block shrink-0 overflow-visible size-32"><img alt="Avatar" className="size-9 rounded-full w-full h-full" referrerPolicy="no-referrer" src={prof.avatar || AVATAR_DEFAULT} />{myDeco && <img alt="Discord Avatar Decoration" className="pointer-events-none absolute left-1/2 top-1/2 z-10 size-[120%] max-w-none -translate-x-1/2 -translate-y-1/2 object-contain" src={myDeco} />}</div>
               <input ref={avIn} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) { try { const v = await readImage(f); setProf((p) => ({ ...p, avatar: v })); toast("New picture ready. Press Save Changes to keep it."); } catch { toast("Couldn't read that image.", true); } } e.target.value = ""; }} />
-              <button type="button" className={BTN_PRIMARY} onClick={() => avIn.current?.click()}><RefreshCcw />Refresh Avatar</button>
-              {prof.avatar && <button type="button" className="text-secondary-light text-sm hover:text-secondary-foreground hover:underline cursor-pointer" onClick={() => setProf((p) => ({ ...p, avatar: "" }))}>Remove picture</button>}
+              <button type="button" className={BTN_PRIMARY} onClick={refreshAvatar}><RefreshCcw />Refresh Avatar</button>
+              
             </div>
           </div>
           <div className="flex flex-col w-full">
             <form.Field name="country">{(f) => <FieldLabel htmlFor="country" label="Country:" errors={errs(f.state.meta, tried)} />}</form.Field>
             <p className={NOTE}>{ccLocked ? "Note: You have already set your country. Please contact a staff member to be able to change it." : "Your flag shows next to your name everywhere on the list. Pick the country you play from."}</p>
-            <button type="button" id="country" disabled={ccLocked} className={clsx(BTN_OUTLINE, "w-fit max-w-none", ccLocked && "opacity-50 cursor-not-allowed")} onClick={() => setPick("country")}>
+            <button type="button" id="country" disabled={ccLocked} className={clsx(ccLocked ? BTN_OUTLINE.replace("cursor-pointer ", "") : BTN_OUTLINE, "w-fit max-w-none", ccLocked && "opacity-50 cursor-not-allowed")} onClick={() => setPick("country")}>
               <span className="text-secondary-foreground flex gap-2 items-center"><img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain" src={"/assets/flags/" + cc + ".svg"} alt="" />{country ? country[1] : cc.toUpperCase()}</span>
             </button>
           </div>
@@ -237,7 +257,7 @@ function SignedIn() {
             <div className="w-full flex justify-center">
               <button type="button" id="background_level" onClick={() => setPick("background")} className="group max-w-xs w-full border border-border rounded-xl overflow-hidden transition-all duration-200 transform hover:scale-[1.015] hover:shadow-md hover:border-primary cursor-pointer">
                 <div className="relative">
-                  {bgShown?.thumbnail ? <img className="w-full object-cover aspect-video" src={bgShown.thumbnail} alt="" /> : <div className="w-full aspect-video bg-background-darker" />}
+                  {bgShown?.thumbnail ? <img src={bgShown.thumbnail} alt="Profile background" className="w-full object-cover aspect-video" /> : <div className="w-full aspect-video bg-background-darker" />}
                   <div className="absolute bottom-0 w-full bg-black/50 text-white text-center text-sm py-1 px-2">{bgLevel ? bgLevel.name : "None"}</div>
                 </div>
               </button>
@@ -285,7 +305,7 @@ function SignedIn() {
         <ThemeSection />
       </div>
 
-      <Section title="Connected Accounts">
+      <Section title="Connected Accounts" className="">
         <div className="flex flex-col gap-4">
           <div className="flex flex-col lg:flex-row gap-4">
             <div className="flex gap-4">
@@ -313,7 +333,7 @@ function SignedIn() {
         </div>
       </Section>
 
-      <Section title="Developer Settings">
+      <Section title="Developer Settings" className="">
         <div>
           <p className={TEXT}>The <a className={A_LINK} href="/api/v2" target="_blank" rel="noopener">Timmylist REST API</a> is publicly available, and you can refer to the <a className={A_LINK} href="/api/v2/docs" target="_blank" rel="noopener">API documentation</a>. To use authenticated endpoints, you must provide your API Key in the header, as a bearer token authorization header (See the documentation for more information). You can create a new API key below:</p>
           <label htmlFor="api-key-lifetime">API Key lifetime (in minutes):</label>
@@ -328,7 +348,7 @@ function SignedIn() {
         </div>
       </Section>
 
-      <Section title="Account Deletion" danger>
+      <Section title="Account Deletion" danger className="">
         <div>
           <p className={TEXT}>You can choose to delete your account here. The list staff will remove your account and your profile, and clear your Discord data. Some logs may still be retained for abuse prevention. Do note that your records and any levels you verified stay on the Timmylist, and your name will be converted back to a placeholder player instead.{delAt ? " You asked for your account to be deleted on " + new Date(delAt).toLocaleDateString("en-US") + "." : ""}</p>
           <button type="button" className={clsx(WRAP_BTN, "bg-destructive text-destructive-foreground self-end")} onClick={() => setAsk("delete")}>Delete Account</button>

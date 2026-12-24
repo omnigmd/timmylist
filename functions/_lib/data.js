@@ -80,13 +80,28 @@ async function loadProfiles(p) {
   const out = {};
   let token = "";
   for (let i = 0; i < 4; i++) {
-    const url = fsBase(p) + "profiles?pageSize=300&mask.fieldPaths=avatar&mask.fieldPaths=cc&mask.fieldPaths=ts" + (token ? "&pageToken=" + encodeURIComponent(token) : "") + "&" + keyQ(p);
+    const url = fsBase(p) + "profiles?pageSize=300&mask.fieldPaths=avatar&mask.fieldPaths=cc&mask.fieldPaths=ts&mask.fieldPaths=uid" + (token ? "&pageToken=" + encodeURIComponent(token) : "") + "&" + keyQ(p);
     const r = await timed(url, 3500);
     if (!r.ok) break;
     const j = await r.json();
     for (const d of j.documents || []) { const id = decodeURIComponent(String(d.name || "").split("/").pop()); out[id] = docObj(d); }
     token = j.nextPageToken || "";
     if (!token) break;
+  }
+  return out;
+}
+
+// Linked Discord accounts: account id -> decoration picture (AREDL shows Discord's avatar decoration over the profile picture)
+async function loadDecos(p) {
+  const out = {};
+  const r = await timed(fsBase(p) + "discord?pageSize=300&mask.fieldPaths=deco&" + keyQ(p), 3500);
+  if (!r.ok) return out;
+  const j = await r.json();
+  for (const d of j.documents || []) {
+    const id = decodeURIComponent(String(d.name || "").split("/").pop()), v = String(docObj(d).deco || "");
+    // AREDL uses the plain decoration picture (no size or animation options)
+    const m = /^(https:\/\/cdn\.discordapp\.com\/avatar-decoration-presets\/[A-Za-z0-9_-]+\.png)/.exec(v);
+    if (m) out[id] = m[1];
   }
   return out;
 }
@@ -108,6 +123,7 @@ export async function loadModel(env, origin) {
   let changelog = Array.isArray(st.changelog) ? st.changelog.slice() : [], team = Array.isArray(st.team) ? st.team : [], avatars = Object.assign({}, st.avatars || {}), grants = {}, bounties = [];
   let packs = Array.isArray(st.packs) ? st.packs : null, clans = Array.isArray(st.clans) ? st.clans : null, players = st.players || {};
   let online = false;
+  const decos = {};
   if (pg.pid) {
     try {
       const ds = (await loadApproved(pg)).sort((a, b) => (a.ts || 0) - (b.ts || 0));
@@ -142,6 +158,10 @@ export async function loadModel(env, origin) {
           const cc = String(pf[k].cc || "").toLowerCase(), pt = +pf[k].ts || 0, cur = (players && players[k]) || null;
           if (/^[a-z]{2}$/.test(cc) && !(cur && +cur.t > pt)) players = Object.assign({}, players, { [k]: Object.assign({}, cur || {}, { cc }) });
         }
+        try {
+          const dd = await loadDecos(pg);
+          for (const k of Object.keys(pf)) { const u = String(pf[k].uid || ""); if (u && dd[u]) { decos[k] = dd[u]; if (k === "omnicost") decos.omni = dd[u]; } }
+        } catch (e) { /* no decorations */ }
       } catch (e) { /* pictures from index.html only */ }
       for (const o of ds) {
         if (o.cfg) continue;
@@ -161,7 +181,7 @@ export async function loadModel(env, origin) {
   let n = 0;
   LEVELS.forEach((l, i) => { if (l.unverified) { l.rank = 0; } else { n++; l.rank = n; } });
   const lvById = new Map(LEVELS.map((l) => [l.id, l]));
-  const m = { LEVELS, BASE, packs: (packs || DEFAULT_PACKS).map((k) => ({ name: k.name, tier: k.tier || "iron", color: /^#[0-9a-f]{6}$/i.test(k.color || "") ? k.color : null, levels: (k.levels || []).filter((i) => lvById.has(i)) })).filter((k) => k.name && k.levels.length), clans: (clans || DEFAULT_CLANS), players, pg, online, lvById, changelog, team, avatars, grants, bounties };
+  const m = { decos, LEVELS, BASE, packs: (packs || DEFAULT_PACKS).map((k) => ({ name: k.name, tier: k.tier || "iron", color: /^#[0-9a-f]{6}$/i.test(k.color || "") ? k.color : null, levels: (k.levels || []).filter((i) => lvById.has(i)) })).filter((k) => k.name && k.levels.length), clans: (clans || DEFAULT_CLANS), players, pg, online, lvById, changelog, team, avatars, grants, bounties };
   MODEL = { t: Date.now() + 90000, v: m };
   return m;
 }

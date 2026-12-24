@@ -83,15 +83,28 @@ export async function onRequest({ request, env }) {
       const who = bearer && (await verifyIdToken(bearer, FIREBASE_API_KEY));
       if (!who) return json({ error: "Please sign in again." }, 401);
       if (!env.DISCORD_BOT_TOKEN) return json({ ok: false, reason: "no-bot" });
-      let target = ""; try { target = String(((await request.json()) || {}).uid || ""); } catch (e) {}
-      if (!/^[A-Za-z0-9:_-]{1,128}$/.test(target)) return json({ error: "Bad request." }, 400);
+      let body = {}; try { body = (await request.json()) || {}; } catch (e) {}
+      let target = String(body.uid || "");
       const gt = await googleToken(sa);
+      // a player name can be given instead of an account id (profile pages only know the name)
+      if (!target && body.name) {
+        const nm = String(body.name).trim().toLowerCase().replace(/^omni$/, "omnicost");
+        if (/^[a-z0-9_. -]{1,40}$/.test(nm)) {
+          const pr = await fetch("https://firestore.googleapis.com/v1/projects/" + sa.project_id + "/databases/(default)/documents/profiles/" + encodeURIComponent(nm) + "?mask.fieldPaths=uid", { headers: { Authorization: "Bearer " + gt } });
+          const pf = pr.ok ? ((await pr.json()) || {}).fields || {} : {};
+          target = (pf.uid && pf.uid.stringValue) || "";
+        }
+        if (!target) return json({ ok: false, reason: "not-linked" });
+      }
+      if (!/^[A-Za-z0-9:_-]{1,128}$/.test(target)) return json({ error: "Bad request." }, 400);
       const dr = await fetch(docUrl(sa, target), { headers: { Authorization: "Bearer " + gt } });
       if (!dr.ok) return json({ ok: false, reason: "not-linked" });
       const f = ((await dr.json()) || {}).fields || {};
       const did = f.id && f.id.stringValue, ts = f.ts ? Number(f.ts.integerValue || 0) : 0;
       if (!did || !/^\d{5,25}$/.test(did)) return json({ ok: false, reason: "not-linked" });
-      if (ts && Date.now() - ts < REFRESH_MS) return json({ ok: true, fresh: true });
+      // "Refresh Avatar" in settings forces it for your own account; everything else waits an hour between refreshes
+      const forced = body.force === true && target === who;
+      if (!forced && ts && Date.now() - ts < REFRESH_MS) return json({ ok: true, fresh: true });
       const ur = await fetch("https://discord.com/api/v10/users/" + did, { headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN } });
       if (!ur.ok) return json({ ok: false, reason: "discord-" + ur.status });
       const d = mapUser(await ur.json());

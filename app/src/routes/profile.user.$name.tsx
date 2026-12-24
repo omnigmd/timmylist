@@ -165,6 +165,11 @@ function ProfilePage() {
   const go = Route.useNavigate();
   const A = useAuth();
   const [unranked, setUnranked] = useState(false);
+  // keeps the player's Discord picture and decoration current (the server only asks Discord once an hour per player)
+  useEffect(() => {
+    if (!A.user) return;
+    A.token().then((t) => fetch("/api/discord-link?step=refresh", { method: "POST", headers: { Authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify({ name: user.name }) })).catch(() => {});
+  }, [A.user, user.name]);
   useEffect(() => { A.call<{ names?: string[] }>("unranked").then((r) => setUnranked((r.names || []).some((n) => String(n).toLowerCase() === user.name.toLowerCase())), () => {}); }, [user.name]);
   const tab: "completed" | "created" | "packs" = search.tab ?? "completed";
   const setTab = (v: "completed" | "created" | "packs") => go({ search: (o: ProfileSearch) => ({ ...o, tab: v === "completed" ? undefined : v }), replace: true, resetScroll: false });

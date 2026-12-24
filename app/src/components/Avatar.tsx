@@ -6,6 +6,17 @@ import { Tooltip } from "radix-ui";
 const BADGE_TIP = "z-50 rounded-md border px-2 py-1.5 text-sm text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 bg-background-light max-w-lg overflow-visible";
 import type { Badge } from "../lib/api";
 import { AVATAR_DEFAULT, avatarUrl } from "../lib/avatar";
+import { useQuery } from "@tanstack/react-query";
+
+/** Discord avatar decorations of players who linked Discord ({ lowercase name: picture }), loaded once for the whole site. */
+export function useDecoration(name: string): string | null {
+  const q = useQuery({
+    queryKey: ["decorations"],
+    queryFn: () => fetch("/api/v2/decorations").then((r) => (r.ok ? r.json() : {})) as Promise<Record<string, string>>,
+    staleTime: 5 * 60 * 1000,
+  });
+  return (q.data && q.data[String(name).toLowerCase()]) || null;
+}
 
 export function BadgeCard({ badge, showStatus = true, selected, onClick }: { badge: Badge; showStatus?: boolean; selected?: boolean; onClick?: () => void }) {
   const unlocked = !!badge.unlocked;
@@ -25,9 +36,11 @@ export function BadgeCard({ badge, showStatus = true, selected, onClick }: { bad
 }
 
 export function Avatar({ name, badge, className, smallBadge, onBadgeClick, editEmpty }: { name: string; badge?: Badge | null; className?: string; smallBadge?: boolean; onBadgeClick?: () => void; editEmpty?: boolean }) {
+  const deco = useDecoration(name);
   return (
     <div className={clsx("relative inline-block shrink-0 overflow-visible", className)}>
       <img alt="Avatar" className="size-9 rounded-full w-full h-full" referrerPolicy="no-referrer" src={avatarUrl(name)} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = AVATAR_DEFAULT; }}/>
+      {deco && <img alt="Discord Avatar Decoration" className="pointer-events-none absolute left-1/2 top-1/2 z-10 size-[120%] max-w-none -translate-x-1/2 -translate-y-1/2 object-contain" src={deco} />}
       {badge && (
         // AREDL: a Radix tooltip to the right of the badge with its picture, name and what it's for
         <Tooltip.Root>
