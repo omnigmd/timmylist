@@ -222,14 +222,17 @@ function Editors({ levels, team, board }: { levels: Level[]; team: TeamGroup[]; 
     for (const n of names) { if (!n) continue; const d = display(n); if (seen.has(d.toLowerCase())) continue; seen.add(d.toLowerCase()); list.push(d); }
     if (list.length) groups.push({ title, names: list, icon });
   };
-  add("Owner", ["omni"], "crown");
-  add("Leaders", ["zZephyrGMD"], "crown");
+  // "Owner", "Leaders" and "Creators" lines in the admin Team editor join those groups
+  const from = (re: RegExp) => team.filter((t) => re.test(t.role.trim())).flatMap((t) => t.members);
+  const BUILT_IN = /^(supporters?|owners?|leaders?|creators?)$/i;
+  add("Owner", ["omni", ...from(/^owners?$/i)], "crown");
+  add("Leaders", ["zZephyrGMD", ...from(/^leaders?$/i)], "crown");
   for (const t of [...team].sort((a, b) => roleRank(a.role) - roleRank(b.role))) {
-    if (/^supporters?$/i.test(t.role.trim())) continue;
+    if (BUILT_IN.test(t.role.trim())) continue;
     add(t.role, t.members, ROLES.find(([re]) => re.test(t.role.trim()))?.[1] ?? "mod");
   }
   add("Verifiers", levels.map((l) => l.verifier), "check");
-  add("Creators", levels.flatMap((l) => [l.publisher, ...(l.creators || [])]), "build");
+  add("Creators", [...levels.flatMap((l) => [l.publisher, ...(l.creators || [])]), ...from(/^creators?$/i)], "build");
   const supporters = team.filter((t) => /^supporters?$/i.test(t.role.trim())).flatMap((t) => t.members);
   return (
     <div className="flex flex-col items-center gap-4">
