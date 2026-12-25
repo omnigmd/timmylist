@@ -43,7 +43,7 @@ export async function profilePage({ request, env, params, waitUntil }) {
       const u = await res.json();
       title = u.name + "'s Profile"; alt = u.name;
       canon = SITE + "/profile/user/" + encodeURIComponent(u.name);
-      const fp = fingerprint(JSON.stringify([u.name, u.clan, u.country, u.rank, u.extremes, (u.packs || []).length, (u.created || []).length, (u.records || []).map((r) => r.level && [r.level.id, r.level.position, r.level.name])]));
+      const fp = fingerprint(JSON.stringify(["card2", u.name, u.clan, u.country, u.rank, u.extremes, (u.packs || []).length, (u.created || []).length, (u.records || []).map((r) => r.level && [r.level.id, r.level.position, r.level.name])]));
       image = SITE + "/og/profile/" + encodeURIComponent(u.name) + ".webp?v=" + fp;
       card = "summary_large_image";
     }
