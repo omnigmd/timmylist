@@ -1,0 +1,1 @@
+import{Bn as e,Hn as t,Pn as n,Un as r,n as i,nt as a}from"./index-Box5RGH9.js";var o=r(t()),s=e();function c(){let e=a(),t=n();return o.useEffect(()=>{e.ready&&t({to:`/`,replace:!0})},[e.ready]),s.jsx(i,{})}export{c as component};

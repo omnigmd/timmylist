@@ -38,7 +38,9 @@ function LevelRank() {
   const levels = all.filter((l) => l.position && !l.platformer && !l.pending);
   const A = useAuth();
   const [game, setGame] = useSaved<Game>("level-rank", null);
-  const [cfg, setCfg] = useSaved<Settings>("level-rank-settings", { start: "", end: "", count: "15", only: false, timer: false });
+  const [cfg0, setCfg] = useSaved<Settings>("level-rank-settings", { start: "", end: "", count: "15", only: false, timer: false });
+  // AREDL's default of 15 levels assumes its long list; ours caps the count at how many levels there are
+  const cfg = Number(cfg0.count) > levels.length && levels.length >= 2 ? { ...cfg0, count: String(levels.length) } : cfg0;
   const [pbs, setPbs] = useSaved<Record<string, number>>("level-rank-pb", {});
   const [pick, setPick] = useState<string | number | null>(null);
   const [view, setView] = useState<string | number | null>(null);
