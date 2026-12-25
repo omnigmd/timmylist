@@ -268,11 +268,9 @@ function LevelPage() {
           </div>
           <div className="relative flex min-h-0 flex-col overflow-hidden h-[calc(100vh-220px)] w-full">
             <ScrollView className="min-h-0 flex-1 px-3 w-full">
-              {level.description && (
-                <div className="flex flex-col items-start w-full">
-                  <p className="p-0 text-start w-full clamp-[text-sm-lg-clamp]">{level.description}</p>
-                </div>
-              )}
+              <div className="flex flex-col items-start w-full">
+                <p className="p-0 text-start w-full clamp-[text-sm-lg-clamp]">{level.description?.trim() || "No description was provided for this level yet."}</p>
+              </div>
               <div className="w-full lg:w-11/12">
                 <div className="flex flex-col mr-4 mb-2">
                   {vurl ? (

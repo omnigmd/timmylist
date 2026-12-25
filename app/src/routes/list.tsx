@@ -1,3 +1,5 @@
+import { TagsSelector } from "../components/TagsSelector";
+import { tagsFor } from "../lib/tags";
 import { ScrollView } from "../components/ui/scroll";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, createFileRoute, useNavigate, useParams } from "@tanstack/react-router";
@@ -30,11 +32,10 @@ const FAV_KEY = (u: string) => "tml-favs:" + u.toLowerCase();
 
 const RANGE_INPUT = "p-4 text-lg ring-offset-background transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 rounded-none hover:bg-transparent clamp-[text-sm-lg-clamp] w-18 px-2 py-1 text-center bg-transparent border-b border-secondary-light text-secondary-foreground focus:outline-none focus:border-primary";
 // AREDL's "List Search Settings" window
-function ListSettings({ levels, value, view, onApply, onClose }: { levels: Level[]; value: Filters; view: View; onApply: (f: Filters, v: View) => void; onClose: () => void }) {
+function ListSettings({ value, view, platformer, onApply, onClose }: { levels: Level[]; value: Filters; view: View; platformer: boolean; onApply: (f: Filters, v: View) => void; onClose: () => void }) {
   const [f, setF] = useState<Filters>(value);
   const [v, setV] = useState<View>(view);
   const set = (p: Partial<Filters>) => setF({ ...f, ...p });
-  const tags = useMemo(() => [...new Set(levels.flatMap((l) => l.tags))].sort(), [levels]);
   const H = "clamp-[text-lg-xl-clamp] font-semibold mb-2";
   const range = (k: keyof Filters["ranges"], label: string) => {
     const r = f.ranges[k], put = (side: "from" | "to", s: string) => { const n = s.trim() === "" ? undefined : Number(s.replace(",", ".")); set({ ranges: { ...f.ranges, [k]: { ...r, [side]: n !== undefined && Number.isFinite(n) ? n : undefined } } }); };
@@ -50,8 +51,6 @@ function ListSettings({ levels, value, view, onApply, onClose }: { levels: Level
       </div>
     );
   };
-  // a tag goes off -> must have (green) -> must not have (red) -> off
-  const cycle = (t: string) => { const n = { ...f.tags }; if (!(t in n)) n[t] = true; else if (n[t]) n[t] = false; else delete n[t]; set({ tags: n }); };
   return (
     <Dialog title="List Search Settings" sub="Sort, filter, and display options for levels shown on the list." onClose={onClose}
       footer={<>
@@ -105,17 +104,7 @@ function ListSettings({ levels, value, view, onApply, onClose }: { levels: Level
         </div>
         <div className="md:col-span-2">
           <h3 className={H}>Tags</h3>
-          <div className="bg-background-dark  lg:h-[40vh] rounded-lg p-4 w-full">
-            <div className="relative flex min-h-0 flex-col overflow-hidden h-full">
-              <ScrollView className="min-h-0 flex-1 px-3 w-full">
-                <div className="flex flex-wrap gap-2">
-                  {tags.map((t) => (
-                    <button key={t} type="button" onClick={() => cycle(t)} className={clsx("px-2 py-1 clamp-[text-xs-sm-clamp] font-medium rounded cursor-pointer transition-colors", !(t in f.tags) ? "bg-background-light text-secondary-light hover:bg-secondary hover:text-secondary-foreground" : f.tags[t] ? "bg-confirm text-secondary-foreground hover:bg-confirm-transparent" : "bg-destructive text-secondary-foreground hover:bg-destructive-transparent")}>{t}</button>
-                  ))}
-                </div>
-              </ScrollView>
-            </div>
-          </div>
+          <TagsSelector tags={tagsFor(platformer)} states={f.tags} onChange={(t) => set({ tags: t })} />
         </div>
       </div>
     </Dialog>
@@ -253,7 +242,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
             <ClockFading size={32} />
             {sp.time_machine && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-primary" />}
           </button>
-          {open === "filters" && <ListSettings levels={levels} value={filters} view={view} onClose={() => setOpen("")}
+          {open === "filters" && <ListSettings levels={levels} platformer={mode === "platformer"} value={filters} view={view} onClose={() => setOpen("")}
             onApply={(f, v) => { setView(v); try { localStorage.setItem(VIEW_KEY, JSON.stringify(v)); } catch { /* not saved */ } setSearch({ filters: isDefault(f) ? undefined : f }); setOpen(""); }} />}
           {open === "time" && <TimeMachine value={sp.time_machine} first={earliest(changes)} onClose={() => setOpen("")} onApply={(iso) => { setSearch({ time_machine: iso }); setOpen(""); }} />}
         </div>

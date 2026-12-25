@@ -1,76 +1,10 @@
-// AREDL's tag descriptions (api.aredl.net/v2/api/{classic,platformer}/tags), shown when you hover a tag on a level
-const CLASSIC: Record<string, string> = {
-  "1.6": "Extreme demons released in update 1.6.",
-  "1.6PS": "Extreme demons released on the 1.6 private servers.",
-  "1.7": "Extreme demons released in update 1.7.",
-  "1.8": "Extreme demons released in update 1.8.",
-  "1.9": "Extreme demons released in update 1.9.",
-  "1.9PS": "Extreme demons released on the 1.9 private server.",
-  "2.0": "Extreme demons released in update 2.0.",
-  "2.1": "Extreme demons released in update 2.1.",
-  "2.2": "Extreme demons released in update 2.2.",
-  "Long": "Extreme demons that are long in length (1-1:59 minutes).",
-  "Medium": "Extreme demons that are medium in length (30-59 seconds).",
-  "XL": "Extreme demons that are extra long in length (2-2:59 minutes).",
-  "XXL": "Extreme demons that are between 3-5 minutes in length.",
-  "XXL+": "Extreme demons that are over 5 minutes long.",
-  "Ball": "Extreme demons that feature mostly ball gameplay.",
-  "Cube": "Extreme demons that feature mostly cube gameplay.",
-  "New Swing": "Extreme demons that feature modern swing gameplay.",
-  "Old Swing": "Extreme demons with old swing gameplay, usually involving a ball dual where one ball controls the other.",
-  "Overall": "Extreme demons with a balanced mix of all gameplay types.",
-  "Robot": "Extreme demons that feature mostly robot gameplay.",
-  "Ship": "Extreme demons that feature mostly ship gameplay.",
-  "Spider": "Extreme demons that feature mostly spider gameplay.",
-  "UFO": "Extreme demons that feature mostly UFO gameplay.",
-  "Wave": "Extreme demons that feature mostly wave gameplay.",
-  "Bossfight": "Extreme demons that include boss fights.",
-  "Chokepoints": "Extreme demons with particularly difficult clicks that commonly cause deaths.",
-  "Clicksync": "Extreme demons with gameplay synced to the music.",
-  "Duals": "Extreme demons that feature mostly dual gameplay.",
-  "Fast-Paced": "Extreme demons with fast-paced gameplay.",
-  "Flow": "Extreme demons where the gameplay flows well with the music.",
-  "Gimmicky": "Extreme demons with unconventional or unique gameplay mechanics.",
-  "High CPS": "Extreme demons requiring a high number of clicks per second.",
-  "Learny": "Extreme demons that take longer than usual to memorize.",
-  "Memory": "Extreme demons with gameplay that can\u2019t be easily read visually.",
-  "Mirror": "Extreme demons with mirrored gameplay for most of the level.",
-  "Nerve Control": "Extreme demons that challenge a player\u2019s ability to stay calm near the end.",
-  "Slow-Paced": "Extreme demons with slower-paced gameplay.",
-  "Timings": "Extreme demons that focus heavily on precise timings (cube, ball, UFO, robot, spider).",
-  "Unbalanced": "Extreme demons with particularly difficult sections that are hard to pass.",
-  "2P": "Extreme demons designed for two players.",
-  "Circles": "Extreme demons using the Nine Circles theme.",
-  "NONG": "Extreme demons that use songs not found on Newgrounds.",
-};
-const PLATFORMER: Record<string, string> = {
-  "2.2": "Extreme demons released in update 2.2.",
-  "XXL": "Extreme demons that require a high amount of playtime to complete.",
-  "Ball": "Extreme demons that feature mostly ball gameplay.",
-  "Cube": "Extreme demons that feature mostly cube gameplay.",
-  "Jetpack": "Extreme demons that feature mostly jetpack gameplay.",
-  "Overall": "Extreme demons with a balanced mix of all gameplay types.",
-  "Robot": "Extreme demons that feature mostly robot gameplay.",
-  "UFO": "Extreme demons that feature mostly UFO gameplay.",
-  "Autoscroll": "Extreme demons where the player must keep up with camera movement.",
-  "Cycle-Based": "Extreme demons where some gameplay follows a looping rhythm.",
-  "Dashtech": "Extreme demons that have dash orbs in rapid succession.",
-  "Deathless": "Extreme demons with no checkpoints between areas.",
-  "Fast-Paced": "Extreme demons with fast-paced gameplay.",
-  "Fixed Hitboxes": "Extreme demons where all the spikes hitboxes are more accurate to the visuals than normal.",
-  "Gimmicky": "Extreme demons with unconventional or unique gameplay mechanics.",
-  "Low-Gravity": "Extreme demons that feature low gravity sections of gameplay.",
-  "Memory": "Extreme demons with gameplay that can\u2019t be easily read visually.",
-  "Minigame": "Extreme demons that don't use GD's normal gameplay mechanics",
-  "Needle": "Extreme demons that require high precision.",
-  "Orbs": "Extreme demons that have orb clicks as its main difficulty.",
-  "Slopetech": "Extreme demons that require slopeboosting.",
-  "Slow-Paced": "Extreme demons with usually very tight and slow gameplay.",
-  "Speedrun": "Extreme demons that limit the amount of time to beat the level, usually by a timer or kill-wall.",
-  "2P": "Extreme demons that require two sets of inputs.",
-  "NONG": "Extreme demons that use songs not found on Newgrounds.",
-};
+// AREDL's tags, in AREDL's order with their categories and descriptions (api.aredl.net/v2/api/{aredl,arepl}/tags).
+// The same file feeds /api/v2/tags; staff pick from these in the level editor.
+import data from "../../../functions/_lib/tags.json";
+export type Tag = { name: string; description: string; category: string };
+export const TAGS: { classic: Tag[]; platformer: Tag[] } = data as never;
+export const tagsFor = (platformer = false) => (platformer ? TAGS.platformer : TAGS.classic);
 export function tagDescription(tag: string, platformer = false): string | undefined {
-  const m = platformer ? PLATFORMER : CLASSIC;
-  return m[tag] ?? Object.entries(m).find(([k]) => k.toLowerCase() === tag.toLowerCase())?.[1];
+  const l = tagsFor(platformer);
+  return (l.find((t) => t.name === tag) ?? l.find((t) => t.name.toLowerCase() === tag.toLowerCase()))?.description;
 }

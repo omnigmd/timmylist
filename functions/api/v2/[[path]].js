@@ -9,6 +9,7 @@
 //   GET /api/v2/leaderboard          -> players ranked by points (?page, ?per_page, ?name_filter, ?country)
 //   GET /api/v2/users/{name}         -> one player's profile, completed levels and ranks
 //   GET /api/v2/countries            -> countries ranked by points
+//   GET /api/v2/tags                 -> the level tags (?list=classic|platformer): name, description, category
 //   GET /api/v2/packs                -> packs with their levels and bonus points
 //   GET /api/v2/clans                -> clans with members and points
 //   GET /api/v2/openapi.json         -> OpenAPI 3.1 description
@@ -16,6 +17,7 @@
 import { loadModel, loadPts, ptsOf, lower, ytId, countryName, SITE } from "../../_lib/data.js";
 import { common as badgeCommon, compute as badgeCompute, featured as badgeFeatured, allBadges } from "../../_lib/badges.js";
 import { onRequestPost as social } from "../social.js";
+import { TAGS } from "../../_lib/tags.js";
 
 // Enjoyment votes and the badge each player picked live behind /api/social; ask it directly (cached for 5 minutes).
 let SOC = { t: 0, votes: {}, picked: {} };
@@ -219,6 +221,7 @@ function openapi() {
     "/users/{name}": op("List", "Profile", "One player: rank, points, country, clan, completed levels, created levels and finished packs.", Object.assign(ok(ref("Profile")), nf), [pth("name", "Player name (not case sensitive)")]),
     "/changelog": op("List", "Changelog", "Every placement, raise, lowering and removal on the list, newest first.", ok(arr(S({ date: nul(t("Date as M/D/YYYY")), kind: nul(t("placed, raised, lowered or removed")), level: S({ id: nul(i("Level ID")), name: nul(t("Level name")) }), from: nul(i("Old position")), to: nul(i("New position")), above: nul(S({ id: i("Level ID"), name: t("Level name") })), below: nul(S({ id: i("Level ID"), name: t("Level name") })), platformer: b("true when the level is a platformer level") })))),
     "/team": op("List", "List editors", "The list team, grouped by role.", ok(arr(S({ role: t("Role, e.g. Owner, Leaders, Verifiers"), members: arr(t("Player name")) })))),
+    "/tags": op("List", "Tags", "The tags levels can have, with their description and category (?list=classic or platformer).", ok({ type: "array", items: { type: "object", properties: { id: { type: "string" }, list_id: { type: "string" }, name: { type: "string" }, description: { type: "string" }, category: { type: "string" } } } })),
     "/decorations": op("List", "Avatar decorations", "Discord avatar decorations of players who linked their Discord account, keyed by lowercase player name.", ok({ type: "object", additionalProperties: t("Decoration picture URL") })),
     "/packs": op("List - Pack Tiers", "Get packs", "Every pack with its tier, levels and bonus points.", ok(arr(ref("Pack"))))
   };
@@ -296,6 +299,12 @@ export async function onRequest(ctx) {
       victors: [...X.stats.values()].filter((st) => st.packs.includes(p)).map((st) => { const at = Math.max(0, ...st.records.filter((r) => p.levels.some((l) => l.id === X.lv(r.lvl)?.id)).map((r) => +r.at || 0)); return { name: st.name, country: X.cc(st.key), finished_at: at > 0 ? new Date(at).toISOString() : null }; }).sort((a, b) => (a.finished_at || "~").localeCompare(b.finished_at || "~")) })));
     case "changelog": return json(M.changelog.map((c) => ({ date: c.d || null, kind: c.k || null, level: { id: c.id ?? null, name: c.n || null }, from: c.from ?? null, to: c.to ?? null, above: c.above ? { id: c.above.id, name: c.above.n } : null, below: c.below ? { id: c.below.id, name: c.below.n } : null, platformer: !!(c.plat || (M.lvById.get(c.id) && /plat/i.test(String(M.lvById.get(c.id).mode || "")))) })).reverse());
     case "team": return json((M.team || []).filter((t) => t && t.role).map((t) => ({ role: String(t.role), members: (t.names || []).filter(Boolean).map(String) })));
+    case "tags": {
+      // AREDL's level tags for one list (?list=classic or platformer): name, description and category, in AREDL's order
+      const pl = String(url.searchParams.get("list") || parts[1] || "").toLowerCase() === "platformer";
+      const out = (pl ? TAGS.platformer : TAGS.classic).map((t) => ({ id: t.name, list_id: pl ? "platformer" : "classic", name: t.name, description: t.description, category: t.category }));
+      return new Response(JSON.stringify(out), { headers: { "content-type": "application/json", "cache-control": "public, max-age=3600", "access-control-allow-origin": "*" } });
+    }
     case "decorations":
       // Discord avatar decorations of players who linked Discord: { player name (lowercase): picture URL }
       return new Response(JSON.stringify(M.decos || {}), { headers: { "content-type": "application/json", "cache-control": "public, max-age=60", "access-control-allow-origin": "*" } });

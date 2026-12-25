@@ -1,3 +1,5 @@
+import { TagsSelector } from "../components/TagsSelector";
+import { tagsFor, type Tag } from "../lib/tags";
 import { ScrollView } from "../components/ui/scroll";
 import { BTN_DESTRUCTIVE, BTN_PRIMARY, BTN_SECONDARY, Box, CloseButton, Dialog, Radios, SortArrow } from "../components/SettingsDialog";
 import { NLW_TIERS } from "../lib/nlw";
@@ -33,10 +35,9 @@ const WF_DEFAULT: WF = { sort: "rank", reverse: false, tiers: [], ranges: { rank
 const RANGE_LABEL: Record<string, string> = { rank: "Position", edel_enjoyment: "EDEL Enjoyment", gddl_tier: "GDDL Tier" };
 const RANGE_INPUT = "clamp-[text-sm-lg-clamp] w-12 px-2 py-1 text-center bg-transparent border-b border-secondary-light text-secondary-foreground focus:outline-none focus:border-primary";
 // AREDL's "Wheel Spinner Search Settings" window
-function WheelSettings({ value, tags, onApply, onClose }: { value: WF; tags: string[]; onApply: (f: WF) => void; onClose: () => void }) {
+function WheelSettings({ value, tags, onApply, onClose }: { value: WF; tags: Tag[]; onApply: (f: WF) => void; onClose: () => void }) {
   const [f, setF] = useState<WF>(value);
   const H = "clamp-[text-lg-xl-clamp] font-semibold mb-2";
-  const cycle = (t: string) => { const n = { ...f.tags }; if (!(t in n)) n[t] = true; else if (n[t]) n[t] = false; else delete n[t]; setF({ ...f, tags: n }); };
   return (
     <Dialog title="Wheel Spinner Search Settings" sub="Sort and filter options for levels to select from for the wheel spinner." onClose={onClose}
       footer={<>
@@ -79,15 +80,7 @@ function WheelSettings({ value, tags, onApply, onClose }: { value: WF; tags: str
         </div>
         <div className="md:col-span-2">
           <h3 className={H}>Tags</h3>
-          <div className="bg-background-dark lg:h-[30vh] rounded-lg p-4 w-full">
-            <ScrollView root="relative flex flex-col overflow-hidden h-full" className="min-h-0 flex-1 px-3 w-full">
-              <div className="flex flex-wrap gap-2">
-                {tags.length ? tags.map((t) => (
-                  <button key={t} type="button" onClick={() => cycle(t)} className={clsx("px-2 py-1 clamp-[text-xs-sm-clamp] font-medium rounded cursor-pointer transition-colors", !(t in f.tags) ? "bg-background-light text-secondary-foreground" : f.tags[t] ? "bg-confirm-transparent text-confirm-light" : "bg-destructive-transparent text-destructive-light")}>{t}</button>
-                )) : <p className="text-secondary-light">No tags available.</p>}
-              </div>
-            </ScrollView>
-          </div>
+          <TagsSelector tags={tags} states={f.tags} onChange={(t) => setF({ ...f, tags: t })} />
         </div>
       </div>
     </Dialog>
@@ -187,7 +180,7 @@ function Wheel() {
                 <div className="flex items-center gap-3 w-full relative">
                   <SearchBar value={q} onChange={(v) => { setQ(v); setPage(1); }} />
                   <button type="button" aria-label="Filters" onClick={() => setFilter(true)}><Funnel className={clsx("w-8 h-8 hover:text-secondary-foreground cursor-pointer transition-colors", filtered ? "text-primary" : "text-secondary-light")} /></button>
-                  {filter && <WheelSettings value={wf} tags={[...new Set(all.flatMap((l) => l.tags ?? []))].sort()} onApply={(f) => { setWf(f); setPage(1); }} onClose={() => setFilter(false)} />}
+                  {filter && <WheelSettings value={wf} tags={tagsFor(false)} onApply={(f) => { setWf(f); setPage(1); }} onClose={() => setFilter(false)} />}
                 </div>
                 <div className="flex w-full items-center justify-end gap-3">
                   <button type="button" className={clsx("inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent", PAGER_SIZE, "text-xs px-4 py-2")} onClick={() => setSel([...new Set([...sel, ...list.map((l) => String(l.id))])])}>Select All</button>
