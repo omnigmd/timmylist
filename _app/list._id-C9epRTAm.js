@@ -1,1 +1,0 @@
-import{Wn as e,kn as t}from"./index-Drnl970m.js";var n=e(),r=()=>n.jsx(t,{text:`Level not found`});export{r as notFoundComponent};

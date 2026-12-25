@@ -168,8 +168,8 @@ function Timmydle() {
                 <div className="flex flex-col items-center gap-2"><CalendarDays className="w-12 h-12 text-primary" /><p className="text-secondary-foreground text-lg font-semibold">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>{dailyDone ? (drWon ? <p className="text-confirm font-medium text-base">Solved in {dr!.guesses.length} {dr!.guesses.length === 1 ? "guess" : "guesses"}</p> : <p className="text-destructive font-medium text-base">Gave up after {dr!.guesses.length} {dr!.guesses.length === 1 ? "guess" : "guesses"}</p>) : startedToday ? <p className="text-secondary-light text-base">In progress · {dr!.guesses.length} {dr!.guesses.length === 1 ? "guess" : "guesses"}</p> : <p className="text-secondary-light text-base">Not played yet</p>}</div>
               </div>
               <div className="flex flex-col gap-2">
-                <button type="button" disabled={!canDaily} onClick={playDaily} className="inline-flex cursor-pointer whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 flex items-center justify-center gap-3 py-4 text-base font-semibold rounded-xl w-full"><CalendarDays className="w-5 h-5" />{canDaily ? (dailyDone ? "VIEW TODAY'S RESULT" : startedToday ? "CONTINUE DAILY" : "PLAY DAILY") : "DAILY UNAVAILABLE"}</button>
-                {startedToday && <button type="button" onClick={replayDaily} className="inline-flex cursor-pointer whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg hover:bg-accent focus:ring-primary h-10 flex items-center justify-center gap-2 text-secondary-light hover:text-secondary-foreground px-4 py-1"><RotateCcw className="w-4 h-4" />Replay today&apos;s level</button>}
+                <button type="button" disabled={!canDaily} onClick={playDaily} className="cursor-pointer whitespace-nowrap ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 flex items-center justify-center gap-3 py-4 text-base font-semibold rounded-xl w-full"><CalendarDays className="w-5 h-5" />{canDaily ? (dailyDone ? "VIEW TODAY'S RESULT" : startedToday ? "CONTINUE DAILY" : "PLAY DAILY") : "DAILY UNAVAILABLE"}</button>
+                {startedToday && <button type="button" onClick={replayDaily} className="cursor-pointer whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg hover:bg-accent focus:ring-primary h-10 flex items-center justify-center gap-2 text-secondary-light hover:text-secondary-foreground px-4 py-1"><RotateCcw className="w-4 h-4" />Replay today&apos;s level</button>}
               </div>
             </div>
             <form id="start-timmydle-practice" className="flex flex-col bg-background-darker rounded-xl p-4 lg:min-h-[24rem]" onSubmit={(e) => { e.preventDefault(); startPractice(); }}>
@@ -196,7 +196,7 @@ function Timmydle() {
     return (
       <div className="flex flex-col items-center gap-4 mt-20">
         <p className="text-secondary-light text-lg">This level is no longer available.</p>
-        <button type="button" onClick={() => setSt({ ...st, run: null })} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-8 py-3 rounded-xl font-semibold">Return to Menu</button>
+        <button type="button" onClick={() => setSt({ ...st, run: null })} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-8 py-3 rounded-xl font-semibold">Return to Menu</button>
       </div>
     );
   }
@@ -231,7 +231,8 @@ function Timmydle() {
     const text = [head, "", pl + " - Placement", vi + " - Victors", en + " - Enjoyment", tg + " - Tags", "", location.origin + location.pathname].join("\n");
     navigator.clipboard.writeText(text).then(() => toast("Copied to clipboard!"), () => toast("Could not copy to clipboard.", true));
   };
-  const BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg";
+  // AREDL's Button after tailwind-merge: the size/variant classes it is given replace the conflicting base ones
+  const BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg";
   const pub = ans.publisher || ans.verifier;
   return (
     <div className="flex flex-col items-center mt-8 pb-16 clamp-[px-2-8-clamp]">
@@ -274,16 +275,16 @@ function Timmydle() {
               </div>
               {open && sugg.length > 0 && (
                 <ul className="absolute z-20 mt-2 w-full max-h-72 overflow-y-auto rounded-xl bg-background-light shadow-2xl">
-                  {sugg.map((l, k) => <li key={String(l.id)}><button type="button" onMouseEnter={() => setHi(k)} onMouseDown={(e) => { e.preventDefault(); guess(l); }} className={"w-full text-left px-4 py-3 transition-colors text-secondary-foreground " + (k === hi ? "bg-primary text-primary-foreground" : "hover:bg-background-semilight")}>{l.name}</button></li>)}
+                  {sugg.map((l, k) => <li key={String(l.id)}><button type="button" onMouseEnter={() => setHi(k)} onMouseDown={(e) => { e.preventDefault(); guess(l); }} className={k === hi ? "w-full text-left px-4 py-3 transition-colors bg-primary text-primary-foreground" : "w-full text-left px-4 py-3 transition-colors text-secondary-foreground hover:bg-background-semilight"}>{l.name}</button></li>)}
                 </ul>
               )}
             </div>
             <div className="flex flex-wrap justify-center gap-3">
               <button type="button" onClick={() => setConfirmGiveUp(true)} className="cursor-pointer justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-secondary text-secondary-foreground hover:text-primary-foreground h-10 flex items-center gap-2 px-6 py-2 rounded-xl"><Flag className="w-4 h-4" />Give Up</button>
-              <button type="button" onClick={() => setSt({ ...st, run: null })} className={BTN + " hover:text-primary-foreground focus:ring-primary h-10 px-6 py-2 rounded-xl bg-background-darker hover:bg-background-darker"}>Return to Menu</button>
+              <button type="button" onClick={() => setSt({ ...st, run: null })} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg hover:text-primary-foreground focus:ring-primary h-10 px-6 py-2 rounded-xl bg-background-darker hover:bg-background-darker">Return to Menu</button>
             </div>
             {confirmGiveUp && (
-              <Dialog title="Give Up" sub="Reveal the answer and end this round?" onClose={() => setConfirmGiveUp(false)}
+              <Dialog title="Give Up" sub="Reveal the answer and end this round?" onClose={() => setConfirmGiveUp(false)} footerClass="flex flex-col-reverse py-2 gap-2 lg:flex-row lg:justify-end"
                 footer={<><CloseButton className={BTN_SECONDARY}>Cancel</CloseButton><CloseButton className={BTN_DESTRUCTIVE} onClick={giveUp}>Give Up</CloseButton></>}>{null}</Dialog>
             )}
           </>
