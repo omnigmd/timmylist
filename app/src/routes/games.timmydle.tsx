@@ -254,7 +254,7 @@ function Timmydle() {
                     <div className="relative z-10 h-full"><Video id={ans.youtube_id} title={ans.name} fallback={ans.thumbnail} /></div>
                   </div>
                 ) : (
-                  <div className="relative w-full max-w-xl aspect-video rounded-2xl bg-background-darker flex items-center justify-center"><p className="text-secondary-foreground clamp-[text-xs-base-clamp]">No video available</p></div>
+                  <div className="flex w-full max-w-xl justify-center"><p className="text-secondary-foreground clamp-[text-xs-base-clamp]">No video available</p></div>
                 )}
               </div>
             </div>
