@@ -1,16 +1,17 @@
 // The two link-preview pages ("embeds"): a player's profile and a level.
 // Crawlers (Discord, Twitter, Google ...) get a small page with Open Graph tags; people get sent on to the app.
-import { SITE, esc, lower, ytId, BOT, loadModel, loadPts, ptsOf, profileOf, fingerprint } from "./data.js";
+import { SITE, esc, lower, ytId, BOT, loadModel, loadPts, ptsOf, fingerprint } from "./data.js";
+import { onRequest as api } from "../api/v2/[[path]].js";
 
-const THEME = "#1a56c8";
+const THEME = "#3478F6";
 const NOTE = "This user hasn't provided a description yet.";
 
-function shell({ title, desc, image, card, canon, go, heading }) {
+function shell({ title, desc, image, card, canon, go, heading, alt }) {
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     "<title>" + esc(title) + "</title>" +
     '<meta name="description" content="' + esc(desc) + '"><link rel="canonical" href="' + esc(canon) + '">' +
     '<meta property="og:type" content="website"><meta property="og:site_name" content="The Timmylist"><meta property="og:title" content="' + esc(title) + '"><meta property="og:description" content="' + esc(desc) + '"><meta property="og:url" content="' + esc(canon) + '"><meta property="og:image" content="' + esc(image) + '">' +
-    (card === "summary_large_image" ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/png">' : "") +
+    (card === "summary_large_image" ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="' + (/\.webp(\?|$)/.test(image) ? "image/webp" : "image/png") + '">' + (alt ? '<meta property="og:image:alt" content="' + esc(alt) + '">' : "") : "") +
     '<meta name="twitter:card" content="' + card + '"><meta name="twitter:title" content="' + esc(title) + '"><meta name="twitter:description" content="' + esc(desc) + '"><meta name="twitter:image" content="' + esc(image) + '">' +
     '<meta name="theme-color" content="' + THEME + '"><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0c4492;color:#fff;font:600 17px/1.4 system-ui,sans-serif;text-align:center}a{color:#9fd0ff}</style></head><body>' +
     "<p>" + esc(heading) + '<br><a href="' + esc(go) + '">Open it on The Timmylist</a></p>' +
@@ -28,22 +29,26 @@ async function person(env, origin, go) {
 }
 const hop = (go) => new Response(null, { status: 302, headers: { location: go, "cache-control": "no-store", vary: "user-agent" } });
 
-export async function profilePage({ request, env, params }) {
+export async function profilePage({ request, env, params, waitUntil }) {
   const url = new URL(request.url), origin = url.origin;
   let raw = String(params.name || ""); try { raw = decodeURIComponent(raw); } catch (e) { /* keep as is */ }
   raw = raw.replace(/\.png$/i, "").slice(0, 40);
   const go = "/#/player/" + encodeURIComponent(raw);
   if (!url.searchParams.has("embed") && !BOT.test(request.headers.get("user-agent") || "")) return person(env, origin, go); // ?embed=1 shows the preview page itself (for checking)
-  let title = raw + "'s Profile", image = SITE + "/icon-512.png", card = "summary", canon = SITE + "/profile/user/" + encodeURIComponent(raw);
+  // Same tags AREDL's profile pages carry: "<name>'s Profile", the description, and a 1200x630 summary_large_image card
+  let title = "Unknown User's Profile", image = SITE + "/icon-512.png", card = "summary", canon = SITE + "/profile/user/" + encodeURIComponent(raw), alt = "Unknown User";
   try {
-    const P = await profileOf(env, origin, raw);
-    title = P.name + "'s Profile";
-    canon = SITE + "/profile/user/" + encodeURIComponent(P.name);
-    const fp = fingerprint(JSON.stringify([P.name, P.tag, P.cc, P.rank, P.crank, P.done, P.packs, P.made, P.doneLevels.slice(0, 4).map((l) => [l.id, l.name, l.rank])]));
-    image = SITE + "/og/profile/" + encodeURIComponent(P.name) + ".png?v=" + fp + "." + Math.floor(Date.now() / 21600000);
-    card = "summary_large_image";
+    const res = await api({ request: new Request(origin + "/api/v2/users/" + encodeURIComponent(raw)), env, params: {}, waitUntil: waitUntil || (() => {}) });
+    if (res.ok) {
+      const u = await res.json();
+      title = u.name + "'s Profile"; alt = u.name;
+      canon = SITE + "/profile/user/" + encodeURIComponent(u.name);
+      const fp = fingerprint(JSON.stringify([u.name, u.clan, u.country, u.rank, u.extremes, (u.packs || []).length, (u.created || []).length, (u.records || []).map((r) => r.level && [r.level.id, r.level.position, r.level.name])]));
+      image = SITE + "/og/profile/" + encodeURIComponent(u.name) + ".webp?v=" + fp;
+      card = "summary_large_image";
+    }
   } catch (e) { /* plain preview */ }
-  return html(shell({ title, desc: NOTE, image, card, canon, go, heading: title }));
+  return html(shell({ title, desc: NOTE, image, card, canon, go, heading: title, alt }));
 }
 
 export async function levelPage({ request, env, params }) {
