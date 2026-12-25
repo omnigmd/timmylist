@@ -1,3 +1,4 @@
+import { PagePending } from "../components/Load";
 import { ScrollView } from "../components/ui/scroll";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -70,7 +71,7 @@ function readImage(file: File): Promise<string> {
 function Settings() {
   // AREDL: /settings needs an account; without one you are sent home with "You must be logged in to access this page"
   const allowed = useRequireAuth();
-  if (!allowed) return <div className="p-8 text-center text-secondary-light">Loading…</div>;
+  if (!allowed) return <PagePending />;
   return (
     <div className="w-full max-w-screen h-[calc(100vh-150px)] bg-background-dark rounded-xl flex flex-col box-border wrap-break-word p-2 sm:p-4 md:p-6 lg:p-8 overflow-x-hidden">
       <ScrollView root="relative flex min-h-0 flex-col overflow-hidden w-full h-[calc(100vh-150px)] overflow-x-hidden"><div className="pt-2 pb-2">

@@ -1,8 +1,10 @@
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
+import { PagePending } from "./components/Load";
 
 export function getRouter() {
-  return createRouter({ routeTree, scrollRestoration: true, defaultPreload: "intent" });
+  // AREDL shows its loader while a page loads (TanStack shows it after 1s, like AREDL)
+  return createRouter({ routeTree, scrollRestoration: true, defaultPreload: "intent", defaultPendingComponent: PagePending });
 }
 
 declare module "@tanstack/react-router" {

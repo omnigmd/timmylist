@@ -1,3 +1,4 @@
+import { Load, PagePending } from "../components/Load";
 import { ScrollView } from "../components/ui/scroll";
 import { useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -119,7 +120,7 @@ function ClanPage() {
     if (j.ok) await load();
     setBusy(false);
   };
-  if (!allowed) return <div className="p-8 text-center text-secondary-light">Loading…</div>;
+  if (!allowed) return <PagePending />;
   const clan = mine?.clan;
   return (
     <div className="w-full lg:h-[calc(100vh-150px)] bg-background-dark rounded-xl flex flex-col clamp-[p-4-8-clamp]">
@@ -130,7 +131,7 @@ function ClanPage() {
             {clan && <Link to="/profile/clan/$tag" params={{ tag: clan.tag }} className="flex items-center"><ExternalLink height={40} width={40} className="ml-1 cursor-pointer hover:text-primary transition-colors" /></Link>}
           </h1>
           <main>
-            {!mine ? <p className="text-secondary-light py-6">Loading…</p> : clan ? <InClan key={clan.id} clan={clan} me={A.profile!.username} busy={busy} run={run} /> : <NoClan invites={mine.invites} busy={busy} run={run} />}
+            {!mine ? <div className="flex items-center justify-center min-h-[50vh] w-full"><Load /></div> : clan ? <InClan key={clan.id} clan={clan} me={A.profile!.username} busy={busy} run={run} /> : <NoClan invites={mine.invites} busy={busy} run={run} />}
           </main>
         </ScrollView>
       </div>

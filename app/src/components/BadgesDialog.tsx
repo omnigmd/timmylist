@@ -1,5 +1,6 @@
 // AREDL's "Badges" window, copied from aredl.net: Single / Global / Tags badge grids on the left (tiered badges are
 // stacked; clicking a stack opens the list of its tiers), the chosen badge's details on the right.
+import { Load } from "./Load";
 import { ScrollView } from "./ui/scroll";
 import { useEffect, useState } from "react";
 import { Dialog as RDialog, Popover } from "radix-ui";
@@ -138,7 +139,7 @@ export function BadgesDialog({ name, onClose }: { name: string; onClose: () => v
           <ScrollView noBar root="relative flex flex-col overflow-hidden min-h-0 flex-1">
               <RDialog.Title className="mb-1 text-secondary-foreground text-2xl font-semibold leading-none tracking-tight">Badges</RDialog.Title>
               {err && <p className="text-destructive-light">{err}</p>}
-              {!data && !err && <p className="text-secondary-light">Loading…</p>}
+              {!data && !err && <div className="flex items-center justify-center min-h-[50vh] w-full"><Load /></div>}
               {data && (
                 <div className="flex flex-col lg:flex-row w-full gap-2 mt-2">
                   <div className="lg:w-2/3 bg-background-darker rounded-2xl p-4">

@@ -1,3 +1,4 @@
+import { Load } from "../components/Load";
 import { ScrollView } from "../components/ui/scroll";
 import { useEffect, useMemo, useState } from "react";
 import { MenuSelect } from "../components/Menu";
@@ -332,7 +333,7 @@ function Submissions() {
                   </div>
                   <div className="flex h-full min-h-0 w-full flex-col">
                     <div className="min-h-0 flex-1 w-full">
-                      {mine == null ? <p className="text-secondary-light p-2">Loading...</p> : shown.length ? shown.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((i) => { const l = lv(i.lvl); const st = statusOf(i); return (
+                      {mine == null ? <div className="flex items-center justify-center min-h-[30vh] w-full"><Load /></div> : shown.length ? shown.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((i) => { const l = lv(i.lvl); const st = statusOf(i); return (
                         <LevelRow key={i.id} id={i.lvl} position={l?.position ?? null} name={l?.name || i.ln || "A level that is no longer on the list"} sub="" thumb={l?.thumbnail}
                           label={"Open your submission for " + (l?.name || i.ln || "this level")} onClick={() => setEdit(i)}
                           extra={<>

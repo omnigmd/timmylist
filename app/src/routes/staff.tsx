@@ -1,3 +1,4 @@
+import { PagePending } from "../components/Load";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useAuth } from "../lib/auth";
@@ -21,6 +22,6 @@ function Staff() {
     f.addEventListener("load", style);
     return () => f.removeEventListener("load", style);
   }, [A.isAdmin]);
-  if (!allowed) return <div className="p-8 text-center text-secondary-light">Loading…</div>;
+  if (!allowed) return <PagePending />;
   return <iframe ref={ref} title="Staff panel" src="/classic#/admin" className="w-full rounded-xl bg-background-dark" style={{ height: h, border: 0 }} />;
 }
