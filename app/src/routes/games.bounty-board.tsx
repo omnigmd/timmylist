@@ -1,6 +1,6 @@
 import { ScrollView } from "../components/ui/scroll";
 import { useEffect, useMemo, useState } from "react";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import clsx from "clsx";
 import { Collapsible } from "radix-ui";
 import { ChevronDown } from "lucide-react";
@@ -15,7 +15,7 @@ type Bounty = { id: string; kind: "bounty" | "weekly" | "monthly" | "event"; dif
 export const Route = createFileRoute("/games/bounty-board")({
   loader: () => get<Bounty[]>("/bounties").catch(() => [] as Bounty[]),
   head: () => ({ meta: [{ title: "Bounty Board" }] }),
-  component: BountyBoard,
+  component: () => <BountyBoard list={Route.useLoaderData()} />,
 });
 
 const KIND = { bounty: "Bounty", weekly: "Weekly", monthly: "Monthly", event: "Event" } as const;
@@ -55,13 +55,17 @@ function Card({ x, on, pick }: { x: Bounty; on: boolean; pick: (id: string) => v
   );
 }
 
-function BountyBoard() {
-  const list = Route.useLoaderData();
+export type { Bounty };
+// AREDL gives every bounty its own address (/games/bounty-board/<id>); opening the board moves to the default one
+export function BountyBoard({ list, initial }: { list: Bounty[]; initial?: string }) {
+  const nav = useNavigate();
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60000); return () => clearInterval(t); }, []);
   const order = { event: 0, monthly: 1, weekly: 2, bounty: 3 };
   // AREDL opens on the current weekly (then monthly, event, any open bounty)
-  const [sel, setSel] = useState<string>(() => (["weekly", "monthly", "event", "bounty"].map((k) => list.find((b) => b.kind === k && live(b))).find(Boolean) || list[0])?.id || "");
+  const [sel, setSelState] = useState<string>(() => (initial && list.some((b) => b.id === initial) ? initial : (["weekly", "monthly", "event", "bounty"].map((k) => list.find((b) => b.kind === k && live(b))).find(Boolean) || list[0])?.id) || "");
+  const setSel = (id: string) => { setSelState(id); nav({ to: "/games/bounty-board/$bountyid", params: { bountyid: id }, replace: true } as never); };
+  useEffect(() => { if (sel && sel !== initial) nav({ to: "/games/bounty-board/$bountyid", params: { bountyid: sel }, replace: true } as never); }, []);
   const b = list.find((x) => x.id === sel) || null;
   const cols = useMemo(() => (["easy", "medium", "hard"] as const).map((d) => [d, list.filter((x) => x.difficulty === d).sort((a, c) => order[a.kind] - order[c.kind] || (c.added_at || "").localeCompare(a.added_at || ""))] as const), [list]);
   return (
