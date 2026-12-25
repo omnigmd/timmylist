@@ -194,7 +194,7 @@ function EditSubmission({ it, queue, name, onClose, onSaved }: { it: Item; queue
   const devs = ["PC", "Mobile"].concat(dev && !["PC", "Mobile"].includes(dev) ? [dev] : []);
   const mods = MODS.concat(mod && !MODS.includes(mod) ? [mod] : []);
   return (
-    <Dialog title="Edit Submission" sub="View and edit details of your submission. If your submission has already been reviewed and accepted/denied, editing it will make it go back into the queue as pending. It will however retain the position it had at the time it was initially reviewed." onClose={onClose}>
+    <Dialog focusSelf title="Edit Submission" sub="View and edit details of your submission. If your submission has already been reviewed and accepted/denied, editing it will make it go back into the queue as pending. It will however retain the position it had at the time it was initially reviewed." onClose={onClose}>
       <div className="flex flex-col lg:grid lg:grid-cols-12 gap-3">
         <div className="col-span-7">
           <p className={"my-4 px-4 py-2 border-2 rounded-lg " + TAG[status].replace(/text-\S+-light\s*/, "").trim() + " text-white"}>

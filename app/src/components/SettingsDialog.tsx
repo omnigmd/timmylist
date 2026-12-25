@@ -21,14 +21,14 @@ const CONTENT = "fixed left-[50%] top-[50%] z-50 flex min-h-0 flex-col max-w-[90
 const CloseCtx = createContext<() => void>(() => {});
 export const useDialogClose = () => useContext(CloseCtx);
 
-export function Dialog({ title, sub, subClass = "text-sm text-muted-foreground", onClose, children, footer, padded, width = "w-[90vw]", titleClass = "mb-1 text-secondary-foreground text-2xl font-semibold leading-none tracking-tight", footerClass = "flex flex-col-reverse py-2 gap-2 lg:flex-row lg:justify-end mb-1", style }: { title: string; sub?: ReactNode; subClass?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; padded?: boolean; width?: string; titleClass?: string; footerClass?: string; style?: React.CSSProperties }) {
+export function Dialog({ title, sub, subClass = "text-sm text-muted-foreground", onClose, children, footer, padded, width = "w-[90vw]", titleClass = "mb-1 text-secondary-foreground text-2xl font-semibold leading-none tracking-tight", footerClass = "flex flex-col-reverse py-2 gap-2 lg:flex-row lg:justify-end mb-1", style, focusSelf }: { title: string; sub?: ReactNode; subClass?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; padded?: boolean; width?: string; titleClass?: string; footerClass?: string; style?: React.CSSProperties; focusSelf?: boolean }) {
   const [open, setOpen] = useState(true);
   const close = () => { setOpen(false); setTimeout(onClose, 190); };
   return (
     <RDialog.Root open={open} onOpenChange={(v) => { if (!v) close(); }}>
       <RDialog.Portal>
         <RDialog.Overlay className={OVERLAY} />
-        <RDialog.Content style={style} className={clsx(/max-w-/.test(width) ? CONTENT.replace("max-w-[90vw] ", "") : CONTENT, width, padded && "p-8")}>
+        <RDialog.Content style={style} onOpenAutoFocus={focusSelf ? (e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); } : undefined} className={clsx(/max-w-/.test(width) ? CONTENT.replace("max-w-[90vw] ", "") : CONTENT, width, padded && "p-8")}>
           <CloseCtx.Provider value={close}>
             <div className="mx-4 pr-2 flex min-h-0 flex-1 flex-col overflow-hidden ">
               <ScrollView root="relative flex flex-col overflow-hidden min-h-0 flex-1">
