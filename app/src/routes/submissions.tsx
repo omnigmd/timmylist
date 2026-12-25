@@ -13,7 +13,7 @@ import { useAuth } from "../lib/auth";
 import { LevelRow, Tabs, fmtDate } from "../components/aredl";
 import { LoginDialog } from "../components/LoginDialog";
 import { BTN_PRIMARY, BTN_SECONDARY, CloseButton, Dialog } from "../components/SettingsDialog";
-import { toast } from "../components/Toaster";
+import { act, toast } from "../components/Toaster";
 
 // AREDL's record submission page: the form and your previous submissions on the left, the main rules on the right.
 export const Route = createFileRoute("/submissions")({
@@ -156,16 +156,20 @@ function EditSubmission({ it, name, onClose, onSaved }: { it: Item; name: string
   const [cid, setCid] = useState(it.cid || ""), [raw, setRaw] = useState(it.raw || ""), [notes, setNotes] = useState(it.n || "");
   const [busy, setBusy] = useState(false);
   const den = it.s === "declined", acc = it.s === "accepted";
+  // AREDL: problems show next to the field labels (its form checks), the save itself as "Updating submission..." -> result
+  const [fe, setFe] = useState<Record<string, { message: string }[]>>({});
   const send = async () => {
-    if (!/^https?:\/\/\S{3,}$/.test(v.trim())) return toast("Enter a valid completion link", true);
-    if (!dev) return toast("Select a device", true);
-    if (!mod) return toast("Select a mod menu", true);
-    if (raw.trim() && !/^https?:\/\//.test(raw.trim())) return toast("Raw footage must be a link", true);
+    const chk = subSchema("classic", () => null).safeParse({ level: String(it.lvl), video_url: v.trim(), mobile: dev, mod_menu: mod, custom_copy_id: cid.replace(/\D/g, ""), raw_url: raw.trim(), user_notes: notes, completion_time: 0 });
+    if (!chk.success) {
+      const m: Record<string, { message: string }[]> = {};
+      for (const i of chk.error.issues) { const k = String(i.path[0] ?? ""); (m[k] = m[k] || []).push({ message: i.message }); }
+      setFe(m); return;
+    }
+    setFe({});
     setBusy(true);
-    const j = await A.call("subUpdate", { id: it.id, video: v.trim(), dev, mod, cid: cid.replace(/\D/g, ""), raw: raw.trim(), notes: notes.trim() });
+    const j = await act({ loading: "Updating submission...", error: "Failed to update submission: ", success: "Submission updated successfully" }, () => A.call("subUpdate", { id: it.id, video: v.trim(), dev, mod, cid: cid.replace(/\D/g, ""), raw: raw.trim(), notes: notes.trim() }));
     setBusy(false);
-    if (!j.ok) return toast(j.message || "Couldn't update your submission. Try again later.", true);
-    toast("Submission updated!"); onClose(); setTimeout(onSaved, 600);
+    if (j.ok) { onClose(); setTimeout(onSaved, 600); }
   };
   const devs = ["PC", "Mobile"].concat(dev && !["PC", "Mobile"].includes(dev) ? [dev] : []);
   const mods = MODS.concat(mod && !MODS.includes(mod) ? [mod] : []);
@@ -180,13 +184,13 @@ function EditSubmission({ it, name, onClose, onSaved }: { it: Item; name: string
           ) : <div className="h-4" />}
           <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (!busy) send(); }}>
             <div className="flex flex-col"><label>Level</label><div aria-disabled="true" className={clsx(FIELD, "opacity-50 cursor-not-allowed truncate")}>{name}</div></div>
-            <div className="flex flex-col"><label htmlFor="e_video">Completion Link</label><input id="e_video" type="url" className={FIELD} placeholder="Video link to your completion" value={v} onChange={(e) => setV(e.target.value)} /></div>
+            <div className="flex flex-col"><FieldLabel htmlFor="e_video" label="Completion Link" errors={fe.video_url} /><input id="e_video" type="url" className={FIELD} placeholder="Video link to your completion" value={v} onChange={(e) => setV(e.target.value)} /></div>
             <div className="flex flex-wrap gap-3">
-              <Select id="e_dev" label="Device" value={dev} onChange={setDev} placeholder="Select a device" options={devs.map((d) => ({ value: d, label: d }))} />
-              <Select id="e_mod" label="Mod Menu" value={mod} onChange={setMod} placeholder="Select a mod menu" options={mods.map((m) => ({ value: m, label: m }))} />
-              <div className="flex flex-col flex-1 basis-40"><label htmlFor="e_cid">Custom ID</label><input id="e_cid" inputMode="numeric" className={FIELD} placeholder="ID of the copy used" value={cid} onChange={(e) => setCid(e.target.value.replace(/\D/g, ""))} /></div>
+              <Select id="e_dev" label="Device" value={dev} onChange={setDev} placeholder="Select a device" errors={fe.mobile} options={devs.map((d) => ({ value: d, label: d }))} />
+              <Select id="e_mod" label="Mod Menu" value={mod} onChange={setMod} placeholder="Select a mod menu" errors={fe.mod_menu} options={mods.map((m) => ({ value: m, label: m }))} />
+              <div className="flex flex-col flex-1 basis-40"><FieldLabel htmlFor="e_cid" label="Custom ID" errors={fe.custom_copy_id} /><input id="e_cid" inputMode="numeric" className={FIELD} placeholder="ID of the copy used" value={cid} onChange={(e) => setCid(e.target.value.replace(/\D/g, ""))} /></div>
             </div>
-            <div className="flex flex-col"><label htmlFor="e_raw">Raw Footage</label><input id="e_raw" type="url" className={FIELD} placeholder="Link to your raw footage" value={raw} onChange={(e) => setRaw(e.target.value)} /></div>
+            <div className="flex flex-col"><FieldLabel htmlFor="e_raw" label="Raw Footage" errors={fe.raw_url} /><input id="e_raw" type="url" className={FIELD} placeholder="Link to your raw footage" value={raw} onChange={(e) => setRaw(e.target.value)} /></div>
             <div className="flex flex-col"><label htmlFor="e_notes">Additional Notes</label><textarea id="e_notes" maxLength={300} className="flex w-full min-h-10 max-h-30 rounded-md bg-background-light hover:bg-background-semilight px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring field-sizing-content" placeholder="Anything you'd like the staff to know" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
             <button type="submit" disabled={busy} className="cursor-pointer items-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2 flex justify-center text-xl w-full lg:w-1/2 mx-auto mt-3">Update submission</button>
           </form>
@@ -251,10 +255,12 @@ function Submissions() {
         const base = { lvl: Number(v.level), user: A.profile.username, video: v.video_url.trim(), ts: Date.now(), uid: A.user.uid, by: A.profile.username };
         const full = { ...base, dev: v.mobile, mod: v.mod_menu, cid: v.custom_copy_id, raw: v.raw_url.trim(), notes: v.user_notes.slice(0, 300), ...(mode === "platformer" ? { ct: v.completion_time } : {}) };
         // same as the classic site: send the extra details, and the plain submission if the database refuses them
-        await F.addDoc(F.collection(A.db!, "pending"), full).catch(() => F.addDoc(F.collection(A.db!, "pending"), base));
-        toast("Submitted! The list team will review it.");
-        form.reset();
-        setTimeout(loadMine, 800);
+        // AREDL: "Creating submission..." -> "Submission created successfully" (or "Failed to create submission: …")
+        const r = await act({ loading: "Creating submission...", error: "Failed to create submission: ", success: "Submission created successfully" }, async () => {
+          await F.addDoc(F.collection(A.db!, "pending"), full).catch(() => F.addDoc(F.collection(A.db!, "pending"), base));
+          return { ok: true };
+        });
+        if (r.ok) { form.reset(); setTimeout(loadMine, 800); }
       } catch { setMsg({ t: "Couldn't send it. Try again later." }); }
       setBusy(false);
     },

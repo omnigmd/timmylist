@@ -23,7 +23,7 @@ export function useSaved<T>(key: string, initial: T): [T, (v: T | ((p: T) => T))
 
 // AREDL's IMPORT / EXPORT / RESET row: Import loads a .json progress file, Export downloads one,
 // Reset clears the progress straight away (keeping the settings)
-export function SaveButtons({ name, value, onImport, onReset, empty }: { name: string; value: unknown; onImport: (v: never) => void; onReset: () => void; empty?: boolean }) {
+export function SaveButtons({ name, value, onImport, onReset, empty, emptyMsg = "There is no round in progress to export." }: { name: string; value: unknown; onImport: (v: never) => void; onReset: () => void; empty?: boolean; emptyMsg?: string }) {
   const none = empty ?? value == null; // AREDL greys out Export and Reset while there is nothing saved
   const importData = () => {
     const input = document.createElement("input");
@@ -35,7 +35,7 @@ export function SaveButtons({ name, value, onImport, onReset, empty }: { name: s
     input.click();
   };
   const exportData = () => {
-    if (none) { toast("There is no round in progress to export.", "info"); return; }
+    if (none) { toast(emptyMsg, "info"); return; }
     const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, "\t")], { type: "application/json" }));
     const a = document.createElement("a"); a.href = url; a.download = name + "-progress.json"; a.click(); URL.revokeObjectURL(url);
     toast("Progress exported.");

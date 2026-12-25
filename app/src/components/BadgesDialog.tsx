@@ -8,7 +8,7 @@ import clsx from "clsx";
 import { get, type Badge, type BadgeSet } from "../lib/api";
 import { Avatar } from "./Avatar";
 import { useAuth } from "../lib/auth";
-import { toast } from "./Toaster";
+import { act } from "./Toaster";
 import { BTN_OUTLINE, BTN_PRIMARY } from "./SettingsDialog";
 // AREDL's Cancel button (secondary)
 const BTN_CANCEL = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-secondary text-secondary-foreground hover:text-primary-foreground h-10 px-4 py-2";
@@ -101,13 +101,24 @@ export function BadgesDialog({ name, onClose }: { name: string; onClose: () => v
   }, (e) => setErr(String(e.message || e)));
   useEffect(() => { if (pick) LAST.set(name.toLowerCase(), pick.code); }, [pick, name]);
   useEffect(() => { load(); }, [name]); // eslint-disable-line react-hooks/exhaustive-deps
+  // AREDL: "Updating badge..." -> "Badge updated"; "Syncing badges..." -> "Synced N badges."
   const select = async (b: Badge) => {
     setBusy(true);
-    const r = await A.call("profSet", { badge: b.code });
+    const r = await act({ loading: "Updating badge...", error: "Failed to update badge: ", success: "Badge updated" }, () => A.call("profSet", { badge: b.code }));
     setBusy(false);
-    if (r.ok) { setFeat(b.code); toast("Badge selected successfully."); } else toast(r.message || "Couldn't select this badge.", true);
+    if (r.ok) setFeat(b.code);
   };
-  const sync = async () => { setBusy(true); await load(); setBusy(false); toast("Badges synced successfully."); };
+  const sync = async () => {
+    setBusy(true);
+    let n = 0;
+    await act({ loading: "Syncing badges...", error: "Failed to sync badges: ", success: () => "Synced " + n + " badges." }, async () => {
+      const d = await get<BadgeSet>("/users/" + encodeURIComponent(name) + "/badges");
+      setData(d); setFeat(d.featured_badge ? d.featured_badge.code : "");
+      n = [...d.single, ...d.global.flatMap((g) => g.tiers), ...d.tags.flatMap((g) => g.tiers)].filter((x) => x.unlocked).length;
+      return { ok: true };
+    });
+    setBusy(false);
+  };
   // Radix Dialog: focus trap, Escape and outside click close it with AREDL's closing animation
   const [open, setOpen] = useState(true);
   const close = () => { setOpen(false); setTimeout(onClose, 190); };

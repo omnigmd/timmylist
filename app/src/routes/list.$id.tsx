@@ -69,7 +69,7 @@ const VAL = "flex justify-center items-center text-secondary-foreground clamp-[t
 function Copies({ copies, onClose }: { copies: NonNullable<LevelDetails["custom_copies"]>; onClose: () => void }) {
   const [q, setQ] = useState("");
   const ok = q && copies.some((c) => String(c.id) === q);
-  const copy = (id: string) => navigator.clipboard.writeText(id).then(() => toast("Copied ID " + id + " to clipboard!"), () => toast("Copy blocked by browser", true));
+  const copy = (id: string) => navigator.clipboard.writeText(id).then(() => toast("Copied ID " + id + " to clipboard!", "info"), () => toast("Could not copy to clipboard.", true));
   return (
     <Dialog title="Custom Copies" sub="These are custom copies for this level that have already been reviewed by our staff. Some copies are not shown here, so you can also try using the field below to check if a specific ID was previously allowed or not. If you want to use a copy that has not been reviewed yet for a submission, please contact our support on Discord to get it approved." onClose={onClose}>
       <div className="flex flex-col gap-2">
@@ -247,6 +247,12 @@ function LevelPage() {
   usePageBackground(level.thumbnail);
   const copies = level.custom_copies || [];
   const [showCopies, setShowCopies] = useState(false);
+  // AREDL: clicking a tag filters the level list by it and says so
+  const go = Route.useNavigate();
+  const tagFilter = (t: string) => {
+    go({ search: (old: Record<string, unknown>) => ({ ...old, filters: { ranges: { position: {}, records: {}, edel_enjoyment: {}, gddl_tier: {} }, tags: { [t]: true }, tiers: [], completion_status: "all", favorited_by_user: false } }) } as never);
+    toast("Applied tag filter: " + t, "info");
+  };
   const vid = level.verification?.youtube_id || level.records.find((r) => r.youtube_id)?.youtube_id || null;
   const people: [string, string[]][] = [
     ["Publisher", level.publisher ? [level.publisher] : []],
@@ -283,7 +289,7 @@ function LevelPage() {
                      <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
                       {level.tags.map((t) => (
                         <TagTip key={t} text={tagDescription(t, !!level.platformer)}>
-                        <div role="button" tabIndex={0} className="group bg-background-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors border border-secondary-light text-secondary-foreground clamp-[text-sm-lg-clamp] lg:text-md rounded-lg px-2 py-0.5">
+                        <div role="button" tabIndex={0} onClick={() => tagFilter(t)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tagFilter(t); } }} className="group bg-background-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors border border-secondary-light text-secondary-foreground clamp-[text-sm-lg-clamp] lg:text-md rounded-lg px-2 py-0.5">
                           <p>{t}</p>
                         </div>
                         </TagTip>

@@ -14,7 +14,7 @@ import { AVATAR_DEFAULT } from "../lib/avatar";
 import { Dropdown, MenuRadios } from "../components/Menu";
 import { Picker } from "../components/Picker";
 import { BTN_DESTRUCTIVE, BTN_OUTLINE, BTN_PRIMARY, Confirm, Toggle } from "../components/SettingsDialog";
-import { toast } from "../components/Toaster";
+import { act, toast } from "../components/Toaster";
 import { useDecoration } from "../components/Avatar";
 import { useQueryClient } from "@tanstack/react-query";
 import { applyTheme, readTheme, saveTheme, DEFAULT_HEX } from "../lib/theme";
@@ -101,6 +101,8 @@ function SignedIn() {
   const name = A.profile!.username, lower = A.profile!.lower;
   const [bio0, setBio0] = useState<string | null>(null);
   const [prof, setProf] = useState<{ avatar: string; banner: string; cc: string; st: string }>({ avatar: "", banner: "", cc: "us", st: "" });
+  const saved = useRef<{ avatar: string; cc: string }>({ avatar: "", cc: "us" });
+  const savedU = useRef<{ on: boolean; full: boolean } | null>(null);
   const [bglv0, setBglv0] = useState("");
   const [unranked, setUnranked] = useState(false); const [full, setFull] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -118,13 +120,13 @@ function SignedIn() {
     A.call<{ bio: string; bglv?: string }>("profGet", { u: name }).then((r) => { setBio0(r.bio || ""); setBglv0(r.bglv || ""); form.setFieldValue("description", r.bio || "", { dontUpdateMeta: true }); form.setFieldValue("background_level", r.bglv || "", { dontUpdateMeta: true }); });
     A.call<{ cn: number; delReq: number }>("mySet").then((r) => { listForm.setFieldValue("clan_notifications", String(Number(r.cn) || 0), { dontUpdateMeta: true }); setDelAt(Number(r.delReq) || 0); });
     A.call<{ req: { target: string; st: string } | null }>("mergeMine").then((r) => setMergeReq(r.req || null));
-    A.call<{ names?: string[]; part?: string[] }>("unranked").then((r) => { const me = name.toLowerCase(), low = (a?: string[]) => (a || []).map((x) => String(x).toLowerCase()); setUnranked(low(r.names).includes(me)); setFull(!low(r.part).includes(me)); });
+    A.call<{ names?: string[]; part?: string[] }>("unranked").then((r) => { const me = name.toLowerCase(), low = (a?: string[]) => (a || []).map((x) => String(x).toLowerCase()); setUnranked(low(r.names).includes(me)); setFull(!low(r.part).includes(me)); savedU.current = { on: low(r.names).includes(me), full: !low(r.part).includes(me) }; });
     get<Level[]>("/levels").then(setLevels, () => {});
     get<{ records: { level: { id: number | string } | null }[] }>("/users/" + encodeURIComponent(name)).then((u) => setBeaten(u.records.map((r) => String(r.level?.id))), () => {});
     (async () => {
       const F = await import("firebase/firestore");
       const d = await F.getDoc(F.doc(A.db!, "profiles/" + lower)).catch(() => null);
-      if (d?.exists()) { const o = d.data() as Record<string, string>; setProf({ avatar: o.avatar || "", banner: o.banner || "", cc: o.cc || "us", st: o.st || "" }); setCcLocked(!!o.cc); form.setFieldValue("country", o.cc || "us", { dontUpdateMeta: true }); }
+      if (d?.exists()) { const o = d.data() as Record<string, string>; setProf({ avatar: o.avatar || "", banner: o.banner || "", cc: o.cc || "us", st: o.st || "" }); saved.current = { avatar: o.avatar || "", cc: o.cc || "us" }; setCcLocked(!!o.cc); form.setFieldValue("country", o.cc || "us", { dontUpdateMeta: true }); }
       const x = await F.getDoc(F.doc(A.db!, "discord/" + A.user!.uid)).catch(() => null);
       if (x?.exists()) { const o = x.data() as Record<string, unknown>; setDc({ name: String(o.name || o.username || o.n || ""), at: Number(o.at || o.ts || 0) }); }
     })();
@@ -137,20 +139,25 @@ function SignedIn() {
     validators: { onChange: profileSchema },
     onSubmit: async ({ value }) => {
       setBusy(true);
-      try {
-        const bio = value.description, bglv = value.background_level;
-        if ((bio0 !== null && bio !== bio0) || bglv !== bglv0) {
-          const r = await A.call("profSet", { ...(bio !== bio0 ? { bio } : {}), ...(bglv !== bglv0 ? { bglv } : {}) });
-          if (!r.ok) throw new Error(r.message || "Couldn't save your profile.");
+      // AREDL's profile save (PATCH /users/@me): "Updating user..." then its result
+      await act({ loading: "Updating user...", error: "Failed to update user: ", success: "User updated (Changes may take a few minutes to reflect)" }, async () => {
+        const bio = value.description, bglv = value.background_level, cc = value.country;
+        const bioCh = bio0 !== null && bio !== bio0, bgCh = bglv !== bglv0;
+        const uCh = !!savedU.current && (unranked !== savedU.current.on || (unranked && full !== savedU.current.full));
+        if (!bioCh && !bgCh && !uCh && cc === saved.current.cc && prof.avatar === saved.current.avatar) throw new Error("No changes have been made.");
+        if (uCh) { const r = await A.call("setUnranked", { on: unranked, full }); if (!r.ok) return r; savedU.current = { on: unranked, full }; }
+        if (bioCh || bgCh) {
+          const r = await A.call("profSet", { ...(bioCh ? { bio } : {}), ...(bgCh ? { bglv } : {}) });
+          if (!r.ok) return r;
           setBio0(bio); setBglv0(bglv);
         }
         const F = await import("firebase/firestore");
-        const cc = value.country;
         await F.setDoc(F.doc(A.db!, "profiles/" + lower), { uid: A.user!.uid, avatar: prof.avatar, banner: prof.banner, cc, st: cc === "us" ? prof.st : "", ts: Date.now() });
+        saved.current = { avatar: prof.avatar, cc };
         setProf((p) => ({ ...p, cc }));
         clearReads();
-        toast("Profile updated successfully.");
-      } catch (err) { toast((err as Error).message || "Couldn't save. Try again.", true); }
+        return { ok: true };
+      });
       setBusy(false);
     },
   });
@@ -158,7 +165,8 @@ function SignedIn() {
   const listForm = useForm({
     defaultValues: { clan_notifications: "0" },
     validators: { onChange: listSchema },
-    onSubmit: async ({ value }) => { const r = await A.call("profSet", { cn: Number(value.clan_notifications) }); r.ok ? toast("Settings updated successfully.") : toast(r.message || "Couldn't save.", true); },
+    // AREDL's PATCH /users/@me/settings
+    onSubmit: async ({ value }) => { await act({ loading: "Updating settings...", error: "Failed to update settings: ", success: "Settings updated (Changes may take a few minutes to reflect)" }, () => A.call("profSet", { cn: Number(value.clan_notifications) })); },
   });
   const submitWith = (f: { handleSubmit: () => unknown }) => (e: React.FormEvent) => { e.preventDefault(); e.stopPropagation(); f.handleSubmit(); };
   const errs = (m: { isTouched: boolean; isValid: boolean; errors: unknown[] }, tried: boolean) => ((tried || m.isTouched) && !m.isValid ? (m.errors as { message?: string }[]) : null);
@@ -167,23 +175,24 @@ function SignedIn() {
   const qc = useQueryClient();
   const refreshAvatar = async () => {
     if (!dc) { avIn.current?.click(); return; }
-    try {
+    await act({ loading: "Refreshing avatar...", error: "Failed to refresh avatar: ", success: "Avatar refreshed successfully, changes might take a few minutes to appear" }, async () => {
       const t = await A.token();
       await fetch("/api/discord-link?step=refresh", { method: "POST", headers: { Authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify({ uid: A.user!.uid, force: true }) }).catch(() => null);
       const F = await import("firebase/firestore");
       const x = await F.getDoc(F.doc(A.db!, "discord/" + A.user!.uid));
       const av = x.exists() ? String((x.data() as Record<string, unknown>).avatar || "") : "";
-      if (!av) { toast("Couldn't refresh your avatar.", true); return; }
+      if (!av) return { ok: false, message: "No Discord avatar found." };
       await F.setDoc(F.doc(A.db!, "profiles/" + lower), { uid: A.user!.uid, avatar: av, ts: Date.now() }, { merge: true });
+      saved.current = { ...saved.current, avatar: av };
       setProf((p) => ({ ...p, avatar: av }));
       clearReads(); qc.invalidateQueries({ queryKey: ["decorations"] });
-      toast("Avatar refreshed successfully.");
-    } catch (err) { toast((err as Error).message || "Couldn't refresh your avatar.", true); }
+      return { ok: true };
+    });
   };
   const linkDiscord = async () => {
     const t = await A.token();
     const j = await fetch("/api/discord-link?step=start", { method: "POST", headers: { Authorization: "Bearer " + t } }).then((r) => r.json()).catch(() => ({}));
-    if (j?.url) location.href = j.url; else toast(j?.message || "Couldn't start the Discord link.", true);
+    if (j?.url) location.href = j.url; else toast("Failed to connect account: " + (j?.message || "Unknown error"), true);
   };
   const unlinkDiscord = async () => {
     const t = await A.token();
@@ -234,12 +243,12 @@ function SignedIn() {
             <div className="flex flex-col">
               <label htmlFor="unranked">Leaderboard status:</label>
               <p className={NOTE}>You can choose here whether you want to be on the leaderboard or not. If unranked, you will still be able to submit records and see your profile, but you will not get any points for your completions nor will you appear on the leaderboard.</p>
-              <Sw id="unranked" checked={unranked} label="Unranked" onChange={async (v) => { setUnranked(v); const r = await A.call("setUnranked", { on: v, full }); if (!r.ok) toast(r.message || "Couldn't change that.", true); }} />
+              <Sw id="unranked" checked={unranked} label="Unranked" onChange={(v) => setUnranked(v)} />
             </div>
             <div className="flex flex-col">
               <label htmlFor="full_unranked">Unranked status:</label>
               <p className={NOTE}>When unranked, whether your completions should still contribute points to your country and clan&apos;s profiles or not. (Regardless of this setting, your own profile will stay unranked)</p>
-              <Sw id="full_unranked" checked={full} label="Fully unranked" onChange={async (v) => { setFull(v); if (unranked) await A.call("setUnranked", { on: true, full: v }); }} />
+              <Sw id="full_unranked" checked={full} label="Fully unranked" onChange={(v) => setFull(v)} />
             </div>
           </div>
           <div className="flex flex-col">
@@ -287,7 +296,7 @@ function SignedIn() {
                 <p className="text-secondary-light wrap-break-word leading-relaxed">You can request here for your account to be merged with a placeholder player (a player who is on the list from the old website, or because they created, verified or published a level, but who has no account yet).{mergeReq ? " Your request to be merged with " + mergeReq.target + " is " + (mergeReq.st === "done" ? "done." : mergeReq.st === "declined" ? "declined." : "waiting for the staff.") : ""}</p>
                 <div className="flex flex-col lg:flex-row w-full max-w-full gap-2">
                   <button type="button" className={clsx(BTN_OUTLINE, "w-fit gap-1 text-secondary-foreground")} onClick={() => setPick("merge")}>Selected User:<span className="text-secondary-light">{merge || "None"}</span></button>
-                  <button type="button" className={clsx(BTN_PRIMARY, "w-full")} onClick={async () => { if (!merge) { toast("Pick the player to merge with.", true); return; } const r = await A.call<{ target: string }>("mergeReq", { target: merge }); if (r.ok) { setMergeReq({ target: merge, st: "pending" }); toast("Merge request sent."); } else toast(r.message || "Couldn't send the request.", true); }}>Submit merge request</button>
+                  <button type="button" className={clsx(BTN_PRIMARY, "w-full")} onClick={async () => { const r = await act({ loading: "Submitting merge request...", error: "Failed to submit merge request: ", success: () => "Submitted merge request for " + merge }, async () => merge ? A.call<{ target: string }>("mergeReq", { target: merge }) : { ok: false, message: "No user selected." }); if (r.ok) setMergeReq({ target: merge, st: "pending" }); }}>Submit merge request</button>
                 </div>
               </div>
             </Section>
@@ -332,8 +341,16 @@ function SignedIn() {
           <input id="api-key-lifetime" type="text" className={clsx(FIELD, "w-full h-fit whitespace-normal")} placeholder="API Key lifetime (in minutes) (up to 60)" value={life} onChange={(e) => setLife(e.target.value.replace(/\D/g, ""))} />
           <div className="flex flex-wrap flex-row gap-3 my-2">
             <button type="button" className={clsx(WRAP_BTN, "bg-primary text-primary-foreground hover:bg-accent")} onClick={async () => {
-              const t = await A.token();
-              try { await navigator.clipboard.writeText(t || ""); toast("API key copied to your clipboard. It works for " + Math.min(60, Number(life) || 60) + " minutes at most."); } catch { toast("Couldn't copy the key.", true); }
+              // AREDL: "Creating API key..." then "API key created and copied to clipboard. Expiration date: …"
+              let exp = 0;
+              await act({ loading: "Creating API key...", error: "Failed to create API key: ", success: () => "API key created and copied to clipboard. Expiration date: " + new Date(exp).toLocaleString() }, async () => {
+                const t = await A.token();
+                if (!t) return { ok: false, message: "Please log in again." };
+                try { exp = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).exp * 1000; } catch { exp = Date.now() + 3600000; }
+                exp = Math.min(exp, Date.now() + Math.min(60, Number(life) || 60) * 60000);
+                await navigator.clipboard.writeText(t);
+                return { ok: true };
+              });
             }}>Create and copy API Key to clipboard</button>
             <button type="button" className={clsx(WRAP_BTN, "bg-destructive text-destructive-foreground")} onClick={() => setAsk("revoke")}>Log out all sessions and revoke all API Keys</button>
           </div>
@@ -350,8 +367,8 @@ function SignedIn() {
       {pick === "country" && <Picker title="Select Country" head="Country" value={cc} items={COUNTRIES.map(([c, n]) => ({ key: c, label: n, img: "/assets/flags/" + c + ".svg" }))} onClose={() => setPick("")} onSave={(v) => { if (v) { form.setFieldValue("country", v); form.setFieldMeta("country", (m) => ({ ...m, isTouched: true })); } setPick(""); }} />}
       {pick === "background" && <Picker title="Select Level" head="Level" value={bglv} items={levels.filter((l) => beaten.includes(String(l.id))).map((l) => ({ key: String(l.id), label: (l.position ? "#" + l.position + " " : "") + l.name }))} onClose={() => setPick("")} onSave={(v) => { form.setFieldValue("background_level", v); form.setFieldMeta("background_level", (m) => ({ ...m, isTouched: true })); setPick(""); }} />}
       {pick === "merge" && <Picker title="Select User" head="User" value={merge} items={players.filter((p) => p.toLowerCase() !== name.toLowerCase()).map((p) => ({ key: p, label: p }))} onClose={() => setPick("")} onSave={(v) => { setMerge(v); setPick(""); }} />}
-      {ask === "delete" && <Confirm title="Delete account" text="Are you sure you want to delete your account? The list staff will be asked to delete it. This action cannot be undone." destructive onClose={() => setAsk("")} onConfirm={async () => { const r = await A.call<{ t: number }>("delReq"); if (r.ok) { setDelAt(r.t || Date.now()); toast("Your request was sent. The staff will delete your account soon."); } else toast(r.message || "Couldn't send the request.", true); }} />}
-      {ask === "revoke" && <Confirm title="Log out all sessions" text="Are you sure you want to log out of every device and revoke all your API keys? You will need to log in again." destructive onClose={() => setAsk("")} onConfirm={async () => { const r = await A.call("revokeAll"); if (r.ok) { toast("Logged out of all sessions."); A.signOut(); } else toast(r.message || "Couldn't log out your sessions.", true); }} />}
+      {ask === "delete" && <Confirm title="Delete account" text="Are you sure you want to delete your account? The list staff will be asked to delete it. This action cannot be undone." destructive onClose={() => setAsk("")} onConfirm={async () => { const r = await A.call<{ t: number }>("delReq"); if (r.ok) { setDelAt(r.t || Date.now()); toast("Your request was sent. The staff will delete your account soon."); } else toast("Failed to delete user: " + (r.message || "Unknown error"), true); }} />}
+      {ask === "revoke" && <Confirm title="Log out all sessions" text="Are you sure you want to log out of every device and revoke all your API keys? You will need to log in again." destructive onClose={() => setAsk("")} onConfirm={async () => { const r = await act({ loading: "Logging out all sessions...", error: "Failed to logout all sessions: ", success: "Logged out all sessions successfully" }, () => A.call("revokeAll")); if (r.ok) A.signOut(); }} />}
     </>
   );
 }

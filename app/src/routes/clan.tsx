@@ -13,7 +13,7 @@ import { Avatar } from "../components/Avatar";
 import { Dropdown, MENU_ITEM, MENU_SEPARATOR, MenuItem, MenuLabel, MenuSep } from "../components/Menu";
 import { Picker } from "../components/Picker";
 import { BTN_DESTRUCTIVE, BTN_PRIMARY, Confirm, Tip } from "../components/SettingsDialog";
-import { toast } from "../components/Toaster";
+import { act, toast, type ToastMessages } from "../components/Toaster";
 
 // AREDL's /clan page ("Your clan"): run your clan, or create one and answer invitations. The clan data and every
 // change go through the same clan code the classic site used (/api/social "clanLead").
@@ -110,10 +110,13 @@ function ClanPage() {
   });
   useEffect(() => { if (A.user && A.profile) load(); }, [A.user, A.profile?.username]);
   // run one clan change, show AREDL-style feedback, then reload
-  const run = async (body: Record<string, unknown>, ok: string) => {
+  // AREDL's clan actions: a loading pop-up that turns into its success message or "Failed to …: <reason>".
+  // A plain string is for our own extras AREDL doesn't have (cancelling an invitation).
+  const run = async (body: Record<string, unknown>, msg: string | ToastMessages<{ ok: boolean; message?: string }>) => {
     setBusy(true);
-    const j = await A.call("clanLead", body);
-    if (j.ok) { toast(ok); await load(); } else toast(j.message || "Something went wrong.", true);
+    const j = typeof msg === "string" ? await A.call("clanLead", body) : await act(msg, () => A.call("clanLead", body));
+    if (typeof msg === "string") { if (j.ok) toast(msg); else toast(j.message || "Something went wrong.", true); }
+    if (j.ok) await load();
     setBusy(false);
   };
   if (!allowed) return <div className="p-8 text-center text-secondary-light">Loading…</div>;
@@ -135,7 +138,7 @@ function ClanPage() {
   );
 }
 
-function InClan({ clan, me, busy, run }: { clan: NonNullable<Mine["clan"]>; me: string; busy: boolean; run: (b: Record<string, unknown>, ok: string) => Promise<void> }) {
+function InClan({ clan, me, busy, run }: { clan: NonNullable<Mine["clan"]>; me: string; busy: boolean; run: (b: Record<string, unknown>, msg: string | ToastMessages<{ ok: boolean; message?: string }>) => Promise<void> }) {
   const [ask, setAsk] = useState<null | { kind: "leave" | "delete" | "transfer" | "kick"; who?: string }>(null);
   const [invite, setInvite] = useState(false);
   const [players, setPlayers] = useState<string[]>([]);
@@ -148,7 +151,7 @@ function InClan({ clan, me, busy, run }: { clan: NonNullable<Mine["clan"]>; me: 
         <div className="w-full lg:w-[50%]">
           <fieldset disabled={!leader || busy}>
             <ClanForm id="submit-clan-settings" init={{ name: clan.name, tag: clan.tag, desc: clan.desc }} layout="lg:flex-row" area="max-w-none" button="Save changes" show={leader}
-              onSubmit={(v) => { if (!busy) run({ op: "save", ...v }, "Clan settings saved."); }} />
+              onSubmit={(v) => { if (!busy) run({ op: "save", ...v }, { loading: "Updating clan...", error: "Failed to update clan: ", success: "Clan updated successfully" }); }} />
           </fieldset>
         </div>
         <div className="flex mb-4 lg:flex-col lg:mr-4 gap-2 ">
@@ -189,7 +192,7 @@ function InClan({ clan, me, busy, run }: { clan: NonNullable<Mine["clan"]>; me: 
                           <MenuLabel>Actions</MenuLabel>
                           {leader && (
                             <>
-                              <MenuItem className={MENU_ITEM.replace(" text-lg", "")} onSelect={() => run({ op: "role", user: m.name, role: m.role === 0 ? 1 : 0 }, m.role === 0 ? m.name + " is now a Vice-Leader." : m.name + " is now a Member.")}>{m.role === 0 ? "Promote to Vice-Leader" : "Demote to Member"}</MenuItem>
+                              <MenuItem className={MENU_ITEM.replace(" text-lg", "")} onSelect={() => run({ op: "role", user: m.name, role: m.role === 0 ? 1 : 0 }, { loading: "Changing member role...", error: "Failed to change member role: ", success: "Changed role for " + m.name })}>{m.role === 0 ? "Promote to Vice-Leader" : "Demote to Member"}</MenuItem>
                               <MenuItem className={MENU_ITEM.replace(" text-lg", "")} onSelect={() => setAsk({ kind: "transfer", who: m.name })}>Transfer leadership</MenuItem>
                             </>
                           )}
@@ -210,16 +213,16 @@ function InClan({ clan, me, busy, run }: { clan: NonNullable<Mine["clan"]>; me: 
           <span key={i.name}>{k ? ", " : ""}{i.name}{leader && <button type="button" aria-label={"Cancel the invitation to " + i.name} className="ml-1 align-middle text-secondary-light hover:text-destructive cursor-pointer" onClick={() => run({ op: "uninvite", user: i.name }, "Invitation cancelled.")}><X className="inline size-3.5" /></button>}</span>
         ))}</p>
       )}
-      {invite && <Picker title="Select User" head="User" value="" allowTyped items={players.filter((p) => !members.some((m) => m.name.toLowerCase() === p.toLowerCase())).map((p) => ({ key: p, label: p }))} onClose={() => setInvite(false)} onSave={(v) => { setInvite(false); if (v) run({ op: "invite", user: v }, "Invitation sent to " + v + "."); }} />}
-      {ask?.kind === "leave" && <Confirm title="Leave clan" text="Are you sure you want to leave the clan? This action cannot be undone." onClose={() => setAsk(null)} onConfirm={() => run({ op: "leave" }, "You left the clan.")} />}
-      {ask?.kind === "delete" && <Confirm title="Delete clan" text="Are you sure you want to delete the clan? This action cannot be undone." onClose={() => setAsk(null)} onConfirm={() => run({ op: "delete" }, "Clan deleted.")} />}
-      {ask?.kind === "transfer" && <Confirm title="Transfer leadership" text={"Are you sure you want to transfer leadership to " + ask.who + "? This action cannot be undone."} onClose={() => setAsk(null)} onConfirm={() => run({ op: "transfer", user: ask.who }, ask.who + " is now the clan leader.")} />}
-      {ask?.kind === "kick" && <Confirm title="Kick member" text={"Are you sure you want to kick " + ask.who + " from the clan? This action cannot be undone."} onClose={() => setAsk(null)} onConfirm={() => run({ op: "kick", user: ask.who }, ask.who + " was kicked from the clan.")} />}
+      {invite && <Picker title="Select User" head="User" value="" allowTyped items={players.filter((p) => !members.some((m) => m.name.toLowerCase() === p.toLowerCase())).map((p) => ({ key: p, label: p }))} onClose={() => setInvite(false)} onSave={(v) => { setInvite(false); if (v) run({ op: "invite", user: v }, { loading: "Inviting member...", error: "Failed to invite member: ", success: "Invited " + v }); }} />}
+      {ask?.kind === "leave" && <Confirm title="Leave clan" text="Are you sure you want to leave the clan? This action cannot be undone." onClose={() => setAsk(null)} onConfirm={() => run({ op: "leave" }, { loading: "Leaving clan...", error: "Failed to leave clan: ", success: "Left clan" })} />}
+      {ask?.kind === "delete" && <Confirm title="Delete clan" text="Are you sure you want to delete the clan? This action cannot be undone." onClose={() => setAsk(null)} onConfirm={() => run({ op: "delete" }, { loading: "Deleting clan...", error: "Failed to delete clan: ", success: "Clan deleted" })} />}
+      {ask?.kind === "transfer" && <Confirm title="Transfer leadership" text={"Are you sure you want to transfer leadership to " + ask.who + "? This action cannot be undone."} onClose={() => setAsk(null)} onConfirm={() => run({ op: "transfer", user: ask.who }, { loading: "Transferring leadership...", error: "Failed to transfer leadership: ", success: "Transferred leadership to " + ask.who })} />}
+      {ask?.kind === "kick" && <Confirm title="Kick member" text={"Are you sure you want to kick " + ask.who + " from the clan? This action cannot be undone."} onClose={() => setAsk(null)} onConfirm={() => run({ op: "kick", user: ask.who }, { loading: "Kicking member...", error: "Failed to kick member: ", success: "Kicked " + ask.who })} />}
     </div>
   );
 }
 
-function NoClan({ invites, busy, run }: { invites: Mine["invites"]; busy: boolean; run: (b: Record<string, unknown>, ok: string) => Promise<void> }) {
+function NoClan({ invites, busy, run }: { invites: Mine["invites"]; busy: boolean; run: (b: Record<string, unknown>, msg: string | ToastMessages<{ ok: boolean; message?: string }>) => Promise<void> }) {
   const [ask, setAsk] = useState<null | { kind: "accept" | "reject"; inv: Mine["invites"][number] }>(null);
   return (
     <>
@@ -229,7 +232,7 @@ function NoClan({ invites, busy, run }: { invites: Mine["invites"]; busy: boolea
           <h2 className="clamp-[text-2xl-3xl-clamp]">CREATE A NEW CLAN</h2>
           <fieldset disabled={busy}>
             <ClanForm id="submit-clan-create" init={{ name: "", tag: "", desc: "" }} layout="2xl:flex-row" area="max-w-2xl" button="Create Clan"
-              onSubmit={(v) => { if (!busy) run({ op: "create", ...v }, "Clan created."); }} />
+              onSubmit={(v) => { if (!busy) run({ op: "create", ...v }, { loading: "Creating clan...", error: "Failed to create clan: ", success: "Clan created successfully" }); }} />
           </fieldset>
         </div>
         <div className="flex flex-col w-full lg:w-[50%]">
@@ -264,8 +267,8 @@ function NoClan({ invites, busy, run }: { invites: Mine["invites"]; busy: boolea
           </div>
         </div>
       </div>
-      {ask?.kind === "accept" && <Confirm title="Accept Invite" text={"Are you sure you want to accept the invite to join " + ask.inv.name + "? This will reject any other pending invites."} onClose={() => setAsk(null)} onConfirm={() => run({ op: "accept", id: ask.inv.id }, "You joined " + ask.inv.name + ".")} />}
-      {ask?.kind === "reject" && <Confirm title="Reject Invite" text={"Are you sure you want to reject the invite to join " + ask.inv.name + "?"} onClose={() => setAsk(null)} onConfirm={() => run({ op: "decline", id: ask.inv.id }, "Invitation rejected.")} />}
+      {ask?.kind === "accept" && <Confirm title="Accept Invite" text={"Are you sure you want to accept the invite to join " + ask.inv.name + "? This will reject any other pending invites."} onClose={() => setAsk(null)} onConfirm={() => run({ op: "accept", id: ask.inv.id }, { loading: "Accepting invite...", error: "Failed to accept invite: ", success: "Invite accepted successfully to join " + ask.inv.name })} />}
+      {ask?.kind === "reject" && <Confirm title="Reject Invite" text={"Are you sure you want to reject the invite to join " + ask.inv.name + "?"} onClose={() => setAsk(null)} onConfirm={() => run({ op: "decline", id: ask.inv.id }, { loading: "Rejecting invite...", error: "Failed to reject invite: ", success: "Rejected invite to join " + ask.inv.name })} />}
     </>
   );
 }

@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, CalendarDays, Flag, Search } from "lucide-react";
 import clsx from "clsx";
 import { get, type Level } from "../lib/api";
 import { GAME_INPUT, MENU_BTN, Switch, inRange, seeded, useSaved } from "../components/games";
+import { toast } from "../components/Toaster";
 
 // AREDL's AREDLE, as Timmydle: guess the level; each guess says how close you are.
 export const Route = createFileRoute("/games/timmydle")({
@@ -64,9 +65,9 @@ function Timmydle() {
                 <div className="self-center flex items-center gap-2.5 rounded-full border border-white/10 bg-black/20 px-4 py-1.5 shadow-lg"><span className="rounded-full bg-white/6 px-9 py-1.5 text-sm font-semibold uppercase tracking-[0.18em] text-secondary-light leading-none">Streak</span><span className="h-6 w-px bg-white/10" /><span className="min-w-6 text-center text-xl font-bold leading-none text-white">{st.streak}</span></div>
                 <div className="flex flex-col items-center gap-2"><CalendarDays className="w-12 h-12 text-primary" /><p className="text-secondary-foreground text-lg font-semibold">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p><p className="text-secondary-light text-base">{playedToday ? (st.daily!.solved ? "Solved in " + st.daily!.guesses + " guesses" : "Not solved") : "Not played yet"}</p></div>
               </div>
-              <div className="flex flex-col gap-2"><button disabled={!dailyAnswer} onClick={() => setSt({ ...st, run: { mode: "daily", answer: dailyAnswer!.id, guesses: [], over: playedToday, gaveUp: false, day: today() } })} className="cursor-pointer whitespace-nowrap ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 flex items-center justify-center gap-3 py-4 text-base font-semibold rounded-xl w-full"><CalendarDays className="w-5 h-5" />{playedToday ? "SEE TODAY'S LEVEL" : "PLAY DAILY"}</button></div>
+              <div className="flex flex-col gap-2"><button onClick={() => { if (!dailyAnswer) { toast("No daily level is available right now.", true); return; } setSt({ ...st, run: { mode: "daily", answer: dailyAnswer.id, guesses: [], over: playedToday, gaveUp: false, day: today() } }); }} className="cursor-pointer whitespace-nowrap ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 flex items-center justify-center gap-3 py-4 text-base font-semibold rounded-xl w-full"><CalendarDays className="w-5 h-5" />{playedToday ? "SEE TODAY'S LEVEL" : "PLAY DAILY"}</button></div>
             </div>
-            <form id="start-timmydle-practice" className="flex flex-col bg-background-darker rounded-xl p-4 lg:min-h-[24rem]" onSubmit={(e) => { e.preventDefault(); const pool = inRange(all, start, end, { pending }); if (!pool.length) return; const a = pool[Math.floor(Math.random() * pool.length)]; setSt({ ...st, run: { mode: "practice", answer: a.id, guesses: [], over: false, gaveUp: false } }); }}>
+            <form id="start-timmydle-practice" className="flex flex-col bg-background-darker rounded-xl p-4 lg:min-h-[24rem]" onSubmit={(e) => { e.preventDefault(); const pool = inRange(all, start, end, { pending }); if (!pool.length) { toast("No levels match these settings.", true); return; } const a = pool[Math.floor(Math.random() * pool.length)]; setSt({ ...st, run: { mode: "practice", answer: a.id, guesses: [], over: false, gaveUp: false } }); }}>
               <h2 className="text-center text-secondary-foreground text-xl font-bold">Practice</h2>
               <p className="mt-3 text-center text-sm text-secondary-light">Completely random levels, as many as you would like to try. You can leave the range empty for the whole list.</p>
               <div className="flex-1 flex flex-col justify-evenly">
@@ -116,6 +117,20 @@ function Timmydle() {
     ];
   };
   const won = run.guesses.some((g) => String(g) === String(ans.id));
+  // AREDLE's "Copy Round Information": title, a row of squares per column, then the page address
+  const copyRound = () => {
+    const SQ: Record<string, string> = { y: "🟩", c: "🟨", n: "🟥" };
+    const KEY = [...Array.from({ length: 10 }, (_, i) => i + String.fromCodePoint(65039, 8419)), String.fromCodePoint(128287)];
+    const gs = run.guesses.map((id) => lv(id)).filter(Boolean) as Level[];
+    const d = new Date(), [yy, mm, dd] = (run.day || "").split("-").map(Number);
+    const date = run.mode === "daily" && run.day ? mm + "/" + dd + "/" + String(yy).slice(-2) : d.getMonth() + 1 + "/" + d.getDate() + "/" + String(d.getFullYear()).slice(-2);
+    const label = run.mode === "daily" ? "Daily Challenge" : "Practice";
+    const head = won ? "TIMMYDLE " + label + " (" + date + ") in " + gs.length : "TIMMYDLE " + label + " (" + date + ") - Gave up";
+    const row = (k: string) => gs.map((g) => SQ[cmp(g).find((c) => c.k === k)!.ok]).join("");
+    const tags = gs.map((g) => (String(g.id) === String(ans.id) ? "🟩" : KEY[g.tags.filter((t) => ans.tags.includes(t)).length] ?? String(g.tags.filter((t) => ans.tags.includes(t)).length))).join("");
+    const text = [head, "", row("Placement") + " - Placement", row("Verifier") + " - Verifier", row("Creator") + " - Creator", row("Points") + " - Points", tags + " - Tags", "", location.origin + location.pathname].join("\n");
+    navigator.clipboard.writeText(text).then(() => toast("Copied to clipboard!"), () => toast("Could not copy to clipboard.", true));
+  };
   return (
     <div className="flex flex-col items-center mt-8 pb-16 clamp-[px-2-8-clamp]">
       <div className="w-full max-w-5xl bg-background-dark rounded-xl shadow-lg clamp-[p-4-10-clamp] flex flex-col items-center gap-5">
@@ -139,6 +154,7 @@ function Timmydle() {
           {!run.over && <button type="button" onClick={() => setSt({ ...finish(false, run.guesses.length), run: { ...run, over: true, gaveUp: true } })} className="cursor-pointer transition-all hover:scale-105 hover:shadow-lg bg-secondary text-secondary-foreground hover:text-primary-foreground h-10 flex items-center gap-2 px-6 py-2 rounded-xl"><Flag className="w-4 h-4" />Give Up</button>}
           {run.over && run.mode === "practice" && <button type="button" onClick={() => { const a = ranked[Math.floor(Math.random() * ranked.length)]; setSt({ ...st, run: { mode: "practice", answer: a.id, guesses: [], over: false, gaveUp: false } }); }} className="cursor-pointer transition-all hover:scale-105 bg-primary text-primary-foreground hover:bg-accent h-10 px-6 py-2 rounded-xl font-semibold">Next Level</button>}
           <button type="button" className={MENU_BTN} onClick={() => setSt({ ...st, run: null })}>Return to Menu</button>
+          {run.over && <button type="button" className={MENU_BTN} onClick={copyRound}>Copy Round Information</button>}
         </div>
         {run.guesses.length > 0 && (
           <div className="w-full overflow-x-auto">

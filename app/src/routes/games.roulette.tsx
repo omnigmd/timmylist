@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import clsx from "clsx";
 import { get, type Level } from "../lib/api";
 import { GAME_INPUT, MENU_BTN, START_BTN, SaveButtons, Switch, Video, inRange, shuffle, useSaved } from "../components/games";
+import { toast } from "../components/Toaster";
 import { UserChip } from "../components/aredl";
 
 // AREDL's Extreme Demon Roulette: get at least 1% on a random level, then 1% more than last time on the next one, until 100%.
@@ -22,7 +23,6 @@ function Roulette() {
   const [plat, setPlat] = useState(false);
   const [game, setGame] = useSaved<Game>("roulette", null);
   const [pct, setPct] = useState("");
-  const [err, setErr] = useState("");
   const lv = (id: string | number) => levels.find((l) => String(l.id) === String(id));
 
   if (!game) {
@@ -31,8 +31,8 @@ function Roulette() {
         <form className="bg-background-dark clamp-[py-6-24-clamp] clamp-[px-6-28-clamp] rounded-xl shadow-lg w-full max-w-7xl lg:h-160 backdrop-blur-md" onSubmit={(e) => {
           e.preventDefault();
           const pool = inRange(levels, start, end, { pending, platformer: plat });
-          if (!pool.length) { setErr("No levels in that range."); return; }
-          setErr(""); setGame({ order: shuffle(pool).map((l) => l.id), history: [], need: 1, done: false, gaveUp: false });
+          if (!pool.length) { toast("There are no levels available to pick from.", "warn"); return; }
+          setGame({ order: shuffle(pool).map((l) => l.id), history: [], need: 1, done: false, gaveUp: false });
         }}>
           <h1 className="text-center mb-6 text-secondary-foreground font-bold" style={{ fontSize: "3rem" }}>ROULETTE</h1>
           <p className="text-center mb-8 text-secondary-light text-lg">Select the level range to continue: (Leave empty for all levels)</p>
@@ -44,7 +44,6 @@ function Roulette() {
             <Switch label="Include Pending Levels" checked={pending} onChange={setPending} />
             <Switch label="Include Platformer Levels" checked={plat} onChange={setPlat} />
           </div>
-          {err && <p className="text-center text-destructive-light">{err}</p>}
           <div className="flex flex-col items-center gap-6">
             <button type="submit" className={START_BTN}><p>START</p></button>
             <SaveButtons name="roulette" value={game} onImport={(v) => setGame(v)} onReset={() => setGame(null)} />
@@ -58,8 +57,9 @@ function Roulette() {
   const finished = game.done || !cur;
   const submit = () => {
     const n = parseInt(pct, 10);
-    if (isNaN(n) || n < game.need || n > 100) { setErr("Enter a percentage from " + game.need + "% to 100%."); return; }
-    setErr(""); setPct("");
+    if (isNaN(n) || n < game.need) { toast("You must complete at least " + game.need + "% of the current level before moving on.", true); return; }
+    if (n > 100) { toast("You must complete at least " + game.need + "% of the current level before moving on.", true); return; }
+    setPct("");
     const history = [...game.history, { id: cur!.id, percent: n }];
     setGame({ ...game, history, need: n + 1, done: n >= 100 || history.length >= game.order.length });
   };
@@ -84,7 +84,6 @@ function Roulette() {
               <input className="p-4 w-48 px-4 py-3 rounded-xl bg-black/20 text-foreground placeholder:text-secondary-light focus:ring-2 focus:ring-primary outline-none text-center text-base" placeholder={"AT LEAST " + game.need + "%"} inputMode="numeric" value={pct} onChange={(e) => setPct(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); }} aria-label="Your percentage" />
               <button type="button" onClick={submit} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap transition-all hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-12 py-6 rounded-md text-lg font-semibold">Done</button>
               <button type="button" onClick={() => setGame({ ...game, done: true, gaveUp: true })} className="text-secondary-light text-sm hover:text-destructive-light">Give up</button>
-              {err && <p className="text-destructive-light text-sm">{err}</p>}
             </div>
           </div>
         )}

@@ -9,6 +9,7 @@ import clsx from "clsx";
 import { get, type Level } from "../lib/api";
 import { SearchBar } from "../components/aredl";
 import { useSaved } from "../components/games";
+import { toast } from "../components/Toaster";
 
 // AREDL's Wheel Spinner: pick levels, spin the wheel, and let fate decide.
 export const Route = createFileRoute("/games/wheel-spinner")({
@@ -131,6 +132,8 @@ function Wheel() {
           </div>
         ) : <p className="text-center text-secondary-light italic text-lg">No spins yet.</p>}
       </div>
+      {/* AREDL: a full-width button under the history; clearing it says "Spin history reset." */}
+      <button type="button" className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2 w-full max-w-180" onClick={() => { setHistory([]); toast("Spin history reset.", "warn"); }}>Clear Spin History</button>
     </div>
   );
 }

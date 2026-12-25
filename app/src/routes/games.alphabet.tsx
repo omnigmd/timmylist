@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import clsx from "clsx";
 import { get, type Level } from "../lib/api";
 import { MENU_BTN, START_BTN, SaveButtons, Switch, Video, useSaved } from "../components/games";
+import { toast } from "../components/Toaster";
 import { UserChip } from "../components/aredl";
 
 // AREDL's Extreme Demon Alphabet: beat a level starting with A, then B, then C... (letters with no level are skipped).
@@ -31,7 +32,7 @@ function Alphabet() {
     x.cur = null; return x;
   };
   const running = s.on && s.i < LET.length;
-  const start = () => setS(s.i > 0 && s.i < LET.length && s.cur ? { ...s, on: true } : pick({ ...s, on: true, i: 0, done: [] }));
+  const start = () => !pool.length ? toast("There are no levels available to pick from.", "warn") : setS(s.i > 0 && s.i < LET.length && s.cur ? { ...s, on: true } : pick({ ...s, on: true, i: 0, done: [] }));
   const Card = (s.on ? "div" : "form") as "form";
   const cur = lv(s.cur);
   const opts = [3, 5, 10].filter((n) => n < all.length);

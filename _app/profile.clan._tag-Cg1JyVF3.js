@@ -1,1 +1,0 @@
-import{Bn as e}from"./index-Dfc_b-JY.js";var t=e(),n=()=>t.jsx(`section`,{className:`bg-background-dark rounded-2xl p-8 text-center`,children:t.jsx(`h2`,{className:`text-2xl mb-2`,children:`Clan not found`})});export{n as notFoundComponent};

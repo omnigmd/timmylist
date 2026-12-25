@@ -2,7 +2,8 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import clsx from "clsx";
 import { get, type Level } from "../lib/api";
-import { useSaved, shuffle, MENU_BTN, START_BTN, Switch } from "../components/games";
+import { useSaved, shuffle, MENU_BTN, START_BTN, Switch, SaveButtons } from "../components/games";
+import { toast } from "../components/Toaster";
 
 // AREDL's Higher or Lower: is the next level placed higher (harder) or lower than the one you know?
 export const Route = createFileRoute("/games/higher-lower")({
@@ -53,7 +54,8 @@ function HigherLower() {
           <h1 className="text-center mb-6 text-secondary-foreground font-bold">HIGHER OR LOWER</h1>
           <p className="text-center mb-8 text-secondary-light text-lg">Is the next level placed higher or lower on the list than the one you know? See how long a streak you can get.</p>
           <div className="flex justify-center mb-6"><Switch label="Include Platformer Levels" checked={plat} onChange={setPlat} /></div>
-          <div className="flex flex-col items-center"><button type="button" className={START_BTN} disabled={levels.length < 2} onClick={() => setGame({ order: shuffle(levels).map((l) => l.id), i: 0, streak: 0, over: false, reveal: null })}><p>START</p></button></div>
+          <div className="flex flex-col items-center"><button type="button" className={START_BTN} onClick={() => { if (levels.length < 2) { toast("At least two eligible levels are required to start a Higher or Lower run.", "warn"); return; } setGame({ order: shuffle(levels).map((l) => l.id), i: 0, streak: 0, over: false, reveal: null }); }}><p>START</p></button>
+            <div className="mt-6"><SaveButtons name="higher-lower" value={game} emptyMsg="There is no Higher or Lower progress to export." onImport={(v) => setGame(v)} onReset={() => setGame(null)} /></div></div>
           {best > 0 && <p className="mt-6 text-secondary-light">Best streak: <span className="text-white font-bold">{best}</span></p>}
         </div>
       </div>
