@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { MenuSelect } from "../components/Menu";
 import { Pager, Picker } from "../components/Picker";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ChevronDown, ExternalLink } from "lucide-react";
+import { ChevronDown, ExternalLink, Info } from "lucide-react";
+import { Tooltip as TooltipPrimitive } from "radix-ui";
 import clsx from "clsx";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
@@ -53,7 +54,8 @@ const subSchema = (mode: "classic" | "platformer", pos: (id: string) => number |
     ctx.addIssue({ code: "custom", path: ["raw_url"], message: mode === "platformer" ? "Raw footage is required for platformer submissions." : "Raw footage is required for levels in the top 400." });
 });
 
-type Item = { id: string; lvl: number; ln?: string; v?: string; s: string; qs?: string; r?: string; ts?: number; n?: string; dev?: string; mod?: string; cid?: string; raw?: string; sts?: number; ps?: string; pr?: string; pt?: number; pst?: number; pn?: string; ed?: number };
+type Queue = { total: number; raw: number; priority: number };
+type Item = { qp?: number; id: string; lvl: number; ln?: string; v?: string; s: string; qs?: string; r?: string; ts?: number; n?: string; dev?: string; mod?: string; cid?: string; raw?: string; sts?: number; ps?: string; pr?: string; pt?: number; pst?: number; pn?: string; ed?: number };
 
 // AREDL's select fields: a field that opens a menu of radio items
 const SELECT_FIELD = "flex items-center w-full max-w-full rounded-md bg-background-light p-4 text-lg ring-offset-background cursor-pointer hover:bg-background-semilight transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
@@ -138,20 +140,34 @@ function LevelFilter({ value, options, onChange }: { value: string; options: { v
 
 // AREDL's "Edit Submission" window: click one of your submissions to see its history (with the reviewer's reason)
 // and change it. A reviewed submission goes back into the queue as pending (/api/social "subUpdate").
-const CHIP: Record<string, { bg: string; fg: string }> = { Denied: { bg: "rgba(68,18,32,.85)", fg: "rgb(201,38,52)" }, Pending: { bg: "rgba(40,42,62,.85)", fg: "rgb(117,154,199)" }, Accepted: { bg: "rgba(16,40,25,.85)", fg: "rgb(0,201,80)" } };
+// AREDL's ColoredTagClassName per submission status (partials/Tags.tsx)
+const TAG: Record<string, string> = { Pending: "bg-pending-transparent text-pending-light border-pending ", Claimed: "bg-claimed-transparent text-claimed-light border-claimed", UnderConsideration: "bg-claimed-transparent text-claimed-light border-claimed", CopyReview: "bg-cyan-transparent text-cyan-light border-cyan", Denied: "bg-destructive-transparent text-destructive-light border-destructive", Accepted: "bg-confirm-transparent text-confirm-light border-confirm", UnderReview: "bg-purple-transparent text-purple-light border-purple" };
+// AREDL's message for each status in the Edit Submission window
+const STATUS_TEXT: Record<string, string> = {
+  Pending: "This submission is currently pending. You are still able to edit it until it is assigned to a reviewer.",
+  Accepted: "This submission has been accepted and is now a record. You can update it here, but it will have to go through the review process again.",
+  Denied: "This submission has been rejected. You can update it here, and it will be reviewed again.",
+  Claimed: "This submission has been claimed by a reviewer and is currently being reviewed. You are not able to edit it until the review is complete. After a few hours, if the reviewer has not finished their review, the submission will be set back to Pending.",
+  UnderConsideration: "This submission has been reviewed but requires further input from other staff members. You are not able to edit it until another staff member has reviewed it.",
+  UnderReview: "This submission has been reviewed but requires further input from other staff members. It has been sent to the main queue, and you are not able to edit it until another staff member has reviewed it.",
+  CopyReview: "This submission has been reviewed but the copy you used to play the level needs to be checked, and has been forwarded to our copy review staff.",
+};
+const camel = (x: string) => x.replace(/([a-z])([A-Z])/g, "$1 $2");
 function history(it: Item) {
+  // AREDL: a pending entry shows "You: <your notes>" when you wrote some; a reviewed one "Reviewer: <their notes>" when there are any
+  const you = (n?: string) => (n ? "You: " + n : ""), rev = (n?: string) => (n ? "Reviewer: " + n : "");
   const h: { s: string; n: string; t?: number }[] = [];
   if (it.s === "pending") {
-    h.push({ s: "Pending", n: "You: " + (it.n || ""), t: it.ed || it.ts });
-    if (it.ps) { const d = it.ps === "declined"; h.push({ s: d ? "Denied" : "Accepted", n: "Reviewer: " + (it.pr || ""), t: it.pt }); if (it.pst) h.push({ s: "Pending", n: "You: " + (it.pn || ""), t: it.pst }); }
+    h.push({ s: "Pending", n: you(it.n), t: it.ed || it.ts });
+    if (it.ps) { const d = it.ps === "declined"; h.push({ s: d ? "Denied" : "Accepted", n: rev(it.pr), t: it.pt }); if (it.pst) h.push({ s: "Pending", n: you(it.pn), t: it.pst }); }
   } else {
     const d = it.s === "declined";
-    h.push({ s: d ? "Denied" : "Accepted", n: "Reviewer: " + (it.r || ""), t: it.ts });
-    if (it.sts) h.push({ s: "Pending", n: "You: " + (it.n || ""), t: it.sts });
+    h.push({ s: d ? "Denied" : "Accepted", n: rev(it.r), t: it.ts });
+    if (it.sts) h.push({ s: "Pending", n: you(it.n), t: it.sts });
   }
   return h.filter((x) => x.t);
 }
-function EditSubmission({ it, name, onClose, onSaved }: { it: Item; name: string; onClose: () => void; onSaved: () => void }) {
+function EditSubmission({ it, queue, name, onClose, onSaved }: { it: Item; queue: Queue | null; name: string; onClose: () => void; onSaved: () => void }) {
   const A = useAuth();
   const [v, setV] = useState(it.v || ""), [dev, setDev] = useState(it.dev || ""), [mod, setMod] = useState(it.mod || "");
   const [cid, setCid] = useState(it.cid || ""), [raw, setRaw] = useState(it.raw || ""), [notes, setNotes] = useState(it.n || "");
@@ -172,45 +188,75 @@ function EditSubmission({ it, name, onClose, onSaved }: { it: Item; name: string
     setBusy(false);
     if (j.ok) { onClose(); setTimeout(onSaved, 600); }
   };
+  const status = statusOf(it);
+  const locked = status === "Claimed" || status === "UnderConsideration" || status === "UnderReview";
+  const withRaw = !!it.raw || status === "UnderReview";
   const devs = ["PC", "Mobile"].concat(dev && !["PC", "Mobile"].includes(dev) ? [dev] : []);
   const mods = MODS.concat(mod && !MODS.includes(mod) ? [mod] : []);
   return (
     <Dialog title="Edit Submission" sub="View and edit details of your submission. If your submission has already been reviewed and accepted/denied, editing it will make it go back into the queue as pending. It will however retain the position it had at the time it was initially reviewed." onClose={onClose}>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-        <div className="lg:col-span-7 min-w-0">
-          {den || acc ? (
-            <div className={clsx("my-4 px-4 py-2 rounded-lg border-2 text-white", den ? "border-[#ff0000] bg-[rgba(68,18,32,.85)]" : "border-[#00c950] bg-[rgba(16,40,25,.85)]")}>
-              This submission has been {den ? "rejected" : "accepted"}. You can update it here, and it will be reviewed again.
-            </div>
-          ) : <div className="h-4" />}
-          <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (!busy) send(); }}>
-            <div className="flex flex-col"><label>Level</label><div aria-disabled="true" className={clsx(FIELD, "opacity-50 cursor-not-allowed truncate")}>{name}</div></div>
-            <div className="flex flex-col"><FieldLabel htmlFor="e_video" label="Completion Link" errors={fe.video_url} /><input id="e_video" type="url" className={FIELD} placeholder="Video link to your completion" value={v} onChange={(e) => setV(e.target.value)} /></div>
-            <div className="flex flex-wrap gap-3">
+      <div className="flex flex-col lg:grid lg:grid-cols-12 gap-3">
+        <div className="col-span-7">
+          <p className={"my-4 px-4 py-2 border-2 rounded-lg " + TAG[status].replace(/text-\S+-light\s*/, "").trim() + " text-white"}>
+            {STATUS_TEXT[status] || "Unknown submission status."}
+            {(status === "Pending" || status === "UnderReview") && queue && (
+              <>
+                <br /><br />
+                Position in queue: {it.qp || queue.total}
+                <TooltipPrimitive.Root>
+                  <TooltipPrimitive.Trigger asChild><Info className="inline-block ml-1 size-4" /></TooltipPrimitive.Trigger>
+                  <TooltipPrimitive.Portal>
+                    <TooltipPrimitive.Content side="right" sideOffset={4} className="z-50 overflow-hidden rounded-md border bg-popover px-2 py-1.5 text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 text-sm max-w-lg">
+                      <p>
+                        Submissions are processed differently based on whether they have a raw footage link attached or not. <br />
+                        {!withRaw ? <>This submission is currently in the<span className="text-primary"> without raw footage </span>sub-queue.<br />There are currently<span className="text-primary"> {queue.total - queue.raw} </span>submissions in this sub-queue.</>
+                          : <>There are currently<span className="text-primary"> {queue.total} </span>submissions in queue, including <span className="text-primary"> {queue.raw} </span>with raw footage.</>}
+                      </p>
+                    </TooltipPrimitive.Content>
+                  </TooltipPrimitive.Portal>
+                </TooltipPrimitive.Root>
+                <br />
+                Total currently pending submissions: {queue.total}
+                <br />
+                Total priority submissions: {queue.priority}
+              </>
+            )}
+          </p>
+          <form id="edit-submission" className="w-full flex flex-col gap-3 justify-center" onSubmit={(e) => { e.preventDefault(); if (!busy && !locked) send(); }}>
+            <div className="flex flex-col"><label>Level</label><div aria-disabled="true" className="flex items-center w-full max-w-full rounded-md bg-background-light p-4 text-lg ring-offset-background transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-secondary-foreground hover:bg-background-dark cursor-not-allowed opacity-50"><p className="text-ellipsis text-nowrap overflow-clip w-11/12">{name}</p></div></div>
+            <div className="flex flex-col"><FieldLabel htmlFor="e_video" label="Completion Link" errors={fe.video_url} /><input id="e_video" type="url" disabled={locked} className={FIELD} placeholder="Video link to your completion" value={v} onChange={(e) => setV(e.target.value)} /></div>
+            <div className="w-full flex flex-wrap gap-3">
               <Select id="e_dev" label="Device" value={dev} onChange={setDev} placeholder="Select a device" errors={fe.mobile} options={devs.map((d) => ({ value: d, label: d }))} />
               <Select id="e_mod" label="Mod Menu" value={mod} onChange={setMod} placeholder="Select a mod menu" errors={fe.mod_menu} options={mods.map((m) => ({ value: m, label: m }))} />
-              <div className="flex flex-col flex-1 basis-40"><FieldLabel htmlFor="e_cid" label="Custom ID" errors={fe.custom_copy_id} /><input id="e_cid" inputMode="numeric" className={FIELD} placeholder="ID of the copy used" value={cid} onChange={(e) => setCid(e.target.value.replace(/\D/g, ""))} /></div>
+              <div className="flex flex-col"><FieldLabel htmlFor="e_cid" label="Custom ID" errors={fe.custom_copy_id} /><input id="e_cid" inputMode="numeric" disabled={locked} className={FIELD} placeholder="ID of the copy used" value={cid} onChange={(e) => setCid(e.target.value.replace(/\D/g, ""))} /></div>
             </div>
-            <div className="flex flex-col"><FieldLabel htmlFor="e_raw" label="Raw Footage" errors={fe.raw_url} /><input id="e_raw" type="url" className={FIELD} placeholder="Link to your raw footage" value={raw} onChange={(e) => setRaw(e.target.value)} /></div>
-            <div className="flex flex-col"><label htmlFor="e_notes">Additional Notes</label><textarea id="e_notes" maxLength={300} className="flex w-full min-h-10 max-h-30 rounded-md bg-background-light hover:bg-background-semilight px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring field-sizing-content" placeholder="Anything you'd like the staff to know" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
-            <button type="submit" disabled={busy} className="cursor-pointer items-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2 flex justify-center text-xl w-full lg:w-1/2 mx-auto mt-3">Update submission</button>
+            <div className="flex flex-col"><FieldLabel htmlFor="e_raw" label="Raw Footage" errors={fe.raw_url} /><input id="e_raw" type="url" disabled={locked} className={FIELD} placeholder="Link to your raw footage" value={raw} onChange={(e) => setRaw(e.target.value)} /></div>
+            <div className="flex flex-col"><label htmlFor="e_notes">Additional Notes</label><textarea id="e_notes" maxLength={300} disabled={locked} className="flex w-full min-h-10 max-h-30 rounded-md bg-background-light hover:bg-background-semilight px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring field-sizing-content max-w-full hover:bg-background-dark" placeholder="Anything you'd like the staff to know" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+            <div className="flex justify-center"><button type="submit" disabled={busy || locked} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 clamp-[text-lg-xl-clamp] p-4 w-1/2">Update submission</button></div>
           </form>
         </div>
-        <div className="lg:col-span-5 min-w-0">
-          <h2 className="text-[28px] leading-7 font-bold">Submission History</h2>
-          <div className="mt-4 rounded-lg border overflow-hidden">
-            <table className="w-full caption-bottom text-sm">
-              <thead className="[&_tr]:border-b"><tr className="border-b">{["Status", "Notes", "Date"].map((h) => <th key={h} className="h-12 px-2 text-left align-middle font-medium text-secondary-light">{h}</th>)}</tr></thead>
-              <tbody>
-                {history(it).map((h, i) => (
-                  <tr key={i} className="border-b last:border-0 transition-colors hover:bg-white/[.03]">
-                    <td className="p-2 align-middle"><div className="inline-block px-2 py-1 rounded font-medium text-base whitespace-nowrap" style={{ background: CHIP[h.s].bg, color: CHIP[h.s].fg }}>{h.s}</div></td>
-                    <td className="p-2 align-middle"><p className="text-sm text-white break-words">{h.n}</p></td>
-                    <td className="p-2 align-middle text-base">{h.t ? new Date(h.t).toLocaleString("en-US") : ""}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <div className="col-span-5 gap-4 flex flex-col">
+          <h2>Submission History</h2>
+          <div className="relative w-full">
+            <div>
+              <div className="rounded-lg border overflow-hidden">
+                <div className="relative w-full overflow-auto">
+                  <table className="w-full caption-bottom text-sm">
+                    <thead className="[&_tr]:border-b"><tr className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">{["Status", "Notes", "Date"].map((h) => <th key={h} className="h-12 text-left align-middle font-medium text-muted-foreground has-[[role=checkbox]]:pr-0 clamp-[text-xs-sm-clamp] px-0.5 lg:p-2 bg-transparent hover:!bg-transparent">{h}</th>)}</tr></thead>
+                    <tbody>
+                      {history(it).map((h, i) => (
+                        <tr key={i} className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group">
+                          <td className="p-4 align-middle has-[[role=checkbox]]:pr-0 px-0.5 py-2 lg:px-2"><div className="relative z-1"><div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className={"group rounded-sm px-2 py-1 font-medium " + TAG[h.s]}><p>{camel(h.s)}</p></div></div></div></td>
+                          <td className="p-4 align-middle has-[[role=checkbox]]:pr-0 px-0.5 py-2 lg:px-2"><div className="relative z-1">{h.n ? <p className="clamp-[text-xs-sm-clamp] text-secondary-foreground">{h.n}</p> : null}</div></td>
+                          <td className="p-4 align-middle has-[[role=checkbox]]:pr-0 px-0.5 py-2 lg:px-2"><div className="relative z-1">{h.t ? new Date(h.t).toLocaleString("en-US") : ""}</div></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-center" />
           </div>
         </div>
       </div>
@@ -227,6 +273,7 @@ function Submissions() {
   const [queue, setQueue] = useState<number | null>(null);
   const [open, setOpen] = useState<{ ok: boolean; why: string }>({ ok: true, why: "" });
   const [mine, setMine] = useState<Item[] | null>(null);
+  const [q, setQ] = useState<Queue | null>(null);
   const [edit, setEdit] = useState<Item | null>(null);
   const [fl, setFl] = useState(""); const [fs, setFs] = useState(""); const [fd, setFd] = useState("");
   const [login, setLogin] = useState(false);
@@ -237,7 +284,7 @@ function Submissions() {
     fetch("/api/social", { method: "POST", body: JSON.stringify({ a: "queueCount" }) }).then((r) => r.json()).then((j) => j?.ok && setQueue(j.n)).catch(() => {});
     fetch("/api/social", { method: "POST", body: JSON.stringify({ a: "subOpen" }) }).then((r) => r.json()).then((j) => j?.ok && setOpen({ ok: j.open !== false, why: j.why || "" })).catch(() => {});
   }, []);
-  const loadMine = () => { if (A.ready && !A.user) { setMine([]); return; } if (A.user && A.profile) A.call<{ items: Item[] }>("myRecords", {}).then((j) => setMine(j.items || []), () => setMine([])); };
+  const loadMine = () => { if (A.ready && !A.user) { setMine([]); return; } if (A.user && A.profile) A.call<{ items: Item[]; queue?: Queue }>("myRecords", {}).then((j) => { setMine(j.items || []); setQ(j.queue || null); }, () => setMine([])); };
   useEffect(loadMine, [A.ready, A.user, A.profile]);
 
   const pos = (id: string) => levels.find((l) => String(l.id) === id)?.position ?? null;
@@ -374,7 +421,7 @@ function Submissions() {
         </div>
       </div>
       {login && <LoginDialog onClose={() => setLogin(false)} />}
-      {edit && <EditSubmission it={edit} name={lv(edit.lvl)?.name || edit.ln || "A level that is no longer on the list"} onClose={() => setEdit(null)} onSaved={loadMine} />}
+      {edit && <EditSubmission it={edit} queue={q} name={lv(edit.lvl)?.name || edit.ln || "A level that is no longer on the list"} onClose={() => setEdit(null)} onSaved={loadMine} />}
     </div>
   );
 }

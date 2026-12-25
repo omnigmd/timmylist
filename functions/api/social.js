@@ -2569,14 +2569,19 @@ export async function onRequestPost(context) {
       const done = Object.keys(ru.d || {}).filter((id) => !ru.d[id].sup).map((id) => Object.assign({ id }, ru.d[id]));
       // where each waiting submission is in the review queue (claimed / under consideration / under review), shown like AREDL's statuses
       const qq = body.lite ? {} : (((await fsGet(sa, "staff/queue")) || {}).q || {});
-      const waiting = body.lite ? [] : (await fsList(sa, "pending", 400)).filter((p) => p.uid === uid && !(ru.d && ru.d[p._id])).map((p) => ({ id: p._id, lvl: Number(p.lvl), ln: "", u: String(p.user || "").slice(0, 30), v: okVideo(p.video), s: "pending", qs: ["claimed", "consider", "review"].includes((qq[p._id] || {}).s) ? qq[p._id].s : "", r: "", ts: Number(p.ts) || 0, dev: oneLine(p.dev, 30), mod: oneLine(p.mod, 40), cid: String(p.cid || "").replace(/\D/g, "").slice(0, 12), raw: /^https?:\/\//.test(String(p.raw || "")) ? String(p.raw).slice(0, 300) : "", n: oneLine(p.notes, 300), ps: String(p.prevS || ""), pr: oneLine(p.prevR, 200), pt: Number(p.prevT) || 0, pst: Number(p.prevSt) || 0, pn: oneLine(p.prevN, 300), ed: Number(p.ed) || 0 }));
+      const allPend = body.lite ? [] : (await fsList(sa, "pending", 400)).sort((x, y) => (Number(x.ts) || 0) - (Number(y.ts) || 0) || String(x._id).localeCompare(String(y._id)));
+      // AREDL's queue box: where each waiting submission is, how many are waiting, and how many have raw footage
+      const hasRaw = (p) => /^https?:\/\//.test(String(p.raw || ""));
+      const queue = { total: allPend.length, raw: allPend.filter(hasRaw).length, priority: 0 };
+      const posOf = {}; allPend.forEach((p, i) => { posOf[p._id] = i + 1; });
+      const waiting = allPend.filter((p) => p.uid === uid && !(ru.d && ru.d[p._id])).map((p) => ({ id: p._id, lvl: Number(p.lvl), ln: "", u: String(p.user || "").slice(0, 30), v: okVideo(p.video), s: "pending", qs: ["claimed", "consider", "review"].includes((qq[p._id] || {}).s) ? qq[p._id].s : "", r: "", ts: Number(p.ts) || 0, dev: oneLine(p.dev, 30), mod: oneLine(p.mod, 40), cid: String(p.cid || "").replace(/\D/g, "").slice(0, 12), raw: /^https?:\/\//.test(String(p.raw || "")) ? String(p.raw).slice(0, 300) : "", n: oneLine(p.notes, 300), ps: String(p.prevS || ""), pr: oneLine(p.prevR, 200), pt: Number(p.prevT) || 0, pst: Number(p.prevSt) || 0, pn: oneLine(p.prevN, 300), ed: Number(p.ed) || 0, qp: posOf[p._id] || 0 }));
       const unseen = done.filter((i) => (i.ts || 0) > seen).length;
       if (body.mark) await fsSet(sa, "recuser/" + uid, [[["seen"], Date.now()]]);
       const items = done.concat(waiting).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, REC_KEEP);
       let clan = [];
       try { const cd = (await fsGet(sa, "clannote/" + uid)) || {}, ce = cd.e || {}; clan = Object.keys(ce).map((k) => ({ id: k, lvl: Number(ce[k].lvl), ln: String(ce[k].ln || ""), u: String(ce[k].u || ""), ts: Number(ce[k].ts) || 0, s: "clan" })).sort((x, y) => y.ts - x.ts).slice(0, CLANNOTE_KEEP); } catch (e) {}
       const cunseen = clan.filter((i) => i.ts > seen).length;
-      return json({ ok: true, items, clan, unseen: body.mark ? 0 : unseen + cunseen });
+      return json({ ok: true, items, clan, queue, unseen: body.mark ? 0 : unseen + cunseen });
     }
 
     // ---------- push alerts (every signed-in player) ----------
