@@ -166,7 +166,9 @@ export async function onRequest({ request, env, params, waitUntil }) {
       if (i >= 0) countryRank = i + 1;
     }
     const pics = await Promise.all(top.map((l) => { const L = M.LEVELS.find((x) => String(x.id) === String(l.id)); return L ? levelImage(env, origin, M, L) : ""; }));
-    const avRes = await api({ request: new Request(origin + "/api/v2/avatars/" + encodeURIComponent(u.name)), env, params: {}, waitUntil: () => {} }).catch(() => null);
+    let avRes = await api({ request: new Request(origin + "/api/v2/avatars/" + encodeURIComponent(u.name)), env, params: {}, waitUntil: () => {} }).catch(() => null);
+    const loc = avRes && avRes.status >= 300 && avRes.status < 400 ? avRes.headers.get("location") : null; // a link to a picture, or the default one
+    if (loc) avRes = await (loc[0] === "/" ? env.ASSETS.fetch(new Request(origin + loc)) : fetch(loc)).catch(() => null);
     const [avatar, flag, ...icons] = await Promise.all([
       responseToDataUrl(avRes),
       u.country ? asset(env, origin, "flags/" + String(u.country).toLowerCase() + ".svg") : Promise.resolve(undefined),
