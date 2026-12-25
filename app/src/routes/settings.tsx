@@ -257,7 +257,8 @@ function SignedIn() {
             <div className="w-full flex justify-center">
               <button type="button" id="background_level" onClick={() => setPick("background")} className="group max-w-xs w-full border border-border rounded-xl overflow-hidden transition-all duration-200 transform hover:scale-[1.015] hover:shadow-md hover:border-primary cursor-pointer">
                 <div className="relative">
-                  {bgShown?.thumbnail ? <img src={bgShown.thumbnail} alt="Profile background" className="w-full object-cover aspect-video" /> : <div className="w-full aspect-video bg-background-darker" />}
+                  {/* AREDL: with nothing picked it points at its level-0 thumbnail, which doesn't exist, so the browser shows a broken picture */}
+                  <img src={bgShown?.thumbnail || "https://raw.githubusercontent.com/All-Rated-Extreme-Demon-List/Thumbnails/main/levels/full/0.webp"} alt="Profile background" className="w-full object-cover aspect-video" />
                   <div className="absolute bottom-0 w-full bg-black/50 text-white text-center text-sm py-1 px-2">{bgLevel ? bgLevel.name : "None"}</div>
                 </div>
               </button>
