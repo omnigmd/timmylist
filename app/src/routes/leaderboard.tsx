@@ -16,7 +16,7 @@ type Country = { rank: number; country: string; country_name: string; total_poin
 type Clan = { tag: string | null; name: string | null; members: { name: string; total_points: number }[]; total_points: number };
 
 export const Route = createFileRoute("/leaderboard")({
-  validateSearch: (s: Record<string, unknown>): { tab?: Tab; country?: string } => ({ tab: s.tab === "countries" || s.tab === "clans" ? s.tab : undefined, country: typeof s.country === "string" && /^[a-z]{2}$/i.test(s.country) ? s.country.toLowerCase() : undefined }),
+  validateSearch: (s: Record<string, unknown>): { tab?: Tab; country?: string; clan?: string } => ({ tab: s.tab === "countries" || s.tab === "clans" ? s.tab : undefined, country: typeof s.country === "string" && /^[a-z]{2}$/i.test(s.country) ? s.country.toLowerCase() : undefined, clan: typeof s.clan === "string" && s.clan.trim() ? s.clan.trim().slice(0, 12) : undefined }),
   loader: async () => {
     const [board, countries, clans, levels] = await Promise.all([
       get<LeaderboardPage>("/leaderboard?per_page=200"),
@@ -97,7 +97,7 @@ function Leaderboard() {
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState(false);
   const [cc, setCc] = useState(() => search.country ?? "");
-  const [clanTag, setClanTag] = useState("");
+  const [clanTag, setClanTag] = useState(() => search.clan ?? "");
   const [sortBy, setSortBy] = useState<SortBy>("total");
   const [loadedAt] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());

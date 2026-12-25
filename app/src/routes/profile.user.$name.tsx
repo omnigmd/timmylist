@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { NotFound } from "../components/NotFound";
 import { ScrollView } from "../components/ui/scroll";
 import { Tooltip } from "radix-ui";
@@ -112,48 +113,76 @@ function Breakdown({ user, levels }: { user: Profile; levels: Level[] }) {
   );
 }
 
-// AREDL's "Recommended Level": a level the player hasn't beaten, near the difficulty they usually play. Easier/Skip/Harder move it.
+// AREDL's "Recommended Level" (ProfileLevelSuggestion): unbeaten levels within 20 places of the player's average placement
+// that share their 10 most common tags (version, Long and NONG tags left out), scored by tag matches x10 + EDEL enjoyment.
+// Easier / Harder shift the window by 25 places; Skip shows the next of the top 10.
+const EXCLUDED_TAGS = new Set(["2.1", "2.2", "2.0", "1.9", "1.8", "1.6", "1.5", "Long", "NONG"]);
 function Recommended({ user, levels }: { user: Profile; levels: Level[] }) {
-  const doneIds = new Set(user.records.map((r) => String(r.level?.id)));
-  const ranked = levels.filter((l) => l.position && !l.platformer).sort((a, b) => a.position! - b.position!);
-  const todo = ranked.filter((l) => !doneIds.has(String(l.id)));
-  const pos = user.records.map((r) => r.level?.position).filter((x): x is number => !!x);
-  const avg = pos.length ? pos.reduce((a, b) => a + b, 0) / pos.length : ranked.length;
-  const start = todo.length ? todo.reduce((bi, l, i) => (Math.abs(l.position! - avg) < Math.abs(todo[bi].position! - avg) ? i : bi), 0) : -1;
-  const [i, setI] = useState(start);
-  const [skipped, setSkipped] = useState<string[]>([]);
-  const pool = todo.filter((l) => !skipped.includes(String(l.id)));
-  const cur = pool[Math.max(0, Math.min(pool.length - 1, i))];
-  const OUTLINE = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg border border-input bg-transparent hover:bg-accent hover:text-primary-foreground h-10 px-4 py-2";
+  const [idx, setIdx] = useState(0);
+  const [off, setOff] = useState(0);
+  const list = levels.filter((l) => !l.pending && !l.platformer);
+  const byId = new Map(list.map((l) => [String(l.id), l]));
+  const done = new Set<Level>();
+  for (const r of user.records) { const l = byId.get(String(r.level?.id)); if (l) done.add(l); }
+  const counts: Record<string, number> = {};
+  for (const l of done) for (const t of l.tags ?? []) if (!EXCLUDED_TAGS.has(t)) counts[t] = (counts[t] ?? 0) + 1;
+  const top = new Set(Object.keys(counts).sort((x, y) => counts[y] - counts[x]).slice(0, 10));
+  let sum = 0, n = 0; for (const l of done) if (typeof l.position === "number") { sum += l.position; n++; }
+  const avg = n ? sum / n : undefined;
+  type S = { level: Level; matched: string[]; tagScore: number; edelScore: number; total: number };
+  let suggested: S[] = [];
+  if (top.size > 0) {
+    const forOffset = (o: number) => {
+      const lo = avg != null ? avg + o - 20 : -Infinity, hi = avg != null ? avg + o + 20 : Infinity, out: S[] = [];
+      for (const l of list) {
+        if (done.has(l)) continue;
+        if (typeof l.position === "number" && (l.position < lo || l.position > hi)) continue;
+        const matched = (l.tags ?? []).filter((t) => top.has(t));
+        if (!matched.length) continue;
+        const edel = l.edel_enjoyment ?? 0, total = matched.length * 10 + edel;
+        if (total <= 0) continue;
+        out.push({ level: l, matched, tagScore: matched.length, edelScore: edel, total });
+      }
+      return out;
+    };
+    let all = forOffset(off);
+    for (let step = 1; step <= 4 && !all.length; step++) { all = forOffset(off + step * 25); if (!all.length) all = forOffset(off - step * 25); }
+    suggested = all.sort((x, y) => y.total - x.total).slice(0, 10);
+  }
+  const OUTLINE = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg border border-input bg-background hover:bg-accent hover:text-primary-foreground h-10 px-4 py-2";
+  const cur = suggested.length ? suggested[idx % suggested.length] : null;
+  const body = !user.records.length || !list.length ? <p className="text-neutral-400">Not enough data to recommend a level.</p>
+    : top.size === 0 ? <p className="text-neutral-400">Not enough tag data to recommend a level.</p>
+    : !cur ? <p className="text-neutral-400">No suitable suggestion found.</p>
+    : (
+      <div className="mt-4 text-left bg-background-light p-4 rounded-xl shadow-lg space-y-4">
+        <div className="flex flex-col gap-1">
+          <div className="inline-flex flex-row flex-wrap items-center gap-2">
+            <Link to="/list/$id" params={{ id: String(cur.level.id) }}>
+              <div className="group rounded-sm px-1 bg-background-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors inline-block text-xl sm:text-2xl font-extrabold text-primary leading-tight"><p>#{cur.level.position} {cur.level.name}</p></div>
+            </Link>
+          </div>
+          <p className="text-xs text-neutral-500">Based on the tags from your most played levels, your typical leaderboard range, and your EDEL preferences.</p>
+        </div>
+        <div className="text-sm text-neutral-300 space-y-1">
+          <div><span className="font-semibold text-white">Position:</span> #{cur.level.position ?? "N/A"}</div>
+          <div><span className="font-semibold text-white">EDEL Score:</span> {cur.edelScore.toFixed(2)}</div>
+          <div>
+            <span className="font-semibold text-white">Top Tag Matches:</span>
+            <div className="flex flex-wrap gap-2 mt-1">{cur.matched.length ? cur.matched.map((t) => <span key={t} className="bg-primary/20 text-primary px-2 py-0.5 rounded text-xs font-medium">{t}</span>) : "None"}</div>
+          </div>
+        </div>
+        <div className="flex justify-center gap-x-4">
+          <button type="button" className={OUTLINE} disabled={!suggested.some((x) => typeof x.level.position === "number" && x.level.position > (avg ?? 0) + off)} onClick={() => setOff(off + 25)}>Easier</button>
+          <button type="button" className={OUTLINE} onClick={() => setIdx((idx + 1) % suggested.length)}>Skip</button>
+          <button type="button" className={OUTLINE} disabled={!suggested.some((x) => typeof x.level.position === "number" && x.level.position < (avg ?? 0) + off)} onClick={() => setOff(off - 25)}>Harder</button>
+        </div>
+      </div>
+    );
   return (
     <div className={SECTION}>
       <h3 className={SECTION_H}><ThemedImg name="lightbulbIcon" alt="Recommended Level" className="inline h-10 mr-3" />Recommended Level</h3>
-      <div className="mt-4 text-left bg-background-light p-4 rounded-xl shadow-lg space-y-4">
-        {cur ? (
-          <>
-            <div className="flex flex-col gap-1">
-              <div className="inline-flex flex-row flex-wrap items-center gap-2">
-                <Link to="/list/$id" params={{ id: String(cur.id) }}>
-                  <div className="group rounded-sm px-1 bg-background-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors inline-block text-xl sm:text-2xl font-extrabold text-primary leading-tight"><p>#{cur.position} {cur.name}</p></div>
-                </Link>
-              </div>
-              <p className="text-xs text-neutral-500">Based on the positions of the levels you have beaten.</p>
-            </div>
-            <div className="text-sm text-neutral-300 space-y-1">
-              <div><span className="font-semibold text-white">Position: </span>#{cur.position}</div>
-              <div><span className="font-semibold text-white">List Points: </span>{cur.points}</div>
-              {cur.verifier && <div><span className="font-semibold text-white">Verifier: </span>{cur.verifier}</div>}
-            </div>
-            <div className="flex justify-center gap-x-4">
-              <button type="button" className={OUTLINE} onClick={() => setI((x) => Math.min(pool.length - 1, x + 1))}>Easier</button>
-              <button type="button" className={OUTLINE} onClick={() => setSkipped((s) => [...s, String(cur.id)])}>Skip</button>
-              <button type="button" className={OUTLINE} onClick={() => setI((x) => Math.max(0, x - 1))}>Harder</button>
-            </div>
-          </>
-        ) : (
-          <p className="text-sm text-neutral-300">{todo.length ? "No more levels to suggest." : "This player has beaten every level on the list!"}</p>
-        )}
-      </div>
+      {body}
     </div>
   );
 }
@@ -215,11 +244,9 @@ function ProfilePage() {
                       <Flag cc={user.country} />
                       <p className="clamp-[text-2xl-4xl-clamp] lg:clamp-[text-2xl-3xl-clamp] leading-[1.5!important] font-medium text-secondary-foreground">{user.name}</p>
                     </div>
-                    {user.clan?.tag && (
-                      <span className="clamp-[text-xl-3xl-clamp] lg:clamp-[text-xl-2xl-clamp] leading-[1!important] text-primary uppercase hover:scale-110 transition-all">
-                        <Link to="/profile/clan/$tag" params={{ tag: user.clan.tag }}>Clan: {user.clan.tag}</Link>
-                      </span>
-                    )}
+                    <span className={clsx("clamp-[text-xl-3xl-clamp] lg:clamp-[text-xl-2xl-clamp] leading-[1!important] text-primary uppercase", user.clan?.tag && "hover:scale-110 transition-all")}>
+                      {user.clan?.tag ? <Link to="/profile/clan/$tag" params={{ tag: user.clan.tag }}>Clan: {user.clan.tag}</Link> : <>Clan: None</>}
+                    </span>
                     {unranked && (
                       <div className="my-1"><div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className="group rounded-sm px-2 py-1 font-medium bg-claimed-transparent text-claimed-light border-claimed"><p>UNRANKED</p></div></div></div>
                     )}

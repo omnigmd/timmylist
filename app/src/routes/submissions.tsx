@@ -326,6 +326,7 @@ function Submissions() {
           <div className="h-full items-center flex flex-col mx-3 clamp-[pt-4-14-clamp]">
             <h1 className="text-3xl font-bold text-secondary-foreground">RECORD SUBMISSION</h1>
             <p className="text-center text-secondary-light py-2">{queue == null ? "\u00a0" : "There are currently " + queue + " submissions in the queue."}</p>
+            {!A.ready || A.user ? (<>
             {!open.ok && <p className="text-center text-destructive-light">Submissions are closed right now.{open.why ? " " + open.why : ""}</p>}
             <div className="my-2 w-5/6"><Tabs size="lg" tabs={[{ value: "classic", label: "Classic" }, { value: "platformer", label: "Platformer" }]} value={mode} onChange={(m) => { setMode(m); form.setFieldValue("level", ""); }} /></div>
             <form className="w-full flex flex-col gap-3 items-center justify-center p-6" noValidate onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); form.handleSubmit(); }}>
@@ -394,6 +395,10 @@ function Submissions() {
                   <div className="p-2"><Pager page={page} pages={pages} setPage={setPage} /></div>
                 </div>
               )}
+            </>) : (
+              // AREDL: logged out, the form and your submissions are replaced by this line
+              <p className="mt-10 text-xl text-secondary-foreground">You need to be logged in to submit a record.</p>
+            )}
           </div>
         </ScrollView>
       </div>

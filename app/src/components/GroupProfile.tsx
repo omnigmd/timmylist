@@ -113,11 +113,11 @@ export function GroupProfile({ head, title, sub, group, levels, kind, leader, fo
                     {shown.map((c) => (
                       <LevelRow key={String(c.level.id)} id={c.level.id} position={c.level.position} name={c.level.name} sub={"+" + fmtNum(c.level.points) + " points" + (c.achieved_at ? " | " + fmtDate(c.achieved_at) : "")} thumb={lv(c.level.id)?.thumbnail} video={c.video_url} by={c.verifier && members.has(c.verifier.toLowerCase()) ? { label: "Verified by:", name: c.verifier } : { label: "First completed by:", name: c.first_by }} />
                     ))}
-                    {!shown.length && <p className="my-6 italic opacity-50 text-center">No levels yet.</p>}
+                    {!shown.length && <p className="my-6 italic opacity-50 text-center">No players in this {kind === "clan" ? "clan" : "country"} have any records.</p>}
                     </div>
                   </>
                 )}
-                {tab === "created" && (made.length ? made.map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub={"+" + fmtNum(l.points) + " points"} thumb={lv(l.id)?.thumbnail} />) : <p className="text-secondary-light p-2">No created levels.</p>)}
+                {tab === "created" && (made.length ? made.map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub={"+" + fmtNum(l.points) + " points"} thumb={lv(l.id)?.thumbnail} />) : <p className="text-secondary-light p-2">{kind === "clan" ? "No players in this clan have published or created any Timmy levels." : "No players in this country have created or published any Timmy levels."}</p>)}
               </ScrollView>
             </div></div>
           </section>

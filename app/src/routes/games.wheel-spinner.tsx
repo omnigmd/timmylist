@@ -1,5 +1,6 @@
 import { ScrollView } from "../components/ui/scroll";
-import { BTN_PRIMARY, BTN_SECONDARY, Box, CloseButton, Dialog } from "../components/SettingsDialog";
+import { BTN_DESTRUCTIVE, BTN_PRIMARY, BTN_SECONDARY, Box, CloseButton, Dialog, Radios, SortArrow } from "../components/SettingsDialog";
+import { NLW_TIERS } from "../lib/nlw";
 import confetti from "canvas-confetti";
 import { useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -27,19 +28,95 @@ const fontSize = (name: string) => {
 };
 const PER = 20;
 
+type WF = { sort: "rank" | "enjoyment"; reverse: boolean; tiers: string[]; ranges: Record<"rank" | "edel_enjoyment" | "gddl_tier", { min?: number; max?: number }>; tags: Record<string, boolean> };
+const WF_DEFAULT: WF = { sort: "rank", reverse: false, tiers: [], ranges: { rank: {}, edel_enjoyment: {}, gddl_tier: {} }, tags: {} };
+const RANGE_LABEL: Record<string, string> = { rank: "Position", edel_enjoyment: "EDEL Enjoyment", gddl_tier: "GDDL Tier" };
+const RANGE_INPUT = "clamp-[text-sm-lg-clamp] w-12 px-2 py-1 text-center bg-transparent border-b border-secondary-light text-secondary-foreground focus:outline-none focus:border-primary";
+// AREDL's "Wheel Spinner Search Settings" window
+function WheelSettings({ value, tags, onApply, onClose }: { value: WF; tags: string[]; onApply: (f: WF) => void; onClose: () => void }) {
+  const [f, setF] = useState<WF>(value);
+  const H = "clamp-[text-lg-xl-clamp] font-semibold mb-2";
+  const cycle = (t: string) => { const n = { ...f.tags }; if (!(t in n)) n[t] = true; else if (n[t]) n[t] = false; else delete n[t]; setF({ ...f, tags: n }); };
+  return (
+    <Dialog title="Wheel Spinner Search Settings" sub="Sort and filter options for levels to select from for the wheel spinner." onClose={onClose}
+      footer={<>
+        <button type="button" className={BTN_PRIMARY} onClick={() => { onApply(f); onClose(); }}>Apply</button>
+        <button type="button" className={BTN_SECONDARY} onClick={onClose}>Cancel</button>
+        <button type="button" className={BTN_DESTRUCTIVE} onClick={() => { onApply(WF_DEFAULT); onClose(); }}>Reset all</button>
+      </>}>
+      <div className="grid gap-4 md:grid-cols-6">
+        <div className="md:col-span-2">
+          <h3 id="sort-label" className={H}>Sort Type <SortArrow desc={f.reverse} onClick={() => setF({ ...f, reverse: !f.reverse })} /></h3>
+          <div className="bg-background-dark lg:h-[30vh] p-4 rounded-xl">
+            <Radios className="flex flex-col gap-2" value={f.sort} onChange={(k) => setF({ ...f, sort: k as WF["sort"] })} options={[["rank", "Timmylist Rank"], ["enjoyment", "EDEL Enjoyment"]]} />
+          </div>
+        </div>
+        <div className="md:col-span-2">
+          <h3 className={H + " "}>Filters</h3>
+          <div className="mb-4 bg-background-dark p-2 rounded-xl lg:h-[30vh]">
+            <ScrollView root="relative flex flex-col overflow-hidden h-full" className="min-h-0 flex-1 px-3 w-full">
+              <div className="mb-4 p-2">
+                <h3 className="clamp-[text-sm-lg-clamp] font-semibold mb-2">NLW Tiers:</h3>
+                <div className="flex flex-wrap gap-2">
+                  {NLW_TIERS.map((t) => { const on = f.tiers.includes(t), flip = () => setF({ ...f, tiers: on ? f.tiers.filter((x) => x !== t) : [...f.tiers, t] }); return (
+                    <div key={t} className="flex items-center space-x-2"><Box id={t} on={on} onClick={flip} /><label className="clamp-[text-sm-lg-clamp]" htmlFor={t}>{t}</label></div>
+                  ); })}
+                </div>
+              </div>
+              {(Object.keys(f.ranges) as (keyof WF["ranges"])[]).map((k) => { const r = f.ranges[k], put = (side: "min" | "max", v: string) => setF({ ...f, ranges: { ...f.ranges, [k]: { ...r, [side]: v ? Number(v) : undefined } } }); return (
+                <div key={k} className="clamp-[mb-1-4-clamp] p-2 rounded-xl">
+                  <h3 className="clamp-[text-sm-lg-clamp] font-semibold capitalize">{RANGE_LABEL[k]}:</h3>
+                  <div className="flex items-center space-x-2">
+                    <span className="clamp-[text-sm-lg-clamp] text-secondary-foreground">From</span>
+                    <input type="text" aria-label={RANGE_LABEL[k] + " minimum"} value={r.min || ""} onChange={(e) => put("min", e.target.value)} className={RANGE_INPUT} />
+                    <span className="clamp-[text-sm-lg-clamp] text-secondary-foreground">to</span>
+                    <input type="text" aria-label={RANGE_LABEL[k] + " maximum"} value={r.max || ""} onChange={(e) => put("max", e.target.value)} className={RANGE_INPUT} />
+                  </div>
+                </div>
+              ); })}
+            </ScrollView>
+          </div>
+        </div>
+        <div className="md:col-span-2">
+          <h3 className={H}>Tags</h3>
+          <div className="bg-background-dark lg:h-[30vh] rounded-lg p-4 w-full">
+            <ScrollView root="relative flex flex-col overflow-hidden h-full" className="min-h-0 flex-1 px-3 w-full">
+              <div className="flex flex-wrap gap-2">
+                {tags.length ? tags.map((t) => (
+                  <button key={t} type="button" onClick={() => cycle(t)} className={clsx("px-2 py-1 clamp-[text-xs-sm-clamp] font-medium rounded cursor-pointer transition-colors", !(t in f.tags) ? "bg-background-light text-secondary-foreground" : f.tags[t] ? "bg-confirm-transparent text-confirm-light" : "bg-destructive-transparent text-destructive-light")}>{t}</button>
+                )) : <p className="text-secondary-light">No tags available.</p>}
+              </div>
+            </ScrollView>
+          </div>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 function Wheel() {
   const all = Route.useLoaderData();
   const [sel, setSel] = useSaved<string[]>("wheel-selected", []);
   const [history, setHistory] = useSaved<(string | number)[]>("wheel-history", []);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  const [pendingToo, setPendingToo] = useState(false);
+  const [wf, setWf] = useState<WF>(WF_DEFAULT);
   const [filter, setFilter] = useState(false);
   const [angle, setAngle] = useState(0);
   const [spinning, setSpinning] = useState(false);
   const [winner, setWinner] = useState<Level | null>(null);
   const spins = useRef(0);
-  const list = useMemo(() => all.filter((l) => (pendingToo || !l.pending) && (!q.trim() || l.name.toLowerCase().includes(q.trim().toLowerCase()))), [all, q, pendingToo]);
+  const inR = (v: number | null | undefined, r: { min?: number; max?: number }) => (r.min == null || (v != null && v >= r.min)) && (r.max == null || (v != null && v <= r.max));
+  const list = useMemo(() => {
+    const out = all.filter((l) => !l.pending && (!q.trim() || l.name.toLowerCase().includes(q.trim().toLowerCase()))
+      && (!wf.tiers.length || (l.nlw_tier != null && wf.tiers.includes(l.nlw_tier)))
+      && inR(l.position, wf.ranges.rank) && inR(l.edel_enjoyment, wf.ranges.edel_enjoyment) && inR(l.gddl_tier, wf.ranges.gddl_tier)
+      && Object.entries(wf.tags).every(([t, want]) => (l.tags ?? []).includes(t) === want));
+    const key = (l: Level) => (wf.sort === "enjoyment" ? -(l.edel_enjoyment ?? -Infinity) : l.position ?? Infinity);
+    out.sort((a, b) => key(a) - key(b));
+    return wf.reverse ? out.reverse() : out;
+  }, [all, q, wf]);
+  const filtered = JSON.stringify(wf) !== JSON.stringify(WF_DEFAULT);
   const pages = Math.max(1, Math.ceil(list.length / PER));
   const chosen = all.filter((l) => sel.includes(String(l.id)));
   const n = chosen.length, seg = n ? 360 / n : 360;
@@ -109,12 +186,8 @@ function Wheel() {
               <div className="px-1 flex flex-col items-center justify-between gap-3 mb-4">
                 <div className="flex items-center gap-3 w-full relative">
                   <SearchBar value={q} onChange={(v) => { setQ(v); setPage(1); }} />
-                  <button type="button" aria-label="Filters" onClick={() => setFilter((f) => !f)}><Funnel className={clsx("w-8 h-8 hover:text-secondary-foreground cursor-pointer transition-colors", pendingToo ? "text-primary" : "text-secondary-light")} /></button>
-                  {filter && (
-                    <div className="absolute right-0 top-full z-40 mt-2 w-56 rounded-xl border bg-background-light p-3 shadow-lg text-left">
-                      <label className="flex items-center gap-2 text-sm cursor-pointer"><input type="checkbox" checked={pendingToo} onChange={(e) => setPendingToo(e.target.checked)} />Show pending levels</label>
-                    </div>
-                  )}
+                  <button type="button" aria-label="Filters" onClick={() => setFilter(true)}><Funnel className={clsx("w-8 h-8 hover:text-secondary-foreground cursor-pointer transition-colors", filtered ? "text-primary" : "text-secondary-light")} /></button>
+                  {filter && <WheelSettings value={wf} tags={[...new Set(all.flatMap((l) => l.tags ?? []))].sort()} onApply={(f) => { setWf(f); setPage(1); }} onClose={() => setFilter(false)} />}
                 </div>
                 <div className="flex w-full items-center justify-end gap-3">
                   <button type="button" className={clsx("inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent", PAGER_SIZE, "text-xs px-4 py-2")} onClick={() => setSel([...new Set([...sel, ...list.map((l) => String(l.id))])])}>Select All</button>

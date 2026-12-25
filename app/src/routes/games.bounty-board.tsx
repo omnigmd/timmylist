@@ -48,7 +48,7 @@ function Card({ x, on, pick }: { x: Bounty; on: boolean; pick: (id: string) => v
       </div>
       <div role="progressbar" aria-valuemin={0} aria-valuemax={x.goal || n} aria-valuenow={n} className="relative overflow-hidden rounded shrink-0 bg-secondary-light" style={{ width: "100%", height: 20 }}>
         <div className={clsx("block", on ? "bg-white" : FILL)} style={{ width: pct + "%", height: "100%" }}>
-          <span className={clsx("absolute inset-0 flex items-center justify-center font-medium text-2xs lg:text-xs", on ? "text-black" : "text-white")}>{x.goal ? n + " / " + x.goal + " completions" : n + " completion" + (n === 1 ? "" : "s")}</span>
+          <span className={clsx("absolute inset-0 flex items-center justify-center font-medium text-2xs lg:text-xs", on ? "text-black" : "text-white")}>{x.goal ? n + " / " + x.goal + " completions" : n > 0 ? n + " completion" + (n > 1 ? "s" : "") : "No completions"}</span>
         </div>
       </div>
     </a>
@@ -80,7 +80,7 @@ export function BountyBoard({ list, initial }: { list: Bounty[]; initial?: strin
                 <ScrollView root="relative flex flex-col overflow-hidden w-full flex-1 min-h-0" className="pt-2 [scrollbar-gutter:stable] px-3">
                   <div className="flex flex-col w-full gap-4">
                     {items.filter(live).map((x) => <Card key={x.id} x={x} on={sel === x.id} pick={setSel} />)}
-                    {!items.some(live) && <p className="text-center text-secondary-light text-sm">No bounties yet.</p>}
+                    {!items.some(live) && <div className="flex items-center justify-center text-center text-secondary-light w-full p-2 rounded-xl border-2 h-28 clamp-[text-xs-base-clamp]"><p>There are currently no bounties of this difficulty.</p></div>}
                     {items.some((x) => !live(x)) && (
                       // AREDL: ended bounties sit in a collapsible "Previous Bounties" section, greyed out
                       <Collapsible.Root className="w-full">
@@ -132,7 +132,7 @@ export function BountyBoard({ list, initial }: { list: Bounty[]; initial?: strin
                 )}
                 {b.reward && <p className="text-secondary-light text-sm">Reward: <span className="text-foreground">{b.reward}</span></p>}
                 <div className="mt-4 flex min-h-0 flex-1 flex-col">
-                <h3 className="text-lg font-semibold">Completed by: ({b.completions.length})</h3>
+                {b.completions.length > 0 ? <h3 className="text-lg font-semibold">Completed by: ({b.completions.length})</h3> : <p className="text-center text-secondary-light mt-4">No one has completed this bounty.</p>}
                 <ScrollView root="relative flex flex-col overflow-hidden w-full min-h-0 flex-1" className="px-3 w-full">
                   {[...b.completions].sort((x, y) => (Date.parse(x.achieved_at || "") || 0) - (Date.parse(y.achieved_at || "") || 0)).map((c, i) => (
                     <Link key={c.name} to="/profile/user/$name" params={{ name: c.name }} className="flex justify-between items-center p-2 rounded-xl hover:bg-background-semilight transition-colors clamp-[text-xs-base-clamp]">
@@ -146,7 +146,7 @@ export function BountyBoard({ list, initial }: { list: Bounty[]; initial?: strin
                       <p className="text-secondary-light text-right clamp-[text-xs-base-clamp]">{c.achieved_at ? new Date(c.achieved_at).toLocaleString("en-US") : ""}</p>
                     </Link>
                   ))}
-                  {!b.completions.length && <p className="text-secondary-light">Nobody has completed it yet. Be the first!</p>}
+                  
                 </ScrollView>
                 </div>
               </>

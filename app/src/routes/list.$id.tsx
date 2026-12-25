@@ -1,5 +1,6 @@
 import { NotFound } from "../components/NotFound";
 import { ScrollView } from "../components/ui/scroll";
+import { VideoPlayer, getVideoIdFromURL } from "../components/VideoPlayer";
 import { PartnerDialog } from "../components/PartnerDialog";
 import { tagDescription } from "../lib/tags";
 import { useMemo, useState, type ReactNode } from "react";
@@ -31,7 +32,8 @@ export const Route = createFileRoute("/list/$id")({
 
 // a level tag; hovering shows AREDL's description of the tag
 function TagTip({ text, children }: { text?: string; children: ReactNode }) {
-  return text ? <Tip text={text} side="bottom">{children}</Tip> : <>{children}</>;
+  // AREDL shows a fallback line for tags without a description
+  return <Tip text={text || "No description has been assigned to this tag yet."} side="bottom">{children}</Tip>;
 }
 
 // AREDL: a rating with few enjoyments gets a warning icon that opens the "Unreliable Rating" window
@@ -250,6 +252,8 @@ function LevelPage() {
     toast("Applied tag filter: " + t, "info");
   };
   const vid = level.verification?.youtube_id || level.records.find((r) => r.youtube_id)?.youtube_id || null;
+  // AREDL plays the verification link itself (YouTube, Twitch or Medal) when there is one
+  const vurl = (() => { const u = level.verification?.video_url || null; return u && getVideoIdFromURL(u).provider !== "Unknown" && getVideoIdFromURL(u).provider !== "Bilibili" ? u : null; })();
   const people: [string, string[]][] = [
     ["Publisher", level.publisher ? [level.publisher] : []],
     ["Verifier", level.verifier ? [level.verifier] : []],
@@ -271,7 +275,9 @@ function LevelPage() {
               )}
               <div className="w-full lg:w-11/12">
                 <div className="flex flex-col mr-4 mb-2">
-                  {vid ? (
+                  {vurl ? (
+                    <div className="my-3"><VideoPlayer videoUrl={vurl} title={level.name + " verification"} /></div>
+                  ) : vid ? (
                     <div className="my-3">
                       <div className="relative w-full aspect-video h-full overflow-hidden rounded-2xl">
                         <iframe className="w-full h-full" src={"https://www.youtube.com/embed/" + vid + "?rel=0"} title={level.name + " verification"} allowFullScreen loading="lazy" />
@@ -305,19 +311,30 @@ function LevelPage() {
                   <Stat label="edel enjoyment" info="What is EDEL?" partner="EDEL"><span className={VAL}>{level.edel_enjoyment ?? "-"}{level.is_edel_pending && <EdelPending />}</span></Stat>
                 </div>
                 <div className="flex mr-4 mb-2">
+                  {(() => {
+                    // AREDL: a level tagged NONG shows "nong download" linking to Song File Hub instead of the Newgrounds song
+                    const nong = (level.tags ?? []).includes("NONG");
+                    if (nong && !level.song.newgrounds_id) return (
+                      <Stat label="nong download" info="What is SFH?" partner="SFH">
+                        <span className={VAL}><a className="flex items-center" href={"https://songfilehub.com/songs?name=" + encodeURIComponent(level.name)} target="_blank" rel="noopener">SFH<ExternalLink className="ml-1 clamp-[text-xs-sm-clamp]" /></a></span>
+                      </Stat>
+                    );
+                    return (
                   <Stat label="song">
-                    <span className={VAL}>
-                      {level.song.url ? (
-                        <a className="flex items-center" href={level.song.url} target="_blank" rel="noopener">
-                          {level.song.newgrounds_id ?? "LINK"}<ExternalLink className="ml-1 clamp-[text-xs-sm-clamp]" />
-                        </a>
-                      ) : (
-                        "-"
-                      )}
-                    </span>
-                  </Stat>
-                  {level.nlw_tier && <Stat label="NLW Tier" info="What is NLW?" partner="NLW"><span className={VAL}>{level.nlw_tier}</span></Stat>}
-                  <Stat label="gddl tier" info="What is NLW?" partner="GDDL"><span className={VAL}>{level.gddl_tier ?? "-"}</span></Stat>
+                      <span className={VAL}>
+                        {level.song.url ? (
+                          <a className="flex items-center" href={level.song.url} target="_blank" rel="noopener">
+                            {level.song.newgrounds_id ?? "LINK"}<ExternalLink className="ml-1 clamp-[text-xs-sm-clamp]" />
+                          </a>
+                        ) : (
+                          "-"
+                        )}
+                      </span>
+                    </Stat>
+                    );
+                  })()}
+                  <Stat label="NLW Tier" info="What is NLW?" partner="NLW"><span className={VAL}>{level.nlw_tier || "-"}</span></Stat>
+                  <Stat label="gddl tier" info="What is GDDL?" partner="GDDL"><span className={VAL}>{level.gddl_tier ? <a className="flex items-center" href={"https://gdladder.com/level/" + level.level_id} target="_blank" rel="noopener">{Math.round(level.gddl_tier)}<ExternalLink className="ml-1 clamp-[text-xs-sm-clamp]" /></a> : "-"}</span></Stat>
                 </div>
                 {showCopies && <Copies copies={copies} onClose={() => setShowCopies(false)} />}
                 <div className="relative flex min-h-0 flex-col overflow-hidden h-[20vh]">
