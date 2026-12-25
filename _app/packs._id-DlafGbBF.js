@@ -1,0 +1,1 @@
+import{Kn as e,Wn as t,kn as n,qn as r}from"./index-Drnl970m.js";var i=r(e()),a=t();function o(){return i.useEffect(()=>{document.title=`Unknown Pack`},[]),a.jsx(n,{text:`Pack not found.`})}export{o as notFoundComponent};
