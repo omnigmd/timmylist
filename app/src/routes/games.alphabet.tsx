@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import clsx from "clsx";
 import { get, type Level } from "../lib/api";
 import { MENU_BTN, START_BTN, SaveButtons, Switch, Video, useSaved } from "../components/games";
 import { toast } from "../components/Toaster";
+import { Confirm } from "../components/SettingsDialog";
 import { UserChip } from "../components/aredl";
 import { CircleCheckBig } from "lucide-react";
 
@@ -21,6 +23,7 @@ const EX = "inline-flex cursor-pointer items-center justify-center whitespace-no
 function Alphabet() {
   const all = Route.useLoaderData();
   const [s, setS] = useSaved<State>("alphabet", START);
+  const [askReturn, setAskReturn] = useState(false);
   const pool = all.filter((l) => (s.pending || !l.pending) && (s.plat || !l.platformer) && !(s.ex && l.position && l.position <= s.ex));
   const lv = (id: string | number | null) => all.find((l) => String(l.id) === String(id));
   const pick = (st: State, prev?: string | number | null): State => {
@@ -96,10 +99,11 @@ function Alphabet() {
           <div className="flex justify-center mt-2">
             <button type="button" className={BTN + " bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2 clamp-[px-6-12-clamp] clamp-[py-2-6-clamp] rounded-md clamp-[text-sm-lg-clamp] font-semibold"} onClick={() => { const st = { ...s, done: [...s.done, { l: LET[s.i], id: s.cur }], i: s.i + 1 }; setS(pick(st)); }}>Mark as Complete</button>
           </div>
-          <div className="flex justify-center -mt-4"><SaveButtons name="alphabet" value={s} onImport={(v) => setS(v)} onReset={reset} /></div>
-          <div className="flex justify-center pt-1 mb-4"><button type="button" className={BTN + " text-primary-foreground h-10 bg-background-darker py-1 px-10 rounded-xl hover:bg-background-darker hover:text-white"} onClick={() => setS({ ...s, on: false })}>Return to Menu</button></div>
+          <div className="flex justify-center -mt-4"><SaveButtons name="alphabet" value={s} confirmReset onImport={(v) => setS(v)} onReset={reset} /></div>
+          <div className="flex justify-center pt-1 mb-4"><button type="button" className={BTN + " text-primary-foreground h-10 bg-background-darker py-1 px-10 rounded-xl hover:bg-background-darker hover:text-white"} onClick={() => setAskReturn(true)}>Return to Menu</button></div>
         </div>
         {historyBox}
+        {askReturn && <Confirm title="Return to Menu" text="Returning to the menu will erase your current progress. Are you sure?" onConfirm={reset} onClose={() => setAskReturn(false)} />}
       </div>
     );
   }

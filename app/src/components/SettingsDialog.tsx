@@ -97,8 +97,8 @@ export function CheckBox({ checked, onChange, label, className, labelClass, id }
 export const SWITCH = "peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-background-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary-light data-[state=unchecked]:bg-background-lighttransparent";
 export const SWITCH_THUMB = "pointer-events-none block h-5 w-5 rounded-full bg-primary shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0";
 // AREDL's Radix switch
-export function Toggle({ id, checked, onChange }: { id?: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return <Switch.Root id={id} checked={checked} onCheckedChange={onChange} className={SWITCH}><Switch.Thumb className={SWITCH_THUMB} /></Switch.Root>;
+export function Toggle({ id, checked, onChange, disabled }: { id?: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return <Switch.Root id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} className={SWITCH}><Switch.Thumb className={SWITCH_THUMB} /></Switch.Root>;
 }
 export function SwitchRow({ checked, onChange, label, help, id }: { checked: boolean; onChange: (v: boolean) => void; label: string; help?: string; id?: string }) {
   return (

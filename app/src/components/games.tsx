@@ -1,6 +1,6 @@
 // Pieces every AREDL game page uses: the IMPORT / EXPORT / RESET row, "Return to Menu", switches, inputs,
 // a YouTube embed, and saving the game in the browser.
-import { Toggle } from "./SettingsDialog";
+import { Confirm, Toggle } from "./SettingsDialog";
 import { toast } from "./Toaster";
 import { useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
@@ -23,7 +23,9 @@ export function useSaved<T>(key: string, initial: T): [T, (v: T | ((p: T) => T))
 
 // AREDL's IMPORT / EXPORT / RESET row: Import loads a .json progress file, Export downloads one,
 // Reset clears the progress straight away (keeping the settings)
-export function SaveButtons({ name, value, onImport, onReset, empty, emptyMsg = "There is no round in progress to export." }: { name: string; value: unknown; onImport: (v: never) => void; onReset: () => void; empty?: boolean; emptyMsg?: string }) {
+export function SaveButtons({ name, value, onImport, onReset, empty, emptyMsg = "There is no round in progress to export.", confirmReset }: { name: string; value: unknown; onImport: (v: never) => void; onReset: () => void; empty?: boolean; emptyMsg?: string; confirmReset?: boolean }) {
+  // AREDL's Level Rank, Alphabet and Higher or Lower ask before resetting (ConfirmModal "Reset Progress")
+  const [asking, setAsking] = useState(false);
   const none = empty ?? value == null; // AREDL greys out Export and Reset while there is nothing saved
   const importData = () => {
     const input = document.createElement("input");
@@ -44,18 +46,19 @@ export function SaveButtons({ name, value, onImport, onReset, empty, emptyMsg = 
     <div className="flex flex-wrap justify-center clamp-[gap-3-6-clamp] w-full max-w-lg mt-10">
       <button type="button" className={clsx(ROW_BTN, "bg-secondary hover:bg-secondary")} onClick={importData}>IMPORT</button>
       <button type="button" disabled={none} className={clsx(ROW_BTN, "bg-confirm-transparent hover:bg-confirm-transparent")} onClick={exportData}>EXPORT</button>
-      <button type="button" disabled={none} className={clsx(ROW_BTN, "bg-destructive-transparent hover:bg-destructive-transparent")} onClick={() => { onReset(); toast("Progress reset.", "warn"); }}>RESET</button>
+      <button type="button" disabled={none} className={clsx(ROW_BTN, "bg-destructive-transparent hover:bg-destructive-transparent")} onClick={() => { if (confirmReset) setAsking(true); else { onReset(); toast("Progress reset.", "warn"); } }}>RESET</button>
+      {asking && <Confirm title="Reset Progress" text="Are you sure you want to reset your progress? This cannot be undone." onConfirm={() => { onReset(); toast("Progress reset.", "warn"); }} onClose={() => setAsking(false)} />}
     </div>
   );
 }
 
-export function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+export function Switch({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   const id = label.replace(/\W+(\w)/g, (_, c: string) => c.toUpperCase()).replace(/^\w/, (c) => c.toLowerCase()).replace(/\W/g, "");
   return (
     // AREDL: a plain row with the switch and a label pointing at it
     <div className="flex flex-col">
       <div className="flex gap-2 py-2">
-        <Toggle id={id} checked={checked} onChange={onChange} />
+        <Toggle id={id} checked={checked} onChange={onChange} disabled={disabled} />
         <label htmlFor={id}>{label}</label>
       </div>
     </div>

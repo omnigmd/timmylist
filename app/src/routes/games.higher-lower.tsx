@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { get, type Level } from "../lib/api";
 import { useSaved, shuffle, START_BTN, Switch, SaveButtons } from "../components/games";
 import { toast } from "../components/Toaster";
+import { Confirm } from "../components/SettingsDialog";
 
 // AREDL's Higher or Lower: is the next level placed higher (harder) or lower than the one you know?
 export const Route = createFileRoute("/games/higher-lower")({
@@ -30,11 +31,11 @@ function CountUp({ to }: { to: number }) {
   return <>{"#" + n}</>;
 }
 
-function Card({ l, tag, show, count }: { l?: Level; tag: string; show: boolean; count?: boolean }) {
+function Card({ l, tag, show, count, result }: { l?: Level; tag: string; show: boolean; count?: boolean; result?: "correct" | "wrong" }) {
   if (!l) return <div className="h-full"><div className="h-full bg-background-darker" /></div>;
   return (
     <div className="h-full border-r border-white/10">
-      <div className="relative isolate h-full overflow-hidden bg-background-light">
+      <div className={clsx("relative isolate h-full overflow-hidden bg-background-light", result === "correct" && "bg-[#7edb87]/12", result === "wrong" && "bg-destructive/8")}>
         {l.thumbnail && <img className="absolute inset-0 h-full w-full object-cover" src={l.thumbnail} alt="" />}
         <div className="absolute inset-0 bg-linear-to-b from-black/10 via-black/25 to-black/75" />
         <div className="relative flex h-full flex-col justify-between p-5 lg:p-8">
@@ -47,6 +48,7 @@ function Card({ l, tag, show, count }: { l?: Level; tag: string; show: boolean; 
             <div><h3 className="clamp-[text-2xl-5xl-clamp] font-bold text-white text-shadow-3 leading-tight wrap-break-word">{l.name}</h3></div>
           </div>
         </div>
+        {result && <div className={clsx("pointer-events-none absolute inset-0 border-[6px]", result === "correct" ? "border-[#8df09a]/75" : "border-destructive/65")} />}
       </div>
     </div>
   );
@@ -60,17 +62,32 @@ function HigherLower() {
   const levels = all.filter((l) => l.position && (plat || !l.platformer));
   const lv = (id: string | number) => all.find((l) => String(l.id) === String(id))!;
 
+  const fresh = () => ({ order: shuffle(levels).map((l) => l.id), i: 0, streak: 0, over: false, reveal: null, pick: null }) as Game;
+  const [askReset, setAskReset] = useState(false), [askReturn, setAskReturn] = useState(false);
   if (!game) {
     return (
       <div className="mt-8 lg:mt-10 flex items-start justify-center">
-        <div className="bg-background-dark clamp-[py-6-24-clamp] clamp-[px-6-28-clamp] rounded-xl shadow-lg w-full max-w-7xl text-center">
-          <h1 className="text-center mb-6 text-secondary-foreground font-bold">HIGHER OR LOWER</h1>
-          <p className="text-center mb-8 text-secondary-light text-lg">Is the next level placed higher or lower on the list than the one you know? See how long a streak you can get.</p>
-          <div className="flex justify-center mb-6"><Switch label="Include Platformer Levels" checked={plat} onChange={setPlat} /></div>
-          <div className="flex flex-col items-center"><button type="button" className={START_BTN} onClick={() => { if (levels.length < 2) { toast("At least two eligible levels are required to start a Higher or Lower run.", "warn"); return; } setGame({ order: shuffle(levels).map((l) => l.id), i: 0, streak: 0, over: false, reveal: null }); }}><p>START</p></button>
-            <div className="mt-6"><SaveButtons name="higher-lower" value={game} emptyMsg="There is no Higher or Lower progress to export." onImport={(v) => setGame(v)} onReset={() => setGame(null)} /></div></div>
-          {best > 0 && <p className="mt-6 text-secondary-light">Best streak: <span className="text-white font-bold">{best}</span></p>}
-        </div>
+        <form id="start-higher-lower" className="bg-background-dark clamp-[py-8-24-clamp] clamp-[px-6-28-clamp] rounded-xl shadow-lg w-full max-w-7xl backdrop-blur-md" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); if (levels.length < 2) { toast("At least two eligible levels are required to start a Higher or Lower run.", "warn"); return; } setGame(fresh()); }}>
+          <div className="mx-auto flex max-w-5xl flex-col items-center text-center">
+            <h1 className="text-secondary-foreground clamp-[text-4xl-6xl-clamp] font-bold leading-none">HIGHER OR LOWER</h1>
+            <p className="mt-5 max-w-3xl text-secondary-light clamp-[text-sm-xl-clamp] leading-relaxed">Compare two Timmylist levels and decide whether the level on the right is ranked higher or lower than the level on the left.</p>
+            <div className="mt-6 rounded-full border border-white/10 bg-background-darker px-5 py-2.5 shadow-lg">
+              <div className="flex items-center gap-4">
+                <div className="rounded-full bg-white/6 px-4 py-2"><p className="text-sm font-semibold tracking-[0.18em] text-secondary-light uppercase lg:text-base">Personal Best</p></div>
+                <div className="h-8 w-px bg-white/10" />
+                <p className="min-w-10 text-center text-3xl font-bold leading-none text-white lg:text-4xl">{best}</p>
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm text-secondary-light lg:text-base">
+              <p>Original Game Reference by:</p>
+              <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className="group rounded-sm px-1 text-secondary-light bg-background-light"><p>rapidjonte</p></div></div>
+            </div>
+            <div className="mt-8 flex flex-wrap justify-center gap-8"><Switch label="Include Platformer Levels" checked={plat} onChange={setPlat} /></div>
+            <div className="mt-10 flex flex-col items-center gap-3">
+              <button type="submit" className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 py-2 w-[min(100%,38rem)] min-h-[6.35rem] rounded-[1.45rem] px-12 text-[2.15rem] font-black tracking-[0.09em] disabled:cursor-not-allowed">START</button>
+            </div>
+          </div>
+        </form>
       </div>
     );
   }
@@ -79,7 +96,6 @@ function HigherLower() {
   const c = game.order[game.i + 2] != null ? lv(game.order[game.i + 2]) : undefined;
   const remaining = game.order.length - game.i - 1;
   const BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg";
-  const fresh = () => ({ order: shuffle(levels).map((l) => l.id), i: 0, streak: 0, over: false, reveal: null, pick: null }) as Game;
   const guess = (higher: boolean) => {
     if (game.reveal || !b) return;
     const ok = higher ? b.position! < a.position! : b.position! > a.position!;
@@ -97,7 +113,7 @@ function HigherLower() {
     return (
       <div className="mt-10 flex flex-col items-center gap-8 pb-12">
         <div className="w-full max-w-4xl rounded-4xl border border-white/10 bg-background-dark p-8 text-center shadow-2xl">
-          <h1 className="text-5xl font-bold text-white lg:text-6xl">Game Over</h1>
+          <h1 className="text-5xl font-bold text-white lg:text-6xl">{game.reveal === "right" ? "Run Complete" : "Game Over"}</h1>
           <div className="mt-8 grid gap-4 sm:grid-cols-2">
             <div className="rounded-2xl border border-white/10 bg-background-darker p-6"><p className="text-sm font-semibold tracking-[0.2em] text-secondary-light uppercase lg:text-base">Final Streak</p><p className="mt-4 leading-[0.92] font-black text-white" style={{ fontSize: "clamp(3.75rem, 7vw, 5.1rem)" }}>{game.streak}</p></div>
             <div className="rounded-2xl border border-white/10 bg-background-darker p-6"><p className="text-sm font-semibold tracking-[0.2em] text-secondary-light uppercase lg:text-base">Best Streak</p><p className="mt-4 leading-[0.92] font-black text-white" style={{ fontSize: "clamp(3.75rem, 7vw, 5.1rem)" }}>{best}</p></div>
@@ -142,15 +158,15 @@ function HigherLower() {
             <div className={PILL}><p className={PILL_K}>Remaining</p><p className={PILL_V}>{game.reveal === "right" ? remaining - 1 : remaining}</p></div>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2 pt-px">
-            <button type="button" className={BTN.replace(" text-sm font-medium", "") + " hover:text-primary-foreground h-10 rounded-full border border-white/10 bg-destructive-transparent px-5 py-2 text-sm font-semibold uppercase tracking-[0.14em] text-white hover:bg-destructive-transparent hover:brightness-110"} onClick={() => setGame(fresh())}>Reset</button>
-            <button type="button" className={BTN.replace(" text-sm font-medium", "") + " hover:text-primary-foreground h-10 rounded-full border border-white/10 bg-white/6 px-5 py-2 text-sm font-semibold uppercase tracking-[0.14em] text-white hover:bg-white/10"} onClick={() => setGame(null)}>Return to Menu</button>
+            <button type="button" className={BTN.replace(" text-sm font-medium", "") + " hover:text-primary-foreground h-10 rounded-full border border-white/10 bg-destructive-transparent px-5 py-2 text-sm font-semibold uppercase tracking-[0.14em] text-white hover:bg-destructive-transparent hover:brightness-110"} onClick={() => setAskReset(true)}>Reset</button>
+            <button type="button" className={BTN.replace(" text-sm font-medium", "") + " hover:text-primary-foreground h-10 rounded-full border border-white/10 bg-white/6 px-5 py-2 text-sm font-semibold uppercase tracking-[0.14em] text-white hover:bg-white/10"} onClick={() => setAskReturn(true)}>Return to Menu</button>
           </div>
         </div>
         <div className="overflow-hidden rounded-4xl border border-white/10 bg-background-dark shadow-2xl">
           <div className={clsx("grid h-[50vh] min-h-94 ease-[cubic-bezier(0.16,1,0.3,1)] lg:h-[60vh]", game.slide && "transition-transform duration-620")} style={{ width: "150%", gridTemplateColumns: "repeat(3, minmax(0px, 1fr))", transform: game.slide ? "translateX(-33.3333%)" : "translateX(0%)" }}>
             <Card l={a} tag="KNOWN" show />
-            <Card l={b} tag={game.slide ? "KNOWN" : "GUESS"} show={!!game.reveal} count={!!game.reveal} />
-            <Card l={c} tag="GUESS" show={false} />
+            <Card l={b} tag="GUESS" show={!!game.reveal} count={!!game.reveal} result={game.reveal === "right" ? "correct" : game.reveal === "wrong" ? "wrong" : undefined} />
+            {game.reveal && c ? <Card l={c} tag="UP NEXT" show={false} /> : <div className="h-full"><div className="h-full bg-background-darker" /></div>}
           </div>
         </div>
         <div className="mt-2 flex flex-col items-center gap-2">
@@ -168,6 +184,8 @@ function HigherLower() {
           </div>
         </div>
       </div>
+      {askReset && <Confirm title="Reset Progress" text="Are you sure you want to reset this Higher or Lower run? This cannot be undone." onConfirm={() => setGame(fresh())} onClose={() => setAskReset(false)} />}
+      {askReturn && <Confirm title="Return to Menu" text="Returning to the menu will erase your current Higher or Lower run. Are you sure?" onConfirm={() => setGame(null)} onClose={() => setAskReturn(false)} />}
     </div>
   );
 }
