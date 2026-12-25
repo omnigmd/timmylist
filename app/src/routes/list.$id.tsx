@@ -306,30 +306,18 @@ function LevelPage() {
                     </div>
                   </Stat>
                   <Stat label="list points"><span className={VAL}>{level.points}</span></Stat>
-                  <Stat label="edel enjoyment" info="What is EDEL?" partner="EDEL"><span className={VAL}>{level.edel_enjoyment ?? "-"}{level.is_edel_pending && <EdelPending />}</span></Stat>
+                  <Stat label="edel enjoyment" info="What is EDEL?" partner="EDEL"><span className={VAL}>{level.edel_enjoyment ? String(Math.round(level.edel_enjoyment * 100) / 100) : "-"}{level.is_edel_pending && <EdelPending />}</span></Stat>
                 </div>
                 <div className="flex mr-4 mb-2">
                   {(() => {
-                    // AREDL: a level tagged NONG shows "nong download" linking to Song File Hub instead of the Newgrounds song
+                    // AREDL's LevelInfo: a level tagged NONG labels its song box "nong download" (with the SFH info);
+                    // a Newgrounds song still shows its ID, and with no song the box links to Song File Hub
                     const nong = (level.tags ?? []).includes("NONG");
-                    if (nong && !level.song.newgrounds_id) return (
-                      <Stat label="nong download" info="What is SFH?" partner="SFH">
-                        <span className={VAL}><a className="flex items-center" href={"https://songfilehub.com/songs?name=" + encodeURIComponent(level.name)} target="_blank" rel="noopener">SFH<ExternalLink className="ml-1 clamp-[text-xs-sm-clamp]" /></a></span>
-                      </Stat>
-                    );
-                    return (
-                  <Stat label="song">
-                      <span className={VAL}>
-                        {level.song.url ? (
-                          <a className="flex items-center" href={level.song.url} target="_blank" rel="noopener">
-                            {level.song.newgrounds_id ?? "LINK"}<ExternalLink className="ml-1 clamp-[text-xs-sm-clamp]" />
-                          </a>
-                        ) : (
-                          "-"
-                        )}
-                      </span>
-                    </Stat>
-                    );
+                    const ng = level.song.newgrounds_id;
+                    const href = ng ? "https://www.newgrounds.com/audio/listen/" + ng : level.song.url ? level.song.url : nong ? "https://songfilehub.com/songs?name=" + level.name : undefined;
+                    const data = ng ? String(ng) : level.song.url ? "LINK" : nong ? "SFH" : "-";
+                    const body = <span className={VAL}>{href ? <a className="flex items-center" href={href} target="_blank" rel="noopener">{data}<ExternalLink className="ml-1 clamp-[text-xs-sm-clamp]" /></a> : data}</span>;
+                    return nong ? <Stat label="nong download" info="What is SFH?" partner="SFH">{body}</Stat> : <Stat label="song">{body}</Stat>;
                   })()}
                   <Stat label="NLW Tier" info="What is NLW?" partner="NLW"><span className={VAL}>{level.nlw_tier || "-"}</span></Stat>
                   <Stat label="gddl tier" info="What is GDDL?" partner="GDDL"><span className={VAL}>{level.gddl_tier ? <a className="flex items-center" href={"https://gdladder.com/level/" + level.level_id} target="_blank" rel="noopener">{Math.round(level.gddl_tier)}<ExternalLink className="ml-1 clamp-[text-xs-sm-clamp]" /></a> : "-"}</span></Stat>
