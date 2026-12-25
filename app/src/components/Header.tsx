@@ -11,6 +11,7 @@ import { useAuth } from "../lib/auth";
 import { LoginDialog } from "./LoginDialog";
 import { AVATAR_DEFAULT, avatarUrl } from "../lib/avatar";
 import { Bell } from "lucide-react";
+import { get, type Level } from "../lib/api";
 
 // The games, in AREDL's order (separators group them the same way). Not rebuilt yet: they open in the classic site.
 const GAMES: ([string, string] | null)[] = [
@@ -72,15 +73,39 @@ function UserMenu() {
   );
 }
 
-// AREDL's notifications bell: your records being accepted or denied, newest first
-type Note = { id: string; s: string; ts?: number; ln?: string; lvl: number; r?: string };
-const NOTE_COLORS: Record<string, string> = { accepted: "bg-confirm-transparent text-confirm-light border-confirm", declined: "bg-destructive-transparent text-destructive-light border-destructive" };
+// AREDL's notifications bell: the same messages and colours as AREDL (Success green, Failure red, anything else yellow)
+type Note = { id: string; type: "Success" | "Failure" | "Info"; kind: string; lvl: number; ln: string; who?: string; clan?: string; at: number };
+const NOTE_COLORS: Record<string, string> = {
+  Success: "bg-confirm-transparent text-confirm-light border-confirm",
+  Failure: "bg-destructive-transparent text-destructive-light border-destructive",
+  Info: "bg-pending-transparent text-pending-light border-pending ",
+};
+// AREDL writes level names like Rust's {:?}: in double quotes
+const q = (s: string) => JSON.stringify(s);
+function noteText(n: Note, name: (id: number, ln: string) => string) {
+  const lv = q(name(n.lvl, n.ln));
+  switch (n.kind) {
+    case "accepted": return "Your submission for " + lv + " has been accepted!";
+    case "declined": return "Your submission for " + lv + " has been denied.";
+    case "uc": return "Your submission for " + lv + " has been put under consideration.";
+    case "clan": return (n.who || "Someone") + "'s submission for " + lv + " has been accepted!";
+    case "inv": return (n.who || "Someone") + " invited you to join " + (n.clan || "a clan");
+    case "invacc": return (n.who || "Someone") + " accepted your invite to join " + (n.clan || "your clan");
+    default: return "";
+  }
+}
 function BellMenu() {
   const A = useAuth();
   const [notes, setNotes] = useState<Note[] | null>(null);
-  const load = () => A.call<{ items: Note[] }>("myRecords", { lite: true }).then((j) => setNotes((j.items || []).filter((i) => i.s === "accepted" || i.s === "declined")), () => setNotes([]));
-  const [cleared, setCleared] = useState(() => { try { return Number(localStorage.getItem("tml-notes-cleared")) || 0; } catch { return 0; } });
-  const shown = (notes || []).filter((n) => (n.ts || 0) > cleared);
+  const [names, setNames] = useState<Map<number, string>>(new Map());
+  const load = () => {
+    get<Level[]>("/levels").then((ls) => setNames(new Map(ls.map((l) => [Number(l.id), l.name]))), () => {});
+    A.call<{ items: Note[] }>("bell").then((j) => setNotes(j.items || []), () => setNotes([]));
+  };
+  const [clearing, setClearing] = useState(false);
+  const clearAll = async () => { setClearing(true); const r = await A.call("bell", { clear: true }); setClearing(false); if (r.ok) setNotes([]); };
+  const levelName = (id: number, ln: string) => ln || names.get(id) || "a level";
+  const shown = notes || [];
   return (
     <Dropdown
       wrapClass="focus:outline-none cursor-pointer transition-transform hover:scale-110"
@@ -98,12 +123,12 @@ function BellMenu() {
               {shown.length ? (
                 <>
                   {shown.map((n) => (
-                    <div key={n.id} className={clsx("py-2 px-4 items-center rounded-sm border-opacity-50 border", NOTE_COLORS[n.s], "text-secondary-foreground")}>
-                      <p className="text-xs text-left text-neutral-400">{n.ts ? new Date(n.ts).toLocaleString() : ""}</p>
-                      <p className="text-left text-sm ">Your record on {n.ln || "a level"} has been {n.s === "accepted" ? "accepted" : "denied"}.{n.r ? " Reason: " + n.r : ""}</p>
+                    <div key={n.id} className={clsx("py-2 px-4 items-center rounded-sm border-opacity-50 border", NOTE_COLORS[n.type] || NOTE_COLORS.Info, "text-secondary-foreground")}>
+                      <p className="text-xs text-left text-neutral-400">{new Date(n.at).toLocaleString()}</p>
+                      <p className="text-left text-sm ">{noteText(n, levelName)}</p>
                     </div>
                   ))}
-                  <button type="button" className={clsx(btn, "my-1 mx-4")} onClick={() => { const t = Date.now(); setCleared(t); try { localStorage.setItem("tml-notes-cleared", String(t)); } catch { /* not saved */ } }}>Clear all</button>
+                  <button type="button" disabled={clearing} className={clsx(btn, "my-1 mx-4")} onClick={clearAll}>Clear all</button>
                 </>
               ) : (
                 <div className="flex flex-1 items-center justify-center">

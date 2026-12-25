@@ -782,6 +782,19 @@ async function noteAdd(sa, uid, n) {
     await fsSet(sa, "notes/" + uid, ents);
   } catch (e) {}
 }
+// AREDL-style bell notifications that aren't already kept elsewhere (bellnote/<uid>): a submission put under
+// consideration ("uc"), a clan invitation ("inv") and an accepted invitation ("invacc"). "c" is when "Clear all" was pressed.
+const BELL_KEEP = 50;
+async function bellAdd(sa, uid, n) {
+  try {
+    if (!okUid(uid)) return;
+    const cur = (await fsGet(sa, "bellnote/" + uid)) || {}, e = cur.e || {}, id = mkId();
+    const ents = [[["e", id], { k: String(n.k).slice(0, 8), lvl: Number(n.lvl) || 0, w: oneLine(n.w, 40), cl: oneLine(n.cl, 60), ts: Date.now() }]];
+    const ks = Object.keys(e).sort((x, y) => (e[x].ts || 0) - (e[y].ts || 0));
+    for (const k of ks.slice(0, Math.max(0, ks.length + 1 - BELL_KEEP))) ents.push([["e", k], undefined]);
+    await fsSet(sa, "bellnote/" + uid, ents);
+  } catch (e) {}
+}
 const MEN_RE = /(?:^|[^A-Za-z0-9_@-])@([A-Za-z0-9_-]{3,20})(?![A-Za-z0-9_-])/g;
 const mentionsOf = (text) => { const out = []; let m; MEN_RE.lastIndex = 0; while ((m = MEN_RE.exec(String(text || ""))) && out.length < 4) { const l = m[1].toLowerCase(); if (!out.includes(l)) out.push(l); } return out; };
 // Who hears about a new comment: the person replied to, anyone @mentioned, and a video's owner. Each person once, never the writer.
@@ -1280,6 +1293,7 @@ export async function onRequestPost(context) {
         if (!s) return json({ error: "bad request" }, 400);
         if (!canTouch(q)) return json({ error: "claimed", message: "Someone else has claimed this submission." }, 409);
         const label = { pending: "moved it back to Pending", claimed: "set it to Claimed", consider: "put it Under Consideration", review: "put it Under Review" }[s];
+        if (s === "consider" && !(q && q.s === "consider")) { try { const pd = await fsGet(sa, "pending/" + body.id); if (pd && pd.uid) await defer(bellAdd(sa, pd.uid, { k: "uc", lvl: pd.lvl })); } catch (e) {} }
         const ents = [[["q", body.id, "s"], s], [["q", body.id, "at"], Date.now()], [["q", body.id, "h"], qHist(q, label)]];
         if (s === "pending") ents.push([["q", body.id, "by"], ""], [["q", body.id, "bn"], ""]);
         else if (!q || !q.by) ents.push([["q", body.id, "by"], uid], [["q", body.id, "bn"], name]);
@@ -2535,6 +2549,20 @@ export async function onRequestPost(context) {
       await fsSet(sa, "recuser/" + uid, [[["d", body.id, "sup"], nid]]);
       return json({ ok: true, id: nid, s: "pending" });
     }
+    // AREDL's notifications (bell): { id, type: Success|Failure|Info, kind, lvl, ln, who, clan, at }, newest first, after the last "Clear all"
+    if (a === "bell") {
+      if (!rate(uid, "bell", 40, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
+      if (body.clear) { await fsSet(sa, "bellnote/" + uid, [[["c"], Date.now()]]); return json({ ok: true, items: [] }); }
+      const [ru, cd, bd] = await Promise.all([fsGet(sa, "recuser/" + uid), fsGet(sa, "clannote/" + uid), fsGet(sa, "bellnote/" + uid)]);
+      const cut = Number((bd || {}).c) || 0, out = [];
+      const d = (ru || {}).d || {};
+      for (const id of Object.keys(d)) { const r = d[id]; if (r.s === "accepted" || r.s === "declined") out.push({ id: "r" + id, type: r.s === "accepted" ? "Success" : "Failure", kind: r.s, lvl: Number(r.lvl) || 0, ln: String(r.ln || ""), at: Number(r.ts) || 0 }); }
+      const ce = (cd || {}).e || {};
+      for (const id of Object.keys(ce)) out.push({ id: "c" + id, type: "Success", kind: "clan", lvl: Number(ce[id].lvl) || 0, ln: String(ce[id].ln || ""), who: String(ce[id].u || ""), at: Number(ce[id].ts) || 0 });
+      const be = (bd || {}).e || {};
+      for (const id of Object.keys(be)) { const n = be[id]; out.push({ id: "b" + id, type: n.k === "invacc" ? "Success" : "Info", kind: n.k, lvl: Number(n.lvl) || 0, ln: "", who: String(n.w || ""), clan: String(n.cl || ""), at: Number(n.ts) || 0 }); }
+      return json({ ok: true, items: out.filter((n) => n.at > cut).sort((x, y) => y.at - x.at).slice(0, 100) });
+    }
     if (a === "myRecords") {
       if (!rate(uid, "myrec", 40, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
       const ru = (await fsGet(sa, "recuser/" + uid)) || {}, seen = Number(ru.seen) || 0;
@@ -2689,6 +2717,7 @@ export async function onRequestPost(context) {
           if (memOf(k).length >= 100) return json({ error: "full", message: "That clan is full." }, 409);
           k.members = memOf(k).concat([name]);
           stamp(k, name);
+          try { const by = k.invb && k.invb[me], bu = by && (await uidOf(sa, by)); if (bu) await defer(bellAdd(sa, bu, { k: "invacc", w: name, cl: k.name || k.tag })); } catch (e) {}
           for (const c of arr) if (Array.isArray(c.inv)) c.inv = invOf(c).filter((m) => low(m) !== me);
         } else k.inv = invOf(k).filter((m) => low(m) !== me);
         await save();
@@ -2717,7 +2746,10 @@ export async function onRequestPost(context) {
         k.inv = inv.concat([tn]);
         if (!k.invt || typeof k.invt !== "object") k.invt = {};
         k.invt[low(tn)] = Date.now();
+        if (!k.invb || typeof k.invb !== "object") k.invb = {};
+        k.invb[low(tn)] = name;
         await save();
+        try { await bellAdd(sa, tu, { k: "inv", w: name, cl: k.name || k.tag }); } catch (e) {}
         try { await notifyUser(sa, tu, { kind: "cl", title: "Clan invitation", body: name + " invited you to join [" + k.tag + "] " + (k.name || k.tag), url: "#/clan", tag: "clinv-" + k.id }); } catch (e) {}
         return json({ ok: true, op, name: tn });
       }
