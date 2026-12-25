@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { NotFound } from "../components/NotFound";
 import { ScrollView } from "../components/ui/scroll";
 import { Link, createFileRoute, getRouteApi, notFound } from "@tanstack/react-router";
 import { get, type LeaderboardPage, type Level } from "../lib/api";
@@ -15,7 +17,14 @@ export const Route = createFileRoute("/packs/$id")({
   },
   head: ({ params }) => ({ meta: [{ title: decodeURIComponent(params.id) }] }),
   component: PackPage,
+  notFoundComponent: PackNotFound,
 });
+
+// AREDL: "Pack not found." with the tab titled "Unknown Pack"
+function PackNotFound() {
+  useEffect(() => { document.title = "Unknown Pack"; }, []);
+  return <NotFound text="Pack not found." />;
+}
 
 function PackPage() {
   const packs = parent.useLoaderData() as PackFull[];

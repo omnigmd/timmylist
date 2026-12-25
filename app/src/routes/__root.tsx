@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { ErrorPage, NotFound } from "../components/NotFound";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "../lib/query";
 import type { ReactNode } from "react";
@@ -11,7 +12,6 @@ import { Header } from "../components/Header";
 import { Footer } from "../components/Footer";
 import { AuthProvider } from "../lib/auth";
 import { useEffect, useState } from "react";
-import { CircleQuestionMark } from "lucide-react";
 import { applyTheme, readTheme } from "../lib/theme";
 import { useShowToastParam } from "../lib/authToast";
 
@@ -32,7 +32,8 @@ export const Route = createRootRoute({
   }),
   shellComponent: Shell,
   component: Layout,
-  notFoundComponent: NotFound,
+  notFoundComponent: () => <NotFound />,
+  errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
 function Shell({ children }: { children: ReactNode }) {
@@ -78,18 +79,3 @@ function Layout() {
   );
 }
 
-// AREDL's "Not Found" page, exactly
-function NotFound() {
-  return (
-    <div className="bg-background-dark w-full min-h-[calc(100vh-150px)] p-4 rounded-2xl flex flex-col items-center justify-center">
-      <div className="gap-2 flex flex-col items-center justify-center">
-        <div className="flex gap-2 w-full self-center items-center justify-center m-auto flex-row">
-          <CircleQuestionMark size={48} className="text-primary" aria-hidden="true" />
-          <div className="border-l-2 border-secondary-light p-2">
-            <p className="text-2xl text-secondary-foreground">Not Found</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}

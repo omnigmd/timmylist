@@ -246,11 +246,11 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
         <div className="flex justify-between items-center mb-2 w-11/12">
           <SearchBar value={sp.search || ""} onChange={(q) => setSearch({ search: q || undefined })} />
           <button type="button" aria-label="Open list filters" onClick={() => setOpen("filters")} className="relative mx-2 transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer">
-            <Funnel />
+            <Funnel size={32} />
             {!isDefault(filters) && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-primary" />}
           </button>
           <button type="button" aria-label="Open time machine" onClick={() => setOpen("time")} className="relative mx-2 transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer">
-            <ClockFading />
+            <ClockFading size={32} />
             {sp.time_machine && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-primary" />}
           </button>
           {open === "filters" && <ListSettings levels={levels} value={filters} view={view} onClose={() => setOpen("")}

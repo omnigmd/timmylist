@@ -1,3 +1,4 @@
+import { NotFound } from "../components/NotFound";
 import { ScrollView } from "../components/ui/scroll";
 import { Tooltip } from "radix-ui";
 import { useEffect, useMemo, useState } from "react";
@@ -30,11 +31,9 @@ export const Route = createFileRoute("/profile/user/$name")({
     ]);
     return { user, levels, board: board?.data ?? [] };
   },
-  head: ({ loaderData }) => ({ meta: loaderData ? [{ title: loaderData.user.name + "'s Profile" }] : [] }),
+  head: ({ loaderData }) => ({ meta: [{ title: loaderData ? loaderData.user.name + "'s Profile" : "Unknown User's Profile" }] }),
   component: ProfilePage,
-  notFoundComponent: () => (
-    <div className="p-4"><section className="bg-background-dark rounded-2xl p-8 text-center"><h2 className="text-2xl mb-2">Player not found</h2><p className="text-secondary-light">Nobody with that name is on the Timmylist.</p></section></div>
-  ),
+  notFoundComponent: () => <NotFound text="User not found." />,
 });
 
 // Settings > Display: "Compact points display" (on by default) shortens big numbers to 6.06k, like AREDL

@@ -170,7 +170,7 @@ export function Header() {
       </Link>
       <nav className="text-secondary-light font-semibold uppercase">
         <div className="xl:hidden flex items-center justify-end p-4">
-          <button type="button" aria-label="Menu" aria-expanded={mobile} onClick={() => setMobile((m) => !m)} className="cursor-pointer transition-transform hover:scale-110">
+          <button type="button" onClick={() => setMobile((m) => !m)} className="cursor-pointer transition-transform hover:scale-110" aria-label="Toggle navigation">
             <Menu size={32} />
           </button>
         </div>

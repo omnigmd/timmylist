@@ -1,3 +1,4 @@
+import { NotFound } from "../components/NotFound";
 import { ScrollView } from "../components/ui/scroll";
 import { PartnerDialog } from "../components/PartnerDialog";
 import { tagDescription } from "../lib/tags";
@@ -22,15 +23,10 @@ export const Route = createFileRoute("/list/$id")({
     return { level, changes, all };
   },
   head: ({ loaderData }) => ({
-    meta: loaderData ? [{ title: (loaderData.level.position ? "#" + loaderData.level.position + " - " : "Pending - ") + loaderData.level.name }] : [],
+    meta: loaderData ? [{ title: (loaderData.level.position ? "#" + loaderData.level.position + " - " : "Pending - ") + loaderData.level.name }] : [{ title: "Unknown Level" }],
   }),
   component: LevelPage,
-  notFoundComponent: () => (
-    <section className="flex-1 bg-background-dark rounded-2xl p-8 text-center">
-      <h2 className="text-2xl mb-2">Level not found</h2>
-      <p className="text-secondary-light">This level isn&apos;t on the Timmylist.</p>
-    </section>
-  ),
+  notFoundComponent: () => <NotFound text="Level not found" />,
 });
 
 // a level tag; hovering shows AREDL's description of the tag
