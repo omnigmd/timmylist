@@ -76,8 +76,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try { sessionStorage.setItem("tml_dn", decodeURIComponent(hm[2])); } catch { /* ignore */ }
         await A.signInWithCustomToken(auth, hm[1]).catch(() => setError("Discord sign-in failed. Please try again."));
       }
+      let first = true, had = false;
       off = A.onAuthStateChanged(auth, async (u) => {
         setUser(u);
+        // AREDL: "Logged in successfully" after a login (not when the page just remembers you)
+        if (u && !had && (!first || hm)) { const { toast } = await import("../components/Toaster"); toast("Logged in successfully"); }
+        had = !!u; first = false;
         if (!u) { setProfile(null); setAdmin(false); setReady(true); return; }
         try {
           const d = await F.getDoc(F.doc(db, "users/" + u.uid));

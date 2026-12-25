@@ -12,6 +12,7 @@ import { LoginDialog } from "./LoginDialog";
 import { AVATAR_DEFAULT, avatarUrl } from "../lib/avatar";
 import { Bell } from "lucide-react";
 import { get, type Level } from "../lib/api";
+import { useLogout } from "../lib/authToast";
 
 // The games, in AREDL's order (separators group them the same way). Not rebuilt yet: they open in the classic site.
 const GAMES: ([string, string] | null)[] = [
@@ -50,6 +51,7 @@ function GamesMenu() {
 // AREDL's account menu: the avatar opens PROFILE / CLAN / SETTINGS / LOGOUT
 function UserMenu() {
   const A = useAuth();
+  const logout = useLogout();
   const name = A.profile!.username;
   const [clanTag, setClanTag] = useState<string | null>(null);
   // the clan you're in (same source as the /clan page)
@@ -68,7 +70,7 @@ function UserMenu() {
       <MenuItem asChild>{clanTag ? <Link to="/profile/clan/$tag" params={{ tag: clanTag }}>CLAN</Link> : <Link to="/clan">CLAN</Link>}</MenuItem>
       <MenuItem asChild><Link to="/settings">SETTINGS</Link></MenuItem>
       {A.isAdmin && <MenuItem asChild><Link to="/staff">STAFF</Link></MenuItem>}
-      <MenuItem onSelect={() => A.signOut()}>LOGOUT</MenuItem>
+      <MenuItem onSelect={() => logout()}>LOGOUT</MenuItem>
     </Dropdown>
   );
 }
@@ -149,6 +151,7 @@ function BellMenu() {
 
 export function Header() {
   const A = useAuth();
+  const logout = useLogout();
   const [login, setLogin] = useState(false);
   useEffect(() => { if (A.needsName || (A.error && !A.user)) setLogin(true); }, [A.needsName, A.error, A.user]);
   const [mobile, setMobile] = useState(false);
@@ -213,7 +216,7 @@ export function Header() {
                   <Link to="/clan" className={mobileLink}>CLAN</Link>
                   <Link to="/settings" className={mobileLink}>SETTINGS</Link>
                   {A.isAdmin && <Link to="/staff" className={mobileLink}>STAFF</Link>}
-                  <button type="button" className={mobileLink} onClick={() => A.signOut()}>LOGOUT</button>
+                  <button type="button" className={mobileLink} onClick={() => logout()}>LOGOUT</button>
                 </>
               ) : (
                 <button type="button" className={mobileLink} onClick={() => setLogin(true)}>LOGIN</button>

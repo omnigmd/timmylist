@@ -13,6 +13,7 @@ import { AuthProvider } from "../lib/auth";
 import { useEffect, useState } from "react";
 import { CircleQuestionMark } from "lucide-react";
 import { applyTheme, readTheme } from "../lib/theme";
+import { useShowToastParam } from "../lib/authToast";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -48,6 +49,9 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
+// shows AREDL's ?showToast= pop-ups (needs the router, so it sits inside the layout)
+function ShowToastParam() { useShowToastParam(); return null; }
+
 function Layout() {
   // The page shell is pre-rendered for "/" and React keeps its attributes when the app starts on another page, so the
   // header and footer are drawn once more after start-up; then the link to the page you're on is marked "active" like on AREDL.
@@ -60,6 +64,7 @@ function Layout() {
       <TipProvider>
       <Background />
       <Toaster />
+      <ShowToastParam />
       <div className="flex min-h-dvh flex-col">
         <div className="mx-2 md:mx-10 mb-4 flex-1">
           <Header key={live ? "live" : "shell"} />

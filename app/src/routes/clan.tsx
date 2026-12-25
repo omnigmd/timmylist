@@ -8,11 +8,11 @@ import { z } from "zod";
 import { FieldLabel } from "../components/ui/form";
 import { get, type LeaderboardPage } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { useRequireAuth } from "../lib/authToast";
 import { Avatar } from "../components/Avatar";
 import { Dropdown, MENU_ITEM, MENU_SEPARATOR, MenuItem, MenuLabel, MenuSep } from "../components/Menu";
 import { Picker } from "../components/Picker";
 import { BTN_DESTRUCTIVE, BTN_PRIMARY, Confirm, Tip } from "../components/SettingsDialog";
-import { LoginDialog } from "../components/LoginDialog";
 import { toast } from "../components/Toaster";
 
 // AREDL's /clan page ("Your clan"): run your clan, or create one and answer invitations. The clan data and every
@@ -102,7 +102,8 @@ function ClanPage() {
   const A = useAuth();
   const [mine, setMine] = useState<Mine | null>(null);
   const [busy, setBusy] = useState(false);
-  const [login, setLogin] = useState(false);
+  // AREDL: /clan needs an account; without one you are sent home with "You must be logged in to access this page"
+  const allowed = useRequireAuth();
   const load = () => A.call<Mine>("clanLead", { op: "mine" }).then((j) => {
     if (!j.ok) toast(j.message || "Couldn't load your clan.", true);
     setMine({ clan: j.clan ?? null, invites: j.invites || [] });
@@ -115,14 +116,7 @@ function ClanPage() {
     if (j.ok) { toast(ok); await load(); } else toast(j.message || "Something went wrong.", true);
     setBusy(false);
   };
-  if (!A.ready) return <div className="p-8 text-center text-secondary-light">Loading…</div>;
-  if (!A.user || !A.profile) return (
-    <div className="w-full lg:h-[calc(100vh-150px)] bg-background-dark rounded-xl flex flex-col items-center justify-center clamp-[p-4-8-clamp] gap-4">
-      <p className="text-xl text-secondary-light">Log in to see your clan.</p>
-      <button type="button" className={BTN_PRIMARY} onClick={() => setLogin(true)}>LOGIN</button>
-      {login && <LoginDialog onClose={() => setLogin(false)} />}
-    </div>
-  );
+  if (!allowed) return <div className="p-8 text-center text-secondary-light">Loading…</div>;
   const clan = mine?.clan;
   return (
     <div className="w-full lg:h-[calc(100vh-150px)] bg-background-dark rounded-xl flex flex-col clamp-[p-4-8-clamp]">
@@ -133,7 +127,7 @@ function ClanPage() {
             {clan && <Link to="/profile/clan/$tag" params={{ tag: clan.tag }} className="flex items-center"><ExternalLink height={40} width={40} className="ml-1 cursor-pointer hover:text-primary transition-colors" /></Link>}
           </h1>
           <main>
-            {!mine ? <p className="text-secondary-light py-6">Loading…</p> : clan ? <InClan key={clan.id} clan={clan} me={A.profile.username} busy={busy} run={run} /> : <NoClan invites={mine.invites} busy={busy} run={run} />}
+            {!mine ? <p className="text-secondary-light py-6">Loading…</p> : clan ? <InClan key={clan.id} clan={clan} me={A.profile!.username} busy={busy} run={run} /> : <NoClan invites={mine.invites} busy={busy} run={run} />}
           </main>
         </ScrollView>
       </div>

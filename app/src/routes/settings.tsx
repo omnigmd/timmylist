@@ -9,8 +9,8 @@ import { FieldLabel } from "../components/ui/form";
 import { clearReads } from "../lib/query";
 import { get, type LeaderboardPage, type Level } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { useRequireAuth } from "../lib/authToast";
 import { AVATAR_DEFAULT } from "../lib/avatar";
-import { LoginDialog } from "../components/LoginDialog";
 import { Dropdown, MenuRadios } from "../components/Menu";
 import { Picker } from "../components/Picker";
 import { BTN_DESTRUCTIVE, BTN_OUTLINE, BTN_PRIMARY, Confirm, Toggle } from "../components/SettingsDialog";
@@ -68,9 +68,9 @@ function readImage(file: File): Promise<string> {
 }
 
 function Settings() {
-  const A = useAuth();
-  const [login, setLogin] = useState(false);
-  if (!A.ready) return <div className="p-8 text-center text-secondary-light">Loading…</div>;
+  // AREDL: /settings needs an account; without one you are sent home with "You must be logged in to access this page"
+  const allowed = useRequireAuth();
+  if (!allowed) return <div className="p-8 text-center text-secondary-light">Loading…</div>;
   return (
     <div className="w-full max-w-screen h-[calc(100vh-150px)] bg-background-dark rounded-xl flex flex-col box-border wrap-break-word p-2 sm:p-4 md:p-6 lg:p-8 overflow-x-hidden">
       <ScrollView root="relative flex min-h-0 flex-col overflow-hidden w-full h-[calc(100vh-150px)] overflow-x-hidden"><div className="pt-2 pb-2">
@@ -78,20 +78,11 @@ function Settings() {
           <h1 className="text-secondary-foreground text-2xl sm:text-3xl lg:text-5xl font-bold mb-6 sm:mb-8 text-center wrap-break-word">Settings</h1>
           <div className="w-full overflow-x-auto px-0.5 sm:px-0">
             <main className="flex flex-col gap-6 sm:gap-10 w-full max-w-full sm:max-w-6xl mx-auto px-2 sm:px-4 overflow-x-hidden box-border">
-              {A.user && A.profile ? <SignedIn /> : (
-                <>
-                  <Section title="Profile">
-                    <p className={TEXT}>Log in to change your profile and settings.</p>
-                    <button type="button" className={clsx(BTN_PRIMARY, "w-fit")} onClick={() => setLogin(true)}>LOGIN</button>
-                  </Section>
-                  <DisplayAndTheme />
-                </>
-              )}
+              <SignedIn />
             </main>
           </div>
         </div>
       </div></ScrollView>
-      {login && <LoginDialog onClose={() => setLogin(false)} />}
     </div>
   );
 }
@@ -449,11 +440,3 @@ function ThemeSection() {
   );
 }
 
-function DisplayAndTheme() {
-  return (
-    <div className="flex flex-col lg:flex-row gap-4 sm:gap-6 w-full items-stretch min-w-0 max-w-full box-border">
-      <div className="w-full lg:w-[70%] flex flex-col min-w-0 justify-center max-w-full box-border"><div className="flex flex-col gap-4 sm:gap-6"><DisplaySection /></div></div>
-      <ThemeSection />
-    </div>
-  );
-}
