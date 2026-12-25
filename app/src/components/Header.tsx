@@ -106,6 +106,8 @@ function BellMenu() {
   const clearAll = async () => { setClearing(true); const r = await A.call("bell", { clear: true }); setClearing(false); if (r.ok) setNotes([]); };
   const levelName = (id: number, ln: string) => ln || names.get(id) || "a level";
   const shown = notes || [];
+  // AREDL loads your notifications with the page, so the bell's count shows straight away
+  useEffect(() => { if (A.user) load(); }, [A.user]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Dropdown
       wrapClass="focus:outline-none cursor-pointer transition-transform hover:scale-110"
@@ -113,6 +115,8 @@ function BellMenu() {
       trigger={(open) => (
         <button type="button" aria-label="Notifications" onPointerDown={() => { if (!open) load(); }} onKeyDown={(e) => { if (!open && (e.key === "Enter" || e.key === " " || e.key === "ArrowDown")) load(); }} className="relative block">
           <Bell fill="currentColor" className="w-12 h-12 p-2.5 bg-primary text-primary-foreground rounded-full" />
+          {/* AREDL: a red count on the bell (9+ past nine) until you press Clear all */}
+          {shown.length > 0 && <div className="absolute top-0 right-0 -mt-1 -mr-1 bg-red-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full border-2 border-background-light min-w-5 text-center leading-none">{shown.length > 9 ? "9+" : shown.length}</div>}
         </button>
       )}
     >
