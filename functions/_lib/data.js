@@ -155,6 +155,8 @@ export async function loadModel(env, origin) {
         for (const k of Object.keys(c.patch || {})) { const l = byKey(k); if (l) for (const f of Object.keys(c.patch[k])) l[f] = c.patch[k][f]; }
         for (const k of Object.keys(c.idmap || {})) { const l = byKey(k); if (!l) continue; IDMAP[k] = c.idmap[k]; const old = l.id; if (old !== c.idmap[k]) { l.id = c.idmap[k]; for (const r of BASE) if (r.lvl === old) r.lvl = l.id; } }
         if (gone.length) BASE = BASE.filter((r) => gone.indexOf(r.lvl) < 0);
+        // tags staff saved in the level editor (a comma string, like the classic site)
+        for (const l of LEVELS) if (typeof l.tagstr === "string") l.tags = l.tagstr.split(/\s*,\s*/).filter(Boolean).slice(0, 12);
         const ord = c.order || [];
         if (ord.length) { const pos = {}; ord.forEach((k, i) => { pos[String(k)] = i; }); LEVELS = LEVELS.map((l, i) => ({ l, i, p: pos[String(l._k)] !== undefined ? pos[String(l._k)] : 1e6 + i })).sort((a, b) => a.p - b.p || a.i - b.i).map((x) => x.l); }
         if (Array.isArray(c.cl)) changelog = changelog.concat(c.cl);
