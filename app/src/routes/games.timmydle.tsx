@@ -193,7 +193,7 @@ function Timmydle() {
                 <div key={String(id)} className={"grid gap-2 " + GRID}>
                   <div className={BOX + " " + (cs[0].ok === "y" ? "bg-confirm text-white" : "bg-background-light text-secondary-foreground") + " text-base"}>{g.name}</div>
                   {cs.slice(1, 5).map((c) => (
-                    <div key={c.k} className={BOX + " " + (c.ok === "y" ? "bg-confirm text-white" : c.ok === "c" ? "bg-pending text-white" : "bg-destructive text-white")}>
+                    <div key={c.k} className={BOX + " " + (c.ok === "y" ? "bg-confirm text-white" : c.ok === "c" ? "bg-[#d7a43c] text-white" : "bg-destructive text-white")}>
                       <div className="flex items-center gap-1"><span className="text-lg font-bold tabular-nums text-white">{c.v}</span>{c.dir === "up" ? <ArrowUp className="w-5 h-5 shrink-0" /> : c.dir === "down" ? <ArrowDown className="w-5 h-5 shrink-0" /> : null}</div>
                       {c.dir && c.ok !== "y" && <span className="text-xs font-semibold uppercase tracking-wide text-white">{c.k === "Placement" ? (c.dir === "down" ? "Too High" : "Too Low") : c.dir === "down" ? "Too High" : "Too Low"}</span>}
                     </div>
