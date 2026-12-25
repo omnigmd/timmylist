@@ -118,15 +118,18 @@ function BountyBoard() {
                     ); })()}
                   </div>
                 ) : (
-                  <div className="text-secondary-light text-sm space-y-1">
-                    <p>Added on {fmtDate(b.added_at)}</p>
-                    {b.goal > 0 && <p>Goal: {b.goal} completions</p>}
+                  // AREDL: a plain bounty shows its start date over a full bar reading "No end date"
+                  <div className="flex flex-col gap-0.5">
+                    <div className="flex justify-between font-semibold"><p>{fmtDate(b.added_at)}</p></div>
+                    <div className="relative overflow-hidden rounded shrink-0 bg-secondary-light" style={{ width: "100%", height: 20 }}>
+                      <div className="block bg-primary" style={{ width: "100%", height: "100%" }}><span className="absolute inset-0 flex items-center justify-center text-xs font-medium text-primary-foreground">No end date</span></div>
+                    </div>
                   </div>
                 )}
                 {b.reward && <p className="text-secondary-light text-sm">Reward: <span className="text-foreground">{b.reward}</span></p>}
                 <div className="mt-4 flex min-h-0 flex-1 flex-col">
                 <h3 className="text-lg font-semibold">Completed by: ({b.completions.length})</h3>
-                <ScrollView className="flex-1 min-h-0 px-3 w-full">
+                <ScrollView root="relative flex flex-col overflow-hidden w-full min-h-0 flex-1" className="px-3 w-full">
                   {[...b.completions].sort((x, y) => (Date.parse(x.achieved_at || "") || 0) - (Date.parse(y.achieved_at || "") || 0)).map((c, i) => (
                     <Link key={c.name} to="/profile/user/$name" params={{ name: c.name }} className="flex justify-between items-center p-2 rounded-xl hover:bg-background-semilight transition-colors clamp-[text-xs-base-clamp]">
                       <div className="flex items-center gap-4 ">

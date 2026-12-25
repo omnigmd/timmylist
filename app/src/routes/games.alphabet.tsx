@@ -4,6 +4,7 @@ import { get, type Level } from "../lib/api";
 import { MENU_BTN, START_BTN, SaveButtons, Switch, Video, useSaved } from "../components/games";
 import { toast } from "../components/Toaster";
 import { UserChip } from "../components/aredl";
+import { CircleCheckBig } from "lucide-react";
 
 // AREDL's Extreme Demon Alphabet: beat a level starting with A, then B, then C... (letters with no level are skipped).
 export const Route = createFileRoute("/games/alphabet")({
@@ -36,6 +37,72 @@ function Alphabet() {
   const Card = (s.on ? "div" : "form") as "form";
   const cur = lv(s.cur);
   const opts = [3, 5, 10].filter((n) => n < all.length);
+  const BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg";
+  const reset = () => setS({ ...START, ex: s.ex, pending: s.pending, plat: s.plat });
+  const historyBox = (
+    <div className="w-full lg:w-1/2 clamp-[p-2-4-clamp] bg-background-dark rounded-xl shadow-md mx-auto">
+      <h2 className="clamp-[text-2xl-3xl-clamp] font-bold text-center  text-foreground">Level History</h2>
+      {s.done.filter((d) => d.id).length ? (
+        <div className="space-y-2">{s.done.filter((d) => d.id).map((d) => { const l = lv(d.id); if (!l) return null; return (
+          <div key={d.l} className="relative rounded-xl overflow-hidden clamp-[p-2-6-clamp] bg-black/20 ">
+            {l.thumbnail && <img className="absolute inset-0 w-full h-full object-cover" src={l.thumbnail} alt="" />}
+            <div className="relative z-10 flex justify-between items-center h-full px-4">
+              <div className="flex flex-col">
+                <h3 className="clamp-[text-sm-xl-clamp]! font-bold text-shadow-3">{l.position ? "#" + l.position + " - " : ""}{l.name}</h3>
+                <p className="clamp-[text-xs-lg-clamp]! text-shadow-3">Completed: 100%</p>
+              </div>
+              <div className="relative inline-block w-max transition-transform align-middle">
+                <div className="absolute text-black blur-xs z-0" aria-hidden="true"><CircleCheckBig size={44} aria-hidden="true" /></div>
+                <div className="relative z-10 text-green-400"><CircleCheckBig size={40} aria-hidden="true" /></div>
+              </div>
+            </div>
+          </div>
+        ); })}</div>
+      ) : <p className="text-center text-secondary-light italic text-lg">No levels have been completed yet.</p>}
+    </div>
+  );
+  if (s.on && !running) {
+    return (
+      <div className="flex flex-col justify-center items-center min-h-screen pt-32 space-y-20">
+        <div className="bg-background-light p-12 rounded-xl shadow-2xl text-center max-w-x3 mx-auto">
+          <h1 className="text-6xl font-bold text-primary drop-shadow-lg">Congratulations!</h1>
+          <p className="text-xl mt-4 text-foreground leading-relaxed">You have completed an entire Timmy Level Alphabet challenge!</p>
+          <button type="button" onClick={reset} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap ring-offset-background focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 mt-6 px-10 py-4 rounded-lg transition-transform text-lg font-semibold shadow-md">Return to Menu</button>
+        </div>
+        {historyBox}
+      </div>
+    );
+  }
+  if (running && cur) {
+    const val = s.i + 1, max = LET.length + 1;
+    return (
+      <div className="flex flex-col items-center mt-8 gap-4">
+        <div className="bg-background-dark clamp-[px-2-28-clamp] rounded-xl shadow-lg text-center w-full lg:max-w-2/3 flex flex-col items-center gap-4">
+          <div className="flex flex-col items-center justify-center w-full gap-4 mt-4">
+            <div className="bg-background-light text-2xl font-bold px-12 py-3 rounded-lg shadow-md">Letter: {LET[s.i]}</div>
+            <div aria-valuemax={max} aria-valuemin={0} aria-valuenow={val} aria-valuetext={Math.round((val / max) * 100) + "%"} role="progressbar" data-state="loading" data-value={val} data-max={max} className="relative overflow-hidden rounded shrink-0 w-7/8 bg-secondary-light/25" style={{ width: "100%", height: 16 }}>
+              <div data-state="loading" data-value={val} data-max={max} className="block bg-primary" style={{ width: (val / max) * 100 + "%", height: "100%", transition: "width 500ms, background-color 150ms" }} />
+            </div>
+          </div>
+          <div className="flex flex-row items-center justify-center w-full grow mt-4 min-h-[15vh] lg:min-h-[30vh] gap-4">
+            <div className="w-3/5 flex justify-center"><Video id={cur.youtube_id} title={cur.name} fallback={cur.thumbnail} /></div>
+            <div className="w-2/5 lg:w-1/3 text-left clamp-[ml-2-8-clamp]">
+              <h2 className="clamp-[text-sm-3xl-clamp] font-semibold clamp-[mb-0-2-clamp] wrap-break-word max-w-xs">{cur.position ? "#" + cur.position : "Pending"}</h2>
+              <h3 className="clamp-[text-base-3xl-clamp] font-medium text-foreground clamp-[mb-0-2-clamp] wrap-break-word max-w-xs">{cur.name}</h3>
+              <p className="text-input clamp-[text-xs-2xl-clamp] mb-2">({cur.level_id ?? cur.id})</p>
+              {(cur.publisher || cur.verifier) && <><p className="text-secondary-light clamp-[text-xs-lg-clamp]">{cur.publisher ? "Published by:" : "Verified by:"}</p><UserChip name={(cur.publisher || cur.verifier)!} /></>}
+            </div>
+          </div>
+          <div className="flex justify-center mt-2">
+            <button type="button" className={BTN + " bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2 clamp-[px-6-12-clamp] clamp-[py-2-6-clamp] rounded-md clamp-[text-sm-lg-clamp] font-semibold"} onClick={() => { const st = { ...s, done: [...s.done, { l: LET[s.i], id: s.cur }], i: s.i + 1 }; setS(pick(st)); }}>Mark as Complete</button>
+          </div>
+          <div className="flex justify-center -mt-4"><SaveButtons name="alphabet" value={s} onImport={(v) => setS(v)} onReset={reset} /></div>
+          <div className="flex justify-center pt-1 mb-4"><button type="button" className={BTN + " text-primary-foreground h-10 bg-background-darker py-1 px-10 rounded-xl hover:bg-background-darker hover:text-white"} onClick={() => setS({ ...s, on: false })}>Return to Menu</button></div>
+        </div>
+        {historyBox}
+      </div>
+    );
+  }
   return (
     // AREDL: the start screen is a form (START submits it); the game itself keeps the history panel below
     <div className={s.on ? "flex flex-col items-center mt-8 lg:mt-10 gap-4" : "mt-8 lg:mt-10 flex items-start justify-center"}>

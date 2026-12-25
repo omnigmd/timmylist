@@ -21,23 +21,23 @@ const CONTENT = "fixed left-[50%] top-[50%] z-50 flex min-h-0 flex-col max-w-[90
 const CloseCtx = createContext<() => void>(() => {});
 export const useDialogClose = () => useContext(CloseCtx);
 
-export function Dialog({ title, sub, subClass = "text-sm text-muted-foreground", onClose, children, footer, padded, width = "w-[90vw]" }: { title: string; sub?: ReactNode; subClass?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; padded?: boolean; width?: string }) {
+export function Dialog({ title, sub, subClass = "text-sm text-muted-foreground", onClose, children, footer, padded, width = "w-[90vw]", titleClass = "mb-1 text-secondary-foreground text-2xl font-semibold leading-none tracking-tight", footerClass = "flex flex-col-reverse py-2 gap-2 lg:flex-row lg:justify-end mb-1", style }: { title: string; sub?: ReactNode; subClass?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; padded?: boolean; width?: string; titleClass?: string; footerClass?: string; style?: React.CSSProperties }) {
   const [open, setOpen] = useState(true);
   const close = () => { setOpen(false); setTimeout(onClose, 190); };
   return (
     <RDialog.Root open={open} onOpenChange={(v) => { if (!v) close(); }}>
       <RDialog.Portal>
         <RDialog.Overlay className={OVERLAY} />
-        <RDialog.Content className={clsx(/max-w-/.test(width) ? CONTENT.replace("max-w-[90vw] ", "") : CONTENT, width, padded && "p-8")}>
+        <RDialog.Content style={style} className={clsx(/max-w-/.test(width) ? CONTENT.replace("max-w-[90vw] ", "") : CONTENT, width, padded && "p-8")}>
           <CloseCtx.Provider value={close}>
             <div className="mx-4 pr-2 flex min-h-0 flex-1 flex-col overflow-hidden ">
               <ScrollView root="relative flex flex-col overflow-hidden min-h-0 flex-1">
                 <div className="flex flex-col space-y-1.5 text-center sm:text-left">
-                  <RDialog.Title className="mb-1 text-secondary-foreground text-2xl font-semibold leading-none tracking-tight">{title}</RDialog.Title>
+                  <RDialog.Title className={titleClass}>{title}</RDialog.Title>
                   {sub ? <RDialog.Description className={subClass}>{sub}</RDialog.Description> : <RDialog.Description className="sr-only">{title}</RDialog.Description>}
                 </div>
                 {children}
-                {footer && <div className="flex flex-col-reverse py-2 gap-2 lg:flex-row lg:justify-end mb-1">{footer}</div>}
+                {footer && <div className={footerClass}>{footer}</div>}
               </ScrollView>
             </div>
             <RDialog.Close className="cursor-pointer absolute right-3 top-3 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">

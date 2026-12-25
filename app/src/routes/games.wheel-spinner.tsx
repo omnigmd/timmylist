@@ -1,8 +1,9 @@
 import { ScrollView } from "../components/ui/scroll";
-import { Box } from "../components/SettingsDialog";
+import { BTN_PRIMARY, BTN_SECONDARY, Box, CloseButton, Dialog } from "../components/SettingsDialog";
+import confetti from "canvas-confetti";
 import { useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Funnel } from "lucide-react";
+import { Funnel, MousePointer2 } from "lucide-react";
 import { Check } from "lucide-react";
 import { PAGER_BASE, PAGER_ON, PAGER_OUTLINE, PAGER_SIZE } from "../lib/ui";
 import clsx from "clsx";
@@ -18,7 +19,12 @@ export const Route = createFileRoute("/games/wheel-spinner")({
   component: Wheel,
 });
 
-const COLORS = ["#1f5fe0", "#3478f6", "#5b93f8", "#2a66d9", "#7cb0ff", "#154fc4"];
+// AREDL's wheel: dark grey sectors with each level's thumbnail clipped in, a dark tint, and the name along the radius
+const R = 250;
+let measureCtx: CanvasRenderingContext2D | null = null;
+const fontSize = (name: string) => {
+  try { measureCtx ??= document.createElement("canvas").getContext("2d"); if (!measureCtx) return 18; measureCtx.font = "700 18px Poppins"; const w = measureCtx.measureText(name).width; return w > R * 0.55 ? (18 * R * 0.55) / w : 18; } catch { return 18; }
+};
 const PER = 20;
 
 function Wheel() {
@@ -42,13 +48,13 @@ function Wheel() {
     if (!n || spinning) return;
     const i = Math.floor(Math.random() * n);
     spins.current += 5 + Math.floor(Math.random() * 3);
-    // the pointer is at the top; segment i is centred at i*seg+seg/2 from the top, clockwise
-    const target = spins.current * 360 + (360 - (i * seg + seg / 2));
+    // AREDL's pointer sits on the right of the wheel (90deg clockwise from the top); land sector i's middle (with a little jitter) under it
+    const jitter = (Math.random() - 0.5) * seg * 0.7;
+    const target = spins.current * 360 + ((((90 - (i * seg + seg / 2 + jitter)) % 360) + 360) % 360);
     setSpinning(true); setWinner(null); setAngle(target);
-    setTimeout(() => { setSpinning(false); setWinner(chosen[i]); setHistory((h) => [chosen[i].id, ...h].slice(0, 50)); }, 5200);
+    setTimeout(() => { setSpinning(false); setWinner(chosen[i]); setHistory((h) => [chosen[i].id, ...h].slice(0, 50)); try { confetti({ particleCount: 150, spread: 90, origin: { y: 0.6 } }); } catch { /* no canvas */ } }, 5200);
   };
-  const r = 180, cx = 200, cy = 200;
-  const pt = (a: number) => [cx + r * Math.sin((a * Math.PI) / 180), cy - r * Math.cos((a * Math.PI) / 180)];
+  const pt = (a: number, rad = R) => [R + rad * Math.sin((a * Math.PI) / 180), R - rad * Math.cos((a * Math.PI) / 180)];
   return (
     <div className="mt-8 lg:mt-10 flex flex-col items-center justify-center gap-4">
       <div className="bg-background-dark py-8 px-8 rounded-xl shadow-lg w-full max-w-360 backdrop-blur-md text-center">
@@ -57,30 +63,45 @@ function Wheel() {
         <div className="flex flex-col lg:flex-row justify-center gap-10 w-full">
           <div className="flex flex-col items-center gap-4 w-full lg:w-1/2">
             {n ? (
-              <div className="relative w-full max-w-[400px] aspect-square">
-                <svg viewBox="0 0 400 400" className="w-full h-full">
-                  <g style={{ transform: "rotate(" + angle + "deg)", transformOrigin: "200px 200px", transition: spinning ? "transform 5s cubic-bezier(0.17,0.67,0.12,0.99)" : "none" }}>
-                    {n === 1 ? <circle cx={cx} cy={cy} r={r} fill={COLORS[0]} /> : chosen.map((l, i) => {
-                      const [x1, y1] = pt(i * seg), [x2, y2] = pt((i + 1) * seg);
-                      return <path key={String(l.id)} d={`M${cx},${cy} L${x1},${y1} A${r},${r} 0 ${seg > 180 ? 1 : 0} 1 ${x2},${y2} Z`} fill={COLORS[i % COLORS.length]} stroke="#111" strokeWidth="1" />;
-                    })}
-                    {chosen.map((l, i) => { const a = i * seg + seg / 2; return (
-                      <text key={"t" + String(l.id)} x={cx} y={cy - r + 18} transform={`rotate(${a} ${cx} ${cy})`} textAnchor="middle" fill="#fff" fontSize={Math.max(8, Math.min(14, 260 / Math.max(n, 1)))} fontWeight="600" style={{ writingMode: n > 10 ? "vertical-rl" : undefined }}>{(l.position ? "#" + l.position + " " : "") + (l.name.length > 16 ? l.name.slice(0, 15) + "…" : l.name)}</text>
-                    ); })}
-                  </g>
-                  <circle cx={cx} cy={cy} r="16" fill="#111" stroke="#fff" strokeWidth="3" />
-                  <polygon points="188,6 212,6 200,32" fill="#fff" stroke="#111" strokeWidth="2" />
-                </svg>
+              <div className="relative inline-block rounded-full aspect-square w-[min(80vw,31.25rem)] max-w-full" style={{ boxShadow: "rgba(0, 0, 0, 0.6) 0px 0px 20px" }}>
+                <div className="relative overflow-hidden rounded-full w-full h-full">
+                  <div className="h-full w-full" style={{ willChange: spinning ? "transform" : "auto", transform: "rotate(" + angle + "deg)", transition: spinning ? "transform 5s cubic-bezier(0.17, 0.67, 0.12, 0.99)" : undefined }}>
+                    <svg viewBox="0 0 500 500" className="block h-full w-full rounded-full" role="img" aria-label={"Wheel with " + n + " items"}>
+                      <defs>{chosen.map((l, i) => { const [x1, y1] = pt(i * seg), [x2, y2] = pt((i + 1) * seg); return <clipPath key={String(l.id)} id={"wheel-sector-" + i}>{n === 1 ? <circle cx={R} cy={R} r={R} /> : <path d={`M ${R} ${R} L ${x1} ${y1} A ${R} ${R} 0 ${seg > 180 ? 1 : 0} 1 ${x2} ${y2} Z`} />}</clipPath>; })}</defs>
+                      {chosen.map((l, i) => {
+                        const [x1, y1] = pt(i * seg), [x2, y2] = pt((i + 1) * seg);
+                        const d = n === 1 ? `M ${R} 0 A ${R} ${R} 0 1 1 ${R - 0.01} 0 Z` : `M ${R} ${R} L ${x1} ${y1} A ${R} ${R} 0 ${seg > 180 ? 1 : 0} 1 ${x2} ${y2} Z`;
+                        const mid = i * seg + seg / 2; const [tx, ty] = pt(mid, R - 22);
+                        return (
+                          <g key={String(l.id)}>
+                            <path d={d} fill={i % 2 ? "#1f1f1f" : "#3b3b3b"} />
+                            {l.thumbnail && <image href={l.thumbnail} x="0" y="0" width="500" height="500" preserveAspectRatio="xMidYMid slice" clipPath={"url(#wheel-sector-" + i + ")"} opacity="0.9" />}
+                            <path d={d} fill="rgba(0,0,0,0.35)" />
+                            <text x={tx} y={ty} fill="#ffffff" fontFamily="Poppins" fontSize={fontSize(l.name)} fontWeight="700" paintOrder="stroke" stroke="rgba(0,0,0,0.6)" strokeWidth="3" strokeLinejoin="round" textAnchor="end" dominantBaseline="middle" transform={`rotate(${mid - 90}, ${tx}, ${ty})`}>{l.name}</text>
+                          </g>
+                        );
+                      })}
+                    </svg>
+                  </div>
+                </div>
+                <div className="pointer-events-none absolute left-1/2 top-1/2" style={{ transform: "translate(-50%, -50%) rotate(90deg) translateY(calc(-0.63 * min(80vw, 31.25rem)))" }}>
+                  <div className="absolute left-1/2 top-full -translate-x-1/2" style={{ width: 100, height: 100 }}>
+                    <div className="relative w-full h-full">
+                      <MousePointer2 className="absolute inset-0 w-full h-full rotate-225 text-black opacity-60 blur-sm scale-110" />
+                      <MousePointer2 className="absolute inset-0 w-full h-full rotate-225 text-primary" />
+                    </div>
+                  </div>
+                </div>
               </div>
             ) : (
               <p className="text-secondary-light italic mt-4">Please select at least one level to spin.</p>
             )}
-            <button type="button" onClick={spin} disabled={!n || spinning} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 mt-4 px-6 py-3 rounded-lg font-semibold transition-opacity">{spinning ? "Spinning..." : "Spin the Wheel"}</button>
+            <button type="button" onClick={spin} disabled={!n || spinning} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 mt-4 px-6 py-3 rounded-lg font-semibold transition-opacity">Spin the Wheel</button>
             {winner && (
-              <div className="text-center">
-                <p className="text-secondary-light">The wheel picked</p>
-                <Link to="/list/$id" params={{ id: String(winner.id) }} className="text-3xl font-bold text-primary hover:underline">{winner.position ? "#" + winner.position + " - " : ""}{winner.name}</Link>
-              </div>
+              <Dialog title="Winner" onClose={() => setWinner(null)} width="w-lg" titleClass="mb-1 text-secondary-foreground font-semibold tracking-tight text-2xl text-shadow-3" footerClass="flex flex-col-reverse py-2 gap-2 lg:flex-row lg:justify-end" style={winner.thumbnail ? { backgroundImage: "url(" + JSON.stringify(winner.thumbnail) + ")", backgroundSize: "cover", backgroundPosition: "center center" } : undefined}
+                footer={<><CloseButton className={BTN_SECONDARY}>Close</CloseButton><CloseButton className={BTN_PRIMARY} onClick={() => setSel((s) => s.filter((x) => x !== String(winner.id)))}>Remove</CloseButton></>}>
+                <h2 className="text-3xl my-4 font-semibold text-white text-shadow-3">{winner.position ? "#" + winner.position + " " : ""}{winner.name}</h2>
+              </Dialog>
             )}
           </div>
           <div className="w-full lg:w-[40%] max-h-150 flex flex-col gap-4">

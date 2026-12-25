@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, CalendarDays, Flag, Search } from "lucide-react";
-import clsx from "clsx";
 import { get, type Level } from "../lib/api";
-import { GAME_INPUT, MENU_BTN, Switch, inRange, seeded, useSaved } from "../components/games";
+import { GAME_INPUT, Switch, Video, inRange, seeded, useSaved } from "../components/games";
+import { BTN_DESTRUCTIVE, BTN_SECONDARY, CloseButton, Dialog } from "../components/SettingsDialog";
+import { Load } from "../components/Load";
 import { toast } from "../components/Toaster";
 
 // AREDL's AREDLE, as Timmydle: guess the level; each guess says how close you are.
@@ -16,7 +17,6 @@ export const Route = createFileRoute("/games/timmydle")({
 type Run = { mode: "daily" | "practice"; answer: string | number; guesses: (string | number)[]; over: boolean; gaveUp: boolean; day?: string };
 type Saved = { run: Run | null; daily: { day: string; solved: boolean; guesses: number } | null; streak: number; lastWin: string; solved: number };
 const today = () => { const d = new Date(); return d.getUTCFullYear() + "-" + (d.getUTCMonth() + 1) + "-" + d.getUTCDate(); };
-const CELL = "rounded-lg px-2 py-2 text-center text-sm font-semibold flex items-center justify-center gap-1 min-h-12";
 
 function untilReset() { const n = new Date(); const t = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate() + 1) - n.getTime(); const h = Math.floor(t / 3600000), m = Math.floor((t % 3600000) / 60000), s = Math.floor((t % 60000) / 1000); return [h, m, s].map((x) => String(x).padStart(2, "0")).join(":"); }
 
@@ -44,6 +44,8 @@ function Timmydle() {
   const [st, setSt] = useSaved<Saved>("timmydle", { run: null, daily: null, streak: 0, lastWin: "", solved: 0 });
   const [start, setStart] = useState(""); const [end, setEnd] = useState(""); const [pending, setPending] = useState(false);
   const [q, setQ] = useState(""); const [clock, setClock] = useState(untilReset());
+  const [hi, setHi] = useState(0);
+  const [confirmGiveUp, setConfirmGiveUp] = useState(false);
   useEffect(() => { const t = setInterval(() => setClock(untilReset()), 1000); return () => clearInterval(t); }, []);
   const lv = (id: string | number) => all.find((l) => String(l.id) === String(id));
   const dailyAnswer = useMemo(() => { if (!ranked.length) return null; const d = today(); let h = 0; for (const c of d) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ranked[Math.floor(seeded(h)() * ranked.length)]; }, [ranked.length]);
@@ -131,42 +133,79 @@ function Timmydle() {
     const text = [head, "", row("Placement") + " - Placement", row("Verifier") + " - Verifier", row("Creator") + " - Creator", row("Points") + " - Points", tags + " - Tags", "", location.origin + location.pathname].join("\n");
     navigator.clipboard.writeText(text).then(() => toast("Copied to clipboard!"), () => toast("Could not copy to clipboard.", true));
   };
+  const BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg";
+  const GRID = "grid-cols-[minmax(150px,1.6fr)_repeat(4,minmax(96px,1fr))_minmax(170px,2fr)]";
+  const BOX = "flex flex-col items-center justify-center gap-0.5 rounded-lg p-2 text-center font-semibold min-h-14 wrap-break-word";
+  const giveUp = () => setSt({ ...finish(false, run.guesses.length), run: { ...run, over: true, gaveUp: true } });
+  const newLevel = () => { const a = ranked[Math.floor(Math.random() * ranked.length)]; setSt({ ...st, run: { mode: "practice", answer: a.id, guesses: [], over: false, gaveUp: false } }); };
+  const fit = (t: string) => Math.max(14, Math.min(29, Math.floor(300 / Math.max(t.length, 1) * 1.6)));
   return (
     <div className="flex flex-col items-center mt-8 pb-16 clamp-[px-2-8-clamp]">
       <div className="w-full max-w-5xl bg-background-dark rounded-xl shadow-lg clamp-[p-4-10-clamp] flex flex-col items-center gap-5">
-        <div className="flex flex-col items-center gap-1"><h1 className="text-5xl font-bold text-secondary-foreground">TIMMYDLE</h1><p className="text-secondary-light">{run.mode === "daily" ? "Daily Challenge" : "Practice"} · {run.guesses.length} guesses</p></div>
+        <div className="flex flex-col items-center gap-1"><h1 className="text-5xl font-bold text-secondary-foreground">TIMMYDLE</h1><p className="text-secondary-light">{run.mode === "daily" ? "Daily Challenge" : "Practice"} · {run.guesses.length} {run.guesses.length === 1 ? "guess" : "guesses"}</p></div>
         {!run.over ? (
-          <div className="relative w-full max-w-xl">
-            <div className="flex items-center gap-3 bg-background-darker p-2 rounded-xl"><Search className="w-6 h-6 text-secondary-light shrink-0 ml-1" /><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && sugg[0]) guess(sugg[0]); }} className="rounded-md text-lg w-full bg-transparent p-2 text-secondary-foreground outline-none placeholder:text-secondary-light" placeholder="Guess a level..." aria-label="Guess a level" /></div>
-            {sugg.length > 0 && (
-              <div className="absolute z-30 mt-1 w-full rounded-xl border bg-background-light shadow-lg p-1">
-                {sugg.map((l) => <button key={String(l.id)} type="button" onClick={() => guess(l)} className="block w-full text-left px-3 py-2 rounded-md hover:bg-accent hover:text-primary-foreground">{l.position ? "#" + l.position + " " : ""}{l.name}</button>)}
-              </div>
+          <>
+            <div className="relative w-full max-w-xl">
+              <div className="flex items-center gap-3 bg-background-darker p-2 rounded-xl"><Search className="w-6 h-6 text-secondary-light shrink-0 ml-1" /><input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setHi(0); }} onKeyDown={(e) => { if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(h + 1, sugg.length - 1)); } else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); } else if (e.key === "Enter" && sugg[hi]) guess(sugg[hi]); }} className="rounded-md text-lg ring-offset-background transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 w-full bg-transparent hover:bg-transparent p-2 text-secondary-foreground outline-none" placeholder="Guess a level..." aria-label="Guess a level" /></div>
+              {sugg.length > 0 && (
+                <ul className="absolute z-20 mt-2 w-full max-h-72 overflow-y-auto rounded-xl bg-background-light shadow-2xl">
+                  {sugg.map((l, k) => <li key={String(l.id)}><button type="button" onMouseEnter={() => setHi(k)} onClick={() => guess(l)} className={"w-full text-left px-4 py-3 transition-colors " + (k === hi ? "bg-primary text-primary-foreground" : "text-secondary-foreground")}>{l.name}</button></li>)}
+                </ul>
+              )}
+            </div>
+            <div className="flex flex-wrap justify-center gap-3">
+              <button type="button" onClick={() => setConfirmGiveUp(true)} className="cursor-pointer justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-secondary text-secondary-foreground hover:text-primary-foreground h-10 flex items-center gap-2 px-6 py-2 rounded-xl"><Flag className="w-4 h-4" />Give Up</button>
+              <button type="button" onClick={() => setSt({ ...st, run: null })} className={BTN + " hover:text-primary-foreground focus:ring-primary h-10 px-6 py-2 rounded-xl bg-background-darker hover:bg-background-darker"}>Return to Menu</button>
+            </div>
+            {confirmGiveUp && (
+              <Dialog title="Give Up" sub="Reveal the answer and end this round?" onClose={() => setConfirmGiveUp(false)}
+                footer={<><CloseButton className={BTN_SECONDARY}>Cancel</CloseButton><CloseButton className={BTN_DESTRUCTIVE} onClick={giveUp}>Give Up</CloseButton></>}>{null}</Dialog>
             )}
-          </div>
+          </>
         ) : (
-          <div className="text-center">
-            <p className={clsx("text-2xl font-bold", won ? "text-primary" : "text-destructive-light")}>{won ? "You got it in " + run.guesses.length + "!" : "The level was"}</p>
-            <Link to="/list/$id" params={{ id: String(ans.id) }} className="text-3xl font-bold hover:text-primary">{ans.position ? "#" + ans.position + " - " : ""}{ans.name}</Link>
+          <div className="flex flex-col items-center gap-5 w-full">
+            <div className={(won ? "text-confirm" : "text-destructive") + " text-2xl font-bold text-center"}>{won ? "You got it in " + run.guesses.length + "!" : "The level was: " + ans.name}</div>
+            <div className="flex w-full justify-center">
+              <div className="flex w-full flex-col items-center gap-4">
+                <div className="grid w-full max-w-xl grid-cols-3 divide-x divide-secondary-light/20 rounded-xl border border-secondary-light/15 bg-background-darker/50 py-3">
+                  <div className="flex min-w-0 flex-col items-center gap-1 px-3"><span className="text-xs font-semibold uppercase tracking-widest text-secondary-light">Placement</span><div className="flex w-full justify-center overflow-hidden"><div className="whitespace-nowrap leading-tight text-secondary-foreground font-black tabular-nums" style={{ fontSize: 29 }}>{ans.position ? "#" + ans.position : "-"}</div></div></div>
+                  <div className="flex min-w-0 flex-col items-center gap-1 px-3"><span className="text-xs font-semibold uppercase tracking-widest text-secondary-light">Level ID</span><div className="flex w-full justify-center overflow-hidden"><div className="whitespace-nowrap leading-tight text-secondary-foreground font-semibold tabular-nums" style={{ fontSize: fit(String(ans.level_id ?? ans.id)) }}>{ans.level_id ?? ans.id}</div></div></div>
+                  <div className="flex min-w-0 flex-col items-center gap-1 px-3"><span className="text-xs font-semibold uppercase tracking-widest text-secondary-light">Published by</span><div className="flex w-full justify-center overflow-hidden"><div className="whitespace-nowrap leading-tight text-secondary-foreground font-semibold" style={{ fontSize: fit(ans.publisher || ans.verifier || "-") }}>{ans.publisher || ans.verifier ? <Link to="/profile/user/$name" params={{ name: (ans.publisher || ans.verifier)! }} className="transition-colors hover:text-primary">{ans.publisher || ans.verifier}</Link> : "-"}</div></div></div>
+                </div>
+                <div className="relative w-full max-w-xl aspect-video">
+                  <div className="absolute inset-0 z-0 grid place-items-center"><Load /></div>
+                  <div className="relative z-10 h-full"><Video id={ans.youtube_id} title={ans.name} fallback={ans.thumbnail} /></div>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap justify-center gap-3">
+              {run.mode === "practice" && <button type="button" onClick={newLevel} className={BTN + " bg-confirm text-confirm-foreground hover:bg-confirm/90 h-10 px-8 py-3 rounded-xl font-semibold"}>New Level</button>}
+              <button type="button" onClick={() => setSt({ ...st, run: null })} className={BTN + " bg-primary text-primary-foreground hover:bg-accent h-10 px-8 py-3 rounded-xl font-semibold"}>Return to Menu</button>
+              <button type="button" onClick={copyRound} className={BTN + " bg-primary text-primary-foreground hover:bg-accent h-10 px-8 py-3 rounded-xl font-semibold"}>Copy Round Information</button>
+            </div>
           </div>
         )}
-        <div className="flex flex-wrap justify-center gap-3">
-          {!run.over && <button type="button" onClick={() => setSt({ ...finish(false, run.guesses.length), run: { ...run, over: true, gaveUp: true } })} className="cursor-pointer transition-all hover:scale-105 hover:shadow-lg bg-secondary text-secondary-foreground hover:text-primary-foreground h-10 flex items-center gap-2 px-6 py-2 rounded-xl"><Flag className="w-4 h-4" />Give Up</button>}
-          {run.over && run.mode === "practice" && <button type="button" onClick={() => { const a = ranked[Math.floor(Math.random() * ranked.length)]; setSt({ ...st, run: { mode: "practice", answer: a.id, guesses: [], over: false, gaveUp: false } }); }} className="cursor-pointer transition-all hover:scale-105 bg-primary text-primary-foreground hover:bg-accent h-10 px-6 py-2 rounded-xl font-semibold">Next Level</button>}
-          <button type="button" className={MENU_BTN} onClick={() => setSt({ ...st, run: null })}>Return to Menu</button>
-          {run.over && <button type="button" className={MENU_BTN} onClick={copyRound}>Copy Round Information</button>}
-        </div>
         {run.guesses.length > 0 && (
           <div className="w-full overflow-x-auto">
-            <div className="grid grid-cols-6 gap-2 min-w-[42rem] text-xs uppercase tracking-wider text-secondary-light mb-2">{["Level", "Placement", "Verifier", "Creator", "Points", "Tags"].map((h) => <div key={h} className="text-center">{h}</div>)}</div>
-            <div className="flex flex-col gap-2 min-w-[42rem]">
-              {run.guesses.slice().reverse().map((id) => { const g = lv(id); if (!g) return null; return (
-                <div key={String(id)} className="grid grid-cols-6 gap-2">
-                  {cmp(g).map((c) => <div key={c.k} className={clsx(CELL, c.ok === "y" ? "bg-[#5eb169] text-white" : c.ok === "c" ? "bg-[#d7a43c] text-black" : "bg-background-darker text-secondary-foreground")}>{c.v}{c.dir === "up" ? <ArrowUp className="w-4 h-4" /> : c.dir === "down" ? <ArrowDown className="w-4 h-4" /> : null}</div>)}
+            <div className="min-w-220 space-y-2">
+              <div className={"grid gap-2 px-1 text-secondary-light text-sm font-semibold uppercase tracking-wide " + GRID}>{["Level", "Placement", "Verifier", "Creator", "Points", "Tags"].map((h) => <div key={h} className="text-center">{h}</div>)}</div>
+              {run.guesses.slice().reverse().map((id) => { const g = lv(id); if (!g) return null; const cs = cmp(g); return (
+                <div key={String(id)} className={"grid gap-2 " + GRID}>
+                  <div className={BOX + " " + (cs[0].ok === "y" ? "bg-confirm text-white" : "bg-background-light text-secondary-foreground") + " text-base"}>{g.name}</div>
+                  {cs.slice(1, 5).map((c) => (
+                    <div key={c.k} className={BOX + " " + (c.ok === "y" ? "bg-confirm text-white" : c.ok === "c" ? "bg-pending text-white" : "bg-destructive text-white")}>
+                      <div className="flex items-center gap-1"><span className="text-lg font-bold tabular-nums text-white">{c.v}</span>{c.dir === "up" ? <ArrowUp className="w-5 h-5 shrink-0" /> : c.dir === "down" ? <ArrowDown className="w-5 h-5 shrink-0" /> : null}</div>
+                      {c.dir && c.ok !== "y" && <span className="text-xs font-semibold uppercase tracking-wide text-white">{c.k === "Placement" ? (c.dir === "down" ? "Too High" : "Too Low") : c.dir === "down" ? "Too High" : "Too Low"}</span>}
+                    </div>
+                  ))}
+                  <div className="flex flex-wrap items-center justify-center gap-1 rounded-lg bg-background-light p-2 min-h-14">
+                    {g.tags.length ? g.tags.map((t) => (
+                      <div key={t} className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className={"group clamp-[text-sm-lg-clamp] lg:text-md rounded-md border px-1.5 py-0.5 text-sm " + (ans.tags.includes(t) ? "bg-confirm text-white border-transparent font-semibold" : "bg-background-light border-secondary-light text-secondary-light")}><p>{t}</p></div></div>
+                    )) : <span className="text-secondary-light">-</span>}
+                  </div>
                 </div>
               ); })}
             </div>
-            <p className="text-xs text-secondary-light mt-3">Green: right. Yellow: close (placement within 2, points within 15, or some tags match). Arrows point to where the answer is: up means higher on the list.</p>
           </div>
         )}
       </div>

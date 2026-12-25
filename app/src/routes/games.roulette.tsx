@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import clsx from "clsx";
 import { get, type Level } from "../lib/api";
 import { GAME_INPUT, MENU_BTN, START_BTN, SaveButtons, Switch, Video, inRange, shuffle, useSaved } from "../components/games";
 import { toast } from "../components/Toaster";
 import { UserChip } from "../components/aredl";
+import { CircleCheckBig } from "lucide-react";
 
 // AREDL's Extreme Demon Roulette: get at least 1% on a random level, then 1% more than last time on the next one, until 100%.
 export const Route = createFileRoute("/games/roulette")({
@@ -63,49 +63,67 @@ function Roulette() {
     const history = [...game.history, { id: cur!.id, percent: n }];
     setGame({ ...game, history, need: n + 1, done: n >= 100 || history.length >= game.order.length });
   };
-  return (
-    <div className="flex flex-col items-center mt-10 gap-4">
-      <div className="bg-background-dark clamp-[p-6-12-clamp] clamp-[px-2-28-clamp] rounded-xl shadow-lg text-center w-full lg:max-w-[80rem] flex flex-col items-center">
-        <h1 className="text-5xl font-bold text-center text-white">{finished ? (game.gaveUp ? "You Gave Up" : "Roulette Complete!") : "Current Level"}</h1>
-        {finished ? (
-          <p className="text-secondary-light text-lg mt-6">You played {game.history.length} level{game.history.length === 1 ? "" : "s"}{game.history.length ? ", reaching " + game.history[game.history.length - 1].percent + "%" : ""}.</p>
-        ) : (
-          <div className="flex flex-col lg:flex-row w-full items-center justify-center gap-6 mt-8">
-            <div className="flex items-center justify-center w-full grow min-h-[15vh] lg:min-h-[30vh] clamp-[gap-2-8-clamp]">
-              <div className="basis-3/5 min-w-0 flex justify-center"><Video id={cur!.youtube_id} title={cur!.name} fallback={cur!.thumbnail} /></div>
-              <div className="basis-2/5 min-w-0 text-left">
-                <h2 className="clamp-[text-sm-3xl-clamp] font-semibold break-words max-w-xs">{cur!.position ? "#" + cur!.position : "Pending"}</h2>
-                <h3 className="clamp-[text-base-3xl-clamp] font-medium text-foreground break-words max-w-xs">{cur!.name}</h3>
-                <p className="text-input clamp-[text-xs-2xl-clamp] mb-2">({cur!.level_id ?? cur!.id})</p>
-                {(cur!.publisher || cur!.verifier) && <><p className="text-secondary-light clamp-[text-xs-lg-clamp]">{cur!.publisher ? "Published by:" : "Verified by:"}</p><UserChip name={(cur!.publisher || cur!.verifier)!} /></>}
-              </div>
-            </div>
-            <div className="flex flex-col items-center justify-center shrink-0 space-y-4">
-              <input className="p-4 w-48 px-4 py-3 rounded-xl bg-black/20 text-foreground placeholder:text-secondary-light focus:ring-2 focus:ring-primary outline-none text-center text-base" placeholder={"AT LEAST " + game.need + "%"} inputMode="numeric" value={pct} onChange={(e) => setPct(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); }} aria-label="Your percentage" />
-              <button type="button" onClick={submit} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap transition-all hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-12 py-6 rounded-md text-lg font-semibold">Done</button>
-              <button type="button" onClick={() => setGame({ ...game, done: true, gaveUp: true })} className="text-secondary-light text-sm hover:text-destructive-light">Give up</button>
-            </div>
-          </div>
-        )}
-        <SaveButtons name="roulette" value={game} onImport={(v) => setGame(v)} onReset={() => setGame(null)} />
-        <div className="flex justify-center mt-5"><button type="button" className={MENU_BTN} onClick={() => setGame(null)}>Return to Menu</button></div>
-      </div>
-      <div className="w-full lg:w-1/2 clamp-[p-2-4-clamp] bg-background-dark rounded-xl shadow-md mx-auto">
-        <h2 className="clamp-[text-2xl-3xl-clamp] font-bold text-center  text-foreground">Level History</h2>
-        {game.history.length ? (
-          <div className="space-y-2">
-            {game.history.slice().reverse().map((h, i) => { const l = lv(h.id); return (
-              <div key={i} className="relative rounded-xl overflow-hidden clamp-[p-2-6-clamp] bg-black/20">
-                {l?.thumbnail && <img className="absolute inset-0 w-full h-full object-cover" src={l.thumbnail} alt="" />}
-                <div className="relative z-10 flex justify-between items-center h-full px-4">
-                  <h3 className="clamp-[text-sm-xl-clamp] font-bold text-shadow-3">{l?.position ? "#" + l.position + " - " : ""}{l?.name ?? "Level"}</h3>
-                  <span className={clsx("font-bold text-shadow-3 text-xl", h.percent >= 100 && "text-primary")}>{h.percent}%</span>
+  const BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap ring-offset-background focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50";
+  const historyBox = (
+    <div className="w-full lg:w-1/2 clamp-[p-2-4-clamp] bg-background-dark rounded-xl shadow-md mx-auto">
+      <h2 className="clamp-[text-2xl-3xl-clamp] font-bold text-center  text-foreground">Level History</h2>
+      {game.history.length ? (
+        <div className="space-y-2">
+          {game.history.map((h, i) => { const l = lv(h.id); return (
+            <div key={i} className="relative rounded-xl overflow-hidden clamp-[p-2-6-clamp] bg-black/20 ">
+              {l?.thumbnail && <img className="absolute inset-0 w-full h-full object-cover" src={l.thumbnail} alt="" />}
+              <div className="relative z-10 flex justify-between items-center h-full px-4">
+                <div className="flex flex-col">
+                  <h3 className="clamp-[text-sm-xl-clamp]! font-bold text-shadow-3">{l?.position ? "#" + l.position + " - " : ""}{l?.name ?? "Level"}</h3>
+                  <p className="clamp-[text-xs-lg-clamp]! text-shadow-3">Completed: {h.percent}%</p>
+                </div>
+                <div className="relative inline-block w-max transition-transform align-middle">
+                  <div className="absolute text-black blur-xs z-0" aria-hidden="true"><CircleCheckBig size={44} aria-hidden="true" /></div>
+                  <div className="relative z-10 text-green-400"><CircleCheckBig size={40} aria-hidden="true" /></div>
                 </div>
               </div>
-            ); })}
-          </div>
-        ) : <p className="text-center text-secondary-light italic text-lg">No levels have been completed yet.</p>}
+            </div>
+          ); })}
+        </div>
+      ) : <p className="text-center text-secondary-light italic text-lg">No levels have been completed yet.</p>}
+    </div>
+  );
+  if (finished) {
+    return (
+      <div className="flex flex-col justify-center items-center min-h-screen pt-32 space-y-20">
+        <div className="bg-background-light p-12 rounded-xl shadow-2xl text-center max-w-x3 mx-auto">
+          <h1 className="text-6xl font-bold text-primary drop-shadow-lg">Congratulations!</h1>
+          <p className="text-xl mt-4 text-foreground leading-relaxed">You have conquered the Timmy Roulette!</p>
+          <button type="button" onClick={() => setGame(null)} className={BTN + " hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 mt-6 px-10 py-4 rounded-lg hover:brightness-110 transition-transform text-lg font-semibold shadow-md"}>Return to Menu</button>
+        </div>
+        {historyBox}
       </div>
+    );
+  }
+  return (
+    <div className="flex flex-col items-center mt-10 gap-4">
+      <div className="bg-background-dark clamp-[p-6-12-clamp] clamp-[px-2-28-clamp] rounded-x1 shadow-lg text-center w-full lg:max-w-2/3 flex flex-col items-center">
+        <div><h1 className="text-5xl font-bold text-center text-white">Current Level</h1></div>
+        <div className="flex flex-col lg:flex-row w-full items-center justify-center">
+          <div className="flex items-center justify-center w-full grow mt-8 min-h-[15vh] lg:min-h-[30vh]">
+            <div className="w-3/5 flex justify-center"><Video id={cur!.youtube_id} title={cur!.name} fallback={cur!.thumbnail} /></div>
+            <div className="w-2/5 lg:w-1/3 text-left clamp-[ml-2-8-clamp]">
+              <h2 className="clamp-[text-sm-3xl-clamp] font-semibold clamp-[mb-0-2-clamp] wrap-break-word max-w-xs">{cur!.position ? "#" + cur!.position : "Pending"}</h2>
+              <h3 className="clamp-[text-base-3xl-clamp] font-medium text-foreground clamp-[mb-0-2-clamp] wrap-break-word max-w-xs">{cur!.name}</h3>
+              <p className="text-input clamp-[text-xs-2xl-clamp] mb-2">({cur!.level_id ?? cur!.id})</p>
+              {(cur!.publisher || cur!.verifier) && <><p className="text-secondary-light clamp-[text-xs-lg-clamp]">{cur!.publisher ? "Published by:" : "Verified by:"}</p><UserChip name={(cur!.publisher || cur!.verifier)!} /></>}
+            </div>
+          </div>
+          <div className="flex flex-col items-center justify-center lg:ml-auto lg:mr-6 space-y-4">
+            <input className="p-4 ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 w-48 px-4 py-3 rounded-xl bg-black/20 text-foreground placeholder-muted-foreground focus:ring-2 focus:ring-primary outline-none text-center text-base" placeholder={"AT LEAST " + game.need + "%"} inputMode="numeric" value={pct} onChange={(e) => setPct(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); }} />
+            <button type="button" onClick={submit} className={BTN + " transition-all hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-12 py-6 rounded-md text-lg font-semibold"}>Done</button>
+          </div>
+        </div>
+        <div className="flex flex-col w-full"><div className="space-y-4" /></div>
+        <div className="flex justify-center mt-auto"><SaveButtons name="roulette" value={game} onImport={(v) => setGame(v)} onReset={() => setGame(null)} /></div>
+        <div className="flex justify-center mt-5"><button type="button" className={MENU_BTN} onClick={() => setGame(null)}>Return to Menu</button></div>
+      </div>
+      {historyBox}
     </div>
   );
 }
