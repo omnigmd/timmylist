@@ -339,3 +339,6 @@ export async function onRequest(ctx) {
     default: return err(404, "Unknown endpoint. See " + SITE + "/api/v2/docs");
   }
 }
+
+// the Discord bot (/api/discord) reads the same numbers
+export { model, levelBrief, userOut, findLevel };

@@ -3,9 +3,9 @@
 const API = "https://discord.com/api/v10", SITE = "https://www.timmylist.org";
 const md = (s) => String(s == null ? "" : s).replace(/([\\*_~`|>\[\]])/g, "\\$1").replace(/@/g, "@\u200b");
 
-async function call(token, path, method, body) {
+export async function call(token, path, method, body, reason) {
   for (let i = 0; i < 2; i++) {
-    const r = await fetch(API + path, { method: method || "GET", headers: Object.assign({ authorization: "Bot " + token }, body ? { "content-type": "application/json" } : {}), body: body ? JSON.stringify(body) : undefined });
+    const r = await fetch(API + path, { method: method || "GET", headers: Object.assign({ authorization: "Bot " + token }, body ? { "content-type": "application/json" } : {}, reason ? { "x-audit-log-reason": encodeURIComponent(reason).slice(0, 500) } : {}), body: body ? JSON.stringify(body) : undefined });
     const j = await r.json().catch(() => ({}));
     if (r.status === 429 && !i && Number(j.retry_after) <= 5) { await new Promise((k) => setTimeout(k, Number(j.retry_after) * 1000 + 100)); continue; }
     return { ok: r.ok, status: r.status, j };

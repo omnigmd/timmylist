@@ -1,5 +1,10 @@
 import { probe as mediaProbe } from "../_lib/mediaprobe.js";
-import { sendDm, recordMessage, dmStatus, setBotProfile } from "../_lib/discorddm.js";
+import { sendDm, recordMessage, dmStatus, setBotProfile, call as dcCall } from "../_lib/discorddm.js";
+import { recordPosts } from "../_lib/botposts.js";
+import { loadModel } from "../_lib/data.js";
+import { COMMAND_DEFS as BOT_COMMANDS } from "../_lib/botcommands.js";
+// shared with the Discord bot (/api/discord)
+export { fsGet, fsSet, fsList, isAdmin, isOwnerUid, playerOf };
 // Likes/dislikes, chat and voice-call signalling for The Timmylist (Cloudflare Pages Function, /api/social).
 // Writes to Firestore with the same service account the Discord link and live wheel use, so the
 // Firestore security rules do not need to change.
@@ -897,7 +902,9 @@ async function logDecision(sa, id, uid, name, dec, lvl) {
   const keys = Object.keys(d).filter((k) => k !== id);
   if (keys.length >= 3000) keys.sort((x, y) => (d[x].t || 0) - (d[y].t || 0)).slice(0, keys.length - 2999).forEach((k) => ents.push([["d", k], undefined]));
   await fsSet(sa, "staff/decisions", ents);
+  let q = null; try { q = (((await fsGet(sa, "staff/queue")) || {}).q || {})[id] || null; } catch (e) {}
   try { await fsSet(sa, "staff/queue", [[["q", id], undefined]]); } catch (e) {}
+  return { was: (d[id] || {}).s || "", pn: (q && q.pn) || "" }; // the decision before this one, and the private reviewer notes
 }
 // the shared part of accepting or declining a submission: the player's record status, their alert, and the stats log
 // the Discord account behind a Timmylist account: accounts made with Discord carry the id, others have it once they link Discord
@@ -913,16 +920,32 @@ async function dmDecision(sa, token, tuid, id, rec) {
   let st; try { st = await sendDm(token, did, recordMessage(rec)); } catch (e) { st = "error"; }
   await fsSet(sa, "staff/decisions", [[["d", id, "dm"], st]]);
 }
-async function recDecideCore(sa, body, uid, name, defer, token) {
+// the bot's posts in the records channel and the staff archive (only once /settings has picked the channels)
+async function postDecision(sa, bot, o, tuid, uid) {
+  if (!bot || !bot.token) return;
+  const ch = ((await fsGet(sa, "staff/bot")) || {}).ch || {}; if (!ch.records && !ch.archive) return;
+  const [M, did, byDid] = await Promise.all([loadModel(bot.env, bot.origin).catch(() => null), tuid ? discordIdOf(sa, tuid).catch(() => "") : "", discordIdOf(sa, uid).catch(() => "")]);
+  const l = M && (M.lvById.get(o.lvl) || M.lvById.get(String(o.lvl)));
+  const m = recordPosts(Object.assign(o, { did, byDid, level: { name: (l && l.name) || o.ln, position: l && l.rank > 0 ? l.rank : 0 } }));
+  const say = async (id, msg) => { const r = await dcCall(bot.token, "/channels/" + id + "/messages", "POST", msg); if (!r.ok) console.log("bot post failed", r.status, r.j && r.j.message); };
+  if (ch.archive) await say(ch.archive, m.staff);
+  if (ch.records) { await say(ch.records, m.pub); if (m.video) await say(ch.records, m.video); }
+}
+async function recDecideCore(sa, body, uid, name, defer, bot) {
+  const token = bot && bot.token;
   if (!okPid(body.id)) throw fail(400, "bad request");
   const dec = body.decision === "accepted" ? "accepted" : body.decision === "declined" ? "declined" : "";
   if (!dec) throw fail(400, "bad request");
   const pend = await fsGet(sa, "pending/" + body.id), src = pend || {};
   const lvl = Number(src.lvl != null ? src.lvl : body.lvl);
-  try { await logDecision(sa, body.id, uid, name, dec, lvl); } catch (e) {}
+  let log = null; try { log = await logDecision(sa, body.id, uid, name, dec, lvl); } catch (e) {}
   let tuid = okUid(src.uid) ? String(src.uid) : okUid(body.uid) ? String(body.uid) : "";
   const by = String(src.by || body.by || "");
   if (!tuid && by) tuid = (await uidOf(sa, by)) || "";
+  if (log && log.was !== dec && Number.isFinite(lvl)) { // one post per decision
+    const post = { s: dec, lvl, ln: oneLine(body.ln, 80), player: oneLine(src.user != null ? src.user : body.user, 30), by: name, dev: oneLine(src.dev, 30), cid: String(src.cid || "").replace(/\D/g, "").slice(0, 12), video: String(src.video != null ? src.video : body.video || "").slice(0, 500), raw: String(src.raw || "").slice(0, 500), mod: oneLine(src.mod, 40), userNotes: oneLine(src.notes, 300), notes: oneLine(body.reason, 200), privateNotes: log.pn, ts: Date.now() };
+    try { await defer(postDecision(sa, bot, post, tuid, uid)); } catch (e) {}
+  }
   if (!tuid) return { ok: true, skipped: "no account" };
   if (!Number.isFinite(lvl)) throw fail(400, "bad request");
   const rec = { lvl, ln: oneLine(body.ln, 80), u: oneLine(src.user != null ? src.user : body.user, 30), v: okVideo(src.video != null ? src.video : body.video), s: dec, r: dec === "declined" ? oneLine(body.reason, 200) : "", ts: Date.now(), by: name, sts: Number(src.ts) || 0, dev: oneLine(src.dev, 30), mod: oneLine(src.mod, 40), cid: String(src.cid || "").replace(/\D/g, "").slice(0, 12), raw: /^https?:\/\//.test(String(src.raw || "")) ? String(src.raw).slice(0, 300) : "", n: oneLine(src.notes, 300) };
@@ -1359,6 +1382,23 @@ export async function onRequestPost(context) {
         m.embeds[0].footer.text = "The Timmylist \u2022 Test message, no record was changed";
         return json({ ok: true, dm: await sendDm(env.DISCORD_BOT_TOKEN, did, m) });
       }
+      // owner: turn the bot's slash commands on (register them, and point Discord at /api/discord); without go it only looks
+      if (a === "sqBotSetup") {
+        if (!st.owner) return json({ error: "forbidden" }, 403);
+        const T = env.DISCORD_BOT_TOKEN; if (!T) return json({ error: "no-bot", message: "The bot's token isn't set." }, 400);
+        const app = await dcCall(T, "/applications/@me"); if (!app.ok) return json({ error: "discord", message: "Discord didn't accept the bot's token.", status: app.status }, 502);
+        const url2 = "https://www.timmylist.org/api/discord", out = { ok: true, app: app.j.id, endpoint: app.j.interactions_endpoint_url || "" };
+        if (body.go) {
+          const e = out.endpoint === url2 ? { ok: true } : await dcCall(T, "/applications/@me", "PATCH", { interactions_endpoint_url: url2 });
+          if (!e.ok) return json({ error: "endpoint", status: e.status, message: JSON.stringify(e.j).slice(0, 400) }, 502);
+          const c = await dcCall(T, "/applications/" + app.j.id + "/commands", "PUT", BOT_COMMANDS);
+          if (!c.ok) return json({ error: "commands", status: c.status, message: JSON.stringify(c.j).slice(0, 600) }, 502);
+          out.endpoint = url2;
+        }
+        const now = await dcCall(T, "/applications/" + app.j.id + "/commands"), g = await dcCall(T, "/users/@me/guilds");
+        out.commands = now.ok ? now.j.map((c) => "/" + c.name) : []; out.servers = g.ok ? g.j.map((x) => x.name) : []; out.settings = (await fsGet(sa, "staff/bot")) || {}; delete out.settings.p;
+        return json(out);
+      }
       // owner: put the Discord bot's name, picture (the round T icon) and banner back to the Timmylist's
       if (a === "sqBotProfile") {
         if (!st.owner) return json({ error: "forbidden" }, 403);
@@ -1398,7 +1438,7 @@ export async function onRequestPost(context) {
         if (!canTouch(q)) return json({ error: "claimed", message: "Someone else has claimed this submission." }, 409);
         const dec = body.decision === "accepted" ? "accepted" : "declined";
         if (dec === "accepted") await fsSet(sa, "approved/" + "s" + sid(), [[["lvl"], Number(pend.lvl)], [["user"], oneLine(pend.user, 30)], [["video"], okVideo(pend.video)], [["ts"], Date.now()], [["by"], name]]);
-        const r = await recDecideCore(sa, Object.assign({}, body, { decision: dec, lvl: pend.lvl, user: pend.user, video: pend.video }), uid, name, defer, env.DISCORD_BOT_TOKEN);
+        const r = await recDecideCore(sa, Object.assign({}, body, { decision: dec, lvl: pend.lvl, user: pend.user, video: pend.video }), uid, name, defer, { token: env.DISCORD_BOT_TOKEN, env, origin: new URL(request.url).origin });
         await fsDelete(sa, "pending/" + body.id);
         return json(Object.assign({}, r, { decision: dec }));
       }
@@ -2977,7 +3017,7 @@ export async function onRequestPost(context) {
       await modLog(sa, name, body.lift ? "appealLift" : "appealKeep", (ap && ap.n) || "", "");
       return json({ ok: true });
     }
-    if (a === "recDecide") return json(await recDecideCore(sa, body, uid, name, defer, env.DISCORD_BOT_TOKEN));
+    if (a === "recDecide") return json(await recDecideCore(sa, body, uid, name, defer, { token: env.DISCORD_BOT_TOKEN, env, origin: new URL(request.url).origin }));
     if (a === "clipReports") {
       const raw = await fsList(sa, "clipreports", 200);
       if (body.lite) return json({ ok: true, open: raw.length });
