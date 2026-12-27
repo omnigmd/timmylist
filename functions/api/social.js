@@ -37,7 +37,7 @@ import { probe as mediaProbe } from "../_lib/mediaprobe.js";
 //   sugGet {} (no sign-in) / sugAdd { n, l?, u?, t? } / sugVote { id, on } / sugDel { id } / sugPromote { id } (admin)   suggested levels with votes; an admin promotes a winner to the Pending tab
 //   audit { act, w?, n? } / auditList {}   admin only: a log of record and list changes (who did what, and when)
 //   ctlStop {}              a player ends any session an admin has opened on them
-//   v455 Staff Portal (permissions from roles; admins have them all): subOpen {} / lvlInfo { lv } (no sign-in); review: sqEdit { id, video, raw, dev, mod, cid, lk } / sqDiscord { uid } / mediaProbe { url }
+//   v455 Staff Portal (permissions from roles; admins have them all): subOpen {} / lvlInfo { lv } (no sign-in); review: sqEdit { id, video, raw, dev, mod, cid, lk } / sqDiscord { uid } / sqProbe { url }
 //     staffMe {} / sqList { pend? } / sqClaim { id, off? } / sqStatus { id, s } / sqNote { id, text } / sqNext {} / sqDecide { id, decision, reason? }
 //     subSet { open, why? } / statsGet {} / rolesGet {} / roleSave { id?, n, c, k, hide, p } / roleDel { id } / roleMember { id, uid | name, on }
 //     shiftsGet {} / shiftStart { hours } / shiftEnd { id } / shiftSave { id?, uid | name, at, hours } / shiftDel { id } / recurSave { name?, d, h, m, len } / recurDel { id }
@@ -1332,7 +1332,7 @@ export async function onRequestPost(context) {
         return json({ ok: true, id: m || "" });
       }
       // AREDL's pencil and ruler ("Open tools"): the Exif Checker
-      if (a === "mediaProbe") {
+      if (a === "sqProbe") {
         needPerm(st, "submission_review");
         if (!rate(uid, "probe", 12, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
         try { return json(Object.assign({ ok: true }, await mediaProbe(String(body.url || "").slice(0, 600)))); }
