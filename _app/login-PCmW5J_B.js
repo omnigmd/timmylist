@@ -1,0 +1,1 @@
+import{$n as e,ar as t,cr as n,gt as r,n as i,sr as a}from"./index-CZzOflYG.js";var o=n(a()),s=t();function c(){let t=r(),n=e();return o.useEffect(()=>{t.ready&&n({to:`/`,replace:!0})},[t.ready]),s.jsx(i,{})}export{c as component};
