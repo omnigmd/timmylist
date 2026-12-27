@@ -23,6 +23,7 @@ export type LeaderboardEntry = {
   name: string; rank: number | null; country: string; country_name: string; clan: { tag: string | null; name: string | null } | null;
   total_points: number; level_points: number; pack_points: number; extremes: number; verifications: number; hardest: LevelRef | null; url: string;
 };
+export type LevelUpdate = { id: string; t: string; d: string; x: string };
 export type Profile = LeaderboardEntry & { records: Record[]; packs: { name: string; tier: string; points: number }[]; created: LevelRef[] };
 export type Pack = { name: string; tier: string; points: number; levels: (LevelRef & { points: number })[] };
 export type Change = { date: string | null; kind: "placed" | "raised" | "lowered" | "removed" | null; level: { id: number | null; name: string | null }; from: number | null; to: number | null; above: { id: number; name: string } | null; below: { id: number; name: string } | null; platformer?: boolean };

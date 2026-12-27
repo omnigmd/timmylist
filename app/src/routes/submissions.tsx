@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { MenuSelect } from "../components/Menu";
 import { Pager, Picker } from "../components/Picker";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ChevronDown, ExternalLink, Info } from "lucide-react";
+import { ChevronDown, ExternalLink, Info, LockKeyhole } from "lucide-react";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
 import clsx from "clsx";
 import { useForm } from "@tanstack/react-form";
@@ -55,7 +55,7 @@ const subSchema = (mode: "classic" | "platformer", pos: (id: string) => number |
 });
 
 type Queue = { total: number; raw: number; priority: number };
-type Item = { qp?: number; id: string; lvl: number; ln?: string; v?: string; s: string; qs?: string; r?: string; ts?: number; n?: string; dev?: string; mod?: string; cid?: string; raw?: string; sts?: number; ps?: string; pr?: string; pt?: number; pst?: number; pn?: string; ed?: number };
+type Item = { qp?: number; id: string; lvl: number; ln?: string; v?: string; s: string; qs?: string; r?: string; ts?: number; n?: string; dev?: string; mod?: string; cid?: string; raw?: string; sts?: number; ps?: string; pr?: string; pt?: number; pst?: number; pn?: string; ed?: number; lk?: number };
 
 // AREDL's select fields: a field that opens a menu of radio items
 const SELECT_FIELD = "flex items-center w-full max-w-full rounded-md bg-background-light p-4 text-lg ring-offset-background cursor-pointer hover:bg-background-semilight transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
@@ -200,7 +200,7 @@ function EditSubmission({ it, queue, name, onClose, onSaved }: { it: Item; queue
     if (j.ok) { onClose(); setTimeout(onSaved, 600); }
   };
   const status = statusOf(it);
-  const locked = status === "Claimed" || status === "UnderConsideration" || status === "UnderReview";
+  const locked = !!it.lk || status === "Claimed" || status === "UnderConsideration" || status === "UnderReview";
   const withRaw = !!it.raw || status === "UnderReview";
   const devs = ["PC", "Mobile"].concat(dev && !["PC", "Mobile"].includes(dev) ? [dev] : []);
   const mods = MODS.concat(mod && !MODS.includes(mod) ? [mod] : []);
@@ -233,7 +233,14 @@ function EditSubmission({ it, queue, name, onClose, onSaved }: { it: Item; queue
               </>
             )}
           </p>
+          {!!it.lk && (
+            <p className="flex items-center gap-2 text-white my-4 px-4 py-2 border-2 rounded-lg bg-destructive/30 border-destructive">
+              <LockKeyhole className="shrink-0" />
+              This submission has been locked and cannot be edited. If you would like to appeal this decision, please contact us on our discord server.
+            </p>
+          )}
           <form id="edit-submission" className="w-full flex flex-col gap-3 justify-center" onSubmit={(e) => { e.preventDefault(); if (!busy && !locked) send(); }}>
+            <fieldset disabled={locked} className="contents">
             <div className="flex flex-col"><label>Level</label><div aria-disabled="true" className="flex items-center w-full max-w-full rounded-md bg-background-light p-4 text-lg ring-offset-background transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-secondary-foreground hover:bg-background-dark cursor-not-allowed opacity-50"><p className="text-ellipsis text-nowrap overflow-clip w-11/12">{name}</p></div></div>
             <div className="flex flex-col"><FieldLabel htmlFor="e_video" label="Completion Link" errors={fe.video_url} /><input id="e_video" type="url" disabled={locked} className={FIELD} placeholder="Video link to your completion" value={v} onChange={(e) => setV(e.target.value)} /></div>
             <div className="w-full flex flex-wrap gap-3">
@@ -244,6 +251,7 @@ function EditSubmission({ it, queue, name, onClose, onSaved }: { it: Item; queue
             <div className="flex flex-col"><FieldLabel htmlFor="e_raw" label="Raw Footage" errors={fe.raw_url} /><input id="e_raw" type="url" disabled={locked} className={FIELD} placeholder="Link to your raw footage" value={raw} onChange={(e) => setRaw(e.target.value)} /></div>
             <div className="flex flex-col"><label htmlFor="e_notes">Additional Notes</label><textarea id="e_notes" maxLength={300} disabled={locked} className="flex w-full min-h-10 max-h-30 rounded-md bg-background-light hover:bg-background-semilight px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring field-sizing-content max-w-full hover:bg-background-dark" placeholder="Anything you'd like the staff to know" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
             <div className="flex justify-center"><button type="submit" disabled={busy || locked} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 clamp-[text-lg-xl-clamp] p-4 w-1/2">Update submission</button></div>
+            </fieldset>
           </form>
         </div>
         <div className="col-span-5 gap-4 flex flex-col">
@@ -338,8 +346,14 @@ function Submissions() {
             <h1 className="text-3xl font-bold text-secondary-foreground">RECORD SUBMISSION</h1>
             <p className="text-center text-secondary-light py-2">{queue == null ? "\u00a0" : "There are currently " + queue + " submissions in the queue."}</p>
             {!A.ready || A.user ? (<>
-            {!open.ok && <p className="text-center text-destructive-light">Submissions are closed right now.{open.why ? " " + open.why : ""}</p>}
             <div className="my-2 w-5/6"><Tabs size="lg" tabs={[{ value: "classic", label: "Classic" }, { value: "platformer", label: "Platformer" }]} value={mode} onChange={(m) => { setMode(m); form.setFieldValue("level", ""); }} /></div>
+            {!open.ok ? (
+              // AREDL: while submissions are closed this box stands where the form is
+              <div className="m-7 p-4 bg-red-900/30 rounded-lg text-center">
+                <p className="text-lg font-semibold text-red-200">{mode === "classic" ? "Classic" : "Platformer"} submissions are currently closed, please try again later.</p>
+                {open.why && <p className="mt-1 text-red-200">{open.why}</p>}
+              </div>
+            ) : (
             <form className="w-full flex flex-col gap-3 items-center justify-center p-6" noValidate onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); form.handleSubmit(); }}>
               <form.Subscribe selector={(st) => st.submissionAttempts > 0}>{(tried) => (<>
                 <div className="flex w-full gap-3 justify-center flex-wrap">
@@ -375,6 +389,7 @@ function Submissions() {
               {msg && <p className={clsx("text-center", msg.ok ? "text-confirm-light" : "text-destructive-light")} role="status">{msg.t}</p>}
               <button type="submit" disabled={busy} className="cursor-pointer items-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 flex justify-center disabled:cursor-not-allowed clamp-[text-sm-2xl-clamp] p-6 w-1/2"><p>{!A.user ? "Log in to submit" : busy ? "Sending..." : "Submit Record"}</p></button>
             </form>
+            )}
             <h2>Previous Submissions</h2>
             {/* AREDL: the heading sits straight in the centred column */}
               {!A.user ? (
@@ -400,7 +415,7 @@ function Submissions() {
                             <div className={clsx("clamp-[px-1-4-clamp] py-1 backdrop-brightness-50 text-shadow-3 uppercase w-fit clamp-[text-2xs-lg-clamp] rounded-lg font-semibold", ROW_STATUS[st], "text-secondary-foreground saturate-250 brightness-100 border")}><p className="text-shadow-3">{statusLabel(i)}</p></div>
                             <div className="flex flex-col justify-center clamp-[px-0-2-clamp] text-right clamp-[text-2xs-xl-clamp] font-medium text-shadow-3"><p className="clamp-[text-2xs-base-clamp] font-thin text-shadow-3 text-nowrap">Last updated on:</p>{i.ts ? fmtDate(new Date(i.ts).toISOString()) : ""}</div>
                           </>} />
-                      ); }) : <p className="my-6 italic opacity-50 text-center">No submissions found.</p>}
+                      ); }) : <p className="mt-5 text-center text-secondary-light text-lg font-medium">No submissions found.</p>}
                     </div>
                   </div>
                   <div className="p-2"><Pager page={page} pages={pages} setPage={setPage} /></div>

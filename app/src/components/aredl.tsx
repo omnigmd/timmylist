@@ -1,8 +1,10 @@
 // Building blocks that AREDL uses on every page, with its exact Tailwind classes.
 import type { ReactNode } from "react";
-import { useLayoutEffect, useRef } from "react";
-import { Link } from "@tanstack/react-router";
-import { Search, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { CircleCheckBig, Info, Search, X } from "lucide-react";
+import { Tooltip } from "radix-ui";
+import { VideoIcon } from "./VideoIcon";
 import clsx from "clsx";
 import { Tabs as RTabs } from "radix-ui";
 
@@ -110,16 +112,54 @@ export function YouTubeIcon({ className }: { className?: string }) {
   );
 }
 
-// A level row on a thumbnail, as on AREDL's pack and profile pages.
-export function LevelRow(props: { id: string | number; position: number | null; name: string; sub: string; thumb?: string | null; grey?: boolean; video?: string | null; by?: { label: string; name: string } | null; extra?: ReactNode; onClick?: () => void; label?: string }) {
+// The small name chip for a level, as in AREDL's tables.
+export function LevelChip({ id, name, className }: { id: string | number; name: string; className?: string }) {
   return (
-    // AREDL: each row sits in a fade-in box
-    <div className="h-full transition-opacity duration-700 ease-in-out opacity-100">
-    <div className={clsx("clamp-[h-14-24-clamp] px-2 py-4 flex justify-between w-full items-center gap-2 relative overflow-hidden rounded-xl text-white hover:bg-inherit scale-[0.99] hover:scale-[1.00] cursor-pointer transition-transform mb-1", props.grey && "grayscale")} role="button" tabIndex={0} aria-label={props.label} onClick={props.onClick} onKeyDown={props.onClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); props.onClick!(); } } : undefined}>
-      {props.thumb ? <img alt="" aria-hidden="true" className="lvl-thumb absolute -z-10 inset-0 w-full h-full object-cover" decoding="async" src={props.thumb} /> : null}
-      <Link to="/list/$id" params={{ id: String(props.id) }}>
+    <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
+      <Link to="/list/$id" params={{ id: String(id) }}>
+        <div className={clsx("group rounded-sm cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors", className)}><p>{name}</p></div>
+      </Link>
+    </div>
+  );
+}
+
+const ROW = "px-2 py-4 flex justify-between w-full items-center gap-2 relative overflow-hidden rounded-xl text-white hover:bg-inherit scale-[0.99] hover:scale-[1.00] cursor-pointer transition-transform mb-1";
+const TIP = "z-50 overflow-hidden rounded-md border px-2 py-1.5 text-sm text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 bg-background-semilight max-w-lg overflow-visible";
+
+// AREDL's row: fades in once its picture has loaded (or after 2.5 seconds), and the whole row is a button.
+function RowBox({ thumb, grey, label, onOpen, children }: { thumb?: string | null; grey?: boolean; label?: string; onOpen: () => void; children: ReactNode }) {
+  const [ready, setReady] = useState(!thumb);
+  useEffect(() => { if (!thumb) { setReady(true); return; } const t = setTimeout(() => setReady(true), 2500); return () => clearTimeout(t); }, [thumb]);
+  return (
+    <div className={clsx("h-full transition-opacity duration-700 ease-in-out", ready ? "opacity-100" : "opacity-0")}>
+      <div className={clsx("clamp-[h-14-24-clamp]", ROW, grey && "grayscale")} role="button" tabIndex={0} aria-label={label} onClick={onOpen}
+        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onOpen(); } }}>
+        {thumb ? <img alt="" aria-hidden="true" className="lvl-thumb absolute -z-10 inset-0 w-full h-full object-cover" decoding="async" src={thumb} ref={(el) => { if (el?.complete) setReady(true); }} onLoad={() => setReady(true)} onError={(e) => { e.currentTarget.style.display = "none"; setReady(true); }} /> : null}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// A level row on a thumbnail, as on AREDL's pack and profile pages.
+export function LevelRow(props: {
+  id: string | number; position: number | null; name: string; sub: string; thumb?: string | null; grey?: boolean; video?: string | null;
+  /** "Verified by:" and one name, or several people behind "3 people" */
+  by?: { label: string; name: string } | null; people?: { publisher: string | null; creators: string[] } | null;
+  /** AREDL's role on a player's own rows: Verifier, Publisher, Creator */
+  role?: string | null; beaten?: boolean; extra?: ReactNode; onClick?: () => void; label?: string;
+}) {
+  const nav = useNavigate();
+  const stop = (e: React.MouseEvent) => e.stopPropagation();
+  const pub = props.people?.publisher ?? null, all = props.people?.creators ?? [], others = all.filter((c) => c.toLowerCase() !== (pub || "").toLowerCase());
+  const total = others.length + (pub ? 1 : 0), peopleLabel = pub ? (all.length ? "Publisher + Creator(s):" : "Publisher:") : "Creator(s):";
+  const by = props.by ?? (total === 1 ? { label: peopleLabel, name: pub || others[0] } : null);
+  const chips = (names: string[]) => <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">{names.map((n) => <Link key={n} to="/profile/user/$name" params={{ name: n }}><div className="group rounded-sm px-1 bg-background-light text-white border-secondary-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors"><p>{n}</p></div></Link>)}</div>;
+  return (
+    <RowBox thumb={props.thumb} grey={props.grey} label={props.label} onOpen={props.onClick ?? (() => nav({ to: "/list/$id", params: { id: String(props.id) } }))}>
+      <Link to="/list/$id" params={{ id: String(props.id) }} onClick={stop}>
         <div className="flex items-center gap-2 clamp-[min-h-12-24-clamp]">
-          <p className="clamp-[text-xs-2xl-clamp] font-medium text-shadow-3 clamp-[w-8-24-clamp] text-center">{props.position ? "#" + props.position : "—"}</p>
+          <p className="clamp-[text-xs-2xl-clamp] font-medium text-shadow-3 clamp-[w-8-24-clamp] text-center">{props.position ? "#" + props.position : "-"}</p>
           <div>
             <h3 className="clamp-[text-xs-2xl-clamp] font-medium transition-transform hover:scale-105 text-left text-shadow-3">{props.name}</h3>
             <p className="rec-details text-shadow-3 clamp-[text-xs-lg-clamp]">{props.sub}</p>
@@ -127,28 +167,64 @@ export function LevelRow(props: { id: string | number; position: number | null; 
         </div>
       </Link>
       <div className="flex items-center clamp-[gap-2-8-clamp] justify-end clamp-[mr-1-8-clamp]">
-          <div className="flex flex-col">
-          {props.by && (
-            <Link to="/profile/user/$name" params={{ name: props.by.name }} className="hidden md:block">
+        <div className="flex flex-col">
+          {by ? (
+            <Link to="/profile/user/$name" params={{ name: by.name }} className="hidden md:block" onClick={stop}>
               <div className="flex flex-col justify-center items-end gap-1">
-                <p className="text-shadow-3 text-right">{props.by.label}</p>
-                <h3 className="clamp-[text-sm-2xl-clamp] font-medium transition-transform w-max hover:scale-105 text-right text-shadow-3">{props.by.name}</h3>
+                <p className="text-shadow-3 text-right">{by.label}</p>
+                <h3 className="clamp-[text-sm-2xl-clamp] font-medium transition-transform w-max hover:scale-105 text-right text-shadow-3">{by.name}</h3>
               </div>
             </Link>
-          )}
-          </div>
-          {props.extra}
-          {props.video && (
-            <div className="relative inline-block hover:scale-105 transition-transform align-middle">
-              <div className="absolute text-black blur-sm z-0" aria-hidden="true"><YouTubeIcon className="w-16 h-16" /></div>
-              <a className="relative z-10" href={props.video} target="_blank" rel="noopener" aria-label="Open completion video"><YouTubeIcon className="w-14 h-14" /></a>
+          ) : total > 1 ? (
+            <div className="flex flex-col justify-center items-end gap-1">
+              <p className="text-shadow-3 text-right">{peopleLabel}</p>
+              <Tooltip.Root>
+                <Tooltip.Trigger asChild><h3 className="clamp-[text-sm-2xl-clamp] font-medium transition-transform w-max text-right text-shadow-3">{total} people <Info size={28} className="inline-block ml-1" /></h3></Tooltip.Trigger>
+                <Tooltip.Portal>
+                  <Tooltip.Content side="left" sideOffset={4} className={TIP}>
+                    {pub && <><h3>Publisher:</h3>{chips([pub])}<div role="none" className="shrink-0 bg-border h-0.5 w-full my-1" /></>}
+                    {all.length > 0 && <><h3>Creator(s):</h3>{chips(all)}</>}
+                  </Tooltip.Content>
+                </Tooltip.Portal>
+              </Tooltip.Root>
             </div>
-          )}
+          ) : props.role ? <p className="clamp-[text-sm-2xl-clamp] font-medium text-shadow-3 hidden lg:inline">{props.role}</p> : null}
+        </div>
+        {props.extra}
+        {props.video && (
+          <div className="relative inline-block hover:scale-105 transition-transform align-middle">
+            <div className="absolute text-black blur-sm z-0" aria-hidden="true"><VideoIcon url={props.video} className="w-16 h-16" /></div>
+            <a className="relative z-10" href={props.video} target="_blank" rel="noopener noreferrer" aria-label="Open completion video" onClick={stop}><VideoIcon url={props.video} className="w-14 h-14" /></a>
+          </div>
+        )}
+        {props.beaten && (
+          <div className="relative inline-block hover:scale-105 transition-transform align-middle">
+            <div className="absolute text-black blur-sm z-0" aria-hidden="true"><CircleCheckBig size={44} /></div>
+            <div className="relative z-10"><CircleCheckBig size={40} /></div>
+          </div>
+        )}
       </div>
-    </div>
-    </div>
+    </RowBox>
   );
 }
+
+// A finished pack on a profile: AREDL draws it like a level row, with the pack's picture (here: its hardest level's).
+export function PackRow({ name, points, thumb }: { name: string; points: number | null; thumb?: string | null }) {
+  const nav = useNavigate();
+  return (
+    <RowBox thumb={thumb} onOpen={() => nav({ to: "/packs/$id", params: { id: name } })}>
+      <Link to="/packs/$id" params={{ id: name }} onClick={(e) => e.stopPropagation()}>
+        <div className="clamp-[min-h-12-24-clamp] flex flex-col justify-center px-2">
+          <h3 className="clamp-[text-xs-2xl-clamp] w-max font-medium transition-transform hover:scale-105 text-left text-shadow-3">{name}</h3>
+          {points != null && <p className="rec-details text-shadow-3 clamp-[text-xs-lg-clamp]">{points ? "+" + fmtNum(points) + " points" : ""}</p>}
+        </div>
+      </Link>
+    </RowBox>
+  );
+}
+export const NO_ROWS = "my-6 italic opacity-50 text-center";
+/** "+500 points", or the status for a level that isn't placed yet, like AREDL */
+export const pointsText = (position: number | null | undefined, points: number) => (position ? "+" + fmtNum(points) + " points" : "Pending");
 
 export const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-US") : "");
 export const fmtNum = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });

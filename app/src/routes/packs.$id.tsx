@@ -2,8 +2,9 @@ import { useEffect } from "react";
 import { NotFound } from "../components/NotFound";
 import { ScrollView } from "../components/ui/scroll";
 import { Link, createFileRoute, getRouteApi, notFound } from "@tanstack/react-router";
+import { CircleCheckBig } from "lucide-react";
 import { get, type LeaderboardPage, type Level } from "../lib/api";
-import { LevelRow, fmtNum } from "../components/aredl";
+import { LevelRow, fmtNum, pointsText } from "../components/aredl";
 import { TEXT_SHADOW, tierOf } from "../lib/packs";
 import { Avatar } from "../components/Avatar";
 import { Progress, useDone, type PackFull } from "./packs";
@@ -37,6 +38,7 @@ function PackPage() {
   if (!p) throw notFound();
   const t = tierOf(p.tier);
   const thumb = (lid: number | string) => levels.find((l) => String(l.id) === String(lid))?.thumbnail ?? null;
+  const nb = done ? p.levels.filter((l) => done.has(String(l.id))).length : 0;
   return (
     <aside className="h-full w-screen snap-start bg-background-dark rounded-xl p-4 pt-8 flex shrink-0 lg:w-max lg:snap-none lg:shrink lg:basis-1/2 lg:min-w-0 lg:flex-1">
       <div className="flex flex-col gap-3 w-full">
@@ -46,6 +48,7 @@ function PackPage() {
               <h2 className="flex items-center gap-2 text-4xl">
                 {p.color && <i className="inline-block size-5 rounded-full" style={{ background: p.color }} aria-hidden="true" />}
                 {p.name}
+                {!!p.levels.length && nb === p.levels.length && <CircleCheckBig className="text-primary" size={48} />}
               </h2>
             </div>
             <div className="flex flex-col my-2 gap-4 lg:flex-row lg:justify-between w-full">
@@ -57,17 +60,17 @@ function PackPage() {
                 </div>
                 <p>+{fmtNum(p.points)} points</p>
               </div>
-              <div className="flex items-center"><p className="text-xl">{p.levels.length} levels</p></div>
+              <div className="flex items-center"><p className="text-xl">{nb}/{p.levels.length} levels completed</p></div>
             </div>
-            <div className="w-full"><Progress pct={done && p.levels.length ? (p.levels.filter((l) => done.has(String(l.id))).length * 100) / p.levels.length : 0} height={10} /></div>
+            <div className="w-full"><Progress pct={p.levels.length ? (nb * 100) / p.levels.length : 0} height={10} /></div>
             <p className="mt-2"></p>
             <h3 className="text-3xl/16 font-semibold">Levels</h3>
             <div className="flex h-full min-h-0 w-full flex-col"><div className="min-h-0 flex-1 w-full">
               {p.levels.map((l) => (
-                <LevelRow key={l.id} id={l.id} position={l.position} name={l.name} sub={"+" + fmtNum(l.points) + " points"} thumb={thumb(l.id)} grey={!!done && !done.has(String(l.id))} />
+                <LevelRow key={l.id} id={l.id} position={l.position} name={l.name} sub={pointsText(l.position, l.points)} thumb={thumb(l.id)} grey={!!done && !done.has(String(l.id))} beaten={!!done?.has(String(l.id))} />
               ))}
             </div></div>
-            <h3 className="text-3xl/16 font-semibold mt-4">Victors ({p.victors.length})</h3>
+            <h3 className="text-3xl/16 font-semibold mt-4">{p.victors.length ? "Victors (" + p.victors.length + ")" : "No Victors"}</h3>
             <div className="min-h-0 w-full">
               {p.victors.map((v) => (
                 <Link key={v.name} to="/profile/user/$name" params={{ name: v.name }} className="flex justify-between items-center p-2 rounded-xl hover:bg-background-semilight transition-colors clamp-[text-xs-base-clamp]">
@@ -78,7 +81,6 @@ function PackPage() {
                   <p className="text-secondary-light text-right clamp-[text-xs-base-clamp]">{v.finished_at ? new Date(v.finished_at).toLocaleString("en-US") : ""}</p>
                 </Link>
               ))}
-              {!p.victors.length && <p className="text-secondary-light p-2">Nobody has finished this pack yet.</p>}
             </div>
           </ScrollView>
         </div>

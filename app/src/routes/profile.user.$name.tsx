@@ -5,8 +5,11 @@ import { Tooltip } from "radix-ui";
 import { useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
-import { get, type LeaderboardPage, type Level, type Profile } from "../lib/api";
-import { Flag, LevelRow, SearchBar, Tabs, fmtDate, fmtNum } from "../components/aredl";
+import { get, type LeaderboardPage, type Level, type Pack, type Profile, type TeamGroup } from "../lib/api";
+import { Flag, LevelRow, NO_ROWS, PackRow, Tabs, fmtDate, fmtNum, pointsText } from "../components/aredl";
+import { Filters } from "../components/GroupProfile";
+import { Tip } from "../components/SettingsDialog";
+import { rolesOf } from "../lib/roles";
 import { Avatar } from "../components/Avatar";
 import { SortMenus } from "../components/Menu";
 import { usePageBackground } from "../components/Background";
@@ -14,7 +17,6 @@ import { useAuth } from "../lib/auth";
 import { NLW_TIERS } from "../lib/nlw";
 import { ThemedImg } from "../components/ThemedImg";
 import { BadgesDialog } from "../components/BadgesDialog";
-import { tierOf, TEXT_SHADOW } from "../lib/packs";
 
 // AREDL keeps the open tabs in the address (?list=platformer&breakdown=nlw&tab=packs); defaults are left out
 type ProfileSearch = { list?: "platformer"; breakdown?: "nlw"; tab?: "created" | "packs" };
@@ -25,12 +27,14 @@ export const Route = createFileRoute("/profile/user/$name")({
     ...(s.tab === "created" || s.tab === "packs" ? { tab: s.tab } : {}),
   }),
   loader: async ({ params }) => {
-    const [user, levels, board] = await Promise.all([
+    const [user, levels, board, team, packs] = await Promise.all([
       get<Profile>("/users/" + encodeURIComponent(params.name)).catch(() => { throw notFound(); }),
       get<Level[]>("/levels").catch(() => [] as Level[]),
       get<LeaderboardPage>("/leaderboard?per_page=200").catch(() => null),
+      get<TeamGroup[]>("/team").catch(() => [] as TeamGroup[]),
+      get<Pack[]>("/packs").catch(() => [] as Pack[]),
     ]);
-    return { user, levels, board: board?.data ?? [] };
+    return { user, levels, board: board?.data ?? [], team, packs };
   },
   head: ({ loaderData }) => ({ meta: [{ title: loaderData ? loaderData.user.name + "'s Profile" : "Unknown User's Profile" }] }),
   component: ProfilePage,
@@ -188,7 +192,7 @@ function Recommended({ user, levels }: { user: Profile; levels: Level[] }) {
 }
 
 function ProfilePage() {
-  const { user, levels, board } = Route.useLoaderData();
+  const { user, levels, board, team, packs } = Route.useLoaderData();
   const search = Route.useSearch();
   const go = Route.useNavigate();
   const A = useAuth();
@@ -209,25 +213,34 @@ function ProfilePage() {
   const [badges, setBadges] = useState(false);
   // AREDL: the profile's background is the level the player picked in Settings, or else their hardest beaten level, faded
   const [bglv, setBglv] = useState("");
-  useEffect(() => { setBglv(""); A.call<{ bglv?: string }>("profGet", { u: user.name }).then((r) => setBglv(r.bglv || ""), () => {}); }, [user.name]);
+  const [bio, setBio] = useState("");
+  const [cq, setCq] = useState("");
+  useEffect(() => { setBglv(""); setBio(""); setQ(""); setCq(""); A.call<{ bglv?: string; bio?: string }>("profGet", { u: user.name }).then((r) => { setBglv(r.bglv || ""); setBio(r.bio || ""); }, () => {}); }, [user.name]);
   const bgLevel = (bglv && levels.find((l) => String(l.id) === bglv)) || [...user.records].map((r) => levels.find((l) => String(l.id) === String(r.level?.id))).filter((l): l is Level => !!l && !!l.position).sort((x, y) => (x.position || 1e9) - (y.position || 1e9))[0];
   usePageBackground(bgLevel?.thumbnail);
   const lv = (id: number | string | undefined) => levels.find((l) => String(l.id) === String(id));
   const recs = useMemo(() => user.records.filter((r) => r.level && !!lv(r.level.id)?.platformer === (mode === "platformer")), [user, mode, levels]);
   const k = q.trim().toLowerCase();
   const done = recs.filter((r) => !k || (r.level?.name || "").toLowerCase().includes(k)).sort((a, b) => (by === "date" ? (Date.parse(b.achieved_at || "") || 0) - (Date.parse(a.achieved_at || "") || 0) : (a.level?.position || 1e9) - (b.level?.position || 1e9)) * (desc ? 1 : -1));
-  const countryRank = (() => {
-    const same = board.filter((b) => b.country === user.country);
-    const i = same.findIndex((b) => b.name === user.name);
-    return i >= 0 ? "#" + (i + 1) : "-";
-  })();
-  const byCount = [...board].sort((a, b) => b.extremes - a.extremes);
-  const countRank = (() => { const i = byCount.findIndex((b) => b.name === user.name); return i >= 0 ? "#" + (byCount.filter((b) => b.extremes > byCount[i].extremes).length + 1) : "-"; })();
-  const hardRank = (() => {
-    if (!user.hardest?.position) return "-";
-    return "#" + (board.filter((b) => (b.hardest?.position || 1e9) < (user.hardest!.position || 1e9)).length + 1);
-  })();
-  const levelRank = (() => { const s = [...board].sort((a, b) => b.level_points - a.level_points); const i = s.findIndex((b) => b.name === user.name); return i >= 0 ? "#" + (s.filter((b) => b.level_points > s[i].level_points).length + 1) : "-"; })();
+  // the player's place on the whole board, and among players from the same country
+  type U = (typeof board)[number];
+  const me = board.find((b) => b.name === user.name);
+  const rank = (f: (u: U) => number, pool: U[]) => (me ? "#" + (pool.filter((b) => f(b) < f(me)).length + 1) : "-");
+  const ranks = (pool: U[]): [string, string][] => [
+    ["Points Rank", rank((u) => -u.level_points, pool)],
+    ["Points Rank (with packs)", rank((u) => -u.total_points, pool)],
+    ["Timmy Count Rank", rank((u) => -u.extremes, pool)],
+    ["Hardest Level Rank", me?.hardest?.position ? rank((u) => u.hardest?.position || 1e9, pool) : "-"],
+  ];
+  // what the player did on a level: AREDL's Publisher / Creator / Creator + Publisher label
+  const same = (a: string | null | undefined) => !!a && a.toLowerCase() === user.name.toLowerCase();
+  const madeAs = (id: number | string) => { const l = lv(id), p = same(l?.publisher), c = !!l?.creators.some(same); return p && c ? "Creator + Publisher" : p ? "Publisher" : "Creator"; };
+  const made = user.created.filter((l) => !!lv(l.id)?.platformer === (mode === "platformer"));
+  const ck = cq.trim().toLowerCase(), madeShown = made.filter((l) => !ck || l.name.toLowerCase().includes(ck));
+  const myPacks = mode === "classic" ? [...user.packs].sort((a, b) => b.points - a.points) : [];
+  const packThumb = (name: string) => { const top = packs.find((p) => p.name === name)?.levels.slice().sort((a, b) => (a.position || 1e9) - (b.position || 1e9))[0]; return top ? lv(top.id)?.thumbnail : null; };
+  const plat = user.records.filter((r) => lv(r.level?.id)?.platformer).length;
+  const pts = (pos: number | null, id: number | string) => (unranked ? "" : pointsText(pos, lv(id)?.points ?? 0));
 
   return (
     <div>
@@ -243,6 +256,7 @@ function ProfilePage() {
                     <div className="flex flex-wrap items-center justify-center gap-2">
                       <Flag cc={user.country} />
                       <p className="clamp-[text-2xl-4xl-clamp] lg:clamp-[text-2xl-3xl-clamp] leading-[1.5!important] font-medium text-secondary-foreground">{user.name}</p>
+                      {rolesOf(user.name, team).map((r) => <Tip key={r.title} text={r.title}><img className="h-8" src={r.icon} alt={r.title} /></Tip>)}
                     </div>
                     <span className={clsx("clamp-[text-xl-3xl-clamp] lg:clamp-[text-xl-2xl-clamp] leading-[1!important] text-primary uppercase", user.clan?.tag && "hover:scale-110 transition-all")}>
                       {user.clan?.tag ? <Link to="/profile/clan/$tag" params={{ tag: user.clan.tag }}>Clan: {user.clan.tag}</Link> : <>Clan: None</>}
@@ -251,62 +265,45 @@ function ProfilePage() {
                       <div className="my-1"><div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className="group rounded-sm px-2 py-1 font-medium bg-claimed-transparent text-claimed-light border-claimed"><p>UNRANKED</p></div></div></div>
                     )}
                   </div>
-                  <p className="text-center text-secondary-light mt-2">This user hasn&apos;t provided a description yet.</p>
+                  <p className="text-center text-secondary-light mt-2">{bio || <>This user hasn&apos;t provided a description yet.</>}</p>
                   <div className="w-10/12 mx-auto">
-                    <Tabs size="md" tabs={[{ value: "classic", label: "Classic (" + user.records.length + ")" }, { value: "platformer", label: "Platformer (0)" }]} value={mode} onChange={setMode} />
+                    <Tabs size="md" tabs={[{ value: "classic", label: "Classic (" + (user.records.length - plat) + ")" }, { value: "platformer", label: "Platformer (" + plat + ")" }]} value={mode} onChange={setMode} />
                   </div>
                   <div className="flex justify-center items-center mt-6 gap-2">
                     <BigStat label="Level Points" value={user.level_points} />
                     <BigStat label="Total Points" value={user.total_points} />
                     <BigStat label="Pack Points" value={user.pack_points} />
                   </div>
-                  <RankBox title="Global Rankings" icon="globalRank" rows={[["Points Rank", levelRank], ["Points Rank (with packs)", user.rank ? "#" + user.rank : "-"], ["Timmy Count Rank", countRank], ["Hardest Level Rank", hardRank]]} />
-                  <RankBox title="Country Rankings" icon="countryRank" rows={[["Points Rank (with packs)", countryRank], ["Country", user.country_name]]} />
+                  <RankBox title="Global Rankings" icon="globalRank" rows={ranks(board)} />
+                  <RankBox title="Country Rankings" icon="countryRank" rows={ranks(board.filter((b) => b.country === user.country))} />
                   <Breakdown user={user} levels={levels} />
                   <Recommended user={user} levels={levels} />
                 </ScrollView>
               </div>
             </div>
             <section className="w-full p-2 lg:px-8 lg:w-4/6 text-justify">
-              <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + done.length + ")" }, { value: "created", label: "Created (" + user.created.length + ")" }, { value: "packs", label: "Packs (" + user.packs.length + ")" }]} value={tab} onChange={setTab} />
+              <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + recs.length + ")" }, { value: "created", label: "Created (" + made.length + ")" }, { value: "packs", label: "Packs (" + myPacks.length + ")" }]} value={tab} onChange={setTab} />
               <div className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 w-full h-[calc(100vh-240px)]">
                 <ScrollView className="h-full px-3 w-full">
-                  {tab === "completed" && (
+                  {tab === "completed" && (recs.length ? (
                     <>
-                      <div className="group relative z-10 px-2 shrink-0">
-                        <div className="absolute inset-x-0 top-0 h-8 z-0" />
-                        <div className="pt-2 mb-2 relative z-10 overflow-hidden max-h-0 opacity-0 transition-all duration-300 ease-in-out group-hover:max-h-16 group-hover:opacity-100 focus-within:max-h-16 focus-within:opacity-100">
-                          <div className="flex gap-2 justify-start">
-                            <SearchBar value={q} onChange={setQ} variant="profile" />
-                            <SortMenus by={by} setBy={setBy} desc={desc} setDesc={setDesc} />
-                          </div>
-                        </div>
-                      </div>
+                      <Filters q={q} setQ={setQ}><SortMenus by={by} setBy={setBy} desc={desc} setDesc={setDesc} /></Filters>
                       {done.map((r) => (
-                        <LevelRow key={String(r.level!.id)} id={r.level!.id} position={r.level!.position} name={r.level!.name} sub={"+" + fmtNum(lv(r.level!.id)?.points ?? 0) + " points" + (r.achieved_at ? " | " + fmtDate(r.achieved_at) : "") + (r.is_verification ? " | Verified" : "")} thumb={lv(r.level!.id)?.thumbnail} video={r.video_url} />
+                        <LevelRow key={String(r.level!.id)} id={r.level!.id} position={r.level!.position} name={r.level!.name} sub={[pts(r.level!.position, r.level!.id), fmtDate(r.achieved_at)].filter(Boolean).join(" | ")} thumb={lv(r.level!.id)?.thumbnail} video={r.video_url} role={r.is_verification ? "Verifier" : null} />
                       ))}
-                      {!done.length && <p className="my-6 italic opacity-50 text-center">This player does not have any records.</p>}
+                      {!done.length && <p className={NO_ROWS}>No results found.</p>}
                     </>
-                  )}
-                  {tab === "created" &&
-                    (user.created.length ? user.created.map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub={"+" + fmtNum(lv(l.id)?.points ?? 0) + " points"} thumb={lv(l.id)?.thumbnail} />) : <p className="my-6 italic opacity-50 text-center">This player has not created any Timmy levels.</p>)}
-                  {tab === "packs" &&
-                    (user.packs.length ? (
-                      <div className="flex flex-col gap-2">
-                        {user.packs.map((p) => {
-                          const t = tierOf(p.tier);
-                          return (
-                            <Link key={p.name} to="/packs/$id" params={{ id: p.name }} className="flex justify-between items-center p-3 rounded-xl bg-background-light hover:bg-background-semilight transition-colors">
-                              <div className="flex items-center gap-3">
-                                <div className="rounded-sm px-2 py-1 font-medium text-secondary-foreground text-sm" style={{ background: t.bg, textShadow: TEXT_SHADOW }}>{t.label}</div>
-                                <p className="text-xl font-semibold">{p.name}</p>
-                              </div>
-                              <p className="text-secondary-light">+{fmtNum(p.points)} points</p>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    ) : <p className="my-6 italic opacity-50 text-center">This player has not completed any packs.</p>)}
+                  ) : <p className={NO_ROWS}>This player does not have any records.</p>)}
+                  {tab === "created" && (made.length ? (
+                    <>
+                      <Filters q={cq} setQ={setCq} />
+                      {madeShown.map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub={pts(l.position, l.id)} thumb={lv(l.id)?.thumbnail} role={madeAs(l.id)} />)}
+                      {!madeShown.length && <p className={NO_ROWS}>No results found.</p>}
+                    </>
+                  ) : <p className={NO_ROWS}>This player has not created any Timmy levels.</p>)}
+                  {tab === "packs" && (myPacks.length
+                    ? myPacks.map((p) => <PackRow key={p.name} name={p.name} points={unranked ? null : p.points} thumb={packThumb(p.name)} />)
+                    : <p className={NO_ROWS}>This player has not completed any packs.</p>)}
                 </ScrollView>
               </div>
             </section>

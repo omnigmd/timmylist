@@ -1,17 +1,22 @@
 // AREDL's "Not Found" and error pages, exactly (its NotFoundComponent with customNotFound, and ErrorComponent)
 import { CircleQuestionMark, TriangleAlert } from "lucide-react";
 
+export function NotFoundInline({ text }: { text?: string }) {
+  return (
+    <div className="gap-2 flex flex-col items-center justify-center">
+      <div className="flex gap-2 w-full self-center items-center justify-center m-auto flex-row">
+        <CircleQuestionMark size={48} className="text-primary" aria-hidden="true" />
+        <div className="border-l-2 border-secondary-light p-2">
+          <p className="text-2xl text-secondary-foreground">{text || "Not Found"}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
 export function NotFound({ text }: { text?: string }) {
   return (
     <div className="bg-background-dark w-full min-h-[calc(100vh-150px)] p-4 rounded-2xl flex flex-col items-center justify-center">
-      <div className="gap-2 flex flex-col items-center justify-center">
-        <div className="flex gap-2 w-full self-center items-center justify-center m-auto flex-row">
-          <CircleQuestionMark size={48} className="text-primary" aria-hidden="true" />
-          <div className="border-l-2 border-secondary-light p-2">
-            <p className="text-2xl text-secondary-foreground">{text || "Not Found"}</p>
-          </div>
-        </div>
-      </div>
+      <NotFoundInline text={text} />
     </div>
   );
 }

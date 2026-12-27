@@ -71,7 +71,7 @@ function ChangeLine({ c, known }: { c: Change; known: (id: number | null) => boo
       {c.kind === "placed" && <>was placed at <span>#{c.to}</span>{around}</>}
       {c.kind === "raised" && <>was raised from <span>#{c.from}</span> to <span>#{c.to}</span>{around}</>}
       {c.kind === "lowered" && <>was lowered from <span>#{c.from}</span> to <span>#{c.to}</span>{around}</>}
-      {c.kind === "removed" && <>was removed from the list{c.from ? <> (it was <span>#{c.from}</span>)</> : null}</>}
+      {c.kind === "removed" && <>was removed from the list</>}
       {c.kind === ("pending" as Change["kind"]) && <>was added as pending</>}
       {!c.kind && <>was updated</>}
     </li>
@@ -250,9 +250,11 @@ function Editors({ levels, team, board }: { levels: Level[]; team: TeamGroup[]; 
       {supporters.length > 0 && (
         <section className="p-4 rounded-xl w-full bg-background-darker">
           <h2 className="m-4 text-center">SUPPORTERS</h2>
-          <div className="flex flex-wrap justify-center gap-1">
-            {supporters.map((n) => <Chip key={n} name={display(n)} icon="star" title="Supporter" />)}
-          </div>
+          <ScrollView root="relative flex flex-col overflow-hidden mb-3 h-[52vh] w-full overflow-x-hidden" className="min-h-0 flex-1 px-3 w-full">
+            <div className="flex flex-wrap justify-center gap-1">
+              {supporters.map((n) => <Chip key={n} name={display(n)} icon="star" title="Supporter" />)}
+            </div>
+          </ScrollView>
         </section>
       )}
     </div>

@@ -106,6 +106,7 @@ function SortMenu<T extends string>({ value, options, onChange, id, shade }: { v
   return (
     <div className="flex flex-col">
       <Dropdown
+        wrapClass="flex flex-col"
         align="start"
         trigger={(open) => (
           <button type="button" className="focus:outline-none" data-state={open ? "open" : "closed"}>

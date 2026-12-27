@@ -3,16 +3,20 @@ import { ScrollView } from "../components/ui/scroll";
 import { VideoPlayer, getVideoIdFromURL } from "../components/VideoPlayer";
 import { PartnerDialog } from "../components/PartnerDialog";
 import { tagDescription } from "../lib/tags";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { Collapsible } from "radix-ui";
 import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, Info, MessageCircleWarning } from "lucide-react";
 import { Box, Dialog, Tip } from "../components/SettingsDialog";
 import { toast } from "../components/Toaster";
 import clsx from "clsx";
-import { get, type Change, type Level, type LevelDetails } from "../lib/api";
+import { get, type Change, type Level, type LevelDetails, type LevelUpdate, type Record as Rec } from "../lib/api";
+import { VideoIcon } from "../components/VideoIcon";
+import { Pager } from "../components/Picker";
+import { TEXT_SHADOW, tierOf } from "../lib/packs";
+import { useAuth } from "../lib/auth";
 import { usePageBackground } from "../components/Background";
-import { Flag, SearchBar, UserChip, YouTubeIcon, fmtDate } from "../components/aredl";
+import { Flag, SearchBar, UserChip, fmtDate } from "../components/aredl";
 
 export const Route = createFileRoute("/list/$id")({
   loader: async ({ params }) => {
@@ -54,7 +58,7 @@ function Stat({ label, children, info, partner }: { label: string; children: Rea
     <div className="flex-1 text-center uppercase p-1 border-r border-secondary-light last:border-none">
       <span className={clsx("flex justify-center items-center text-primary clamp-[text-xs-lg-clamp] whitespace-nowrap", label !== "LEVEL ID" && "gap-1")}>
         {label}
-        {info && <Tip text={info} side="top"><Info className="cursor-pointer" onClick={() => partner && setOpen(true)} /></Tip>}
+        {info && <Tip text={info} side="top"><Info size={15} className="cursor-pointer" onClick={() => partner && setOpen(true)} /></Tip>}
       </span>
       {open && partner && <PartnerDialog id={partner} onClose={() => setOpen(false)} />}
       {children}
@@ -63,26 +67,27 @@ function Stat({ label, children, info, partner }: { label: string; children: Rea
 }
 const VAL = "flex justify-center items-center text-secondary-foreground clamp-[text-xl-3xl-clamp]";
 
+const COPY_TAG: { [k: string]: string } = { ldm: "bg-cyan-transparent text-cyan-light border-cyan", bugfix: "bg-confirm-transparent text-confirm-light border-confirm", globedcopy: "bg-claimed-transparent text-claimed-light border-claimed" };
 // AREDL's "Custom Copies" window: the approved copy IDs of a level, a "Check ID status" box, and cards that copy their ID
 function Copies({ copies, onClose }: { copies: NonNullable<LevelDetails["custom_copies"]>; onClose: () => void }) {
   const [q, setQ] = useState("");
   const ok = q && copies.some((c) => String(c.id) === q);
   const copy = (id: string) => navigator.clipboard.writeText(id).then(() => toast("Copied ID " + id + " to clipboard!", "info"), () => toast("Could not copy to clipboard.", true));
   return (
-    <Dialog title="Custom Copies" sub="These are custom copies for this level that have already been reviewed by our staff. Some copies are not shown here, so you can also try using the field below to check if a specific ID was previously allowed or not. If you want to use a copy that has not been reviewed yet for a submission, please contact our support on Discord to get it approved." onClose={onClose}>
+    <Dialog width="w-3xl" title="Custom Copies" sub="These are custom copies for this level that have already been reviewed by our staff. Some copies are not shown here, so you can also try using the field below to check if a specific ID was previously allowed or not. If you want to use a copy that has not been reviewed yet for a submission, please contact our support on Discord to get it approved." onClose={onClose}>
       <div className="flex flex-col gap-2">
         <label htmlFor="copy_check">Check ID status</label>
         <input id="copy_check" inputMode="numeric" autoComplete="off" placeholder="Search for a specific custom copy ID..." value={q} onChange={(e) => setQ(e.target.value.replace(/\D/g, ""))}
           className="rounded-md bg-background-darker p-4 text-lg ring-offset-background transition-colors placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring w-fit field-sizing-content max-w-full" />
-        {q && <p aria-live="polite" className={ok ? "text-[rgb(0,102,0)]" : "text-[rgb(255,250,158)]"}>{ok ? "This copy was previously allowed." : "This copy has not been reviewed yet."}</p>}
-        <h3 className="mt-2 font-semibold">Allowed copies</h3>
-        <div className="flex flex-wrap items-start gap-2 py-2">
+        {q && <p aria-live="polite" className={ok ? "text-confirm" : "text-claimed"}>{ok ? "This copy was previously allowed." : "This copy has not been reviewed yet."}</p>}
+        <h3 className="text-lg font-semibold mt-2">Allowed copies</h3>
+        <div className="flex flex-wrap items-center gap-4 py-2">
           {copies.map((c) => (
-            <button key={String(c.id)} type="button" onClick={() => copy(String(c.id))} className="flex flex-col items-start gap-2 w-80 max-w-full p-2 border border-[#404040] rounded-xl bg-background-light hover:bg-background-semilight text-left cursor-pointer transition-colors">
-              {c.type && <span className="inline-block px-2 py-1 rounded font-medium uppercase" style={{ background: "rgba(40,42,62,.85)", color: "rgb(117,154,199)" }}>{c.type}</span>}
-              <b className="text-[28px] leading-7 font-semibold">ID: {c.id}</b>
-              {c.notes && <small className="-mt-2 text-base text-secondary-light break-words">Notes: {c.notes}</small>}
-            </button>
+            <div key={String(c.id)} role="button" tabIndex={0} onClick={() => copy(String(c.id))} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); copy(String(c.id)); } }} className="max-w-xs w-full rounded-xl border p-2 transition-colors bg-background-light hover:bg-background-darker cursor-pointer">
+              {c.type && <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className={clsx("group rounded-sm px-2 py-1 font-medium uppercase", COPY_TAG[c.type.replace(/\W/g, "").toLowerCase()] ?? "bg-gray-500/30 text-gray-300 border-gray-500")}><p>{c.type}</p></div></div>}
+              <h4 className="font-semibold text-2xl">ID: {c.id}</h4>
+              <p className="text-secondary-light break-words">Notes: {c.notes || "No description provided."}</p>
+            </div>
           ))}
         </div>
       </div>
@@ -112,7 +117,7 @@ function historyRows(level: Level, all: Level[], changes: Change[]): HRow[] {
       else if (c.kind === "removed") rows.push({ pos: null, delta: 0, own: "removed", verb: "Removed from the list", date: c.date, iso: iso(c.date), n: 1 });
       else if (c.from && c.to) rows.push({ pos: c.to, delta: c.from - c.to, own: c.to < c.from ? "up" : "down", verb: (c.to < c.from ? "Moved up to #" : "Moved down to #") + c.to, date: c.date, iso: iso(c.date), n: 1 });
     } else if (after && before && after !== before) {
-      const verb = c.kind === "placed" ? "placed above" : c.kind === "removed" ? "removed above" : c.kind === "raised" ? "moved above" : "moved below";
+      const verb = c.kind === "placed" ? "placed above" : c.kind === "removed" ? "removed from the list" : c.kind === "raised" ? "moved above" : "moved below";
       rows.push({ pos: after, delta: before - after, own: null, other: c.level, verb, date: c.date, iso: iso(c.date), n: 1 });
     }
   }
@@ -121,7 +126,7 @@ function historyRows(level: Level, all: Level[], changes: Change[]): HRow[] {
 const H_TD = "p-4 align-middle has-[[role=checkbox]]:pr-0 px-0.5 py-2 lg:px-2";
 const H_TH = "h-12 text-left align-middle font-medium text-muted-foreground has-[[role=checkbox]]:pr-0 clamp-[text-xs-sm-clamp] px-0.5 lg:p-2 bg-transparent hover:!bg-transparent";
 const H_CELL = "relative z-1 pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_select]:pointer-events-auto [&_textarea]:pointer-events-auto [&_div[role=button]]:pointer-events-auto";
-const H_ROW = { placed: "bg-transparent hover:!bg-transparent", removed: "bg-transparent hover:!bg-transparent", up: "bg-confirm-transparent hover:!bg-confirm-transparent", down: "bg-destructive-transparent hover:!bg-destructive-transparent", other: "bg-background-light hover:!bg-background-light" };
+const H_ROW = { placed: "bg-transparent hover:!bg-transparent", removed: "bg-destructive-transparent hover:!bg-destructive-transparent", up: "bg-confirm-transparent hover:!bg-confirm-transparent", down: "bg-destructive-transparent hover:!bg-destructive-transparent", other: "bg-background-light hover:!bg-background-light" };
 
 function PositionHistory({ level, all, changes }: { level: Level; all: Level[]; changes: Change[] }) {
   const [group, setGroup] = useState(false), [hide, setHide] = useState(false);
@@ -198,38 +203,67 @@ function PositionHistory({ level, all, changes }: { level: Level; all: Level[]; 
   );
 }
 
+// AREDL's records column: 50 a page, oldest first, with the level's updates (buffs, nerfs, fixes) placed between them by date
+const PER = 50;
+type Item = { rec: Rec } | { upd: LevelUpdate };
+const at = (s: string | null | undefined) => { const t = Date.parse(s || ""); return Number.isNaN(t) ? 0 : t; };
 function Records({ level }: { level: LevelDetails }) {
+  const A = useAuth();
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [upds, setUpds] = useState<LevelUpdate[]>([]);
+  useEffect(() => { setUpds([]); setQ(""); setPage(1); A.call<{ updates?: LevelUpdate[] }>("lvlInfo", { lv: String(level.id) }).then((r) => setUpds(r.updates || []), () => {}); }, [level.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const recs = useMemo(() => level.records.filter((r) => !r.is_verification), [level]);
   const shown = recs.filter((r) => !q.trim() || r.submitted_by.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const pages = Math.max(1, Math.ceil(shown.length / PER)), rows = shown.slice((page - 1) * PER, page * PER);
+  const items: Item[] = [];
+  if (rows.length) {
+    if (level.platformer) { if (page === 1) [...upds].sort((a, b) => at(b.d) - at(a.d)).forEach((upd) => items.push({ upd })); rows.forEach((rec) => items.push({ rec })); }
+    else {
+      const u = [...upds].sort((a, b) => at(a.d) - at(b.d)); let n = 0;
+      rows.forEach((rec, i) => { while (n < u.length && at(u[n].d) <= at(rec.achieved_at)) { if (page === 1 || i > 0) items.push({ upd: u[n] }); n++; } items.push({ rec }); });
+      if (page === pages) while (n < u.length) items.push({ upd: u[n++] });
+    }
+  }
+  const Sep = ({ c }: { c?: string }) => <div role="none" className={clsx("shrink-0 bg-border h-0.5 w-full", c)} />;
   return (
     <div className="shrink-0 snap-center w-screen lg:shrink lg:basis-1/4 lg:min-w-0 lg:w-max lg:snap-none lg:flex-col lg:flex-1">
       <div className="w-full h-full bg-background-dark rounded-xl items-center flex flex-col">
         <div className="flex flex-col w-11/12 mt-7 gap-2">
-          <h2 className="border-b border-secondary-light pb-2 clamp-[text-xl-2xl-clamp] font-medium">{recs.length ? "Records (" + recs.length + ")" : "No records"}</h2>
+          <h2 className="border-b border-secondary-light pb-2 clamp-[text-xl-2xl-clamp] font-medium">{shown.length ? "Records (" + shown.length + ")" : "No records"}</h2>
           {recs.length > 0 && (
             <>
-              <SearchBar value={q} onChange={setQ} />
+              <SearchBar value={q} onChange={(v) => { setQ(v); setPage(1); }} />
               <div className="relative flex min-h-0 flex-col overflow-hidden w-full h-[calc(100vh-320px)] pr-3">
                 <ScrollView className="min-h-0 flex-1 px-3 w-full">
-                  {shown.map((r) => (
-                    <div key={r.submitted_by.name} className="flex justify-between items-center">
+                  {items.map((x) => "upd" in x ? (
+                    <div key={"u" + x.upd.id} className="py-2">
+                      <div className="flex items-center gap-3"><Sep c="flex-1" /><span className="text-xs font-semibold uppercase text-secondary-light">{at(x.upd.d) ? new Date(at(x.upd.d)).toLocaleDateString("en-US", /^\d{4}-\d\d-\d\d$/.test(x.upd.d) ? { timeZone: "UTC" } : undefined) : x.upd.d}</span><Sep c="flex-1" /></div>
+                      <div className="py-2 text-center">
+                        <p className="font-semibold uppercase text-secondary-foreground">{x.upd.t} Update</p>
+                        <p className="mt-1 text-secondary-light italic">{x.upd.x}</p>
+                      </div>
+                      <Sep />
+                    </div>
+                  ) : (
+                    <div key={x.rec.submitted_by.name} className="flex justify-between items-center">
                       <div className="flex gap-x-1 items-center justify-start">
-                        <Flag cc={r.submitted_by.country} size="lg" />
+                        <Flag cc={x.rec.submitted_by.country} size="lg" />
                       </div>
                       <div className="flex flex-col flex-1">
-                        <UserChip name={r.submitted_by.name} className="py-0.5 px-1 ml-1 clamp-[text-xs-base-clamp] bg-transparent text-secondary-foreground" />
-                        <p className="clamp-[text-xs-base-clamp] text-secondary-light leading-none mb-1 ml-2">{fmtDate(r.achieved_at)}</p>
+                        <UserChip name={x.rec.submitted_by.name} className="py-0.5 px-1 ml-1 clamp-[text-xs-base-clamp] bg-transparent text-secondary-foreground" />
+                        <p className="clamp-[text-xs-base-clamp] text-secondary-light leading-none mb-1 ml-2">{fmtDate(x.rec.achieved_at)}</p>
                       </div>
                       <div className="flex justify-end gap-2 items-center">
-                        {r.video_url && (
-                          <a href={r.video_url} target="_blank" rel="noopener" aria-label={"Watch " + r.submitted_by.name + "'s completion"}>
-                            <YouTubeIcon className="w-13 h-11 hover:scale-105 transition-transform" />
+                        {x.rec.video_url && (
+                          <a href={x.rec.video_url} target="_blank" rel="noopener" aria-label={"Watch " + x.rec.submitted_by.name + "'s completion"}>
+                            <VideoIcon url={x.rec.video_url} className="w-13 h-11 hover:scale-105 transition-transform" />
                           </a>
                         )}
                       </div>
                     </div>
                   ))}
+                  <Pager page={page} pages={pages} setPage={setPage} />
                 </ScrollView>
               </div>
             </>
@@ -248,16 +282,18 @@ function LevelPage() {
   // AREDL: clicking a tag filters the level list by it and says so
   const go = Route.useNavigate();
   const tagFilter = (t: string) => {
-    go({ search: (old: Record<string, unknown>) => ({ ...old, filters: { ranges: { position: {}, records: {}, edel_enjoyment: {}, gddl_tier: {} }, tags: { [t]: true }, tiers: [], completion_status: "all", favorited_by_user: false } }) } as never);
+    go({ search: (old: Record<string, unknown>) => ({ ...old, filters: { tags: { [t]: true } } }) } as never);
     toast("Applied tag filter: " + t, "info");
   };
   const vid = level.verification?.youtube_id || level.records.find((r) => r.youtube_id)?.youtube_id || null;
   // AREDL plays the verification link itself (YouTube, Twitch or Medal) when there is one
   const vurl = (() => { const u = level.verification?.video_url || null; return u && getVideoIdFromURL(u).provider !== "Unknown" && getVideoIdFromURL(u).provider !== "Bilibili" ? u : null; })();
-  const people: [string, string[]][] = [
-    ["Publisher", level.publisher ? [level.publisher] : []],
-    ["Verifier", level.verifier ? [level.verifier] : []],
-    ["Creators", level.creators],
+  // AREDL: with no creators listed, the publisher's label says "Publisher + Creator" and the box is shorter
+  const solo = !level.creators.length;
+  const people: [string, ReactNode, string[]][] = [
+    ["p", solo ? <>Publisher +<br />Creator</> : "Publisher", level.publisher ? [level.publisher] : []],
+    ["v", "Verifier", level.verifier ? [level.verifier] : []],
+    ["c", level.creators.length === 1 ? "Creator" : "Creators", level.creators],
   ];
   return (
     <section className="flex shrink-0 lg:snap-none h-full lg:shrink lg:basis-3/4 lg:min-w-0 lg:flex-3 gap-x-2">
@@ -273,6 +309,17 @@ function LevelPage() {
               </div>
               <div className="w-full lg:w-11/12">
                 <div className="flex flex-col mr-4 mb-2">
+                  {level.packs.length > 0 && (
+                    <div className="flex flex-wrap">
+                      <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
+                        {level.packs.map((p) => (
+                          <Link key={p.name} to="/packs/$id" params={{ id: p.name }}>
+                            <div className="group rounded-sm px-2 py-1 text-secondary-foreground hover:opacity-90 cursor-pointer transition-colors" style={{ background: tierOf(p.tier).bg, textShadow: TEXT_SHADOW }}><p>{p.name}</p></div>
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   {vurl ? (
                     <div className="my-3"><VideoPlayer videoUrl={vurl} title={level.name + " verification"} /></div>
                   ) : vid ? (
@@ -305,7 +352,7 @@ function LevelPage() {
                       {!!copies.length && <button type="button" onClick={() => setShowCopies(true)} className="w-fit clamp-[text-2xs-lg-clamp] font-medium leading-tight border-b-2 text-secondary-light hover:text-secondary-foreground transition-colors cursor-pointer">+ {copies.length} custom cop{copies.length === 1 ? "y" : "ies"}</button>}
                     </div>
                   </Stat>
-                  <Stat label="list points"><span className={VAL}>{level.points}</span></Stat>
+                  <Stat label="list points"><span className={VAL}>{level.position ? level.points : "Pending"}</span></Stat>
                   <Stat label="edel enjoyment" info="What is EDEL?" partner="EDEL"><span className={VAL}>{level.edel_enjoyment ? String(Math.round(level.edel_enjoyment * 100) / 100) : "-"}{level.is_edel_pending && <EdelPending />}</span></Stat>
                 </div>
                 <div className="flex mr-4 mb-2">
@@ -323,11 +370,11 @@ function LevelPage() {
                   <Stat label="gddl tier" info="What is GDDL?" partner="GDDL"><span className={VAL}>{level.gddl_tier ? <a className="flex items-center" href={"https://gdladder.com/level/" + level.level_id} target="_blank" rel="noopener">{Math.round(level.gddl_tier)}<ExternalLink className="ml-1 clamp-[text-xs-sm-clamp]" /></a> : "-"}</span></Stat>
                 </div>
                 {showCopies && <Copies copies={copies} onClose={() => setShowCopies(false)} />}
-                <div className="relative flex min-h-0 flex-col overflow-hidden h-[20vh]">
+                <div className={"relative flex min-h-0 flex-col overflow-hidden " + (solo ? "h-[10vh]" : "h-[20vh]")}>
                   <ScrollView className="min-h-0 flex-1 px-3 w-full">
                     <div className="grid mt-2 mr-4 grid-cols-[max-content_3fr] grid-rows-auto gap-4 text-justify">
-                      {people.filter(([, n]) => n.length).map(([label, names]) => (
-                        <div key={label} className="contents">
+                      {people.filter(([, , n]) => n.length).map(([key, label, names]) => (
+                        <div key={key} className="contents">
                           <span className="uppercase text-primary font-light">{label}</span>
                           <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
                             {names.map((n) => <UserChip key={n} name={n} />)}

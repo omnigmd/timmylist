@@ -1,4 +1,7 @@
-import { SquareArrowRight } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Settings, SquareArrowRight } from "lucide-react";
+import { useAuth } from "../lib/auth";
+import { BTN_OUTLINE } from "../components/SettingsDialog";
 import { NotFound } from "../components/NotFound";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { get, type Level } from "../lib/api";
@@ -18,6 +21,10 @@ export const Route = createFileRoute("/profile/clan/$tag")({
 
 function ClanPage() {
   const { c, levels } = Route.useLoaderData();
+  // AREDL: your own clan's page has a "Clan Settings" button
+  const A = useAuth();
+  const [mine, setMine] = useState(false);
+  useEffect(() => { setMine(false); if (A.user && A.profile) A.call<{ clan?: { tag?: string } | null }>("clanLead", { op: "mine" }).then((j) => setMine(!!j.clan?.tag && j.clan.tag === c.tag), () => {}); }, [A.user, A.profile?.username, c.tag]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <GroupProfile
       head={null}
@@ -25,11 +32,13 @@ function ClanPage() {
       title={"[" + (c.tag || c.name || "") + "]" + (c.name && c.name !== c.tag ? " " + c.name : "")}
       sub={<p className="text-center text-secondary-light">{c.description || "This clan hasn't provided a description yet"}</p>}
       kind="clan"
+      groupName={c.name || c.tag || ""}
       leader={c.leader}
       group={c}
       levels={levels}
       foot={
-        <div className="text-center mt-4">
+        <div className="flex flex-col items-center text-center mt-4">
+          {mine && <Link to="/clan" className={BTN_OUTLINE + " m-2"}><Settings size={20} className="mr-2" />Clan Settings</Link>}
           <Link to="/leaderboard" search={{ clan: c.tag || undefined } as never} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg border border-input bg-background hover:bg-accent hover:text-primary-foreground h-10 px-4 py-2 m-2">
             <SquareArrowRight size={20} className="mr-2" />Clan members leaderboard
           </Link>

@@ -143,6 +143,13 @@ function groupRanks(X, groups, key) {
   const rank = (f, desc) => { const o = rows.slice().sort((a, b) => (desc ? f(b) - f(a) : f(a) - f(b))); const me = rows.find((r) => r.k === key); return me ? o.indexOf(me) + 1 : null; };
   return { points: rank((r) => r.pts, true), count: rank((r) => r.n, true), hardest: rank((r) => r.hard, false), level_points: r2(rows.find((r) => r.k === key)?.lp || 0) };
 }
+// the leaderboard columns of a country or clan: how many different levels its players beat, the hardest one, points without packs
+function groupCols(X, members) {
+  const ks = new Set(members.map((m) => m.key)), done = new Set();
+  for (const r of X.M.BASE) if (ks.has(lower(r.user))) { const L = X.lv(r.lvl); if (L && L.rank > 0) done.add(L); }
+  const top = [...done].sort((a, b) => a.rank - b.rank)[0];
+  return { extremes: done.size, hardest: top ? { id: top.id, position: top.rank, name: top.name } : null, level_points: r2(members.reduce((a, m) => a + (m.level_points || 0), 0)) };
+}
 function groupOut(X, members, B) {
   const ks = new Set(members.map((m) => m.key)), done = new Map();
   for (const r of X.M.BASE) {
@@ -285,7 +292,7 @@ export async function onRequest(ctx) {
     }
     case "countries": {
       const by = new Map(); for (const s of X.board) { const c = X.cc(s.key); const o = by.get(c) || { country: c, country_name: countryName(M, c), total_points: 0, players: 0, extremes: 0 }; o.total_points = r2(o.total_points + s.total_points); o.players++; o.extremes += s.main; by.set(c, o); }
-      const out = [...by.values()].sort((a, b) => b.total_points - a.total_points); out.forEach((o, i) => { o.rank = i + 1; });
+      const out = [...by.values()].sort((a, b) => b.total_points - a.total_points); out.forEach((o, i) => { o.rank = i + 1; Object.assign(o, groupCols(X, X.board.filter((st) => X.cc(st.key) === o.country))); });
       if (parts[1]) {
         const c = lower(decodeURIComponent(parts[1])), o = out.find((x) => x.country === c);
         if (!o) return err(404, "No players from that country yet.");
@@ -335,7 +342,7 @@ export async function onRequest(ctx) {
       const groups = M.clans.map((x) => ({ k: x, members: (x.members || []).map((m) => X.stats.get(lower(typeof m === "string" ? m : m && m.name))).filter(Boolean) }));
       g.ranks = groupRanks(X, groups, c);
       return json(Object.assign({ tag: c.tag || null, name: c.name || null, description: c.desc || c.description || null, leader: c.leader || null, total_points: r2(mem.reduce((a, m) => a + m.total_points, 0)) }, g));
-    } else return json(M.clans.map((c) => { const mem = (c.members || []).map((m) => { const s = X.stats.get(lower(m)); return { name: s ? s.name : m, total_points: s ? s.total_points : 0 }; }); return { tag: c.tag || null, name: c.name || null, description: c.desc || c.description || null, leader: c.leader || null, members: mem, total_points: r2(mem.reduce((a, m) => a + m.total_points, 0)) }; }).sort((a, b) => b.total_points - a.total_points));
+    } else return json(M.clans.map((c) => { const mem = (c.members || []).map((m) => { const s = X.stats.get(lower(m)); return { name: s ? s.name : m, total_points: s ? s.total_points : 0 }; }); return { tag: c.tag || null, name: c.name || null, description: c.desc || c.description || null, leader: c.leader || null, ...groupCols(X, (c.members || []).map((m) => X.stats.get(lower(typeof m === "string" ? m : m && m.name))).filter(Boolean)), members: mem, total_points: r2(mem.reduce((a, m) => a + m.total_points, 0)) }; }).sort((a, b) => b.total_points - a.total_points));
     default: return err(404, "Unknown endpoint. See " + SITE + "/api/v2/docs");
   }
 }

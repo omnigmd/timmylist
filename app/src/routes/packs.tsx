@@ -1,5 +1,5 @@
 import { ScrollView } from "../components/ui/scroll";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, createFileRoute, useParams } from "@tanstack/react-router";
 import clsx from "clsx";
 import { Tooltip } from "radix-ui";
@@ -7,9 +7,11 @@ import { Tooltip } from "radix-ui";
 const PACK_TIP = "z-50 overflow-hidden rounded-md border py-1.5 text-sm text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 px-3 bg-background-light border-none";
 import { useAuth } from "../lib/auth";
 import { BTN_PRIMARY, BTN_SECONDARY, CheckBox, Dialog, H3, Radios, SortArrow } from "../components/SettingsDialog";
-import { Funnel } from "lucide-react";
+import { Funnel, SquarePlus, X } from "lucide-react";
 import { get, type Pack } from "../lib/api";
 import { SearchBar, Tabs } from "../components/aredl";
+import { NotFoundInline } from "../components/NotFound";
+import { Picker } from "../components/Picker";
 import { TIERS, packSlug } from "../lib/packs";
 
 export type PackFull = Pack & { color?: string | null; victors: { name: string; country: string; finished_at: string | null }[] };
@@ -44,12 +46,17 @@ type PackOpts = { sort: "name" | "points"; desc: boolean; progress: boolean; inc
 const PACK_DEFAULT: PackOpts = { sort: "name", desc: false, progress: false, include: [], exclude: [] };
 
 // AREDL's "Packs Search Settings" window: sort, a progress filter, and levels a pack must (or must not) have
-function PackSettings({ packs, value, loggedIn, onApply, onClose }: { packs: Pack[]; value: PackOpts; loggedIn: boolean; onApply: (o: PackOpts) => void; onClose: () => void }) {
+function PackSettings({ packs, value, onApply, onClose }: { packs: Pack[]; value: PackOpts; onApply: (o: PackOpts) => void; onClose: () => void }) {
   const [o, setO] = useState(value);
   const [adding, setAdding] = useState(false);
   const levels = useMemo(() => { const m = new Map<string, string>(); packs.forEach((p) => p.levels.forEach((l) => m.set(String(l.id), l.name))); return [...m].sort((a, b) => a[1].localeCompare(b[1])); }, [packs]);
+  // AREDL's PackLevelsSelector: green = the pack must have it, red = must not; a click switches, the X removes it
+  const put = (id: string, v?: boolean) => setO((p) => ({ ...p, include: v ? (p.include.includes(id) ? p.include : [...p.include, id]) : p.include.filter((x) => x !== id), exclude: v === false ? [...p.exclude, id] : p.exclude.filter((x) => x !== id) }));
   const chip = (id: string, inc: boolean) => (
-    <button key={(inc ? "+" : "-") + id} type="button" title="Remove" onClick={() => setO({ ...o, include: o.include.filter((x) => x !== id), exclude: o.exclude.filter((x) => x !== id) })} className={clsx("px-2 py-1 text-sm font-medium rounded border", inc ? "bg-confirm-transparent text-confirm-light border-confirm" : "bg-destructive-transparent text-destructive-light border-destructive")}>{inc ? "+ " : "− "}{levels.find((l) => l[0] === id)?.[1]}</button>
+    <button key={id} type="button" onClick={() => put(id, !inc)} className={"flex gap-2 items-center px-2 py-1 text-sm font-medium rounded cursor-pointer transition-colors " + (inc ? "bg-confirm text-secondary-foreground hover:bg-confirm-transparent" : "bg-destructive text-secondary-foreground hover:bg-destructive-transparent")}>
+      {levels.find((l) => l[0] === id)?.[1]}
+      <X aria-label="Remove" className={"h-4 w-4 rounded-full p-px hover:bg-secondary-foreground transition-colors cursor-pointer " + (inc ? "hover:text-confirm" : "hover:text-destructive")} onClick={(e) => { e.stopPropagation(); put(id); }} />
+    </button>
   );
   return (
     <Dialog title="Packs Search Settings" sub="Sort and filter options for packs." onClose={onClose}
@@ -63,31 +70,21 @@ function PackSettings({ packs, value, loggedIn, onApply, onClose }: { packs: Pac
           <h3 className={H3 + " "}>Filters</h3>
           <div className="mb-4 bg-background-dark p-2 rounded-xl lg:h-[30vh]">
             <div className="relative flex min-h-0 flex-col overflow-hidden h-full px-3">
-              {loggedIn ? <CheckBox className="min-h-12" checked={o.progress} onChange={(v) => setO({ ...o, progress: v })} label="Only show packs on which you have progress" /> : <p className="text-secondary-light text-sm p-2">Log in to filter by your progress.</p>}
+              <CheckBox className="min-h-12" checked={o.progress} onChange={(v) => setO({ ...o, progress: v })} label="Only show packs on which you have progress" />
             </div>
           </div>
         </div>
         <div className="md:col-span-2">
           <h3 className={H3}>Include/Exclude Levels</h3>
-          <div className="bg-background-dark  h-[30vh] rounded-lg p-4 w-full overflow-y-auto">
-            <div className="flex items-center flex-wrap gap-2 px-3">
-              {o.include.map((id) => chip(id, true))}
-              {o.exclude.map((id) => chip(id, false))}
-              <svg onClick={() => setAdding((a) => !a)} role="button" aria-label="Add a level" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-square-plus transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M8 12h8" /><path d="M12 8v8" /></svg>
-            </div>
-            {adding && (
-              <div className="mt-3 flex flex-col gap-1 px-3">
-                {levels.filter(([id]) => !o.include.includes(id) && !o.exclude.includes(id)).map(([id, n]) => (
-                  <div key={id} className="flex items-center justify-between gap-2 text-sm">
-                    <span className="truncate">{n}</span>
-                    <span className="flex gap-1 shrink-0">
-                      <button type="button" className="px-2 rounded bg-confirm-transparent text-confirm-light border border-confirm" onClick={() => setO({ ...o, include: [...o.include, id] })}>Include</button>
-                      <button type="button" className="px-2 rounded bg-destructive-transparent text-destructive-light border border-destructive" onClick={() => setO({ ...o, exclude: [...o.exclude, id] })}>Exclude</button>
-                    </span>
-                  </div>
-                ))}
+          <div className="bg-background-dark h-[30vh] rounded-lg p-4 w-full">
+            <ScrollView root="relative flex flex-col overflow-hidden h-full" className="min-h-0 flex-1 px-3 w-full">
+              <div className="flex items-center flex-wrap gap-2">
+                {o.include.map((id) => chip(id, true))}
+                {o.exclude.map((id) => chip(id, false))}
+                <SquarePlus size={24} role="button" aria-label="Add levels" className="transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer" onClick={() => setAdding(true)} />
+                {adding && <Picker multi title="Select Levels" head="Level" value="" items={levels.map(([key, label]) => ({ key, label }))} onClose={() => setAdding(false)} onSave={(v) => { v.split(",").filter(Boolean).forEach((id) => put(id, true)); setAdding(false); }} />}
               </div>
-            )}
+            </ScrollView>
           </div>
         </div>
       </div>
@@ -103,10 +100,18 @@ function Packs() {
   const [filter, setFilter] = useState(false);
   const [opt, setOpt] = useState<PackOpts>(PACK_DEFAULT);
   const done = useDone();
+  // AREDL scrolls its lists to the open pack
+  const active = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    for (let sc = active.current?.closest("[data-radix-scroll-area-viewport]") as HTMLElement | null; sc && active.current; sc = sc.parentElement?.closest("[data-radix-scroll-area-viewport]") as HTMLElement | null) {
+      const r = active.current.getBoundingClientRect(), b = sc.getBoundingClientRect();
+      if (r.top < b.top || r.bottom > b.bottom) sc.scrollTop += r.top - b.top - (b.height - r.height) / 2;
+    }
+  }, [params.id]);
   const k = q.trim().toLowerCase();
   const groups = useMemo(() => {
     const ok = (p: Pack) => (!k || p.name.toLowerCase().includes(k))
-      && (!opt.progress || !done || p.levels.some((l) => done.has(String(l.id))))
+      && (!opt.progress || p.levels.some((l) => done?.has(String(l.id))))
       && opt.include.every((id) => p.levels.some((l) => String(l.id) === id)) && !opt.exclude.some((id) => p.levels.some((l) => String(l.id) === id));
     const sort = (a: Pack, b: Pack) => (opt.sort === "points" ? a.points - b.points : a.name.localeCompare(b.name)) * (opt.desc ? -1 : 1);
     return TIERS.map((t) => ({ t, packs: (mode === "classic" ? packs : []).filter((p) => (p.tier || "iron") === t.key && ok(p)).sort(sort) })).filter((g) => g.packs.length);
@@ -127,14 +132,15 @@ function Packs() {
               <div className="flex items-center w-full relative">
                 <SearchBar value={q} onChange={setQ} />
                 <button type="button" aria-label="Filters" aria-expanded={filter} onClick={() => setFilter((f) => !f)}>
-                  <Funnel size={32} className={clsx("mx-2 transition-colors hover:text-secondary-foreground cursor-pointer", JSON.stringify(opt) !== JSON.stringify(PACK_DEFAULT) ? "text-primary" : "text-secondary-light")} />
+                  <Funnel size={32} className="mx-2 transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer" />
                 </button>
-                {filter && <PackSettings packs={packs} value={opt} loggedIn={!!done} onClose={() => setFilter(false)} onApply={(o) => { setOpt(o); setFilter(false); }} />}
+                {filter && <PackSettings packs={packs} value={opt} onClose={() => setFilter(false)} onApply={(o) => { setOpt(o); setFilter(false); }} />}
               </div>
             </div>
           </div>
           <div className="relative flex min-h-0 flex-col overflow-hidden lg:h-[calc(100vh-260px)] m-2 pt-4">
             <ScrollView className="min-h-0 flex-1 px-3 w-full">
+              {!groups.length && <NotFoundInline text="No packs found." />}
               <div className="flex flex-col md:grid md:grid-cols-2 gap-3 px-4 lg:px-8">
                 {groups.map(({ t, packs: ps }) => (
                   <div key={t.key} className="gap-3 bg-background-dark rounded-xl">
@@ -150,6 +156,7 @@ function Packs() {
                               <Tooltip.Root key={p.name}>
                               <Tooltip.Trigger asChild>
                               <Link
+                                ref={on ? active : undefined}
                                 to="/packs/$id"
                                 params={{ id: p.name }}
                                 className={on ? "transition-all p-2 cursor-pointer rounded-lg text-left bg-primary hover:bg-primary text-primary-foreground hover:text-primary-foreground" : "transition-all bg-background-dark hover:bg-background-light p-2 cursor-pointer rounded-lg text-left"}
@@ -169,7 +176,7 @@ function Packs() {
                                   <h3 className="text-xl font-semibold my-2">{p.name}</h3>
                                   <ul className="flex flex-col gap-1">
                                     {p.levels.map((l) => (
-                                      <li key={l.id} className="group bg-background-dark hover:bg-primary hover:text-primary-foreground transition-all p-2 rounded-lg pointer-cursor">
+                                      <li key={l.id} className={clsx("group transition-all p-2 rounded-lg pointer-cursor", done?.has(String(l.id)) ? "bg-confirm/30 hover:bg-confirm/80" : "bg-background-dark hover:bg-primary hover:text-primary-foreground")}>
                                         <Link className="flex gap-2 items-center justify-center " to="/list/$id" params={{ id: String(l.id) }}>
                                           <span className="text-secondary-light group-hover:text-secondary-foreground transition-colors">{l.position ? "#" + l.position : "-"}</span>
                                           <p className="grow">{l.name}</p>
@@ -187,7 +194,7 @@ function Packs() {
                     </div>
                   </div>
                 ))}
-                {!groups.length && <p className="text-secondary-light">{mode === "platformer" ? "No platformer packs yet." : "No packs found."}</p>}
+                
               </div>
             </ScrollView>
           </div>

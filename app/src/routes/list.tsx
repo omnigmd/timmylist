@@ -125,7 +125,7 @@ function TimeMachine({ value, first, onApply, onClose }: { value?: string; first
         <button type="button" className={BTN_DESTRUCTIVE} onClick={() => onApply(undefined)}>Reset</button>
       </>}>
       <div className="flex flex-col">
-        <input id="time_machine" type="datetime-local" value={v} min={first ? local(first) : undefined} max={local(new Date())} onChange={(e) => setV(e.target.value)}
+        <input id="time_machine" type="datetime-local" value={v} max={local(new Date())} onChange={(e) => setV(e.target.value)}
           className="rounded-md bg-background-light p-4 text-lg ring-offset-background transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 w-fit field-sizing-content max-w-lg cursor-text hover:bg-background-dark mx-auto lg:ml-0" />
       </div>
     </Dialog>
@@ -174,7 +174,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
     const k = (sp.search || "").trim().toLowerCase(), f = filters, R = f.ranges;
     const inR = (x: number | null | undefined, r: Range) => (r.from === undefined || (x != null && x >= r.from)) && (r.to === undefined || (x != null && x <= r.to));
     let out = base.filter((l) => !!l.platformer === (mode === "platformer"))
-      .filter((l) => !k || l.name.toLowerCase().includes(k) || String(l.position) === k.replace("#", "") || String(l.level_id) === k)
+      .filter((l) => !k || l.name.toLowerCase().includes(k) || String(l.position) === k.replace("#", "") || String(l.level_id) === k || String(l.song?.newgrounds_id ?? "") === k)
       .filter((l) => inR(l.position, R.position) && inR(l.records_count ?? 0, R.records) && (R.edel_enjoyment.from === undefined && R.edel_enjoyment.to === undefined || inR(l.edel_enjoyment, R.edel_enjoyment)) && (R.gddl_tier.from === undefined && R.gddl_tier.to === undefined || inR(l.gddl_tier, R.gddl_tier)))
       .filter((l) => Object.entries(f.tags).every(([t, want]) => l.tags.includes(t) === want))
       .filter((l) => !f.tiers.length || (l.nlw_tier && f.tiers.includes(l.nlw_tier)))
@@ -191,7 +191,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
     return out;
   }, [base, mode, sp.search, filters, done, clanDone, favs]);
   // NLW View: one section per tier, hardest first; levels with no tier are left out, like AREDL
-  const sections = useMemo(() => (view.nlw_view_enabled ? NLW_TIERS.map((t) => ({ tier: t as string, label: "", rows: shown.filter((l) => l.nlw_tier === t) })).filter((s) => s.rows.length) : [{ tier: "", label: "", rows: shown.filter((l) => l.position) }, { tier: "", label: "Pending", rows: shown.filter((l) => !l.position) }].filter((s) => s.rows.length)), [shown, view.nlw_view_enabled]);
+  const sections = useMemo(() => (view.nlw_view_enabled ? NLW_TIERS.map((t) => ({ tier: t as string, label: "", rows: shown.filter((l) => l.nlw_tier === t) })).filter((s) => s.rows.length) : (filters.sort || "rank") !== "rank" ? [{ tier: "", label: "", rows: shown }] : [{ tier: "", label: "", rows: shown.filter((l) => l.position) }, { tier: "", label: "Pending", rows: shown.filter((l) => !l.position) }].filter((s) => s.rows.length)), [shown, view.nlw_view_enabled, filters.sort]);
   // bring the open level into view inside the list only (scrollIntoView would also nudge the phone layout sideways)
   useEffect(() => {
     const el = active.current, sc = el?.closest("[data-radix-scroll-area-viewport]") as HTMLElement | null;
@@ -201,7 +201,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
   }, [params.id]);
   const row = (l: Level) => {
     const on = String(l.id) === params.id, tier = l.nlw_tier && (view.nlw_view_enabled || view.always_show_nlw_color_enabled) ? l.nlw_tier : "";
-    const fav = favs.includes(String(l.id)), clan = view.show_clan_completions && clanDone?.has(String(l.id)) && !done?.has(String(l.id));
+    const fav = favs.includes(String(l.id)), beaten = !!done?.has(String(l.id)), clan = view.show_clan_completions && clanDone?.has(String(l.id)) && !done?.has(String(l.id));
     return (
       <Link
         key={l.id}
@@ -213,8 +213,8 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
         className={clsx(
           "p-1.5 rounded-md my-0.5 group flex w-full items-center transition cursor-pointer focus-visible:bg-primary focus-visible:text-primary-foreground outline-none",
           tier ? "border-l-8 " + NLW_BORDER[tier] : "pl-3.5",
-          on ? "bg-primary hover:bg-primary text-primary-foreground hover:text-primary-foreground transition-none" : "bg-background-lighttransparent hover:bg-secondary-light",
-          clan && "inset-ring-3 inset-ring-confirm/30",
+          on ? "bg-primary hover:bg-primary text-primary-foreground hover:text-primary-foreground transition-none" : beaten ? "bg-confirm/60 hover:bg-confirm/90" : "bg-background-lighttransparent hover:bg-secondary-light",
+          clan && "inset-ring-3 inset-ring-confirm/30 hover:inset-ring-0",
         )}
       >
         <p className="w-20 text-center clamp-[text-xl-2xl-clamp] lg:clamp-[text-sm-lg-clamp]">{l.position ? "#" + l.position : "-"}</p>
@@ -230,7 +230,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
     <section className="flex shrink-0 w-screen snap-center overflow-y-hidden lg:snap-none lg:shrink lg:basis-1/4 lg:min-w-0 lg:flex-col lg:w-max lg:flex-1 h-full lg:overflow-x-hidden bg-background-dark rounded-2xl">
       <div className="flex flex-col items-center gap-4 w-full">
         <div className="pt-4 pb-2 w-5/6">
-          <Tabs size="md" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={setMode} />
+          <Tabs size="md" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={(m) => { setMode(m); const first = base.filter((l) => !!l.platformer === (m === "platformer")).sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9))[0]; if (first) nav({ to: "/list/$id", params: { id: String(first.id) }, search: (old: Search) => old }); }} />
         </div>
         <div className="flex justify-between items-center mb-2 w-11/12">
           <SearchBar value={sp.search || ""} onChange={(q) => setSearch({ search: q || undefined })} />
@@ -240,7 +240,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
           </button>
           <button type="button" aria-label="Open time machine" onClick={() => setOpen("time")} className="relative mx-2 transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer">
             <ClockFading size={32} />
-            {sp.time_machine && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-primary" />}
+            {sp.time_machine && <span className="absolute -right-1 -top-0.5 size-2.5 rounded-full bg-primary" />}
           </button>
           {open === "filters" && <ListSettings levels={levels} platformer={mode === "platformer"} value={filters} view={view} onClose={() => setOpen("")}
             onApply={(f, v) => { setView(v); try { localStorage.setItem(VIEW_KEY, JSON.stringify(v)); } catch { /* not saved */ } setSearch({ filters: isDefault(f) ? undefined : f }); setOpen(""); }} />}
@@ -272,7 +272,8 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
                 {s.rows.map(row)}
               </div>
             ))}
-            {!shown.length || !sections.length ? <p className="text-center text-secondary-light p-4">No levels found.</p> : null}
+            {/* AREDL: a little surprise for anyone who travels back to 1987 */}
+            {tm?.getFullYear() === 1987 && <img className="object-contain drop-shadow-2xl" src="https://aredl.net/assets/1987.webp" alt="1987 easter egg" />}
           </ScrollView>
         </div>
       </div>

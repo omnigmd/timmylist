@@ -201,10 +201,10 @@ export function Header() {
                   <ChevronDown className={clsx("h-4 w-4 transition-transform shrink-0", games && "rotate-180")} />
                 </Collapsible.Trigger>
                 <Collapsible.Content className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
-                  <div className="flex flex-col items-end">
-                    {GAMES.filter(Boolean).map((g) => (
-                      <Link key={g![1]} to={g![1]} className={clsx(mobileLink, "text-base")}>{g![0].toUpperCase()}</Link>
-                    ))}
+                  <div className="flex flex-col items-end gap-1 py-1 border-r mr-2">
+                    {GAMES.map((g, i) => g
+                      ? <Link key={g[1]} to={g[1]} className={clsx(mobileLink, "text-base")}>{g[0].toUpperCase()}</Link>
+                      : <div key={"sep" + i} role="none" className={MENU_SEPARATOR} />)}
                   </div>
                 </Collapsible.Content>
               </Collapsible.Root>
