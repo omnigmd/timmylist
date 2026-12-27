@@ -1,3 +1,4 @@
+import { isCancelledError } from "@tanstack/react-query";
 import { queryClient } from "./query";
 // Reads the Timmylist public API (functions/api/v2 in this repo), the same data the old site shows.
 export const API = "/api/v2";
@@ -32,7 +33,9 @@ export type LeaderboardPage = { data: LeaderboardEntry[]; page: number; per_page
 const SITE = /^https:\/\/www\.timmylist\.org(?=\/)/;
 export function get<T>(path: string): Promise<T> {
   // cached through TanStack Query (lib/query.ts); identical reads made at the same time share one request
-  return queryClient.fetchQuery({ queryKey: ["v2", path], queryFn: () => load<T>(path) });
+  const read = () => queryClient.fetchQuery({ queryKey: ["v2", path], queryFn: () => load<T>(path) });
+  // clearReads() can drop a read that is still on its way: ask again instead of showing "CancelledError"
+  return read().catch((e) => { if (isCancelledError(e)) return read(); throw e; });
 }
 
 async function load<T>(path: string): Promise<T> {
