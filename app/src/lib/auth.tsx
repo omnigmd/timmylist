@@ -55,7 +55,9 @@ export const madeUpMail = (e?: string | null) => !!e && /@users\.timmylist\.app$
 const STAY = "tml-stay";
 export const staysIn = () => { try { return localStorage.getItem(STAY) !== "0"; } catch { return true; } };
 export const setStay = (v: boolean) => { try { if (v) localStorage.removeItem(STAY); else localStorage.setItem(STAY, "0"); } catch { /* ignore */ } };
-const keepFor = (A: typeof import("firebase/auth"), auth: Auth) => A.setPersistence(auth, staysIn() ? A.browserLocalPersistence : A.browserSessionPersistence).catch(() => {});
+// Only called when logging in. The place must be the one Firebase itself picks (and the staff panel uses): with any other,
+// every page load moves the saved login, and a page opened meanwhile looks logged out.
+const keepFor = (A: typeof import("firebase/auth"), auth: Auth) => A.setPersistence(auth, staysIn() ? A.indexedDBLocalPersistence : A.browserSessionPersistence).catch(() => {});
 const mail = (n: string) => n.toLowerCase() + "@users.timmylist.app";
 const errText = (e: unknown) => {
   const c = String((e as { code?: string })?.code || "");
@@ -159,7 +161,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const [{ initializeApp }, A, F] = await Promise.all([import("firebase/app"), import("firebase/auth"), import("firebase/firestore")]);
       const app = initializeApp(cfg);
       const auth = A.getAuth(app), db = F.getFirestore(app);
-      await keepFor(A, auth);
       setFb({ app, auth, db });
       off = A.onAuthStateChanged(auth, async (u) => {
         clearTimeout(again);

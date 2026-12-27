@@ -14131,7 +14131,7 @@ STATE.faces={}; /* v357: no demon faces anywhere on the list */
     var C=window.TML_FIREBASE; if(!C||!C.apiKey||!C.projectId) throw new Error("no config"); N.configured=true;
     return loadJS(CDN+"firebase-app-compat.js").then(function(){ return loadJS(CDN+"firebase-auth-compat.js"); }).then(function(){ return loadJS(CDN+"firebase-firestore-compat.js"); }).then(function(){
       firebase.initializeApp(C); N.auth=firebase.auth(); N.db=firebase.firestore(); N.on=true; N.discord=!!C.discord;
-      var perP=Promise.resolve(); try{ perP=N.auth.setPersistence(firebase.auth.Auth.Persistence[(function(){ try{ return localStorage.getItem('tml-stay')==='0'; }catch(e){ return false; } })()?'SESSION':'LOCAL']).catch(function(){}); }catch(e){}
+      var perP=Promise.resolve(); /* the login stays where the main site saved it; moving it here made open pages look logged out */
       var hm=/^#dt=([^&]+)&dn=([^&]*)/.exec(location.hash), pre=perP;
       if(hm){ try{ sessionStorage.setItem("tml_dn",decodeURIComponent(hm[2])); }catch(e){} var ret="#/"; try{ ret=sessionStorage.getItem("tml_ret")||"#/"; sessionStorage.removeItem("tml_ret"); if(!/^#\/[\w\/.%-]*$/.test(ret)) ret="#/"; }catch(e){} try{ history.replaceState(null,"",location.pathname+location.search+ret); }catch(e){}
         N.viaDiscord=true; pre=perP.then(function(){ return N.auth.signInWithCustomToken(hm[1]); }).catch(function(){ N.dcErr="Sign-in failed. Please try again."; }); }
