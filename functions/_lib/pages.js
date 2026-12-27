@@ -59,13 +59,13 @@ export async function levelPage({ request, env, params }) {
   let title = "The Timmylist | Hardest Timmy Levels in Geometry Dash, Ranked", desc = "The Timmylist is a ranked list of the hardest Timmy levels in Geometry Dash, with records, verifiers and a points leaderboard.", image = SITE + "/icon-512.png", card = "summary", heading = "Opening the list";
   try {
     const M = await loadModel(env, origin), tbl = await loadPts(env, origin);
-    const l = M.LEVELS.find((x) => String(x.id) === id);
+    const l = M.LEVELS.find((x) => String(x.id) === id) || M.SOON.find((x) => String(x.id) === id);
     if (l) {
       const rank = l.rank, pts = ptsOf(tbl, rank);
-      title = (rank > 0 ? "#" + rank + " - " : "Pending - ") + l.name;
+      title = (rank > 0 ? "#" + rank + " - " : l.legacy ? "Legacy - " : "Pending - ") + l.name;
       heading = title;
       desc = String(l.desc || "").trim() ||
-        l.name + (rank > 0 ? " is #" + rank + " on The Timmylist, the ranked list of the hardest Timmy levels in Geometry Dash" + (pts ? ", worth " + pts + " points" : "") + "." : " is waiting to be placed on The Timmylist.") +
+        l.name + (rank > 0 ? " is #" + rank + " on The Timmylist, the ranked list of the hardest Timmy levels in Geometry Dash" + (pts ? ", worth " + pts + " points" : "") + "." : l.legacy ? " is on the legacy list of The Timmylist." : " is waiting to be placed on The Timmylist.") +
         (l.verifier ? " Verified by " + l.verifier + "." : "") + (Number(id) > 0 ? " Level ID: " + id + "." : "");
       if (l.img && l.img[0] === "/") image = SITE + l.img;
       else if (/^https:\/\//.test(l.img || "")) image = l.img;

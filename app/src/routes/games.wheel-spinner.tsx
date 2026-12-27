@@ -101,7 +101,7 @@ function Wheel() {
   const spins = useRef(0);
   const inR = (v: number | null | undefined, r: { min?: number; max?: number }) => (r.min == null || (v != null && v >= r.min)) && (r.max == null || (v != null && v <= r.max));
   const list = useMemo(() => {
-    const out = all.filter((l) => !l.pending && (!q.trim() || l.name.toLowerCase().includes(q.trim().toLowerCase()))
+    const out = all.filter((l) => !l.pending && !l.legacy && (!q.trim() || l.name.toLowerCase().includes(q.trim().toLowerCase()))
       && (!wf.tiers.length || (l.nlw_tier != null && wf.tiers.includes(l.nlw_tier)))
       && inR(l.position, wf.ranges.rank) && inR(l.edel_enjoyment, wf.ranges.edel_enjoyment) && inR(l.gddl_tier, wf.ranges.gddl_tier)
       && Object.entries(wf.tags).every(([t, want]) => (l.tags ?? []).includes(t) === want));

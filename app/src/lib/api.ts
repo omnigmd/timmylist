@@ -5,7 +5,7 @@ export const API = "/api/v2";
 
 export type LevelRef = { id: number | string; position: number | null; name: string };
 export type Level = LevelRef & {
-  points: number; pending: boolean; platformer?: boolean; level_id: number | null; verifier: string | null; publisher: string | null;
+  points: number; pending: boolean; legacy?: boolean; upcoming?: boolean; platformer?: boolean; level_id: number | null; verifier: string | null; publisher: string | null;
   creators: string[]; tags: string[]; song: { name: string | null; newgrounds_id: number | null; url: string | null };
   thumbnail: string | null; youtube_id?: string | null; url: string;
   nlw_tier?: string | null; edel_enjoyment?: number | null; is_edel_pending?: boolean; gddl_tier?: number | null; records_count?: number; created_at?: string | null;
@@ -23,10 +23,12 @@ export type LeaderboardEntry = {
   name: string; rank: number | null; country: string; country_name: string; clan: { tag: string | null; name: string | null } | null;
   total_points: number; level_points: number; pack_points: number; extremes: number; verifications: number; hardest: LevelRef | null; url: string;
 };
+/** what AREDL writes before a level's name: "#5 ", "Legacy - " or "Pending - " */
+export const levelPrefix = (l: { position: number | null; legacy?: boolean }) => (l.position ? "#" + l.position + " " : l.legacy ? "Legacy - " : "Pending - ");
 export type LevelUpdate = { id: string; t: string; d: string; x: string };
 export type Profile = LeaderboardEntry & { records: Record[]; packs: { name: string; tier: string; points: number }[]; created: LevelRef[] };
 export type Pack = { name: string; tier: string; points: number; levels: (LevelRef & { points: number })[] };
-export type Change = { date: string | null; kind: "placed" | "raised" | "lowered" | "removed" | null; level: { id: number | null; name: string | null }; from: number | null; to: number | null; above: { id: number; name: string } | null; below: { id: number; name: string } | null; platformer?: boolean };
+export type Change = { date: string | null; kind: "placed" | "raised" | "lowered" | "removed" | "legacy" | "unlegacy" | null; level: { id: number | null; name: string | null }; from: number | null; to: number | null; above: { id: number; name: string } | null; below: { id: number; name: string } | null; platformer?: boolean };
 export type TeamGroup = { role: string; members: string[] };
 export type LeaderboardPage = { data: LeaderboardEntry[]; page: number; per_page: number; pages: number; total: number };
 

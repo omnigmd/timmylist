@@ -191,7 +191,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
     return out;
   }, [base, mode, sp.search, filters, done, clanDone, favs]);
   // NLW View: one section per tier, hardest first; levels with no tier are left out, like AREDL
-  const sections = useMemo(() => (view.nlw_view_enabled ? NLW_TIERS.map((t) => ({ tier: t as string, label: "", rows: shown.filter((l) => l.nlw_tier === t) })).filter((s) => s.rows.length) : (filters.sort || "rank") !== "rank" ? [{ tier: "", label: "", rows: shown }] : [{ tier: "", label: "", rows: shown.filter((l) => l.position) }, { tier: "", label: "Pending", rows: shown.filter((l) => !l.position) }].filter((s) => s.rows.length)), [shown, view.nlw_view_enabled, filters.sort]);
+  const sections = useMemo(() => (view.nlw_view_enabled ? NLW_TIERS.map((t) => ({ tier: t as string, label: "", rows: shown.filter((l) => l.nlw_tier === t) })).filter((s) => s.rows.length) : (filters.sort || "rank") !== "rank" ? [{ tier: "", label: "", rows: shown }] : [{ tier: "", label: "", rows: shown.filter((l) => l.position) }, { tier: "", label: "Legacy", rows: shown.filter((l) => !l.position && l.legacy) }, { tier: "", label: "Pending", rows: shown.filter((l) => !l.position && !l.legacy) }].filter((s) => s.rows.length)), [shown, view.nlw_view_enabled, filters.sort]);
   // bring the open level into view inside the list only (scrollIntoView would also nudge the phone layout sideways)
   useEffect(() => {
     const el = active.current, sc = el?.closest("[data-radix-scroll-area-viewport]") as HTMLElement | null;
@@ -250,7 +250,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
           <ScrollView className="min-h-0 flex-1 px-3 w-full">
             {sections.map((s) => (
               <div key={s.tier || s.label || "all"}>
-                {/* AREDL: unplaced levels sit under a grey PENDING divider */}
+                {/* AREDL: under the main list come the LEGACY and PENDING lists, each with a grey divider */}
                 {s.label && (
                   <div className="py-2">
                     <div className="flex items-center gap-3 text-gray-400">

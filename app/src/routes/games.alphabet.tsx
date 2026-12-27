@@ -24,7 +24,7 @@ function Alphabet() {
   const all = Route.useLoaderData();
   const [s, setS] = useSaved<State>("alphabet", START);
   const [askReturn, setAskReturn] = useState(false);
-  const pool = all.filter((l) => (s.pending || !l.pending) && (s.plat || !l.platformer) && !(s.ex && l.position && l.position <= s.ex));
+  const pool = all.filter((l) => !l.legacy && !l.upcoming && (s.pending || !l.pending) && (s.plat || !l.platformer) && !(s.ex && l.position && l.position <= s.ex));
   const lv = (id: string | number | null) => all.find((l) => String(l.id) === String(id));
   const pick = (st: State, prev?: string | number | null): State => {
     const x = { ...st, done: st.done.slice() };

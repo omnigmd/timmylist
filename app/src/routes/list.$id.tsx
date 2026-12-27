@@ -28,7 +28,7 @@ export const Route = createFileRoute("/list/$id")({
     return { level, changes, all };
   },
   head: ({ loaderData }) => ({
-    meta: loaderData ? [{ title: (loaderData.level.position ? "#" + loaderData.level.position + " - " : "Pending - ") + loaderData.level.name }] : [{ title: "Unknown Level" }],
+    meta: loaderData ? [{ title: (loaderData.level.position ? "#" + loaderData.level.position + " - " : loaderData.level.legacy ? "Legacy - " : "Pending - ") + loaderData.level.name }] : [{ title: "Unknown Level" }],
   }),
   component: LevelPage,
   notFoundComponent: () => <NotFound text="Level not found" />,
@@ -108,16 +108,18 @@ function historyRows(level: Level, all: Level[], changes: Change[]): HRow[] {
     if (!!c.platformer !== plat) continue;
     const id = String(c.level.id), after = at(), i = arr.indexOf(id);
     // undo the change
-    if (c.kind === "placed") { if (i >= 0) arr.splice(i, 1); }
-    else if (c.kind === "removed") { if (i < 0) arr.splice(Math.max(0, Math.min(arr.length, (c.from || arr.length + 1) - 1)), 0, id); }
+    if (c.kind === "placed" || c.kind === "unlegacy") { if (i >= 0) arr.splice(i, 1); }
+    else if (c.kind === "removed" || c.kind === "legacy") { if (i < 0) arr.splice(Math.max(0, Math.min(arr.length, (c.from || arr.length + 1) - 1)), 0, id); }
     else if (i >= 0) { arr.splice(i, 1); arr.splice(Math.max(0, Math.min(arr.length, (c.from || arr.length + 1) - 1)), 0, id); }
     const before = at();
     if (id === me) {
       if (c.kind === "placed") rows.push({ pos: c.to, delta: 0, own: "placed", verb: "Placed at #" + c.to, date: c.date, iso: iso(c.date), n: 1 });
       else if (c.kind === "removed") rows.push({ pos: null, delta: 0, own: "removed", verb: "Removed from the list", date: c.date, iso: iso(c.date), n: 1 });
+      else if (c.kind === "legacy") rows.push({ pos: null, delta: 0, own: "down", verb: "Moved to legacy list", date: c.date, iso: iso(c.date), n: 1 });
+      else if (c.kind === "unlegacy") rows.push({ pos: c.to, delta: 0, own: "up", verb: "Moved up to #" + c.to, date: c.date, iso: iso(c.date), n: 1 });
       else if (c.from && c.to) rows.push({ pos: c.to, delta: c.from - c.to, own: c.to < c.from ? "up" : "down", verb: (c.to < c.from ? "Moved up to #" : "Moved down to #") + c.to, date: c.date, iso: iso(c.date), n: 1 });
     } else if (after && before && after !== before) {
-      const verb = c.kind === "placed" ? "placed above" : c.kind === "removed" ? "removed from the list" : c.kind === "raised" ? "moved above" : "moved below";
+      const verb = c.kind === "placed" ? "placed above" : c.kind === "removed" ? "removed from the list" : c.kind === "raised" || c.kind === "unlegacy" ? "moved above" : "moved below";
       rows.push({ pos: after, delta: before - after, own: null, other: c.level, verb, date: c.date, iso: iso(c.date), n: 1 });
     }
   }
@@ -352,7 +354,8 @@ function LevelPage() {
                       {!!copies.length && <button type="button" onClick={() => setShowCopies(true)} className="w-fit clamp-[text-2xs-lg-clamp] font-medium leading-tight border-b-2 text-secondary-light hover:text-secondary-foreground transition-colors cursor-pointer">+ {copies.length} custom cop{copies.length === 1 ? "y" : "ies"}</button>}
                     </div>
                   </Stat>
-                  <Stat label="list points"><span className={VAL}>{level.position ? level.points : "Pending"}</span></Stat>
+                  {/* AREDL: a legacy level has no list points, its place on the Insane Demon List stands there instead */}
+                  {level.legacy ? <Stat label="idl rank" info="What is IDL?" partner="IDL"><span className={VAL}>-</span></Stat> : <Stat label="list points"><span className={VAL}>{level.position ? level.points : "Pending"}</span></Stat>}
                   <Stat label="edel enjoyment" info="What is EDEL?" partner="EDEL"><span className={VAL}>{level.edel_enjoyment ? String(Math.round(level.edel_enjoyment * 100) / 100) : "-"}{level.is_edel_pending && <EdelPending />}</span></Stat>
                 </div>
                 <div className="flex mr-4 mb-2">

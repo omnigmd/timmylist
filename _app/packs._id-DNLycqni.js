@@ -1,1 +1,0 @@
-import{An as e,Qn as t,Yn as n,Zn as r}from"./index-DTTYkNvN.js";var i=t(r()),a=n();function o(){return i.useEffect(()=>{document.title=`Unknown Pack`},[]),a.jsx(e,{text:`Pack not found.`})}export{o as notFoundComponent};

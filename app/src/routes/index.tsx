@@ -72,6 +72,8 @@ function ChangeLine({ c, known }: { c: Change; known: (id: number | null) => boo
       {c.kind === "raised" && <>was raised from <span>#{c.from}</span> to <span>#{c.to}</span>{around}</>}
       {c.kind === "lowered" && <>was lowered from <span>#{c.from}</span> to <span>#{c.to}</span>{around}</>}
       {c.kind === "removed" && <>was removed from the list</>}
+      {c.kind === "legacy" && <>was moved from <span>#{c.from}</span> to <span>the legacy list</span></>}
+      {c.kind === "unlegacy" && <>was moved from <span>the legacy list</span> to <span>#{c.to}</span>{around}</>}
       {c.kind === ("pending" as Change["kind"]) && <>was added as pending</>}
       {!c.kind && <>was updated</>}
     </li>
@@ -231,7 +233,7 @@ function Editors({ levels, team, board }: { levels: Level[]; team: TeamGroup[]; 
     if (BUILT_IN.test(t.role.trim())) continue;
     add(t.role, t.members, ROLES.find(([re]) => re.test(t.role.trim()))?.[1] ?? "mod");
   }
-  add("Verifiers", levels.map((l) => l.verifier), "check");
+  add("Verifiers", levels.filter((l) => !l.upcoming).map((l) => l.verifier), "check");
   add("Creators", [...levels.flatMap((l) => [l.publisher, ...(l.creators || [])]), ...from(/^creators?$/i)], "build");
   const supporters = team.filter((t) => /^supporters?$/i.test(t.role.trim())).flatMap((t) => t.members);
   return (

@@ -10,7 +10,7 @@ import clsx from "clsx";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
 import { FieldLabel } from "../components/ui/form";
-import { get, type Level } from "../lib/api";
+import { get, levelPrefix, type Level } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { LevelRow, Tabs, fmtDate } from "../components/aredl";
 import { LoginDialog } from "../components/LoginDialog";
@@ -296,7 +296,7 @@ function Submissions() {
   const [edit, setEdit] = useState<Item | null>(null);
   const [fl, setFl] = useState(""); const [fs, setFs] = useState(""); const [fd, setFd] = useState("");
   const [login, setLogin] = useState(false);
-  const list = levels.filter((l) => !!l.platformer === (mode === "platformer"));
+  const list = levels.filter((l) => !l.upcoming && !!l.platformer === (mode === "platformer"));
   const lv = (id: string | number) => levels.find((l) => String(l.id) === String(id));
 
   useEffect(() => {
@@ -358,7 +358,7 @@ function Submissions() {
               <form.Subscribe selector={(st) => st.submissionAttempts > 0}>{(tried) => (<>
                 <div className="flex w-full gap-3 justify-center flex-wrap">
                   <form.Field name="level">{(f) => (
-                    <LevelField value={f.state.value} errors={errs(f.state.meta, tried)} onChange={(v) => { f.handleChange(v); f.handleBlur(); }} options={list.map((l) => ({ value: String(l.id), label: (l.position ? "#" + l.position + " " : "Pending - ") + l.name }))} />
+                    <LevelField value={f.state.value} errors={errs(f.state.meta, tried)} onChange={(v) => { f.handleChange(v); f.handleBlur(); }} options={list.map((l) => ({ value: String(l.id), label: levelPrefix(l) + l.name }))} />
                   )}</form.Field>
                     <form.Field name="video_url">{(f) => (
                       <div className="flex flex-col"><FieldLabel htmlFor="video_url" label="Completion Link" required errors={errs(f.state.meta, tried)} /><input id="video_url" name="video_url" type="text" className={clsx(FIELD, "max-w-md")} placeholder="Video link to your completion" value={f.state.value} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} /></div>
@@ -399,7 +399,7 @@ function Submissions() {
                   <div className="flex p-2 flex-col gap-2 items-start lg:flex-row lg:justify-between lg:items-end">
                     {/* AREDL: Level opens the level picker, then Device and Status menus */}
                     <div className="flex gap-2 ">
-                      <LevelFilter value={fl} onChange={setFl} options={levels.map((l) => ({ value: String(l.id), label: (l.position ? "#" + l.position + " " : "Pending - ") + l.name }))} />
+                      <LevelFilter value={fl} onChange={setFl} options={levels.filter((l) => !l.upcoming).map((l) => ({ value: String(l.id), label: levelPrefix(l) + l.name }))} />
                       <Select id="mobile" label="Device" value={fd} onChange={setFd} placeholder="All" options={[{ value: "", label: "All" }, { value: "PC", label: "PC" }, { value: "Mobile", label: "Mobile" }]} />
                       <Select id="status" label="Status" value={fs} onChange={setFs} placeholder="All" options={[{ value: "", label: "All" }, ...STATUSES.map(([value, label]) => ({ value, label }))]} />
                     </div>

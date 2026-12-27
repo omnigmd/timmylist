@@ -124,7 +124,7 @@ const EXCLUDED_TAGS = new Set(["2.1", "2.2", "2.0", "1.9", "1.8", "1.6", "1.5", 
 function Recommended({ user, levels }: { user: Profile; levels: Level[] }) {
   const [idx, setIdx] = useState(0);
   const [off, setOff] = useState(0);
-  const list = levels.filter((l) => !l.pending && !l.platformer);
+  const list = levels.filter((l) => !l.pending && !l.legacy && !l.platformer);
   const byId = new Map(list.map((l) => [String(l.id), l]));
   const done = new Set<Level>();
   for (const r of user.records) { const l = byId.get(String(r.level?.id)); if (l) done.add(l); }
@@ -219,7 +219,7 @@ function ProfilePage() {
   const bgLevel = (bglv && levels.find((l) => String(l.id) === bglv)) || [...user.records].map((r) => levels.find((l) => String(l.id) === String(r.level?.id))).filter((l): l is Level => !!l && !!l.position).sort((x, y) => (x.position || 1e9) - (y.position || 1e9))[0];
   usePageBackground(bgLevel?.thumbnail);
   const lv = (id: number | string | undefined) => levels.find((l) => String(l.id) === String(id));
-  const recs = useMemo(() => user.records.filter((r) => r.level && !!lv(r.level.id)?.platformer === (mode === "platformer")), [user, mode, levels]);
+  const recs = useMemo(() => user.records.filter((r) => r.level && !lv(r.level.id)?.legacy && !!lv(r.level.id)?.platformer === (mode === "platformer")), [user, mode, levels]);
   const k = q.trim().toLowerCase();
   const done = recs.filter((r) => !k || (r.level?.name || "").toLowerCase().includes(k)).sort((a, b) => (by === "date" ? (Date.parse(b.achieved_at || "") || 0) - (Date.parse(a.achieved_at || "") || 0) : (a.level?.position || 1e9) - (b.level?.position || 1e9)) * (desc ? 1 : -1));
   // the player's place on the whole board, and among players from the same country
@@ -239,7 +239,9 @@ function ProfilePage() {
   const ck = cq.trim().toLowerCase(), madeShown = made.filter((l) => !ck || l.name.toLowerCase().includes(ck));
   const myPacks = mode === "classic" ? [...user.packs].sort((a, b) => b.points - a.points) : [];
   const packThumb = (name: string) => { const top = packs.find((p) => p.name === name)?.levels.slice().sort((a, b) => (a.position || 1e9) - (b.position || 1e9))[0]; return top ? lv(top.id)?.thumbnail : null; };
-  const plat = user.records.filter((r) => lv(r.level?.id)?.platformer).length;
+  // AREDL counts main list and pending levels here; legacy ones are left out
+  const counted = user.records.filter((r) => !lv(r.level?.id)?.legacy);
+  const plat = counted.filter((r) => lv(r.level?.id)?.platformer).length;
   const pts = (pos: number | null, id: number | string) => (unranked ? "" : pointsText(pos, lv(id)?.points ?? 0));
 
   return (
@@ -267,7 +269,7 @@ function ProfilePage() {
                   </div>
                   <p className="text-center text-secondary-light mt-2">{bio || <>This user hasn&apos;t provided a description yet.</>}</p>
                   <div className="w-10/12 mx-auto">
-                    <Tabs size="md" tabs={[{ value: "classic", label: "Classic (" + (user.records.length - plat) + ")" }, { value: "platformer", label: "Platformer (" + plat + ")" }]} value={mode} onChange={setMode} />
+                    <Tabs size="md" tabs={[{ value: "classic", label: "Classic (" + (counted.length - plat) + ")" }, { value: "platformer", label: "Platformer (" + plat + ")" }]} value={mode} onChange={setMode} />
                   </div>
                   <div className="flex justify-center items-center mt-6 gap-2">
                     <BigStat label="Level Points" value={user.level_points} />

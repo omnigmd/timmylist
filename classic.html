@@ -14179,7 +14179,7 @@ function pts(r){ return Math.round(ptsRaw(r)*100)/100; }
 function P2(n){ return String(Math.round(n*100)/100); }
 function P2c(n){ return P2(n).replace(/\B(?=(\d{3})+(?!\d))(?<!\.\d*)/g,','); } /* v367: thousands separators */
 function lv(id){ return LEVELS.filter(function(l){return l.id===id;})[0]; }
-function rk(id){ var l=lv(id), i=LEVELS.indexOf(l); if(i<0) return 0; if(l.unverified) return i+1; var n=0; for(var k=0;k<i;k++) if(LEVELS[k].unverified) n++; return i+1-n; } /* v393: pending levels are not ranked */
+function rk(id){ var l=lv(id), i=LEVELS.indexOf(l); if(i<0) return 0; if(l.unverified||l.legacy) return i+1; var n=0; for(var k=0;k<i;k++) if(LEVELS[k].unverified||LEVELS[k].legacy) n++; return i+1-n; } /* v393: pending levels are not ranked */
 function load(){ try{ return JSON.parse(localStorage.getItem("timmylist_v39")||"[]"); }catch(e){ return []; } }
 function save(a){ try{ localStorage.setItem("timmylist_v39",JSON.stringify(a)); }catch(e){} }
 function recs(){ return BASE; }
@@ -14797,6 +14797,8 @@ function logPos(i,kind,from){
 function clName(id,n){ return id!=null&&lv(id)?'<a class="cl" data-lid="'+id+'">'+esc(n)+'</a>':'<b>'+esc(n)+'</b>'; }
 function clText(c){
   if(c.k==="removed") return clName(null,c.n)+' <span class="mut">was removed from the list</span>';
+  if(c.k==="legacy") return clName(c.id,c.n)+' <span class="mut">was moved from</span> <b>#'+c.from+'</b> <span class="mut">to the legacy list</span>';
+  if(c.k==="unlegacy") return clName(c.id,c.n)+' <span class="mut">was moved from the legacy list to</span> <b>#'+c.to+'</b>';
   var s=clName(c.id,c.n)+' <span class="mut">'+(c.k==="placed"?'was placed at</span> <b>#'+c.to+'</b>':'was '+c.k+' from</span> <b>#'+c.from+'</b> <span class="mut">to</span> <b>#'+c.to+'</b>');
   if(c.above) s+='<span class="mut">, above</span> '+clName(c.above.id,c.above.n);
   if(c.below) s+='<span class="mut">'+(c.above?' and ':', ')+'below</span> '+clName(c.below.id,c.below.n);
@@ -15132,7 +15134,7 @@ setTimeout(function(){
 (function(){
   var N=window.TMLNET; if(!N) return;
   // ---- shared admin edits: saved to the "approved" collection as cfg docs, so every visitor sees them ----
-  var LVF=["name","verifier","publisher","song","songUrl","face","unverified","desc","tagstr","ver","size"];
+  var LVF=["name","verifier","publisher","song","songUrl","face","unverified","legacy","desc","tagstr","ver","size"];
   var LV0={}, IDMAP={}, CL0=(STATE.changelog||[]).length, CLBASE=CL0, CLDOC=[], CFGLAST={}, CFGREADY=false, cfgT=null;
   LEVELS.forEach(function(l){ l._k=l.id; var o={}; LVF.forEach(function(f){ o[f]=l[f]; }); o.creators=JSON.stringify(l.creators||[]); LV0[l._k]=o; });
   function mapId(x){ return Object.prototype.hasOwnProperty.call(IDMAP,x)?IDMAP[x]:x; }
@@ -15146,10 +15148,10 @@ setTimeout(function(){
       if(l.id!==k) idmap[k]=l.id;
       if(LV0[k]){
         var p={}, b=LV0[k], any=false;
-        LVF.forEach(function(f){ var a=l[f], z=b[f], d=(f==="unverified")?(!!a!==!!z):((a||"")!==(z||"")); if(d){ p[f]=(f==="unverified")?!!a:(a||""); any=true; } });
+        LVF.forEach(function(f){ var a=l[f], z=b[f], fl=(f==="unverified"||f==="legacy"), d=fl?(!!a!==!!z):((a||"")!==(z||"")); if(d){ p[f]=fl?!!a:(a||""); any=true; } });
         if(JSON.stringify(l.creators||[])!==b.creators){ p.creators=l.creators||[]; any=true; }
         if(any) patch[k]=p;
-      } else added[k]={name:l.name,verifier:l.verifier,publisher:l.publisher||"",song:l.song||"",songUrl:l.songUrl||"",face:l.face||"",unverified:!!l.unverified,desc:l.desc||"",creators:l.creators||[],mode:l.mode||"",tagstr:l.tagstr||"",ver:l.ver||"",size:l.size||""};
+      } else added[k]={name:l.name,verifier:l.verifier,publisher:l.publisher||"",song:l.song||"",songUrl:l.songUrl||"",face:l.face||"",unverified:!!l.unverified,legacy:!!l.legacy,desc:l.desc||"",creators:l.creators||[],mode:l.mode||"",tagstr:l.tagstr||"",ver:l.ver||"",size:l.size||""};
     });
     var removed=Object.keys(LV0).filter(function(k){ return !seen[k]; });
     return {cfg:"levels",order:order,patch:patch,added:added,removed:removed,idmap:idmap,cl:CLDOC.concat((STATE.changelog||[]).slice(CLBASE))};
@@ -15441,6 +15443,14 @@ function setUnv(id,on){
   l.unverified=!!on; dirty();
   if(!(window.TMLNET&&TMLNET.on)) toast(on?"Moved to the Pending list":"Moved back to the main list");
 }
+/* v552: the Legacy list, like AREDL: the level keeps its page and records but has no position and gives no points. It goes to the end of the list, and coming back it lands at the bottom of the main list. */
+function setLeg(id,on){
+  var l=lv(id); if(!l||!!l.legacy===!!on) return;
+  var from=l.unverified?null:rk(id); LEVELS.splice(LEVELS.indexOf(l),1);
+  if(on){ l.legacy=true; l.unverified=false; LEVELS.push(l); logC({k:"legacy",id:l.id,n:l.name,from:from}); }
+  else { l.legacy=false; var at=0; LEVELS.forEach(function(x,i){ if(!x.unverified&&!x.legacy) at=i+1; }); LEVELS.splice(at,0,l); var b=LEVELS[at-1]; logC({k:"unlegacy",id:l.id,n:l.name,from:null,to:rk(l.id),above:null,below:b?{id:b.id,n:b.name}:null}); }
+  dirty(); toast(on?"Moved to the Legacy list":"Moved back to the main list");
+}
 function lvName(id){ var l=lv(id); return l?"#"+rk(id)+" "+l.name:"(removed level)"; }
 function okUrl(u){ return /^https?:\/\//.test(u||""); }
 var admTab="overview", admLQ="", admRQ="", admRL="";
@@ -15630,7 +15640,7 @@ function saveLevel(thumb){
   if(thumb){ o.img=thumb; delete TINT[id]; delete TINT[oldId]; }
   if(!l){ o._k=o.id; LEVELS.push(o); }
   else if(oldId!==id) BASE.forEach(function(r){ if(r.lvl===oldId) r.lvl=id; });
-  var pos=Math.max(1,Math.min(LEVELS.length,+g("lpos")||LEVELS.length));
+  var pmax=LEVELS.length-(o.legacy?0:LEVELS.filter(function(x){ return x.legacy; }).length); var pos=Math.max(1,Math.min(pmax,+g("lpos")||pmax));
   var oldIdx=LEVELS.indexOf(o); LEVELS.splice(oldIdx,1); LEVELS.splice(pos-1,0,o);
   if(!l) logPos(pos-1,"placed",null); else if(oldIdx!==pos-1) logPos(pos-1,pos-1<oldIdx?"raised":"lowered",oldIdx+1);
   var vr=BASE.filter(function(r){return r.lvl===id&&r.user.toLowerCase()===ver.toLowerCase();})[0];
@@ -15646,7 +15656,8 @@ function adminAct(act,i,btn){
   if(act==="rmloc"){ STATE.players=STATE.players||{}; var rk0=btn.getAttribute("data-k"); STATE.players[rk0]={t:Date.now()}; try{ var FL=window.TMLflags=window.TMLflags||{prof:{}}; FL.adm=FL.adm||{}; FL.adm[rk0]={t:STATE.players[rk0].t}; }catch(e){} flagsSave("Flag reset to United States"); rAdmin(); return; }
   if(act==="rmav"){ delete (STATE.avatars||{})[btn.getAttribute("data-k")]; dirty(); toast("Picture removed"); rAdmin(); return; }
   i=+i;
-  if(act==="unv"){ var ul=LEVELS[i]; if(ul){ setUnv(ul.id,!ul.unverified); rAdmin(); } return; }
+  if(act==="leg"){ var gl=LEVELS[i]; if(gl){ setLeg(gl.id,!gl.legacy); rAdmin(); } return; }
+  if(act==="unv"){ var ul=LEVELS[i]; if(ul&&ul.legacy) return; if(ul){ setUnv(ul.id,!ul.unverified); rAdmin(); } return; }
   if((act==="rmrec"||act==="rmlvl")&&!btn.getAttribute("data-armed")){
     btn.setAttribute("data-armed","1"); btn.textContent="Sure?";
     clearTimeout(armedTimer); armedTimer=setTimeout(function(){ btn.removeAttribute("data-armed"); btn.textContent="Remove"; },3000); return;
@@ -16427,6 +16438,8 @@ var _sh=window.show;
   function plain(c){
     if(!c) return "";
     if(c.k==="removed") return c.n+" was removed from the list";
+    if(c.k==="legacy") return c.n+" was moved from #"+c.from+" to the legacy list";
+    if(c.k==="unlegacy") return c.n+" was moved from the legacy list to #"+c.to;
     if(c.k==="placed") return c.n+" was placed at #"+c.to;
     return c.n+" was "+c.k+" from #"+c.from+" to #"+c.to;
   }
@@ -17664,7 +17677,7 @@ var _sh=window.show;
     LEVELS.forEach(function(l){ curK[l._k===undefined?l.id:l._k]=l; });
     d.levels.forEach(function(l){ newK[l._k===undefined?l.id:l._k]=l; });
     var lvAdd=[], lvRem=[], lvChg=0, imgChg=0;
-    Object.keys(newK).forEach(function(k){ if(!curK[k]) lvAdd.push(newK[k].name); else { var a=curK[k], b=newK[k], ch=false; ['name','verifier','publisher','song','songUrl','face','desc','mode','unverified','id'].forEach(function(f){ if(String(a[f]||'')!==String(b[f]||'')) ch=true; }); if(!same(a.creators||[],b.creators||[])) ch=true; if(ch) lvChg++; if(imgOf(a)!==(b.img||'')) imgChg++; } });
+    Object.keys(newK).forEach(function(k){ if(!curK[k]) lvAdd.push(newK[k].name); else { var a=curK[k], b=newK[k], ch=false; ['name','verifier','publisher','song','songUrl','face','desc','mode','unverified','legacy','id'].forEach(function(f){ if(String(a[f]||'')!==String(b[f]||'')) ch=true; }); if(!same(a.creators||[],b.creators||[])) ch=true; if(ch) lvChg++; if(imgOf(a)!==(b.img||'')) imgChg++; } });
     Object.keys(curK).forEach(function(k){ if(!newK[k]) lvRem.push(curK[k].name); });
     var oOrder=LEVELS.map(function(l){ return l._k===undefined?l.id:l._k; }).join(','), nOrder=d.levels.map(function(l){ return l._k===undefined?l.id:l._k; }).join(',');
     var recK=function(r){ return r.lvl+'|'+String(r.user).toLowerCase(); };
@@ -18224,7 +18237,7 @@ var _sh=window.show;
   // placing, moving and removing levels all go through the changelog
   hook('logC',function(o){ return function(c){
     var r=o.apply(this,arguments);
-    try{ if(c){ var n=c.k==='placed'?'#'+c.to:(c.k==='removed'?'':'#'+c.from+' to #'+c.to); audit(c.k==='placed'?'lvlAdd':(c.k==='removed'?'lvlRemove':'lvlMove'),c.n||'',n); } }catch(e){}
+    try{ if(c){ var n=c.k==='placed'?'#'+c.to:(c.k==='removed'?'':c.k==='legacy'?'from #'+c.from+' to the legacy list':c.k==='unlegacy'?'from the legacy list to #'+c.to:'#'+c.from+' to #'+c.to); audit(c.k==='placed'?'lvlAdd':(c.k==='removed'?'lvlRemove':'lvlMove'),c.n||'',n); } }catch(e){}
     return r;
   }; });
   try{
@@ -18688,6 +18701,8 @@ var _sh=window.show;
     if(c.k==='raised') return n+' was raised from <span class="h9w">#'+c.from+'</span> to <span class="h9w">#'+c.to+'</span>'+around(c);
     if(c.k==='lowered') return n+' was lowered from <span class="h9w">#'+c.from+'</span> to <span class="h9w">#'+c.to+'</span>'+around(c);
     if(c.k==='removed') return n+' was removed from the list'+(c.from?' (it was <span class="h9w">#'+c.from+'</span>)':'');
+    if(c.k==='legacy') return n+' was moved from <span class="h9w">#'+c.from+'</span> to the legacy list';
+    if(c.k==='unlegacy') return n+' was moved from the legacy list to <span class="h9w">#'+c.to+'</span>';
     if(c.k==='pending') return n+' was added as pending';
     return n+' was updated';
   }
@@ -22068,18 +22083,18 @@ var _sh=window.show;
 
   /* ---- rebuild the list as it stood at time t by undoing later changes ---- */
   function listAt(t){
-    var cur=levels().map(function(l){ return {id:l.id,n:l.name}; });
+    var cur=levels().filter(function(l){ return !l.legacy; }).map(function(l){ return {id:l.id,n:l.name}; });
     var a=cl().map(function(c,i){ return {c:c,i:i,t:(c.t>0?new Date(c.t):dayOf(c.d))}; });
     a.sort(function(x,y){ return (x.t&&y.t?x.t-y.t:0)||x.i-y.i; });
     for(var k=a.length-1;k>=0;k--){
       var e=a[k], c=e.c; if(!e.t||e.t<=t) continue;
       var at=-1; for(var j=0;j<cur.length;j++) if(cur[j].id===c.id){ at=j; break; }
-      if(c.k==='placed'){ if(at>=0) cur.splice(at,1); }
+      if(c.k==='placed'||c.k==='unlegacy'){ if(at>=0) cur.splice(at,1); }
       else if(c.k==='raised'||c.k==='lowered'||c.k==='moved'){
         var it=at>=0?cur.splice(at,1)[0]:{id:c.id,n:c.n};
         var to=Math.max(0,Math.min(cur.length,(+c.from||1)-1)); cur.splice(to,0,it);
       }
-      else if(c.k==='removed'){
+      else if(c.k==='removed'||c.k==='legacy'){
         if(at<0){ var p=Math.max(0,Math.min(cur.length,(+c.from||cur.length+1)-1)); cur.splice(p,0,{id:c.id,n:c.n}); }
       }
     }
@@ -27664,7 +27679,7 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
   function B(){ try{ return (BASE||[]).filter(function(r){ return !r.rm; }); }catch(e){ return []; } }
   function Q(){ try{ return PEND||[]; }catch(e){ return []; } }
   function rank(id){ try{ return rk(id); }catch(e){ return 0; } }
-  function main(){ return L().filter(function(l){ return !l.unverified; }); }
+  function main(){ return L().filter(function(l){ return !l.unverified&&!l.legacy; }); }
   function counts(list){ var c={}; list.forEach(function(r){ c[r.lvl]=(c[r.lvl]||0)+1; }); return c; }
   /* ---------- tiny SVG charts in AREDL's look ---------- */
   function nice(m){ if(m<=4) return 4; var p=Math.pow(10,Math.floor(Math.log10(m))), f=m/p; return (f<=1?1:f<=2?2:f<=5?5:10)*p; }
@@ -27745,8 +27760,8 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     var pts=lv.map(function(l){ return {x:rank(l.id),y:c[l.id]||0,name:'#'+rank(l.id)+' - '+l.name}; });
     var most=lv.map(function(l){ return {name:'#'+rank(l.id)+' - '+l.name,y:c[l.id]||0}; }).filter(function(x){ return x.y>0; }).sort(function(a,b){ return b.y-a.y; }).slice(0,30);
     var size=5, buckets=[], mpos=0; lv.forEach(function(l){ mpos=Math.max(mpos,rank(l.id)); }); for(var s=0;s<Math.max(1,mpos);s+=size){ var a=s+1, z=s+size, y=0, nl=0; lv.forEach(function(l){ var p=rank(l.id); if(p>=a&&p<=z){ y+=c[l.id]||0; nl++; } }); buckets.push({name:a+'-'+z,y:y,lv:nl}); }
-    var oth=list.filter(function(r){ var l=byId[r.lvl]; return !l||l.unverified; }); if(oth.length) buckets.push({name:'Other',y:oth.length,lv:L().filter(function(l){ return l.unverified; }).length});
-    var top=function(k){ return list.filter(function(r){ var l=byId[r.lvl], p=rank(r.lvl); return l&&!l.unverified&&p>0&&p<=k; }).length; };
+    var oth=list.filter(function(r){ var l=byId[r.lvl]; return !l||l.unverified||l.legacy; }); if(oth.length) buckets.push({name:'Other',y:oth.length,lv:L().filter(function(l){ return l.unverified||l.legacy; }).length});
+    var top=function(k){ return list.filter(function(r){ var l=byId[r.lvl], p=rank(r.lvl); return l&&!l.unverified&&!l.legacy&&p>0&&p<=k; }).length; };
     var full=CW; CW=Math.max(260,Math.round((innerWidth>=1024?(full-8)/2:full)));
     var mostH='<div class="v520c v520half"><h2 class="v520h">Levels with most '+noun+'</h2>'+(most.length?hbar(most,noun,tot):'<p class="v516none">No '+noun+' yet.</p>')+'</div>';
     var distH='<div class="v520c v520half"><h2 class="v520h">'+Noun+' '+(isQ?'queue ':'')+'distribution by level position</h2>'+vbar(buckets,noun,tot)+'</div>';
@@ -27877,15 +27892,15 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
   function drawLevels(){
     var h=host('levels'); if(!h) return; var s=st('levels'), L=[]; try{ L=LEVELS; }catch(e){}
     var counts={}; try{ BASE.forEach(function(r){ if(!r.rm) counts[r.lvl]=(counts[r.lvl]||0)+1; }); }catch(e){}
-    var rows=L.map(function(l,i){ return {l:l,i:i}; }).filter(function(x){ return match('levels',x.l.name+' '+(x.l.verifier||'')+' '+(x.l.id||'')) && (!s.f||(s.f==='pending')===!!x.l.unverified); });
+    var rows=L.map(function(l,i){ return {l:l,i:i}; }).filter(function(x){ return match('levels',x.l.name+' '+(x.l.verifier||'')+' '+(x.l.id||'')) && (!s.f||s.f===(x.l.legacy?'legacy':x.l.unverified?'pending':'main')); });
     var pg=paged('levels',rows,25);
-    h.innerHTML=bar('levels',filt('levels','Name','Filter by name')+sel('levels','Status',[['','All'],['main','Main list'],['pending','Pending']]),'Add level')+
+    h.innerHTML=bar('levels',filt('levels','Name','Filter by name')+sel('levels','Status',[['','All'],['main','Main list'],['legacy','Legacy'],['pending','Pending']]),'Add level')+
       table([{t:'Position'},{t:'Level'},{t:'Verifier'},{t:'Records',c:'v513c'},{t:'Points',c:'v513c'},{t:'Status'},{t:'',c:'v513c'}],pg.rows.map(function(x){
-        var l=x.l, pv=''; try{ if(!l.unverified) pv=P2(window.pts(rank(l.id))); }catch(e){}
-        return '<tr><td><b class="v516rk">#'+(rank(l.id)||x.i+1)+'</b></td><td><span class="v517lv">'+(l.img?'<i class="v517th" style="background-image:url('+String(l.img).replace(/[()"'\s]/g,'')+')"></i>':'<i class="v517th"></i>')+'<span><b>'+E(l.name)+'</b><small>'+(l.id>0?'ID '+E(l.id):'No level ID')+'</small></span></span></td>'+
+        var l=x.l, pv=''; try{ if(!l.unverified&&!l.legacy) pv=P2(window.pts(rank(l.id))); }catch(e){}
+        return '<tr><td><b class="v516rk">'+(l.legacy||l.unverified?'-':'#'+(rank(l.id)||x.i+1))+'</b></td><td><span class="v517lv">'+(l.img?'<i class="v517th" style="background-image:url('+String(l.img).replace(/[()"'\s]/g,'')+')"></i>':'<i class="v517th"></i>')+'<span><b>'+E(l.name)+'</b><small>'+(l.id>0?'ID '+E(l.id):'No level ID')+'</small></span></span></td>'+
           '<td>'+(l.verifier?E(l.verifier):'<span class="v513na">None</span>')+'</td><td class="v513c">'+(counts[l.id]||0)+'</td><td class="v513c">'+(pv||'<span class="v513na">-</span>')+'</td>'+
-          '<td><span class="v517pill'+(l.unverified?' pend':'')+'">'+(l.unverified?'Pending':'Main list')+'</span></td>'+
-          '<td class="v513act">'+ib('data-v517up="'+x.i+'"',IC.up,'Move up',x.i?'':'v513off')+ib('data-v517dn="'+x.i+'"',IC.down,'Move down',x.i<L.length-1?'':'v513off')+ib('data-v517mv="'+x.i+'"',IC.move,'Move level')+ib('data-v517pd="'+x.i+'"',IC.clock,l.unverified?'Move to main list':'Move to Pending')+ib('data-v517le="'+x.i+'"',IC.edit,'Edit level')+'<a class="v513ib" href="#/level/'+E(l.id)+'" data-tip="Open in new tab" aria-label="Open level">'+IC.ext+'</a>'+ib('data-v517ld="'+x.i+'"',IC.trash,'Delete level','v513del')+'</td></tr>'; }),'No levels found.')+pg.html;
+          '<td><span class="v517pill'+(l.unverified?' pend':'')+'"'+(l.legacy?' style="color:#99a1af;border-color:#6a7282;background:rgba(106,114,130,.2)"':'')+'>'+(l.legacy?'Legacy':l.unverified?'Pending':'Main list')+'</span></td>'+
+          '<td class="v513act">'+ib('data-v517up="'+x.i+'"',IC.up,'Move up',x.i&&!l.legacy?'':'v513off')+ib('data-v517dn="'+x.i+'"',IC.down,'Move down',!l.legacy&&x.i<L.length-1&&!(L[x.i+1]||{}).legacy?'':'v513off')+ib('data-v517mv="'+x.i+'"',IC.move,'Move level',l.legacy?'v513off':'')+ib('data-v517pd="'+x.i+'"',IC.clock,l.unverified?'Move to main list':'Move to Pending',l.legacy?'v513off':'')+ib('data-v552lg="'+x.i+'"','<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>',l.legacy?'Move to main list':'Move to Legacy')+ib('data-v517le="'+x.i+'"',IC.edit,'Edit level')+'<a class="v513ib" href="#/level/'+E(l.id)+'" data-tip="Open in new tab" aria-label="Open level">'+IC.ext+'</a>'+ib('data-v517ld="'+x.i+'"',IC.trash,'Delete level','v513del')+'</td></tr>'; }),'No levels found.')+pg.html;
   }
   function levelDialog(i){
     var lp=$('lpanel'), ls=$('lsel'); if(!lp||!ls) return; ls.value=String(i); try{ fillEditor(); }catch(e){}
@@ -27942,9 +27957,10 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     if(a=t.closest('[data-v517d]')){ var q2=a.getAttribute('data-v517d').split(':'), c=LINES[q2[0]], nm=split(c,lines(c)[+q2[1]]||'')[0]; confirmBox('Delete '+c.noun,'Are you sure you want to delete '+(nm?'"'+nm+'"':'this '+c.noun)+'? This action cannot be undone.',function(){ var arr=lines(c); arr.splice(+q2[1],1); saveLines(c,arr,'Deleted'); }); return; }
     if(a=t.closest('[data-v517up]')){ if(a.classList.contains('v513off')) return; try{ adminAct('up',a.getAttribute('data-v517up'),a); }catch(x){} return; }
     if(a=t.closest('[data-v517dn]')){ if(a.classList.contains('v513off')) return; try{ adminAct('down',a.getAttribute('data-v517dn'),a); }catch(x){} return; }
-    if(a=t.closest('[data-v517pd]')){ try{ adminAct('unv',a.getAttribute('data-v517pd'),a); }catch(x){} return; }
+    if(a=t.closest('[data-v552lg]')){ try{ adminAct('leg',a.getAttribute('data-v552lg'),a); }catch(x){} return; }
+    if(a=t.closest('[data-v517pd]')){ if(a.classList.contains('v513off')) return; try{ adminAct('unv',a.getAttribute('data-v517pd'),a); }catch(x){} return; }
     if(a=t.closest('[data-v517le]')){ levelDialog(+a.getAttribute('data-v517le')); return; }
-    if(a=t.closest('[data-v517mv]')){ var mi=+a.getAttribute('data-v517mv'), ml=LEVELS[mi]; dialog('Move level','Pick the new position for '+(ml?ml.name:'this level')+'.','<label class="v517l"><span>New Position</span><input id="v517np" type="number" min="1" max="'+LEVELS.length+'" value="'+(mi+1)+'"></label><p class="v517pv" id="v517pv"></p>',function(){ var n=+val('v517np'); if(!(n>=1)){ T('Pick a position'); return false; } moveLevel(mi,n); },'Move level');
+    if(a=t.closest('[data-v517mv]')){ if(a.classList.contains('v513off')) return; var mi=+a.getAttribute('data-v517mv'), ml=LEVELS[mi]; dialog('Move level','Pick the new position for '+(ml?ml.name:'this level')+'.','<label class="v517l"><span>New Position</span><input id="v517np" type="number" min="1" max="'+LEVELS.length+'" value="'+(mi+1)+'"></label><p class="v517pv" id="v517pv"></p>',function(){ var n=+val('v517np'); if(!(n>=1)){ T('Pick a position'); return false; } moveLevel(mi,n); },'Move level');
       var np=$('v517np'), pv=$('v517pv'); var upd=function(){ var n=Math.max(1,Math.min(LEVELS.length,+np.value||1)); pv.innerHTML='Move preview: <b>#'+(mi+1)+'</b> → <b>#'+n+'</b>'+(LEVELS[n-1]&&n-1!==mi?' ('+(n-1<mi?'above':'below')+' '+E(LEVELS[n-1].name)+')':''); }; np.oninput=upd; upd(); return; }
     if(a=t.closest('[data-v517ld]')){ var di=+a.getAttribute('data-v517ld'), dl=LEVELS[di]; confirmBox('Delete level','Are you sure you want to delete '+(dl?dl.name:'this level')+' from the list? Its records are removed too. This action cannot be undone.',function(){ var f=D.createElement('button'); f.setAttribute('data-armed','1'); try{ adminAct('rmlvl',di,f); }catch(x){} }); return; }
     if(a=t.closest('[data-v517ue]')){ var un=a.getAttribute('data-v517ue'); try{ locFill(un); }catch(x){} var lp=$('locf'); borrow(lp,'Edit user','Pick the country (and state) whose flag shows next to '+un+'.'); return; }

@@ -1,1 +1,0 @@
-import{An as e,Yn as t}from"./index-DTTYkNvN.js";var n=t(),r=()=>n.jsx(e,{text:`User not found.`});export{r as notFoundComponent};

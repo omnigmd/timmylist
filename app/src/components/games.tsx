@@ -87,7 +87,7 @@ export function GameCard({ children, className }: { children: ReactNode; classNa
 export function inRange(levels: Level[], start: string, end: string, opts: { pending?: boolean; platformer?: boolean } = {}) {
   const a = parseInt(start, 10), b = parseInt(end, 10);
   return levels.filter((l) => {
-    if (l.pending && !opts.pending) return false;
+    if (l.legacy || l.upcoming || (l.pending && !opts.pending)) return false; // legacy and unfinished levels are never picked
     if (l.platformer && !opts.platformer) return false;
     const p = l.position ?? 1e9;
     if (!isNaN(a) && p < a) return false;

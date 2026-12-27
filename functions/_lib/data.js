@@ -138,6 +138,7 @@ export async function loadModel(env, origin) {
   let LEVELS = (st.levels || []).map((l) => Object.assign({ _k: l.id }, l));
   let BASE = (Array.isArray(st.records) ? st.records : []).map((r) => Object.assign({}, r));
   let changelog = Array.isArray(st.changelog) ? st.changelog.slice() : [], team = Array.isArray(st.team) ? st.team : [], avatars = Object.assign({}, st.avatars || {}), grants = {}, bounties = [];
+  let soon = Array.isArray(st.soon) ? st.soon : [];
   let packs = Array.isArray(st.packs) ? st.packs : null, clans = Array.isArray(st.clans) ? st.clans : null, players = st.players || {};
   let online = false;
   const decos = {};
@@ -166,6 +167,7 @@ export async function loadModel(env, origin) {
       if (cfg.avatars && cfg.avatars.avatars) Object.assign(avatars, cfg.avatars.avatars);
       if (cfg.badges && cfg.badges.grants && typeof cfg.badges.grants === "object") grants = cfg.badges.grants;
       if (cfg.bounties && Array.isArray(cfg.bounties.list)) bounties = cfg.bounties.list;
+      if (cfg.soon && Array.isArray(cfg.soon.soon)) soon = cfg.soon.soon;
       if (cfg.packs && cfg.packs.packs) packs = cfg.packs.packs;
       if (cfg.clans && cfg.clans.clans) clans = cfg.clans.clans;
       if (cfg.players && cfg.players.players) players = cfg.players.players;
@@ -196,11 +198,19 @@ export async function loadModel(env, origin) {
       }
     } catch (e) { /* keep index.html's copy */ }
   }
-  // ranks: pending (unverified) levels are not ranked
+  // ranks: legacy and pending (unverified) levels are not ranked
   let n = 0;
-  LEVELS.forEach((l, i) => { if (l.unverified) { l.rank = 0; } else { n++; l.rank = n; } });
+  LEVELS.forEach((l, i) => { if (l.unverified || l.legacy) { l.rank = 0; } else { n++; l.rank = n; } });
   const lvById = new Map(LEVELS.map((l) => [l.id, l]));
-  const m = { decos, LEVELS, BASE, packs: (packs || DEFAULT_PACKS).map((k) => ({ name: k.name, tier: k.tier || "iron", color: /^#[0-9a-f]{6}$/i.test(k.color || "") ? k.color : null, levels: (k.levels || []).filter((i) => lvById.has(i)) })).filter((k) => k.name && k.levels.length), clans: (clans || DEFAULT_CLANS), players, pg, online, lvById, changelog, team, avatars, grants, bounties };
+  // Pending levels staff add under "Soon" (not finished yet, so no level ID). They are only shown in the Pending list:
+  // kept apart from LEVELS so they never count for badges, verifications or the leaderboard.
+  const names = new Set(LEVELS.map((l) => lower(l.name).trim())), SOON = [];
+  for (const x of soon) {
+    const name = String((x && x.name) || "").trim().slice(0, 60), k = lower(name); if (!name || names.has(k)) continue; names.add(k);
+    let h = 7; for (const ch of k) h = (h * 31 + ch.codePointAt(0)) % 900000000;
+    SOON.push({ id: -(100000000 + h), name, verifier: String(x.by || "").trim().slice(0, 40), publisher: "", creators: [], tags: [], desc: String(x.note || "").trim().slice(0, 300), unverified: true, upcoming: true, rank: 0 });
+  }
+  const m = { decos, SOON, LEVELS, BASE, packs: (packs || DEFAULT_PACKS).map((k) => ({ name: k.name, tier: k.tier || "iron", color: /^#[0-9a-f]{6}$/i.test(k.color || "") ? k.color : null, levels: (k.levels || []).filter((i) => lvById.has(i)) })).filter((k) => k.name && k.levels.length), clans: (clans || DEFAULT_CLANS), players, pg, online, lvById, changelog, team, avatars, grants, bounties };
   MODEL = { t: Date.now() + 90000, v: m };
   return m;
 }

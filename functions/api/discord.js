@@ -119,7 +119,7 @@ function levelColor(p) {
   return COLORS.blue;
 }
 const X = (c) => model(c.env, c.origin);
-const posOf = (l) => (l.rank > 0 ? "#" + l.rank : "Pending");
+const posOf = (l) => (l.rank > 0 ? "#" + l.rank : l.legacy ? "Legacy" : "Pending");
 async function cmdLevel(c, o) {
   const x = await X(c), l = findLevel(x, enc(String(o.level || ""))); // findLevel decodes it again
   if (!l) stop(":x: Error finding that level! Be sure to pick from the suggested options.");

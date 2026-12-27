@@ -17,11 +17,13 @@ export function listAt(levels: Level[], changes: Change[], at: Date): Level[] {
       if (!!c.platformer !== plat || !(day(c.date) > target)) continue;
       const id = String(c.level.id), i = arr.findIndex((l) => String(l.id) === id);
       const ins = (pos: number | null, l: Level) => arr.splice(Math.max(0, Math.min(arr.length, (pos || arr.length + 1) - 1)), 0, l);
-      if (c.kind === "placed") { if (i >= 0) arr.splice(i, 1); }
-      else if (c.kind === "removed") { if (i < 0) ins(c.from, byId.get(id) || ({ id: c.level.id ?? id, name: c.level.name || "?", position: null, points: 0, pending: false, platformer: plat, level_id: null, verifier: null, publisher: null, creators: [], tags: [], song: { name: null, newgrounds_id: null, url: null }, thumbnail: null, url: "" } as Level)); }
+      if (c.kind === "placed" || c.kind === "unlegacy") { if (i >= 0) arr.splice(i, 1); }
+      else if (c.kind === "removed" || c.kind === "legacy") { if (i < 0) ins(c.from, byId.get(id) || ({ id: c.level.id ?? id, name: c.level.name || "?", position: null, points: 0, pending: false, platformer: plat, level_id: null, verifier: null, publisher: null, creators: [], tags: [], song: { name: null, newgrounds_id: null, url: null }, thumbnail: null, url: "" } as Level)); }
       else if (i >= 0) { const [l] = arr.splice(i, 1); ins(c.from, l); }
     }
-    arr.forEach((l, k) => out.push({ ...l, position: k + 1 }));
+    arr.forEach((l, k) => out.push({ ...l, position: k + 1, legacy: false }));
+    // levels that were already on the legacy list that day
+    for (const l of levels) if (!!l.platformer === plat && l.legacy && !arr.includes(l) && changes.some((c) => c.kind === "legacy" && String(c.level.id) === String(l.id) && day(c.date) <= target)) out.push(l);
   }
   return out;
 }

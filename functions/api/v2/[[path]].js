@@ -3,7 +3,7 @@
 // (index.html's list plus what the admins saved online), cached for 90 seconds by loadModel.
 //   GET /api/v2                      -> index of endpoints
 //   GET /api/v2/health               -> { status, online, levels, records }
-//   GET /api/v2/levels               -> every level (main list then pending)
+//   GET /api/v2/levels               -> every level (main list, then legacy, then pending)
 //   GET /api/v2/levels/{id}          -> one level with its verification and records  (id = level ID or position, e.g. "#3")
 //   GET /api/v2/levels/{id}/records  -> the records on one level
 //   GET /api/v2/leaderboard          -> players ranked by points (?page, ?per_page, ?name_filter, ?country)
@@ -93,7 +93,7 @@ async function model(env, origin) {
 }
 
 function levelBrief(X, l) {
-  return { id: l.id, position: l.rank > 0 ? l.rank : null, name: l.name, points: X.pts(l), pending: !!l.unverified || !(l.rank > 0), platformer: /plat/i.test(str(l.mode || "")), level_id: /^\d+$/.test(str(l.id)) && +l.id > 0 ? +l.id : null,
+  return { id: l.id, position: l.rank > 0 ? l.rank : null, name: l.name, points: X.pts(l), pending: !l.legacy && (!!l.unverified || !(l.rank > 0)), legacy: !!l.legacy, upcoming: !!l.upcoming, platformer: /plat/i.test(str(l.mode || "")), level_id: /^\d+$/.test(str(l.id)) && +l.id > 0 ? +l.id : null,
     verifier: l.verifier || null, publisher: l.publisher || null, creators: list(l.creators).map(nameOf).filter(Boolean), tags: list(l.tags).map(String),
     song: songOf(l), thumbnail: img(l), youtube_id: X.vid(l), url: SITE + "/#/level/" + encodeURIComponent(l.id),
     nlw_tier: NLW_TIERS.find((t) => t.toLowerCase() === str(l.nlw).trim().toLowerCase()) || null,
@@ -170,14 +170,14 @@ function paginate(arr, q) {
 function findLevel(X, raw) {
   const s = decodeURIComponent(raw).trim();
   if (/^#\d+$/.test(s)) return X.M.LEVELS.find((l) => l.rank === +s.slice(1)) || null;
-  return X.lv(s) || X.M.LEVELS.find((l) => lower(l.name) === lower(s)) || null;
+  return X.lv(s) || X.M.LEVELS.find((l) => lower(l.name) === lower(s)) || X.M.SOON.find((l) => String(l.id) === s || lower(l.name) === lower(s)) || null;
 }
 
 const ENDPOINTS = [
   ["GET", "/api/v2/health", "Status of the API and how much data it has."],
   ["GET", "/api/v2/users/{name}/badges", "A player's achievements (AREDL's badges): every badge, locked or unlocked, in AREDL's three sections."],
   ["GET", "/api/v2/bounties", "The Bounty Board: bounties, weekly, monthly and event levels, with who completed them."],
-  ["GET", "/api/v2/levels", "Every level: main list in order, then pending levels. ?pending=false hides pending levels."],
+  ["GET", "/api/v2/levels", "Every level: main list in order, then legacy, then pending levels. ?legacy=false and ?pending=false hide those."],
   ["GET", "/api/v2/levels/{id}", "One level, with its verification and all records. {id} is the level ID, the position (#3) or the exact name."],
   ["GET", "/api/v2/levels/{id}/records", "The records on one level."],
   ["GET", "/api/v2/leaderboard", "Players ranked by points. ?page, ?per_page (max 200), ?name_filter, ?country (two letters, e.g. us)."],
@@ -199,7 +199,7 @@ function openapi() {
     Health: S({ status: t("ok when the API works"), version: t("API version"), online_data: b("true when the list saved by the admins was read"), levels: i("Number of levels"), records: i("Number of records"), players: i("Players on the leaderboard"), time: t("Server time (ISO 8601)") }),
     LevelRef: S({ id: { type: ["integer", "string"], description: "Level ID" }, position: nul(i("Position on the list, null for pending levels")), name: t("Level name") }),
     Song: S({ name: nul(t("Song as written on the site")), newgrounds_id: nul(i("Newgrounds song ID")), url: nul(t("Link to the song")) }),
-    Level: S({ id: { type: ["integer", "string"], description: "Level ID" }, position: nul(i("Position on the list, null for pending levels")), name: t("Level name"), points: n("List points (#1 = 500.0)"), pending: b("true for levels in the Pending list"), platformer: b("true for platformer levels"), level_id: nul(i("In-game level ID")), verifier: nul(t("Verifier")), publisher: nul(t("Publisher")), creators: arr(t("Creator")), tags: arr(t("Tag")), song: ref("Song"), thumbnail: nul(t("Thumbnail image URL")), url: t("Link to the level on the site") }),
+    Level: S({ id: { type: ["integer", "string"], description: "Level ID" }, position: nul(i("Position on the list, null for pending levels")), name: t("Level name"), points: n("List points (#1 = 500.0)"), pending: b("true for levels in the Pending list"), legacy: b("true for levels in the Legacy list"), upcoming: b("true for pending levels that are still being made and have no level ID"), platformer: b("true for platformer levels"), level_id: nul(i("In-game level ID")), verifier: nul(t("Verifier")), publisher: nul(t("Publisher")), creators: arr(t("Creator")), tags: arr(t("Tag")), song: ref("Song"), thumbnail: nul(t("Thumbnail image URL")), url: t("Link to the level on the site") }),
     Record: S({ level: nul(ref("LevelRef")), submitted_by: S({ name: t("Player name"), country: t("Two-letter country code"), clan_tag: nul(t("Clan tag")) }), video_url: nul(t("Completion video")), youtube_id: nul(t("YouTube video ID")), is_verification: b("true when this is the verification"), achieved_at: nul(t("When it was added (ISO 8601), null for old records")) }),
     LevelDetails: { allOf: [ref("Level"), S({ description: nul(t("Level description")), verification: nul(ref("Record")), records_count: i("Records including the verification"), records: arr(ref("Record")), packs: arr(S({ name: t("Pack name"), tier: t("Pack tier") })) })] },
     LeaderboardEntry: S({ name: t("Player name"), discord_avatar_decoration: nul(t("Discord avatar decoration asset of the player (from their linked Discord account, kept current through AREDL). Picture: https://cdn.discordapp.com/avatar-decoration-presets/<asset>.png")), rank: nul(i("Rank (tied players share a rank)")), country: t("Two-letter country code"), country_name: t("Country name"), clan: nul(S({ tag: nul(t("Clan tag")), name: nul(t("Clan name")) })), total_points: n("Level points plus pack points"), level_points: n("Points from completed levels"), pack_points: n("Half of the points of every finished pack"), extremes: i("Main list levels completed"), verifications: i("Levels verified"), hardest: nul(ref("LevelRef")), url: t("Profile link") }),
@@ -218,7 +218,7 @@ function openapi() {
   const paths = {
     "/": op("Overview", "API index", "Lists every endpoint of the API.", ok(ref("Index"))),
     "/health": op("Overview", "Health check", "Whether the API is up and how much data it has.", ok(ref("Health"))),
-    "/levels": op("List - Levels", "List all levels", "Every level: the main list in order, then pending levels.", ok(arr(ref("Level"))), [q("pending", "false leaves out pending levels", "boolean")]),
+    "/levels": op("List - Levels", "List all levels", "Every level: the main list in order, then legacy, then pending levels.", ok(arr(ref("Level"))), [q("legacy", "false leaves out legacy levels", "boolean"), q("pending", "false leaves out pending levels", "boolean")]),
     "/levels/{id}": op("List - Levels", "Get level details", "One level with its verification, every record and the packs it is in.", Object.assign(ok(ref("LevelDetails")), nf), [pth("id", "The level ID (149250574), its position (#3, written %233) or its exact name")]),
     "/levels/{id}/records": op("List - Records", "List records", "The records on one level, the verification included.", Object.assign(ok(arr(ref("Record"))), nf), [pth("id", "The level ID, its position (#3) or its exact name")]),
     "/leaderboard": op("List", "Leaderboard", "Players ranked by total points (level points plus pack points).", ok(ref("LeaderboardPage")), [q("page", "Page number, from 1", "integer"), q("per_page", "Rows per page, 1 to 200 (default 50)", "integer"), q("name_filter", "Only names containing this text"), q("country", "Two-letter country code, e.g. us")]),
@@ -267,7 +267,7 @@ export async function onRequest(ctx) {
   switch (parts[0]) {
     case "health": return json({ status: "ok", version: VERSION, online_data: !!M.online, levels: M.LEVELS.length, records: M.BASE.length, players: X.board.length, time: new Date().toISOString() });
     case "levels": {
-      if (!parts[1]) { let ls = M.LEVELS; if (q.get("pending") === "false") ls = ls.filter((l) => l.rank > 0); return json(ls.map((l) => levelBrief(X, l))); }
+      if (!parts[1]) { const main = M.LEVELS.filter((l) => l.rank > 0), leg = M.LEVELS.filter((l) => l.legacy), pend = M.LEVELS.filter((l) => !(l.rank > 0) && !l.legacy).concat(M.SOON); let ls = main; if (q.get("legacy") !== "false") ls = ls.concat(leg); if (q.get("pending") !== "false") ls = ls.concat(pend); return json(ls.map((l) => levelBrief(X, l))); }
       const L = findLevel(X, parts[1]); if (!L) return err(404, "Level not found.");
       const recs = M.BASE.filter((r) => r.lvl === L.id).map((r) => recordOut(X, r));
       if (parts[2] === "records") return json(recs);
