@@ -39,7 +39,7 @@ async function classicHtml(env, origin) {
   throw new Error("no state");
 }
 let PAGE = { t: 0, v: null };
-async function loadPage(env, origin) {
+export async function loadPage(env, origin) {
   if (PAGE.v && PAGE.t > Date.now()) return PAGE.v;
   const html = await classicHtml(env, origin);
   const SO = '<script id="state" type="application/json">', a = html.indexOf(SO);
@@ -165,6 +165,8 @@ export async function loadModel(env, origin, fresh) {
         if (Array.isArray(c.cl)) changelog = changelog.concat(c.cl);
         online = true;
       }
+      // a picture staff uploaded in the level editor is saved online instead of in /a/: /thumbs/<level>.jpg hands it out
+      for (const o of ds) if (o.cfg === "img" && o.k !== undefined) { const l = byKey(o.k); if (l) l.img = "/thumbs/" + encodeURIComponent(o.k) + ".jpg?v=" + (+o.ts || 0).toString(36); }
       if (cfg.team && Array.isArray(cfg.team.team)) { team = cfg.team.team; teamTs = +cfg.team.ts || 0; }
       if (cfg.bans && cfg.bans.names && typeof cfg.bans.names === "object") {
         // Players staff banned (Staff > Players). Someone who was put on the list team after their ban is back, so that ban is over.
@@ -254,7 +256,7 @@ export function b64(buf) {
   for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
   return btoa(s);
 }
-async function fsDoc(M, path, fields) {
+export async function fsDoc(M, path, fields) {
   const p = M.pg; if (!p.pid) return null;
   const url = fsBase(p) + path + "?" + (fields || []).map((f) => "mask.fieldPaths=" + encodeURIComponent(f)).join("&") + "&" + keyQ(p);
   try { const r = await timed(url, 2500); if (!r.ok) return null; return docObj(await r.json()); } catch (e) { return null; }
@@ -262,7 +264,7 @@ async function fsDoc(M, path, fields) {
 // a level's picture as a data: address (index.html ships "/a/xxxx.jpg" files, admin-added ones live online)
 export async function levelImage(env, origin, M, l) {
   try {
-    if (l.img && l.img[0] === "/") {
+    if (l.img && l.img[0] === "/" && !l.img.startsWith("/thumbs/")) {
       const r = await env.ASSETS.fetch(new Request(origin + l.img));
       if (!r.ok) return "";
       const ct = r.headers.get("content-type") || (/\.png$/i.test(l.img) ? "image/png" : "image/jpeg");
