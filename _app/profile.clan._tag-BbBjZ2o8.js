@@ -1,0 +1,1 @@
+import{Xn as e,jn as t}from"./index-Crk1opxd.js";var n=e(),r=()=>n.jsx(t,{text:`Clan not found.`});export{r as notFoundComponent};

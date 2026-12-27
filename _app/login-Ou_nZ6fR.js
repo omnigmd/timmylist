@@ -1,0 +1,1 @@
+import{$n as e,Qn as t,Wn as n,Xn as r,lt as i,n as a}from"./index-Crk1opxd.js";var o=e(t()),s=r();function c(){let e=i(),t=n();return o.useEffect(()=>{e.ready&&t({to:`/`,replace:!0})},[e.ready]),s.jsx(a,{})}export{c as component};

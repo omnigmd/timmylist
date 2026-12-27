@@ -38,7 +38,8 @@ export function get<T>(path: string): Promise<T> {
   // cached through TanStack Query (lib/query.ts); identical reads made at the same time share one request
   const read = () => queryClient.fetchQuery({ queryKey: ["v2", path], queryFn: () => load<T>(path) });
   // clearReads() can drop a read that is still on its way: ask again instead of showing "CancelledError"
-  return read().catch((e) => { if (isCancelledError(e)) return read(); throw e; });
+  const go = (left: number): Promise<T> => read().catch((e) => { if (isCancelledError(e)) return left > 0 ? go(left - 1) : load<T>(path); throw e; });
+  return go(5);
 }
 
 async function load<T>(path: string): Promise<T> {
