@@ -1,0 +1,1 @@
+import{Vn as e,cr as t,lr as n,or as r}from"./index-FLORP9j-.js";var i=n(t()),a=r();function o(){return i.useEffect(()=>{document.title=`Unknown Pack`},[]),a.jsx(e,{text:`Pack not found.`})}export{o as notFoundComponent};

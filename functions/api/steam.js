@@ -17,8 +17,8 @@ const STEAM = "https://steamcommunity.com/openid/login";
 const NS = "http://specs.openid.net/auth/2.0";
 const ID_RE = /^https?:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/;
 
-const back = (origin, hash, extra) => new Response(null, { status: 302, headers: Object.assign({ location: origin + "/#" + hash, "cache-control": "no-store" }, extra || {}) });
-const fail = (origin, msg) => back(origin, "dc_err=" + encodeURIComponent(msg), { "set-cookie": "tml_steam=; Path=/api/steam; Max-Age=0; HttpOnly; Secure; SameSite=Lax" });
+const back = (origin, hash, extra) => new Response(null, { status: 302, headers: Object.assign({ location: origin + (/\/login$/.test(origin) ? "#" : "/#") + hash, "cache-control": "no-store" }, extra || {}) });
+const fail = (origin, msg) => { console.log("steam login:", msg); return new Response(null, { status: 302, headers: Object.assign({ location: origin + "/?showToast=loginFailedUnknown", "cache-control": "no-store" }, { "set-cookie": "tml_steam=; Path=/api/steam; Max-Age=0; HttpOnly; Secure; SameSite=Lax" }) }); };
 const json = (o, c = 200) => new Response(JSON.stringify(o), { status: c, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
 async function customToken(sa, uid, claims) {
@@ -96,7 +96,7 @@ export async function onRequest(ctx) {
     if (!sa || !sa.client_email || !sa.private_key) return fail(origin, "Steam sign-in isn't set up on the server yet (FIREBASE_SERVICE_ACCOUNT is missing).");
     let tok; try { tok = await customToken(sa, "steam_" + id, { steam: id }); } catch (e) { return fail(origin, "Couldn't finish the Steam sign-in. Please try again."); }
     const nm = String(await persona(env, id)).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 20);
-    return back(origin, "dt=" + tok + "&dn=" + encodeURIComponent(nm), { "set-cookie": "tml_steam=; Path=/api/steam; Max-Age=0; HttpOnly; Secure; SameSite=Lax" });
+    return back(origin + "/login", "dt=" + tok + "&dn=" + encodeURIComponent(nm), { "set-cookie": "tml_steam=; Path=/api/steam; Max-Age=0; HttpOnly; Secure; SameSite=Lax" });
   }
 
   return json({ error: "unknown action" }, 400);

@@ -1,7 +1,8 @@
 // Signing in, the same accounts as the classic site: Firebase (Discord, Google, or username + password),
 // a users/{uid} document with the username, and admins/{uid} for the list staff.
 import { clearReads } from "./query";
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import type { FirebaseApp } from "firebase/app";
 import type { Auth, User } from "firebase/auth";
 import type { Firestore } from "firebase/firestore";
@@ -16,7 +17,10 @@ export type AuthState = {
   error: string;
   db: Firestore | null;
   google: () => Promise<void>;
-  discord: () => void;
+  /** AREDL's login(): straight to Discord, which comes back to /login */
+  login: () => void;
+  /** AREDL's completeLogin: finishes the sign-in on /login and says which pop-up to show */
+  completeLogin: (token: string, name: string) => Promise<{ ok: boolean; showToast: string }>;
   password: (name: string, pass: string, create?: { confirm: string }) => Promise<void>;
   claim: (name: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -24,7 +28,9 @@ export type AuthState = {
   call: <T = Record<string, unknown>>(a: string, body?: Record<string, unknown>) => Promise<T & { ok?: boolean; message?: string }>;
 };
 
+const BUFFER_BEFORE_REFRESH = 20_000;
 const Ctx = createContext<AuthState | null>(null);
+const hello = () => { import("../components/Toaster").then(({ toast }) => toast("Logged in successfully")); };
 export const useAuth = () => useContext(Ctx)!;
 export const validName = (u: string) => /^[A-Za-z0-9_-]{3,20}$/.test(u);
 const mail = (n: string) => n.toLowerCase() + "@users.timmylist.app";
@@ -58,6 +64,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
 
+  const [expires, setExpires] = useState(0);
+  const nav = useNavigate();
+  const inflight = useRef<{ uid: string; p: Promise<void> } | null>(null);
+  const newName = useRef<string | null>(null);
+
+  // your profile and staff rights; one read at a time, shared by whoever asks (AREDL's `inflight`)
+  const loadUser = (u: User, db: Firestore): Promise<void> => {
+    if (inflight.current?.uid === u.uid) return inflight.current.p;
+    const p = (async () => {
+      let prof: Prof | null = null, adm = false;
+      try {
+        const F = await import("firebase/firestore");
+        const d = await F.getDoc(F.doc(db, "users/" + u.uid));
+        prof = d.exists() ? (d.data() as Prof) : null;
+        // a first Discord sign-in takes the Discord name straight away, like AREDL
+        if (!prof && newName.current != null) prof = await autoName(u.uid, db, F, newName.current).catch(() => null);
+        const a = await F.getDoc(F.doc(db, "admins/" + u.uid)).catch(() => null);
+        adm = !!a?.exists();
+        if (!adm && prof) {
+          const t = await u.getIdToken();
+          const j = await fetch("/api/social", { method: "POST", headers: { "content-type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ a: "adminCheck" }) }).then((r) => r.json()).catch(() => ({}));
+          adm = !!j?.admin;
+        }
+      } finally {
+        inflight.current = null;
+        const exp = await u.getIdTokenResult().then((r) => new Date(r.expirationTime).getTime()).catch(() => 0);
+        setUser(u); setProfile(prof); setAdmin(adm); setExpires(exp);
+      }
+    })();
+    inflight.current = { uid: u.uid, p };
+    return p;
+  };
+
+  // AREDL renews the login 20 seconds before it runs out; if it can't be renewed you are logged out with
+  // "Your session has expired, please log in again". Being offline is not a reason to log anyone out.
+  useEffect(() => {
+    if (!expires || !user) return;
+    const id = window.setTimeout(async () => {
+      try { setExpires(new Date((await user.getIdTokenResult(true)).expirationTime).getTime()); }
+      catch (e) {
+        if (!/user-token-expired|user-disabled|user-not-found|invalid-user-token|invalid-refresh-token/.test(String((e as { code?: string })?.code))) { setExpires(Date.now() + BUFFER_BEFORE_REFRESH + 60_000); return; }
+        if (fb) { const A = await import("firebase/auth"); await A.signOut(fb.auth).catch(() => {}); }
+        nav({ to: "/", search: { showToast: "logoutSessionExpired" } } as never);
+      }
+    }, Math.max(0, expires - Date.now() - BUFFER_BEFORE_REFRESH));
+    return () => clearTimeout(id);
+  }, [expires, user, fb]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     let off = () => {};
     (async () => {
@@ -68,35 +122,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const auth = A.getAuth(app), db = F.getFirestore(app);
       await A.setPersistence(auth, A.browserLocalPersistence).catch(() => {});
       setFb({ app, auth, db });
-      // back from Discord: #dt=<token>&dn=<name>  (or #dc_err=<message>)
-      const hm = /^#dt=([^&]+)&dn=([^&]*)/.exec(location.hash), em = /^#dc_err=(.*)$/.exec(location.hash);
-      if (hm || em) history.replaceState(null, "", location.pathname + location.search);
-      if (em) setError(decodeURIComponent(em[1]));
-      if (hm) {
-        try { sessionStorage.setItem("tml_dn", decodeURIComponent(hm[2])); } catch { /* ignore */ }
-        await A.signInWithCustomToken(auth, hm[1]).catch(() => setError("Discord sign-in failed. Please try again."));
-      }
-      let first = true, had = false;
       off = A.onAuthStateChanged(auth, async (u) => {
-        setUser(u);
-        // AREDL: "Logged in successfully" after a login (not when the page just remembers you)
-        if (u && !had && (!first || hm)) { const { toast } = await import("../components/Toaster"); toast("Logged in successfully"); }
-        had = !!u; first = false;
-        if (!u) { setProfile(null); setAdmin(false); setReady(true); return; }
-        try {
-          const d = await F.getDoc(F.doc(db, "users/" + u.uid));
-          setProfile(d.exists() ? (d.data() as Prof) : null);
-          const a = await F.getDoc(F.doc(db, "admins/" + u.uid)).catch(() => null);
-          let adm = !!a?.exists();
-          if (!adm && d.exists()) {
-            const t = await u.getIdToken();
-            const j = await fetch("/api/social", { method: "POST", headers: { "content-type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ a: "adminCheck" }) }).then((r) => r.json()).catch(() => ({}));
-            adm = !!j?.admin;
-          }
-          setAdmin(adm);
-          // a first Discord sign-in takes the Discord name straight away, like AREDL
-          if (!d.exists() && hm) await autoName(u.uid, db, F).then((p) => p && setProfile(p)).catch(() => {});
-        } catch { /* offline: stay signed in without the profile */ }
+        if (!u) { setUser(null); setProfile(null); setAdmin(false); setExpires(0); setReady(true); return; }
+        await loadUser(u, db).catch(() => { /* offline: stay signed in without the profile */ });
         setReady(true);
       });
     })();
@@ -123,8 +151,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!fb) return; setError("");
         const A = await import("firebase/auth");
         await A.signInWithPopup(fb.auth, new A.GoogleAuthProvider()).catch((e) => { setError(errText(e)); throw e; });
+        hello();
       },
-      discord: () => { location.href = "/api/discord-auth"; },
+      login: () => { location.href = "/api/discord-auth"; },
+      completeLogin: async (tok, name) => {
+        if (!fb) return { ok: false, showToast: "loginFailedUnknown" };
+        const A = await import("firebase/auth");
+        newName.current = name;
+        try {
+          const c = await A.signInWithCustomToken(fb.auth, tok).catch((e) => { console.error("Failed to complete login:", e?.code); return null; });
+          if (!c) return { ok: false, showToast: "loginFailedToken" };
+          try { await loadUser(c.user, fb.db); }
+          catch { await A.signOut(fb.auth).catch(() => {}); return { ok: false, showToast: "loginFailedUser" }; }
+          return { ok: true, showToast: "loginSuccess" };
+        } finally { newName.current = null; }
+      },
       password: async (name, pass, create) => {
         if (!fb) return; setError("");
         if (!validName(name)) { setError("Usernames are 3-20 characters: letters, numbers, _ or -"); throw new Error("name"); }
@@ -139,6 +180,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else {
           await A.signInWithEmailAndPassword(fb.auth, mail(name), pass).catch((e) => { setError(errText(e)); throw e; });
         }
+        hello();
       },
       claim: async (name) => {
         setError("");
@@ -165,8 +207,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
-async function autoName(uid: string, db: Firestore, F: typeof import("firebase/firestore")): Promise<Prof | null> {
-  let dn = ""; try { dn = sessionStorage.getItem("tml_dn") || ""; } catch { /* ignore */ }
+async function autoName(uid: string, db: Firestore, F: typeof import("firebase/firestore"), dn: string): Promise<Prof | null> {
   let base = dn.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 18); if (base.length < 3) base = (base + "player").slice(0, 18);
   const tries = [base]; for (let i = 1; i < 10; i++) tries.push(base.slice(0, 20 - String(i).length) + i);
   for (const u of tries) {

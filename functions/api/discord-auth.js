@@ -1,7 +1,8 @@
 // Sign in with Discord for The Timmylist (Cloudflare Pages Function, served at /api/discord-auth).
 // 1) /api/discord-auth            -> sends the visitor to Discord to approve the login
 // 2) /api/discord-auth?code=...   -> Discord sends them back here; we check who they are, mint a Firebase
-//    "custom token" for them and send them back to the site, which signs them in with it.
+//    "custom token" for them and send them back to /login, which signs them in with it. When something goes
+//    wrong they land on the home page with AREDL's pop-up for it (?showToast=...).
 // Secrets (Settings -> Variables and Secrets): DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, FIREBASE_SERVICE_ACCOUNT
 const enc = new TextEncoder();
 const b64u = (bytes) => { let s = ""; bytes = new Uint8Array(bytes); for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_"); };
@@ -72,7 +73,7 @@ export async function onRequest({ request, env }) {
   const cookie = (request.headers.get("cookie") || "").split(/;\s*/).find((c) => c.startsWith("tml_ds="));
   const clear = "tml_ds=; Path=" + PATH + "; Max-Age=0; HttpOnly; Secure; SameSite=Lax";
 
-  if (q.get("error")) return redirect(origin + "/#dc_err=" + encodeURIComponent(q.get("error") === "access_denied" ? "You cancelled the Discord login." : "Discord login failed."), clear);
+  if (q.get("error")) return redirect(origin + (q.get("error") === "access_denied" ? "/" : "/?showToast=loginFailedUnknown"), clear);
 
   if (!q.get("code")) {
     const state = rand();
@@ -80,20 +81,20 @@ export async function onRequest({ request, env }) {
     return redirect(to, "tml_ds=" + state + "; Path=" + PATH + "; Max-Age=600; HttpOnly; Secure; SameSite=Lax");
   }
 
-  if (!cookie || cookie.slice(7) !== q.get("state")) return redirect(origin + "/#dc_err=" + encodeURIComponent("Login expired. Please try again."), clear);
+  if (!cookie || cookie.slice(7) !== q.get("state")) return redirect(origin + "/?showToast=loginFailedToken", clear);
   try {
     const tr = await fetch("https://discord.com/api/oauth2/token", {
       method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ client_id: DISCORD_CLIENT_ID, client_secret: DISCORD_CLIENT_SECRET, grant_type: "authorization_code", code: q.get("code"), redirect_uri: redirectUri }),
     });
     const tj = await tr.json();
-    if (!tj.access_token) throw new Error("token");
+    if (!tj.access_token) return redirect(origin + "/?showToast=loginFailedToken", clear);
     const u = await (await fetch("https://discord.com/api/users/@me", { headers: { Authorization: "Bearer " + tj.access_token } })).json();
-    if (!u.id) throw new Error("user");
+    if (!u.id) return redirect(origin + "/?showToast=loginFailedUser", clear);
     const name = String(u.global_name || u.username || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 20);
     const token = await firebaseToken(sa, await accountFor(sa, u.id), { provider: "discord" });
-    return redirect(origin + "/#dt=" + token + "&dn=" + encodeURIComponent(name), clear);
+    return redirect(origin + "/login#dt=" + token + "&dn=" + encodeURIComponent(name), clear);
   } catch (e) {
-    return redirect(origin + "/#dc_err=" + encodeURIComponent("Discord login failed. Please try again."), clear);
+    return redirect(origin + "/?showToast=loginFailedUnknown", clear);
   }
 }

@@ -12,7 +12,6 @@ import { LoginDialog } from "./LoginDialog";
 import { AVATAR_DEFAULT, avatarUrl } from "../lib/avatar";
 import { Bell } from "lucide-react";
 import { get, type Level } from "../lib/api";
-import { useLogout } from "../lib/authToast";
 
 // The games, in AREDL's order (separators group them the same way). Not rebuilt yet: they open in the classic site.
 const GAMES: ([string, string] | null)[] = [
@@ -51,8 +50,8 @@ function GamesMenu() {
 // AREDL's account menu: the avatar opens PROFILE / CLAN / SETTINGS / LOGOUT
 function UserMenu() {
   const A = useAuth();
-  const logout = useLogout();
   const name = A.profile!.username;
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [clanTag, setClanTag] = useState<string | null>(null);
   // the clan you're in (same source as the /clan page)
   useEffect(() => { A.call<{ clan?: { tag?: string } | null }>("clanLead", { op: "mine" }).then((j) => setClanTag(j.ok && j.clan?.tag ? j.clan.tag : null), () => {}); }, [name]);
@@ -70,7 +69,7 @@ function UserMenu() {
       <MenuItem asChild>{clanTag ? <Link to="/profile/clan/$tag" params={{ tag: clanTag }}>CLAN</Link> : <Link to="/clan">CLAN</Link>}</MenuItem>
       <MenuItem asChild><Link to="/settings">SETTINGS</Link></MenuItem>
       {A.isAdmin && <MenuItem asChild><Link to="/staff">STAFF</Link></MenuItem>}
-      <MenuItem onSelect={() => logout()}>LOGOUT</MenuItem>
+      <MenuItem asChild><Link to="/logout" search={{ redirectTo: pathname } as never}>LOGOUT</Link></MenuItem>
     </Dropdown>
   );
 }
@@ -151,9 +150,9 @@ function BellMenu() {
 
 export function Header() {
   const A = useAuth();
-  const logout = useLogout();
   const [login, setLogin] = useState(false);
-  useEffect(() => { if (A.needsName || (A.error && !A.user)) setLogin(true); }, [A.needsName, A.error, A.user]);
+  // LOGIN goes straight to Discord (AREDL). The window is only for an account that still has to pick its username.
+  useEffect(() => { if (A.needsName) setLogin(true); }, [A.needsName]);
   const [mobile, setMobile] = useState(false);
   const [games, setGames] = useState(false);
   const loc = useRouterState({ select: (s) => s.location.pathname });
@@ -216,10 +215,10 @@ export function Header() {
                   <Link to="/clan" className={mobileLink}>CLAN</Link>
                   <Link to="/settings" className={mobileLink}>SETTINGS</Link>
                   {A.isAdmin && <Link to="/staff" className={mobileLink}>STAFF</Link>}
-                  <button type="button" className={mobileLink} onClick={() => logout()}>LOGOUT</button>
+                  <Link to="/logout" search={{ redirectTo: loc } as never} className={mobileLink}>LOGOUT</Link>
                 </>
               ) : (
-                <button type="button" className={mobileLink} onClick={() => setLogin(true)}>LOGIN</button>
+                <Link to="/login" className={mobileLink}>LOGIN</Link>
               )}
             </div>
           </div>
@@ -234,10 +233,10 @@ export function Header() {
           </>
         ) : (
           <>
-            <button type="button" onClick={() => { A.discord(); }} aria-label="Log in with Discord" title="Log in with Discord" className="w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110 flex items-center justify-center">
+            <button type="button" onClick={A.login} aria-label="Log in with Discord" title="Log in with Discord" className="w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110 flex items-center justify-center">
               <DiscordIcon size={28} />
             </button>
-            <button type="button" onClick={() => setLogin(true)} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-semibold ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2">
+            <button type="button" onClick={A.login} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-semibold ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2">
               LOGIN
             </button>
           </>

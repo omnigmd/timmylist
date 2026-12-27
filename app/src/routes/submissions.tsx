@@ -328,7 +328,8 @@ function Submissions() {
     validators: { onChange: schema },
     onSubmit: async ({ value: v }) => {
       setMsg(null);
-      if (!A.user || !A.profile) { setLogin(true); return; }
+      if (!A.user) { A.login(); return; }
+      if (!A.profile) { setLogin(true); return; }
       if (!open.ok) { setMsg({ t: "Submissions are closed right now." + (open.why ? " " + open.why : "") }); return; }
       setBusy(true);
       try {

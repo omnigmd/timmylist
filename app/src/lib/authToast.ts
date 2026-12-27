@@ -46,10 +46,3 @@ export function useRequireAuth(staff = false): boolean {
   }, [out, denied]); // eslint-disable-line react-hooks/exhaustive-deps
   return A.ready && !out && !denied;
 }
-
-/** AREDL's logout: sign out, go home, "You have been logged out". */
-export function useLogout() {
-  const A = useAuth();
-  const nav = useNavigate();
-  return async () => { await A.signOut(); nav({ to: "/", search: { showToast: "logoutSuccess" } } as never); };
-}
