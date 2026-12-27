@@ -166,7 +166,7 @@ export function Header() {
   return (
     <header className="flex justify-between items-start xl:items-center p-4 border-b mb-2 xl:mb-4">
       <Link to="/" className="relative inline-block">
-        <img className="block w-auto max-w-37.5 max-h-13" src="/logo.png" alt="The Timmylist logo" />
+        <img className="block w-auto max-w-37.5 max-h-[51.8px]" src="/logo.png" alt="The Timmylist logo" />
       </Link>
       <nav className="text-secondary-light font-semibold uppercase">
         <div className="xl:hidden flex items-center justify-end p-4">

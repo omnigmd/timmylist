@@ -1,1 +1,0 @@
-import{Rn as e,ar as t,or as n,rr as r}from"./index-89skWK8G.js";var i=n(t()),a=r();function o(){return i.useEffect(()=>{document.title=`Unknown Pack`},[]),a.jsx(e,{text:`Pack not found.`})}export{o as notFoundComponent};
