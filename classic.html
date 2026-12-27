@@ -27156,9 +27156,9 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
      (the same Tailwind classes AREDL's code uses), rendered with the site's aredl.css inside a shadow root so the classic
      page's styles can't touch it. Wired to TML's staff API: submissions open/closed, Claim a submission (sqNext), shifts,
      statuses (sqStatus), private notes (sqNote), level notes / updates (lvlInfo), and accept / deny with a denial reason. */
-  var D=document, W=window, IX=0, NOTES={}, PN={}, STS={}, RSN={}, BUSY=false, MODE='classic', OPEN='';
+  var D=document, W=window, IX=0, NOTES={}, PN={}, STS={}, RSN={}, BUSY=false, MODE='classic', OPEN='', MODAL='', EF=null, EOPEN='', PR=null, PBUSY=false, HIX=0, DC={}, SHX=false;
   var SD={q:{},sw:{open:true},sh:[],me:'',lv:{},t:0,busy:false};
-  var SR=null, CSSP=null;
+  var SR=null, MR=null, CSSP=null;
   function host(){ return D.getElementById('pendbox'); }
   function $(id){ return (SR&&SR.getElementById(id))||null; }
   function Q(sel){ return SR?SR.querySelector(sel):null; }
@@ -27182,18 +27182,28 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     ext:'<path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>',
     copy:'<rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>',
     chev:'<path d="m6 9 6 6 6-6"></path>',
+    left:'<path d="m15 18-6-6 6-6"></path>',
+    right:'<path d="m9 18 6-6-6-6"></path>',
+    x:'<path d="M18 6 6 18"></path><path d="m6 6 12 12"></path>',
+    check:'<path d="M20 6 9 17l-5-5"></path>',
+    key:'<circle cx="12" cy="16" r="1"></circle><rect x="3" y="10" width="18" height="12" rx="2"></rect><path d="M7 10V7a5 5 0 0 1 10 0v3"></path>',
+    tri:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path>',
+    pencil:'<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path>',
+    ruler:'<path d="M13 7 8.7 2.7a2.41 2.41 0 0 0-3.4 0L2.7 5.3a2.41 2.41 0 0 0 0 3.4L7 13"></path><path d="m8 6 2-2"></path><path d="m18 16 2-2"></path><path d="m17 11 4.3 4.3c.94.94.94 2.46 0 3.4l-2.6 2.6c-.94.94-2.46.94-3.4 0L11 17"></path><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path>',
     circle:'<circle cx="12" cy="12" r="10"></circle>'
   };
+  var DISCORD='<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="size-5 hover:text-secondary-light transition-colors" aria-hidden="true" fill="currentColor"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg>';
   var CHEV_CLS='lucide lucide-chevron-down min-h-5 min-w-5 max-h-5 max-w-5 transition-all text-primary';
 
   /* AREDL class strings */
   var CT={Pending:'bg-pending-transparent text-pending-light border-pending',Claimed:'bg-claimed-transparent text-claimed-light border-claimed',UnderConsideration:'bg-claimed-transparent text-claimed-light border-claimed',UnderReview:'bg-cyan-transparent text-cyan-light border-cyan',Accepted:'bg-confirm-transparent text-confirm-light border-confirm',Denied:'bg-destructive-transparent text-destructive-light border-destructive'};
   var STL={Pending:'Pending',Claimed:'Claimed',UnderConsideration:'Under Consideration',UnderReview:'Under Review',Accepted:'Accepted',Denied:'Denied'};
-  var STATUSES=['Pending','Claimed','UnderConsideration','UnderReview','Accepted','Denied'];
+  var STATUSES=['Pending','Claimed','UnderConsideration','UnderReview','Denied','Accepted'];
+  var MODS=['None','Mega Hack v9','Mega Hack v8','Mega Hack v7','Mega Hack v6','QOLMod','Eclipse','iCreate','Prism Menu','GDHM','GDH','Other (specify in notes)'];
   var S2K={pending:'Pending',claimed:'Claimed',consider:'UnderConsideration',review:'UnderReview'}, K2S={Pending:'pending',Claimed:'claimed',UnderConsideration:'consider',UnderReview:'review'};
   function ctag(s,text){ return '<div class="group rounded-sm px-2 py-1 font-medium w-fit '+(CT[s]||CT.Pending)+'"><p>'+E(text||STL[s]||s)+'</p></div>'; }
   var BTN='cursor-pointer items-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2';
-  var BTN_OUT='cursor-pointer inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none disabled:pointer-events-none border border-input bg-background hover:bg-background-light h-10 px-4 py-2';
+  var BTN_OUT='cursor-pointer inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none disabled:pointer-events-none border border-input bg-background hover:bg-accent hover:text-primary-foreground hover:scale-105 hover:shadow-lg h-10 px-4 py-2';
   var TA='flex w-full min-h-10 max-h-30 rounded-md bg-background-light hover:bg-background-semilight px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 field-sizing-content max-w-lg bg-none hover:bg-none';
   var TRIG='flex items-center w-full max-w-full rounded-md bg-background-light p-4 text-lg ring-offset-background cursor-pointer hover:bg-background-semilight transition-colors focus-visible:outline-none gap-2 justify-between';
   var MENU='absolute left-0 top-full mt-1 z-50 min-w-32 overflow-hidden border p-1 text-popover-foreground shadow-xl rounded-xl font-medium bg-background-light';
@@ -27205,12 +27215,12 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
 
   /* ready-made denial reasons. The reason goes at the start of the public notes as "[Reason] note"; the player's
      Submission History shows it as a red label */
-  var DREASONS=[['Video unavailable','The video is private, deleted or the link does not work.'],['Incomplete video','The video has to show the whole run, from the start of the attempt to 100%, and the end screen.'],['Hacks or mods','Hacks such as noclip, speedhack, macros and bots are not allowed.'],['Wrong copy','Records only count on the official copy of the level, or a copy approved by the list team.'],['Skip used','The run uses a skip that makes a section of the level significantly easier.'],['Wrong level','The video is of a different level than the one that was submitted.'],['Not your account','Only submit your own completions, under your own account.'],['Already submitted','This record was already submitted.'],['Other','']];
+  var DREASONS=[['Missing raw footage','Levels in the top 400 need raw footage. Add a link to it and submit again.'],['No audible clicks','The clicks can\'t be heard in the video.'],['Incomplete completion','The video has to show the whole run, from the start of the attempt to 100%.'],['Missing end screen','The video has to show the end screen with the attempt count.'],['Disallowed hacks or mods','Hacks such as noclip, speedhack, macros and bots are not allowed.'],['Unapproved custom copy','Records only count on the official copy of the level, or a copy approved by the list team.'],['Video unavailable','The video is private, deleted or the link does not work.'],['Other','']];
   function drText(name){ for(var i=0;i<DREASONS.length;i++) if(DREASONS[i][0]===name) return DREASONS[i][1]; return ''; }
   function drTag(notes){ var p=cur(), r=p?RSN[p.id||IX]:''; notes=String(notes||'').trim(); return r&&r!=='Other'?('['+r+'] '+notes).trim().slice(0,200):notes; }
 
   /* staff data */
-  function typing(){ var a=SR&&SR.activeElement; return !!(a&&/^(TEXTAREA|INPUT)$/.test(a.tagName)); }
+  function typing(){ var a=(SR&&SR.activeElement)||(MR&&MR.activeElement); return !!(a&&/^(TEXTAREA|INPUT)$/.test(a.tagName)); }
   function sload(force){
     var v=V6(); if(!v||SD.busy||(!force&&SD.t&&Date.now()-SD.t<60000)) return; SD.busy=true;
     var c=function(a,b){ try{ return v.call(a,b).then(function(r){ return r; },function(){ return null; }); }catch(e){ return Promise.resolve(null); } };
@@ -27237,32 +27247,58 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     SR.innerHTML='<style id="rvcss"></style><style>:host{display:block;color:hsl(var(--foreground));font-family:Poppins,sans-serif;text-align:left}'+
       '.rv-vid{position:relative;width:100%;aspect-ratio:16/9;border-radius:1rem;overflow:hidden}.rv-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}'+
       '[hidden]{display:none!important}#pendbox{color:hsl(var(--foreground));font-family:Poppins,sans-serif}</style><div id="pendbox"></div>';
-    if(!CSSP) CSSP=fetch('/aredl.css',{cache:'force-cache'}).then(function(r){ return r.text(); }).then(function(t){ return t.replace(/:root,:host\{/g,':root,:host,#pendbox{').replace(/:root\{/g,':root,:host,#pendbox{').replace(/html,:host\{/g,'html,:host,#pendbox{').replace('@supports (((-webkit-hyphens:none)) and (not (margin-trim:inline))) or ((-moz-orient:inline) and (not (color:rgb(from red r g b))))','@supports (display:block)'); },function(){ return ''; });
-    CSSP.then(function(t){ var s=SR&&SR.getElementById('rvcss'); if(s&&!s.textContent) s.textContent=t; });
+    css(SR); tips(SR);
     SR.addEventListener('click',onClick);
     SR.addEventListener('input',onInput);
     return SR;
   }
+  function css(sr){
+    if(!CSSP) CSSP=fetch('/aredl.css',{cache:'force-cache'}).then(function(r){ return r.text(); }).then(function(t){ return t.replace(/:root,:host\{/g,':root,:host,#pendbox{').replace(/:root\{/g,':root,:host,#pendbox{').replace(/html,:host\{/g,'html,:host,#pendbox{').replace('@supports (((-webkit-hyphens:none)) and (not (margin-trim:inline))) or ((-moz-orient:inline) and (not (color:rgb(from red r g b))))','@supports (display:block)'); },function(){ return ''; });
+    CSSP.then(function(t){ var s=sr.getElementById('rvcss'); if(s&&!s.textContent) s.textContent=t; });
+  }
+  /* AREDL's tooltips (black, opens after 150 ms) */
+  function tips(sr){ var t=0, el=null;
+    function hide(){ clearTimeout(t); if(el){ el.remove(); el=null; } }
+    sr.addEventListener('pointerover',function(e){ var b=e.target.closest&&e.target.closest('[data-tip]'); if(!b||e.pointerType==='touch') return; hide(); t=setTimeout(function(){ if(!b.isConnected) return; var r=mroot(), w=r.getElementById('rvtip'), q=b.getBoundingClientRect();
+      el=D.createElement('div'); el.setAttribute('role','tooltip'); el.className='z-50 overflow-hidden rounded-md border px-2 py-1.5 text-sm shadow-md bg-black text-white'; el.style.cssText='position:fixed;max-width:min(90vw,640px);pointer-events:none'; el.innerHTML='<p class="text-xs font-semibold"></p>'; el.firstChild.textContent=b.getAttribute('data-tip'); w.appendChild(el);
+      var o=el.getBoundingClientRect(), side=b.getAttribute('data-side')||'top', x=q.left+q.width/2-o.width/2, y=side==='bottom'?q.bottom+4:q.top-o.height-4; if(side==='right'){ x=q.right+4; y=q.top+q.height/2-o.height/2; } if(y<4) y=q.bottom+4;
+      el.style.left=Math.max(4,Math.min(innerWidth-o.width-4,x))+'px'; el.style.top=y+'px'; },150); });
+    sr.addEventListener('pointerout',function(e){ var b=e.target.closest&&e.target.closest('[data-tip]'); if(b&&!b.contains(e.relatedTarget)) hide(); }); sr.addEventListener('click',hide); W.addEventListener('scroll',hide,true); }
+  /* dialogs and tooltips sit in their own shadow root on the page, above everything */
+  function mroot(){
+    if(MR) return MR; var h=D.createElement('div'); h.id='rvmodal'; h.style.cssText='position:relative;z-index:99990'; D.body.appendChild(h);
+    MR=h.attachShadow({mode:'open'});
+    MR.innerHTML='<style id="rvcss"></style><style>:host{color:hsl(var(--foreground));font-family:Poppins,sans-serif;text-align:left}#pendbox{color:hsl(var(--foreground));font-family:Poppins,sans-serif;font-size:16px;line-height:1.5}[hidden]{display:none!important}@keyframes rvs{from{transform:translateX(100%)}}@keyframes rvf{from{opacity:0}}@keyframes rvz{from{opacity:0;transform:translate(-50%,-50%) scale(.95)}}.rvs{animation:rvs .5s ease-in-out}.rvf{animation:rvf .15s}.rvz{animation:rvz .2s}.still .rvs,.still .rvf,.still .rvz{animation:none}.jt details>summary{cursor:pointer;list-style:none}.jt details>summary::-webkit-details-marker{display:none}.jt summary::before{content:"\\25B6";display:inline-block;font-size:.6em;margin-right:.6em;transition:transform .15s;color:hsl(var(--primary))}.jt details[open]>summary::before{transform:rotate(90deg)}@media(prefers-reduced-motion:reduce){.rvs,.rvf,.rvz{animation:none}}</style><div id="pendbox"><div id="rvdlg"></div><div id="rvtip"></div></div>';
+    css(MR); tips(MR); MR.addEventListener('click',onModal); MR.addEventListener('input',onModalIn); return MR;
+  }
 
   function shiftBox(){
     var now=Date.now(), s=(SD.sh||[]).filter(function(x){ return x.u===SD.me&&x.a<=now&&x.b>now; })[0];
-    if(!s) return '<div class="flex flex-col gap-2 w-full relative bg-confirm-transparent border-confirm border-2 p-2 rounded-lg"><p>You do not have any active shift.</p></div>';
+    var link=SHX?'<button type="button" data-rv="shifts" class="'+BTN.replace('bg-primary text-primary-foreground hover:bg-accent','')+' inline-flex gap-2 w-max mt-3 border-2 border-white hover:bg-white hover:text-black">'+ic(PT.logOut,'lucide lucide-log-out')+'<p>Check my previous shifts</p></button>':'';
+    var tog='<button type="button" data-rv="shx" aria-label="Shift details" aria-expanded="'+SHX+'" class="inline-flex cursor-pointer items-center justify-center rounded-md transition-all hover:scale-105 hover:shadow-lg h-8 absolute top-1 lg:top-[unset] lg:-bottom-5 px-1 py-0 '+(s?'bg-pending hover:bg-pending/95':'bg-confirm hover:bg-confirm/95')+'" style="right:clamp(.25rem,1vw,1.25rem)">'+ic(PT.chev,(SHX?'rotate-180 ':'')+'transition-transform duration-200')+'</button>';
+    if(!s) return '<div class="flex flex-col gap-2 w-full relative bg-confirm-transparent border-confirm border-2 p-2 rounded-lg"><p>You do not have any active shift.</p>'+link+tog+'</div>';
     var pc=Math.max(0,Math.min(100,(now-s.a)/(s.b-s.a)*100));
     return '<div class="flex flex-col gap-2 w-full relative bg-pending-transparent border-pending border-2 p-2 rounded-lg"><div class="flex flex-col">'+
       '<div class="relative w-full rounded-full overflow-hidden bg-pending-transparent" style="height:24px"><div class="absolute inset-y-0 left-0 bg-pending" style="width:'+pc.toFixed(1)+'%"></div><p class="relative text-center text-base" style="line-height:24px">Current shift: ends '+rel(s.b)+'</p></div>'+
-      '<h2 class="text-lg font-semibold mt-2">Current Shift</h2><div class="flex justify-between gap-2"><div class="flex flex-col gap-2"><p>Started on: '+E(dt(s.a))+'</p><p>Ends on: '+E(dt(s.b))+'</p></div><div class="flex flex-col gap-2"><p>Ends '+rel(s.b)+'.</p></div></div></div></div>';
+      (SHX?'<h2 class="text-lg font-semibold mt-2">Current Shift</h2><div class="flex justify-between gap-2"><div class="flex flex-col gap-2"><p>Started on: '+E(dt(s.a))+'</p><p>Ends on: '+E(dt(s.b))+'</p></div><div class="flex flex-col gap-2"><p>Ends '+rel(s.b)+'.</p></div></div>':'')+'</div>'+link+tog+'</div>';
   }
+  function snap(p){ return {video:p.video||'',raw:p.raw||'',dev:p.dev||'',mod:p.mod||'',cid:p.cid||'',lk:!!p.lk}; }
   function histRows(p){
-    var q=qOf(p), rows=[{s:'Pending',n:p.notes||'',pn:'',r:'',t:p.ts||p.at||0}], st='Pending', lastNote=-1;
+    var q=qOf(p), sn=(q&&q.o)||snap(p), rows=[{s:'Pending',n:p.notes||'',pn:'',r:'',t:p.ts||p.at||0,d:sn}], st='Pending', lastNote=-1;
     ((q&&q.h)||[]).forEach(function(h){ var x=String(h.x||''), s=st;
       if(/^claimed it|set it to Claimed/.test(x)) s='Claimed'; else if(/unclaimed it|back to Pending/.test(x)) s='Pending'; else if(/Under Consideration/.test(x)) s='UnderConsideration'; else if(/Under Review/.test(x)) s='UnderReview';
-      if(/staff notes/.test(x)) lastNote=rows.length; rows.push({s:s,n:'',pn:'',r:h.bn||'',t:h.t||0}); st=s; });
+      if(h.d) sn=h.d; if(/staff notes/.test(x)) lastNote=rows.length; rows.push({s:s,n:'',pn:'',r:h.bn||'',t:h.t||0,d:sn}); st=s; });
     if(lastNote>=0&&q&&q.pn) rows[lastNote].pn=q.pn;
     return rows.reverse();
   }
+  /* the player's Discord: accounts made with Discord carry the id, others are looked up once */
+  function dcId(p){ var u=String(p.uid||''), x=/^discord_(\d+)$/.exec(u); if(x) return x[1]; if(!u) return ''; if(DC[u]!=null) return DC[u]; DC[u]=''; var v=V6(); if(v) try{ v.call('sqDiscord',{uid:u}).then(function(r){ if(r&&r.ok&&r.id){ DC[u]=r.id; if(!typing()){ keep(); draw(); } } },function(){}); }catch(e){} return ''; }
+  function dcLink(p){ var id=dcId(p); return id?'<a href="discord://-/users/'+E(id)+'" aria-label="Open Discord profile" data-tip="Open discord profile (might not work depending on your OS or their privacy settings). Discord ID: '+E(id)+'">'+DISCORD+'</a>':'<a aria-label="No Discord account linked" data-tip="This player has no Discord account linked.">'+DISCORD+'</a>'; }
   function chip(name,link){ return '<div class="flex flex-wrap gap-2"><a class="group rounded-sm px-1 bg-background-light '+(link?'text-white border-secondary-light':'text-secondary-light')+' cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors" href="#/player/'+encodeURIComponent(name)+'" target="_blank"><p>'+E(link||name)+'</p></a></div>'; }
   function field(label,val){ return '<div class="flex flex-col"><h3 class="font-bold">'+label+'</h3>'+val+'</div>'; }
   function lk(u){ return okU(u)?'<a href="'+E(u)+'" target="_blank" rel="noopener noreferrer" class="text-blue-500 underline break-all hover:text-blue-700">'+E(u)+'</a>':'N/A'; }
+  var DELR={};
+  function cbox(id,on){ return '<button type="button" role="checkbox" id="'+id+'" aria-checked="'+on+'" data-state="'+(on?'checked':'unchecked')+'" data-rv-cb="'+id+'" class="peer h-4 w-4 cursor-pointer shrink-0 rounded-sm border border-secondary-foreground ring-offset-background focus-visible:outline-none focus-visible:ring-2 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground">'+(on?'<div class="flex items-center justify-center text-current">'+ic(PT.check,'h-4 w-4')+'</div>':'')+'</button>'; }
   function radio(on){ return '<span class="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">'+(on?ic(PT.circle,'lucide lucide-circle h-2 w-2 fill-current'):'')+'</span>'; }
   function videoH(p){
     var id=null; try{ id=ytId(p.video); }catch(e){}
@@ -27281,7 +27317,7 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     var tab=function(m,t){ var on=MODE===m; return '<button type="button" role="tab" aria-selected="'+on+'" data-rv-mode="'+m+'" class="inline-flex min-w-25 cursor-pointer items-center justify-center whitespace-nowrap border-b-4 transition-all '+(on?'border-primary text-secondary-foreground':'border-transparent text-secondary-light hover:text-secondary-foreground')+' clamp-[text-sm-3xl-clamp] font-semibold text-center px-4 py-2"><p>'+t+'</p></button>'; };
     var head='<div class="flex flex-col xl:flex-row xl:justify-between items-center my-2 gap-2"><div class="flex flex-col xl:flex-row items-center gap-2"><div class="flex items-center gap-2">'+
       '<a><h1 class="text-secondary-foreground hover:text-secondary-light transition-colors">Submissions Review</h1></a>'+
-      '<span title="'+ln+' submissions are currently '+(open?'opened':'closed')+'.">'+ic(open?PT.lockOpen:PT.lock,'lucide w-10 h-10 p-1',open?'color:green':'color:red')+'</span></div>'+
+      '<button type="button" data-rv="lock" data-side="bottom" aria-label="Open or close submissions" data-tip="'+ln+' submissions are currently '+(open?'opened':'closed')+'.">'+ic(open?PT.lockOpen:PT.lock,'lucide w-10 h-10 p-1 cursor-pointer hover:scale-125 transition-transform',open?'color:green':'color:red')+'</button></div>'+
       '<div role="tablist" class="shrink-0 flex justify-center gap-4">'+tab('classic','CLASSIC')+tab('plat','PLATFORMER')+'</div></div>'+
       '<button type="button" class="'+BTN+' inline-flex gap-2" data-rv="claim">'+ic(PT.logOut,'lucide lucide-log-out size-4')+'<p>Claim a submission</p></button></div>'+shiftBox();
     if(!Qq.length){
@@ -27308,13 +27344,13 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
       '<div class="flex flex-col my-4 gap-4"><div class="flex flex-col xl:flex-row w-full items-center justify-center gap-4">'+
         '<div class="w-full xl:w-1/2 h-full rounded-xl">'+videoH(p)+'</div>'+
         '<div class="w-full xl:w-1/3 xl:border-l-2 xl:border-secondary-light p-2 xl:pl-6 xl:ml-6"><form id="edit-submission-staff">'+
-          '<h2 class="text-3xl font-semibold leading-tight"><p class="inline text-secondary-light">'+(l?'#'+R(l.id):'#?')+'</p> '+(l?'<a href="#/level/'+E(l.id)+'" target="_blank">'+E(l.name)+'</a>':'<p class="inline">Removed level</p>')+'</h2>'+
-          '<div class="flex flex-col"><h3 class="font-bold">Submitted by:</h3><div class="flex items-center gap-2">'+chip(u,p.by&&p.by!==u?u+' ('+p.by+')':u+(p.by?' ('+p.by+')':''))+'<p>'+(mine.length?mine.length+' records':'No accepted records yet')+'</p></div></div>'+
+          '<h2 class="text-3xl font-semibold leading-tight"><p class="inline text-secondary-light">'+(l?'#'+R(l.id):'#?')+'</p> '+(l?'<a href="#/level/'+E(l.id)+'" target="_blank">'+E(l.name)+'</a>':'<p class="inline">Removed level</p>')+(p.lk?ic(PT.key,'lucide lucide-lock-keyhole inline size-10 text-destructive'):'')+'</h2>'+
+          '<div class="flex flex-col"><h3 class="font-bold">Submitted by:</h3><div class="flex items-center gap-2">'+chip(u,p.by&&p.by!==u?u+' ('+p.by+')':u+(p.by?' ('+p.by+')':''))+dcLink(p)+'<p>'+(mine.length?mine.length+' records':'No accepted records yet')+'</p></div></div>'+
           '<div role="none" class="shrink-0 bg-border h-0.5 w-full my-2"></div>'+
           '<div class="flex flex-col xl:flex-row xl:justify-between"><div>'+
             '<div class="flex gap-8">'+field('Device:','<p>'+E(p.dev||'PC')+'</p>')+field('Mod menu:','<p>'+E(p.mod||'N/A')+'</p>')+field('Custom Copy ID:','<div>'+E(p.cid||'N/A')+'</div>')+'</div>'+
             field('Completion link:',lk(p.video))+field('Raw footage link:',lk(p.raw))+'</div>'+
-            '<div class="flex items-center gap-2 self-end xl:self-auto">'+(l?'<a href="#/level/'+E(l.id)+'" target="_blank" title="Open level">'+ic(PT.ext,'lucide size-8 cursor-pointer hover:text-secondary-light')+'</a>':'')+(okU(p.video)?'<button type="button" data-rv="copy" title="Copy video link">'+ic(PT.copy,'lucide h-8 w-8 cursor-pointer hover:text-secondary-light')+'</button>':'')+'</div></div>'+
+            '<div class="flex items-center gap-2 self-end xl:self-auto"><button type="button" data-rv="edit" aria-label="Edit full submission data" data-tip="Edit full submission data">'+ic(PT.pencil,'lucide lucide-pencil size-8 cursor-pointer hover:text-secondary-light')+'</button><button type="button" data-rv="tools" aria-label="Open tools" data-tip="Open tools">'+ic(PT.ruler,'lucide lucide-pencil-ruler h-8 w-8 cursor-pointer hover:text-secondary-light')+'</button></div></div>'+
           '<div role="none" class="shrink-0 bg-border h-0.5 w-full my-2"></div>'+
           '<div class="flex flex-col xl:flex-row gap-4 mb-4">'+
             '<div class="flex flex-col"><label for="status">Status</label><div class="relative"><button type="button" class="focus:outline-none" data-rv="open-st" aria-haspopup="menu" aria-expanded="'+(OPEN==='st')+'"><div id="status" class="flex items-center gap-1 bg-transparent hover:bg-transparent p-2 pl-0 w-fit text-secondary-foreground cursor-pointer text-lg">'+ctag(st)+ic(PT.chev,CHEV_CLS+(OPEN==='st'?' rotate-180':''))+'</div></button>'+stMenu+'</div></div>'+
@@ -27322,34 +27358,111 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
             '<div class="flex flex-col"><label for="v6pn">Private notes</label><textarea id="v6pn" maxlength="1000" class="'+TA+'" placeholder="Private notes (for other reviewers only)">'+E(pn)+'</textarea></div>'+
           '</div>'+
           (st==='Denied'?'<div class="flex flex-col mb-4"><label for="denial_reason">Denial reason</label><div class="relative"><button type="button" class="focus:outline-none w-full" data-rv="open-rs" aria-haspopup="menu" aria-expanded="'+(OPEN==='rs')+'"><div id="denial_reason" class="'+TRIG+' '+(rs?'text-secondary-foreground':'text-secondary-light')+'"><p>'+E(rs||'Select a reason')+'</p>'+ic(PT.chev,CHEV_CLS+(OPEN==='rs'?' rotate-180':''))+'</div></button>'+rsMenu+'</div></div>':'')+
+          (st==='Denied'&&have?'<div class="flex flex-col"><div class="flex gap-2 py-2 items-center">'+cbox('delrec',!!DELR[key])+'<label for="delrec">Also delete the existing record when denying this submission</label></div></div>':'')+
           '<button type="button" data-rv="save" class="'+BTN+' flex justify-center disabled:cursor-not-allowed w-full"'+(st==='Accepted'&&!l?' disabled':'')+'><p>Save changes</p></button>'+
         '</form></div></div>'+
       (li?lvSec('Level Notes',li.notes,false)+lvSec('Level Updates',li.updates,true):'')+
-      '<div class="flex flex-col items-center w-full gap-4 mt-4"><h2 class="text-2xl font-bold">History ('+hr.length+')</h2>'+
+      '<div class="flex flex-col items-center w-full gap-4 mt-4"><h2 class="flex items-center gap-2 text-2xl font-bold">History ('+hr.length+')</h2>'+
         tableH(['Status','Notes','Private Notes','Reviewer','Date'],hr.map(function(x,i){
-          var nm=/^\[([^\]]{1,60})\]\s*([\s\S]*)$/.exec(x.n||''), nh=nm?'<div class="flex flex-wrap items-center gap-2">'+ctag('Denied',nm[1])+'<p>'+E(nm[2])+'</p></div>':E(x.n);
-          return '<tr class="'+TR+(i===hr.length-1?' border-b-0':'')+'"><td class="'+TD+'">'+ctag(x.s)+'</td><td class="'+TD+'">'+nh+'</td><td class="'+TD+'">'+E(x.pn)+'</td><td class="'+TD+'">'+(x.r?chip(x.r):'')+'</td><td class="'+TD+'">'+E(dt(x.t))+'</td></tr>'; }))+
-        '<button type="button" class="'+BTN_OUT+'" data-rv="activity">View full history changes</button></div>'+
+          var cl='<p class="clamp-[text-xs-sm-clamp] text-secondary-foreground">';
+          return '<tr class="'+TR+(i===hr.length-1?' border-b-0':'')+'"><td class="'+TD+'"><div class="flex items-center gap-2">'+(x.d&&x.d.lk?ic(PT.key,'lucide lucide-lock-keyhole text-destructive'):'')+ctag(x.s)+'</div></td><td class="'+TD+'">'+(x.n?cl+'User: '+E(x.n)+'</p>':'')+'</td><td class="'+TD+'">'+(x.pn?cl+E(x.pn)+'</p>':'')+'</td><td class="'+TD+'">'+(x.r?chip(x.r,x.r):'')+'</td><td class="'+TD+'"><p class="clamp-[text-xs-sm-clamp]">'+E(dt(x.t))+'</p></td></tr>'; }))+
+        '<button type="button" class="'+BTN_OUT+'" data-rv="hist">View full history changes</button></div>'+
       '</div></div></div>';
+  }
+
+
+  /* ---------- dialogs: Edit submission (sheet), Tools, full history, open / close submissions, previous shifts ---------- */
+  var INP='rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semilight transition-colors placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content max-w-md';
+  var MTRIG='flex items-center w-full max-w-full rounded-md bg-background-light p-4 text-lg ring-offset-background cursor-pointer hover:bg-background-semilight transition-colors focus-visible:outline-none';
+  function show(k){ MODAL=k; EOPEN=''; var r=mroot(); r.getElementById('pendbox').classList.remove('still'); LASTF=SR&&SR.activeElement; mdraw(); var f=r.querySelector('[role=dialog]'); if(f) f.focus(); r.getElementById('pendbox').classList.add('still'); }
+  var LASTF=null;
+  function hideM(){ MODAL=''; EOPEN=''; EF=null; PR=null; PBUSY=false; if(MR) MR.getElementById('rvdlg').innerHTML=''; draw(); }
+  function dlg(body,cls){ return '<div class="fixed inset-0 z-50 bg-black/80 rvf" data-m="close"></div><div role="dialog" aria-modal="true" tabindex="-1" class="fixed left-[50%] top-[50%] z-50 flex min-h-0 flex-col w-[90vw] '+(cls||'max-w-[90vw] lg:max-w-[80vw]')+' translate-x-[-50%] translate-y-[-50%] gap-4 overflow-hidden bg-background-semilight py-6 px-2-6-clamp shadow-lg sm:rounded-lg max-h-[90vh] outline-none rvz"><div class="mx-4 pr-2 flex min-h-0 flex-1 flex-col overflow-hidden"><div class="min-h-0 flex-1 overflow-y-auto">'+body+'</div></div><button type="button" data-m="close" aria-label="Close" class="cursor-pointer absolute right-3 top-3 rounded-sm opacity-70 transition-opacity hover:opacity-100">'+ic(PT.x,'h-6 w-6')+'</button></div>'; }
+  function lab(id,t,req){ return '<label class="'+(req?'required':'')+'" for="'+id+'">'+t+'</label>'; }
+  function dd(k,id,label,val,ph,opts,html){ return '<div class="flex flex-col">'+lab(id,label,k!=='st')+'<div class="relative"><button type="button" data-m="dd" data-k="'+k+'" aria-haspopup="menu" aria-expanded="'+(EOPEN===k)+'" class="focus:outline-none"><div id="'+id+'" class="'+(k==='st'?'flex items-center bg-transparent hover:bg-transparent p-2 pl-0 w-fit cursor-pointer text-lg':MTRIG)+' '+(val?'text-secondary-foreground':'text-secondary-light')+'">'+(val?(html?ctag(val):'<p>'+E(val)+'</p>'):'<p>'+ph+'</p>')+ic(PT.chev,CHEV_CLS+(EOPEN===k?' rotate-180':''))+'</div></button>'+(EOPEN===k?'<div role="menu" class="'+MENU+' w-max"><div role="group">'+opts.map(function(o){ var on=o===val; return '<button type="button" role="menuitemradio" aria-checked="'+on+'" data-m="pick" data-k="'+k+'" data-v="'+E(o)+'" class="'+ITEM+' '+(on?'text-foreground':'text-secondary-light')+'">'+radio(on)+(html?ctag(o):'<p>'+E(o)+'</p>')+'</button>'; }).join('')+'</div></div>':'')+'</div></div>'; }
+  function editH(){ var f=EF; return '<div class="fixed inset-0 z-50 bg-black/80 rvf" data-m="close"></div><div role="dialog" aria-modal="true" aria-label="Edit submission" tabindex="-1" class="fixed z-50 gap-4 bg-background-semilight/70 shadow-lg inset-y-0 right-0 h-full w-full border-l sm:w-auto sm:min-w-150 sm:max-w-150 overflow-y-auto outline-none rvs">'+
+      '<div class="w-full p-3 text-center sm:text-left sticky border-b-2"><h2 class="text-lg font-semibold text-foreground">Edit submission</h2><p class="text-sm text-muted-foreground">Update this submission\'s details and manage its lock status.</p></div>'+
+      '<div class="flex flex-col justify-start items-start gap-x-6 gap-y-3 p-6 pt-6">'+
+        '<div class="flex flex-col">'+lab('ev','Completion Link',1)+'<input id="ev" type="url" maxlength="300" class="'+INP+'" placeholder="Video link to the completion" value="'+E(f.video)+'"></div>'+
+        dd('dev','ed','Device',f.dev,'Device used',['PC','Mobile'])+dd('mod','em','Mod Menu',f.mod,'Mod menu used',MODS.indexOf(f.mod)<0&&f.mod?MODS.concat([f.mod]):MODS)+
+        '<div class="flex flex-col">'+lab('ec','Custom ID')+'<input id="ec" inputmode="numeric" maxlength="12" class="'+INP+'" placeholder="ID of the level copy" value="'+E(f.cid)+'"></div>'+
+        '<div class="flex flex-col">'+lab('er','Raw Footage')+'<input id="er" type="url" maxlength="300" class="'+INP+'" placeholder="Raw footage link" value="'+E(f.raw)+'"></div>'+
+        dd('st','es','Status',f.st,'Select status',STATUSES,true)+
+        '<div class="flex flex-col">'+lab('en','Reviewer Notes')+'<textarea id="en" maxlength="200" class="'+TA+'" placeholder="Reviewer Notes">'+E(f.notes)+'</textarea></div>'+
+        '<div class="flex flex-col">'+lab('ep','Private Notes')+'<textarea id="ep" maxlength="1000" class="'+TA+'" placeholder="Private Notes (for reviewers only)">'+E(f.pn)+'</textarea></div>'+
+        '<div class="flex flex-col"><label for="lk">Lock submission</label><div class="flex gap-2 py-2 items-center">'+cbox('lk',f.lk)+'<label for="lk">Prevents the user from being able to edit this submission</label></div></div>'+
+      '</div><div class="p-3 flex flex-col-reverse sm:flex-row sm:space-x-2 sm:justify-center"><button type="button" data-m="esave" class="'+BTN+' flex justify-center disabled:cursor-not-allowed w-11/12"'+(PBUSY?' disabled':'')+'><p>Save changes</p></button></div>'+
+      '<button type="button" data-m="close" aria-label="Close" class="absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100">'+ic(PT.x,'h-4 w-4 cursor-pointer')+'</button></div>'; }
+  /* a small expandable data tree, like the one in AREDL's Exif Checker */
+  function tree(o){ return Object.keys(o).map(function(k){ var v=o[k], K='<b class="font-medium text-primary">'+E(k)+':</b> ';
+    if(v&&typeof v==='object'){ var n=Object.keys(v).length; if(!n) return ''; return '<details><summary>'+K+'<i class="text-secondary-light">'+(Array.isArray(v)?'[] '+n+' item':'{} '+n+' key')+(n===1?'':'s')+'</i></summary><div class="pl-6">'+tree(v)+'</div></details>'; }
+    return '<p class="break-all pl-3">'+K+(typeof v==='string'?'"'+E(v)+'"':E(v))+'</p>'; }).join(''); }
+  function stTitle(s,i){ var c=String(s.codec_name||'').toUpperCase(), t=s.codec_type||'unknown';
+    if(t==='video'){ var f=String(s.r_frame_rate||'').split('/').map(Number), n=f[0]&&f[1]?(f[0]/f[1]).toFixed(3)+' fps':''; return ['Video #'+(i+1),c||'VIDEO',s.width&&s.height?s.width+'\u00D7'+s.height:'',n].filter(Boolean).join(' \u2022 '); }
+    if(t==='audio') return ['Audio #'+(i+1),s.tags&&(s.tags.handler_name||s.tags.title),c||'AUDIO',s.channels?s.channels+'ch':'',s.sample_rate?s.sample_rate+' Hz':''].filter(Boolean).join(' \u2022 ');
+    return [t.toUpperCase()+' #'+(i+1),c].filter(Boolean).join(' \u2022 '); }
+  function toolsH(){ var res='';
+    if(PR&&PR.err) res='<p class="p-2 mt-4 bg-destructive-transparent border-destructive border rounded">'+E(PR.err)+'</p>';
+    else if(PR){ var tr={}; PR.ffprobe.data.streams.forEach(function(s,i){ var b=stTitle(s,i), k=b, c=2; while(tr[k]) k=b+' ('+(c++)+')'; tr[k]=s; });
+      res='<div class="flex flex-col lg:flex-row w-full gap-2"><div class="flex flex-col w-full py-2 gap-2"><h2>EXIF Data</h2><div class="jt text-sm">'+tree(PR.exif.data[0]||{})+'</div></div><div class="flex flex-col w-full py-2 gap-2"><h2>Tracks Data</h2><div class="jt text-sm">'+tree(tr)+'</div></div></div>'; }
+    return dlg('<h2 class="mb-1 text-secondary-foreground text-2xl font-semibold leading-none tracking-tight">Tools</h2><p class="text-sm text-muted-foreground">Reviewer tools for submissions.</p>'+
+      '<div role="tablist" class="shrink-0 flex justify-center gap-4 my-2"><button type="button" role="tab" aria-selected="true" data-state="active" class="inline-flex min-w-25 items-center justify-center whitespace-nowrap border-b-4 border-primary text-secondary-foreground flex-1 clamp-[text-sm-3xl-clamp] font-semibold text-center px-4 py-2"><p class="uppercase">Exif Checker</p></button></div>'+
+      '<div class="flex flex-col gap-4"><div class="flex flex-col">'+lab('pu','Raw URL',1)+'<input id="pu" type="url" maxlength="300" class="'+INP+'" placeholder="Link to the file to analyze" value="'+E(EF.url)+'"></div><button type="button" data-m="probe" class="'+BTN+' flex justify-center disabled:cursor-not-allowed"'+(PBUSY?' disabled':'')+'><p>'+(PBUSY?'Reading the file...':'Fetch data')+'</p></button></div>'+res); }
+  function histH(){ var p=cur(), rows=histRows(p), x=rows[HIX=Math.max(0,Math.min(HIX,rows.length-1))], l=L(p.lvl), d=x.d||{}, u=String(p.user||'?').slice(0,30), c=function(t,v){ return '<div class="flex flex-col items-center"><h3 class="font-bold">'+t+'</h3>'+lk(v)+'</div>'; }, off=' opacity-25 cursor-not-allowed';
+    return dlg('<div class="flex flex-col gap-4 items-center"><h2 class="mb-1 text-secondary-foreground leading-none tracking-tight text-3xl font-semibold"><p class="inline text-secondary-light">'+(l?'#'+R(l.id):'#?')+'</p> '+(l?'<a href="#/level/'+E(l.id)+'" target="_blank">'+E(l.name)+'</a>':'Removed level')+'</h2>'+
+      '<h3 class="flex items-center gap-2 font-bold">Submitted by: '+chip(u,u+(p.by?' ('+p.by+')':''))+'</h3><div role="none" class="shrink-0 bg-border h-0.5 w-full my-2"></div>'+
+      '<div class="flex flex-col gap-4 items-center min-h-[40vh]"><div class="flex gap-8">'+field('Device:','<p>'+E(d.dev||'PC')+'</p>')+field('Mod menu:','<p>'+E(d.mod||'N/A')+'</p>')+field('Custom Copy ID:','<p>'+E(d.cid||'N/A')+'</p>')+'</div>'+c('Completion link:',d.video)+c('Raw footage link:',d.raw)+
+      '<div class="flex"><div class="flex flex-col"><h3 class="font-bold">Status:</h3>'+ctag(x.s)+'</div><div class="ml-8 flex flex-col"><h3 class="font-bold">Reviewer:</h3>'+(x.r?chip(x.r,x.r):'')+'</div></div>'+
+      '<div class="flex flex-col max-w-lg"><h3 class="font-bold">'+(x.s==='Pending'?'User notes:':'Reviewer notes:')+'</h3><p>'+E((x.s==='Pending'?p.notes:x.n)||'None')+'</p></div>'+(x.s!=='Pending'?'<div class="flex flex-col max-w-lg"><h3 class="font-bold">Private notes:</h3><p>'+E(x.pn||'None')+'</p></div>':'')+'</div>'+
+      '<div role="none" class="shrink-0 bg-border h-0.5 w-full my-2"></div><div class="flex gap-4 items-center"><button type="button" data-m="hn" data-tip="Next Entry" aria-label="Next Entry">'+ic(PT.left,'h-10 w-10 hover:text-secondary-light cursor-pointer'+(HIX===0?off:''))+'</button><div class="flex flex-col items-center xl:w-lg"><h2>'+E(dt(x.t))+'</h2><h3>Entry '+(rows.length-HIX)+' of '+rows.length+'</h3></div><button type="button" data-m="hp" data-tip="Previous Entry" aria-label="Previous Entry">'+ic(PT.right,'h-10 w-10 hover:text-secondary-light cursor-pointer'+(HIX===rows.length-1?off:''))+'</button></div></div>','max-w-3xl'); }
+  function lockH(){ var o=!SD.sw||SD.sw.open!==false; 
+    if(EOPEN==='confirm') return dlg('<h2 class="mb-1 text-secondary-foreground text-2xl font-semibold leading-none tracking-tight">'+(o?'Close':'Open')+' submissions</h2><p class="py-2">Are you sure you want to '+(o?'close':'open')+' submissions?</p><div class="flex flex-col-reverse py-2 gap-2 lg:flex-row lg:justify-end"><button type="button" data-m="lback" class="'+BTN_OUT+'"><p>Cancel</p></button><button type="button" data-m="lyes" class="'+BTN+' inline-flex justify-center"'+(PBUSY?' disabled':'')+'><p>Confirm</p></button></div>','max-w-lg');
+    return dlg('<div class="w-full flex flex-col items-center justify-center min-h-25 text-center px-2"><h2 class="mb-1 text-secondary-foreground text-2xl font-semibold leading-none tracking-tight">Submissions are currently <b class="font-bold '+(o?'text-confirm">open.':'text-destructive">closed.')+'</b></h2><button type="button" data-m="lask" class="'+BTN.replace('bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2',(o?'bg-destructive text-destructive-foreground':'bg-confirm text-confirm-foreground hover:bg-confirm/90')+' h-11 px-8')+' inline-flex justify-center m-8">'+ic(o?PT.lock:PT.lockOpen,'w-6 h-6 mr-2')+'<p>'+(o?'Close':'Open')+' submissions</p></button>'+(SD.sw&&SD.sw.bn?'<p>Last updated by '+E(SD.sw.bn)+'</p>':'')+'</div>','max-w-[90vw] lg:w-fit'); }
+  function shiftsH(){ var my=(SD.sh||[]).filter(function(x){ return x.u===SD.me; }).sort(function(a,b){ return b.a-a.a; });
+    return dlg('<h2 class="mb-1 text-secondary-foreground text-2xl font-semibold leading-none tracking-tight">My previous shifts</h2><p class="text-sm text-muted-foreground mb-4">Your shifts from the last 14 days.</p>'+(my.length?tableH(['Started on','Ended on'],my.map(function(x,i){ return '<tr class="'+TR+(i===my.length-1?' border-b-0':'')+'"><td class="'+TD+'">'+E(dt(x.a))+'</td><td class="'+TD+'">'+E(dt(x.b))+'</td></tr>'; })):'<p>You have no shifts yet.</p>'),'max-w-3xl'); }
+  function mdraw(){ if(!MODAL) return; var r=mroot(), box=r.getElementById('rvdlg'), sc=box.querySelector('[role=dialog] .overflow-y-auto')||box.querySelector('[role=dialog]'), y=sc?sc.scrollTop:0, p=cur(); if(!p&&/edit|tools|hist/.test(MODAL)){ hideM(); return; }
+    box.innerHTML=MODAL==='edit'?editH():MODAL==='tools'?toolsH():MODAL==='hist'?histH():MODAL==='lock'?lockH():shiftsH(); sc=box.querySelector('[role=dialog] .overflow-y-auto')||box.querySelector('[role=dialog]'); if(sc) sc.scrollTop=y; }
+  function onModalIn(e){ var t=e.target, k={ev:'video',er:'raw',ec:'cid',en:'notes',ep:'pn',pu:'url'}[t.id]; if(!k||!EF) return; if(k==='cid'&&/\D/.test(t.value)) t.value=t.value.replace(/\D/g,''); EF[k]=t.value; }
+  function onModal(e){
+    var cb=e.target.closest&&e.target.closest('[data-rv-cb]'); if(cb&&EF){ EF.lk=!EF.lk; mdraw(); return; }
+    var t=e.target.closest&&e.target.closest('[data-m]'); if(!t){ if(EOPEN&&EOPEN!=='confirm'){ EOPEN=''; mdraw(); } return; }
+    var a=t.getAttribute('data-m'), k=t.getAttribute('data-k'), v=V6(), p=cur();
+    if(a==='close'){ if(EOPEN&&EOPEN!=='confirm'&&!t.hasAttribute('aria-label')){ EOPEN=''; mdraw(); } else hideM(); }
+    else if(a==='dd'){ EOPEN=EOPEN===k?'':k; mdraw(); }
+    else if(a==='pick'){ EF[k]=t.getAttribute('data-v'); EOPEN=''; mdraw(); }
+    else if(a==='hn'&&HIX>0){ HIX--; mdraw(); }
+    else if(a==='hp'){ HIX++; mdraw(); }
+    else if(a==='lask'){ EOPEN='confirm'; mdraw(); }
+    else if(a==='lback'){ EOPEN=''; mdraw(); }
+    else if(a==='lyes'){ if(!v||PBUSY) return; PBUSY=true; mdraw(); var to=!(!SD.sw||SD.sw.open!==false); v.call('subSet',{open:to}).then(function(r){ PBUSY=false; if(r&&r.ok){ SD.sw=Object.assign({},SD.sw,{open:to}); T(to?'Submissions are open':'Submissions are closed'); hideM(); sload(true); } else { T((r&&r.message)||'Couldn\'t change it'); EOPEN=''; mdraw(); } },function(){ PBUSY=false; T('Couldn\'t change it'); mdraw(); }); }
+    else if(a==='probe'){ if(PBUSY) return; if(!okU(EF.url)){ PR={err:'Enter a link to the file.'}; mdraw(); return; } if(!v){ T('Sign in again'); return; } PBUSY=true; PR=null; mdraw(); var f=EF; v.call('mediaProbe',{url:EF.url.trim()}).then(function(r){ if(EF!==f) return; PBUSY=false; PR=r&&r.ok?r:{err:(r&&r.message)||'Couldn\'t read that file.'}; mdraw(); },function(){ if(EF!==f) return; PBUSY=false; PR={err:'Couldn\'t read that file.'}; mdraw(); }); }
+    else if(a==='esave'){ if(PBUSY||!p) return; if(!okU(EF.video)){ T('Enter a valid completion link.'); return; } if(EF.raw&&!okU(EF.raw)){ T('Enter a valid raw footage link.'); return; } if(!v){ T('Sign in again to save'); return; }
+      PBUSY=true; mdraw(); var g=EF, key=p.id||IX; v.call('sqEdit',{id:p.id,video:g.video.trim(),raw:g.raw.trim(),dev:g.dev,mod:g.mod,cid:g.cid,lk:g.lk}).then(function(r){ PBUSY=false; if(!r||!r.ok){ T((r&&r.message)||'Couldn\'t save'); mdraw(); return; }
+        Object.assign(p,r.d||{}); STS[key]=g.st; NOTES[key]=g.notes; PN[key]=g.pn; hideM(); if(g.st==='Accepted') accept(); else if(g.st==='Denied') deny(); else saveRest(!r.same); },function(){ PBUSY=false; T('Couldn\'t save'); mdraw(); }); }
   }
 
   function onInput(e){ var t=e.target, p=cur(); if(!p) return; var key=p.id||IX;
     if(t.id==='v510rn') NOTES[key]=t.value; else if(t.id==='v6pn') PN[key]=t.value; }
   function keep(){ var p=cur(); if(!p) return; var key=p.id||IX, a=$('v510rn'), b=$('v6pn'); if(a) NOTES[key]=a.value; if(b) PN[key]=b.value; }
   function onClick(e){
-    var t=e.target.closest&&e.target.closest('[data-rv],[data-rv-mode],[data-rv-st],[data-rv-rs]');
+    var t=e.target.closest&&e.target.closest('[data-rv],[data-rv-mode],[data-rv-st],[data-rv-rs],[data-rv-cb]');
     if(!t){ if(OPEN){ OPEN=''; keep(); draw(); } return; }
     var p=cur(), key=p?(p.id||IX):IX;
     if(t.hasAttribute('data-rv-mode')){ MODE=t.getAttribute('data-rv-mode'); IX=0; OPEN=''; draw(); return; }
     if(t.hasAttribute('data-rv-st')){ keep(); STS[key]=t.getAttribute('data-rv-st'); OPEN=''; draw(); return; }
     if(t.hasAttribute('data-rv-rs')){ keep(); var old=RSN[key]||'', name=t.getAttribute('data-rv-rs'); if(name) RSN[key]=name; else delete RSN[key];
       var n=String(NOTES[key]||'').trim(); if(!n||n===drText(old)) NOTES[key]=drText(name); OPEN=''; draw(); return; }
+    if(t.hasAttribute('data-rv-cb')){ keep(); DELR[key]=!DELR[key]; draw(); return; }
     var a=t.getAttribute('data-rv');
     if(a==='open-st'||a==='open-rs'){ keep(); var w=a==='open-st'?'st':'rs'; OPEN=OPEN===w?'':w; draw(); return; }
     if(OPEN){ OPEN=''; keep(); draw(); }
     if(a==='claim') claim();
-    else if(a==='activity'){ var at=D.querySelector('#admwrap button[data-t="activity"]'); if(at) at.click(); }
-    else if(a==='copy'){ if(p&&p.video){ try{ navigator.clipboard.writeText(p.video).then(function(){ T('Video link copied'); },function(){ T('Couldn\'t copy'); }); }catch(x){ T('Couldn\'t copy'); } } }
+    else if(a==='shx'){ keep(); SHX=!SHX; draw(); }
+    else if(a==='shifts'||a==='lock'){ keep(); show(a); }
+    else if(!p) return;
+    else if(a==='hist'){ keep(); HIX=0; show('hist'); }
+    else if(a==='edit'){ keep(); var qe=qOf(p); EF={video:p.video||'',raw:p.raw||'',dev:p.dev||'PC',mod:p.mod||'',cid:String(p.cid||''),lk:!!p.lk,st:STS[key]||srvSt(p),notes:NOTES[key]||'',pn:PN[key]!=null?PN[key]:((qe&&qe.pn)||'')}; show('edit'); }
+    else if(a==='tools'){ keep(); EF={url:p.raw||''}; PR=null; show('tools'); }
     else if(a==='save'){ keep(); var sv=p?(STS[key]||srvSt(p)):'Pending'; if(sv==='Accepted') accept(); else if(sv==='Denied') deny(); else saveRest(); }
   }
   /* clicking anywhere else closes an open menu */
@@ -27365,20 +27478,21 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
       var Qa=P(), i=Qa.indexOf(p); if(i>=0) Qa.splice(i,1); draw(); try{ admBadges(); }catch(e){} T('Accepted'); return; }
     try{ delPending(p.id); }catch(e){} try{ dirty(); }catch(e){} drop(p); T('Accepted'); draw();
   }
+  function dropRec(p){ var a=recs(), u=String(p.user||'').toLowerCase(), i=-1; a.some(function(r,k){ if(r.lvl===p.lvl&&String(r.user||'').toLowerCase()===u){ i=k; return true; } return false; }); if(i<0) return; var r=a.splice(i,1)[0]; if(live()){ try{ netRemove(r); }catch(e){} } else { try{ dirty(); }catch(e){} } }
   function deny(){
-    var p=cur(); if(!p||BUSY) return; var notes=drTag(String(NOTES[p.id||IX]||'').trim());
+    var p=cur(); if(!p||BUSY) return; if(DELR[p.id||IX]) dropRec(p); var notes=drTag(String(NOTES[p.id||IX]||'').trim());
     try{ if(W.TML247audit) TML247audit('recDecline',p.user,(L(p.lvl)||{}).name||''); }catch(e){}
     var fin=function(){ BUSY=false; try{ delPending(p.id); }catch(e){} T('Denied'); };
     if(live()&&W.TML234rs&&TML234rs.decided){ BUSY=true; TML234rs.decided(p,'declined',notes).then(fin,fin); var Qa=P(), i=Qa.indexOf(p); if(i>=0) Qa.splice(i,1); try{ admBadges(); }catch(e){} draw(); return; }
     try{ delPending(p.id); }catch(e){} drop(p); T('Denied'); draw();
   }
-  function saveRest(){
+  function saveRest(edited){
     var p=cur(); if(!p) return; var key=p.id||IX, v=V6(), q=qOf(p), st=STS[key]||srvSt(p), pn=PN[key];
     if(!v){ T('Sign in again to save'); return; }
     var jobs=[];
     if(K2S[st]&&st!==srvSt(p)) jobs.push(v.call('sqStatus',{id:p.id,s:K2S[st]}));
     if(pn!=null&&pn!==((q&&q.pn)||'')) jobs.push(v.call('sqNote',{id:p.id,text:pn}));
-    if(!jobs.length){ T('Nothing to save'); return; }
+    if(!jobs.length){ T(edited?'Saved':'Nothing to save'); if(edited) sload(true); return; }
     Promise.all(jobs).then(function(rs){ var bad=rs.filter(function(r){ return !r||!r.ok; })[0];
       if(bad){ T((bad&&bad.message)||'Couldn\'t save'); } else { delete STS[key]; delete PN[key]; T('Saved'); } sload(true); },function(){ T('Couldn\'t save'); });
   }
@@ -27403,6 +27517,7 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
   if(W.TMLadmHook) TMLadmHook(function(){ try{ draw(); }catch(e){} });
   /* keyboard: A accepts, D denies, S skips, arrows move between entries (not while typing) */
   D.addEventListener('keydown',function(e){
+    if(MODAL){ if(e.key==='Escape'){ e.preventDefault(); e.stopImmediatePropagation(); if(EOPEN){ EOPEN=''; mdraw(); } else { hideM(); if(LASTF&&LASTF.isConnected) LASTF.focus(); } } return; }
     if(e.ctrlKey||e.metaKey||e.altKey) return; var t=(e.composedPath&&e.composedPath()[0])||e.target;
     if(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable)) return;
     var h=host(); if(!h||!h.offsetParent||!SR||!SR.getElementById('edit-submission-staff')) return;

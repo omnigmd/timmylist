@@ -1,3 +1,4 @@
+import { probe as mediaProbe } from "../_lib/mediaprobe.js";
 // Likes/dislikes, chat and voice-call signalling for The Timmylist (Cloudflare Pages Function, /api/social).
 // Writes to Firestore with the same service account the Discord link and live wheel use, so the
 // Firestore security rules do not need to change.
@@ -36,7 +37,7 @@
 //   sugGet {} (no sign-in) / sugAdd { n, l?, u?, t? } / sugVote { id, on } / sugDel { id } / sugPromote { id } (admin)   suggested levels with votes; an admin promotes a winner to the Pending tab
 //   audit { act, w?, n? } / auditList {}   admin only: a log of record and list changes (who did what, and when)
 //   ctlStop {}              a player ends any session an admin has opened on them
-//   v455 Staff Portal (permissions from roles; admins have them all): subOpen {} / lvlInfo { lv } (no sign-in)
+//   v455 Staff Portal (permissions from roles; admins have them all): subOpen {} / lvlInfo { lv } (no sign-in); review: sqEdit { id, video, raw, dev, mod, cid, lk } / sqDiscord { uid } / mediaProbe { url }
 //     staffMe {} / sqList { pend? } / sqClaim { id, off? } / sqStatus { id, s } / sqNote { id, text } / sqNext {} / sqDecide { id, decision, reason? }
 //     subSet { open, why? } / statsGet {} / rolesGet {} / roleSave { id?, n, c, k, hide, p } / roleDel { id } / roleMember { id, uid | name, on }
 //     shiftsGet {} / shiftStart { hours } / shiftEnd { id } / shiftSave { id?, uid | name, at, hours } / shiftDel { id } / recurSave { name?, d, h, m, len } / recurDel { id }
@@ -1259,7 +1260,7 @@ export async function onRequestPost(context) {
       // --- review queue: claims, statuses, private notes ---
       const qMine = (q) => q && q.by === uid;
       const canTouch = (q) => !q || !q.by || qMine(q) || st.perms.has("submission_edit_non_self_claimed");
-      const qHist = (q, x) => ((q && q.h) || []).concat([{ t: Date.now(), bn: name, x }]).slice(-20);
+      const qHist = (q, x, d) => ((q && q.h) || []).concat([Object.assign({ t: Date.now(), bn: name, x }, d ? { d } : {})]).slice(-20);
       if (a === "sqList") {
         needPerm(st, "submission_review");
         const qd = (await fsGet(sa, "staff/queue")) || {}, sw = (await fsGet(sa, "staff/switch")) || {};
@@ -1299,6 +1300,43 @@ export async function onRequestPost(context) {
         else if (!q || !q.by) ents.push([["q", body.id, "by"], uid], [["q", body.id, "bn"], name]);
         await fsSet(sa, "staff/queue", ents);
         return json({ ok: true });
+      }
+      // AREDL's pencil ("Edit full submission data"): a reviewer fixes the details a player sent, and can lock the submission
+      if (a === "sqEdit") {
+        needPerm(st, "submission_review");
+        if (!okPid(body.id)) return json({ error: "bad request" }, 400);
+        const pd = await fsGet(sa, "pending/" + body.id);
+        if (!pd) return json({ error: "gone", message: "That submission was already handled." }, 404);
+        const qd = (await fsGet(sa, "staff/queue")) || {}, q = (qd.q || {})[body.id] || null;
+        if (!canTouch(q)) return json({ error: "claimed", message: "Someone else has claimed this submission." }, 409);
+        const video = okVideo(body.video); if (!video) return json({ error: "bad request", message: "Enter a valid completion link." }, 400);
+        const rawIn = String(body.raw || "").trim(); if (rawIn && !okVideo(rawIn)) return json({ error: "bad request", message: "Enter a valid raw footage link." }, 400);
+        const dev = body.dev === "Mobile" ? "Mobile" : "PC", mod = oneLine(body.mod, 40), cid = String(body.cid || "").replace(/\D/g, "").slice(0, 12), lk = !!body.lk;
+        if (!mod) return json({ error: "bad request", message: "Select a mod menu." }, 400);
+        const was = { video: String(pd.video || ""), raw: String(pd.raw || ""), dev: String(pd.dev || ""), mod: String(pd.mod || ""), cid: String(pd.cid || ""), lk: !!pd.lk };
+        const now = { video: video.slice(0, 300), raw: rawIn.slice(0, 300), dev, mod, cid, lk };
+        if (Object.keys(now).every((k) => now[k] === was[k])) return json({ ok: true, same: true, d: now });
+        await fsSet(sa, "pending/" + body.id, Object.keys(now).map((k) => [[k], now[k]]));
+        const ents = [[["q", body.id, "h"], qHist(q, was.lk !== lk ? (lk ? "locked the submission" : "unlocked the submission") : "edited the submission", now)]];
+        if (!(q && q.o)) ents.push([["q", body.id, "o"], was]);
+        if (!q || !q.s) ents.push([["q", body.id, "s"], "pending"], [["q", body.id, "by"], ""], [["q", body.id, "bn"], ""]);
+        await fsSet(sa, "staff/queue", ents);
+        return json({ ok: true, d: now });
+      }
+      // the Discord icon next to the player's name
+      if (a === "sqDiscord") {
+        needPerm(st, "submission_review");
+        const u = okUid(body.uid) ? String(body.uid) : ""; if (!u) return json({ error: "bad request" }, 400);
+        const own = /^discord_(\d{5,25})$/.exec(u); if (own) return json({ ok: true, id: own[1] });
+        const dd = (await fsGet(sa, "discord/" + u)) || {}, m = /^\d{5,25}$/.test(String(dd.id || "")) ? String(dd.id) : (/\/avatars\/(\d{5,25})\//.exec(String(dd.avatar || "")) || [])[1];
+        return json({ ok: true, id: m || "" });
+      }
+      // AREDL's pencil and ruler ("Open tools"): the Exif Checker
+      if (a === "mediaProbe") {
+        needPerm(st, "submission_review");
+        if (!rate(uid, "probe", 12, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
+        try { return json(Object.assign({ ok: true }, await mediaProbe(String(body.url || "").slice(0, 600)))); }
+        catch (e) { return json({ error: "probe", message: e && e.probe ? e.message : "Couldn't read that file." }, 400); }
       }
       if (a === "sqNext") {
         needPerm(st, "submission_review");
@@ -2539,6 +2577,7 @@ export async function onRequestPost(context) {
       const pend = await fsGet(sa, "pending/" + body.id);
       if (pend) {
         if (String(pend.uid || "") !== uid) return json({ error: "forbidden", message: "That isn't your submission." }, 403);
+        if (pend.lk) return json({ error: "locked", message: "The list team locked this submission, so it can't be edited." }, 403);
         await fsSet(sa, "pending/" + body.id, [[["video"], video], [["dev"], dev], [["mod"], mod], [["cid"], cid], [["raw"], raw], [["notes"], notes], [["ed"], Date.now()]]);
         return json({ ok: true, id: body.id, s: "pending" });
       }
