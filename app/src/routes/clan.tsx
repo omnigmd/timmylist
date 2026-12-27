@@ -7,7 +7,6 @@ import clsx from "clsx";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
 import { FieldLabel } from "../components/ui/form";
-import { get, type LeaderboardPage } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useRequireAuth } from "../lib/authToast";
 import { Avatar } from "../components/Avatar";
@@ -112,11 +111,9 @@ function ClanPage() {
   useEffect(() => { if (A.user && A.profile) load(); }, [A.user, A.profile?.username]);
   // run one clan change, show AREDL-style feedback, then reload
   // AREDL's clan actions: a loading pop-up that turns into its success message or "Failed to …: <reason>".
-  // A plain string is for our own extras AREDL doesn't have (cancelling an invitation).
-  const run = async (body: Record<string, unknown>, msg: string | ToastMessages<{ ok: boolean; message?: string }>) => {
+  const run = async (body: Record<string, unknown>, msg: ToastMessages<{ ok: boolean; message?: string }>) => {
     setBusy(true);
-    const j = typeof msg === "string" ? await A.call("clanLead", body) : await act(msg, () => A.call("clanLead", body));
-    if (typeof msg === "string") { if (j.ok) toast(msg); else toast(j.message || "Something went wrong.", true); }
+    const j = await act(msg, () => A.call("clanLead", body));
     if (j.ok) await load();
     setBusy(false);
   };
@@ -139,11 +136,12 @@ function ClanPage() {
   );
 }
 
-function InClan({ clan, me, busy, run }: { clan: NonNullable<Mine["clan"]>; me: string; busy: boolean; run: (b: Record<string, unknown>, msg: string | ToastMessages<{ ok: boolean; message?: string }>) => Promise<void> }) {
+function InClan({ clan, me, busy, run }: { clan: NonNullable<Mine["clan"]>; me: string; busy: boolean; run: (b: Record<string, unknown>, msg: ToastMessages<{ ok: boolean; message?: string }>) => Promise<void> }) {
+  const A = useAuth();
   const [ask, setAsk] = useState<null | { kind: "leave" | "delete" | "transfer" | "kick"; who?: string }>(null);
   const [invite, setInvite] = useState(false);
   const [players, setPlayers] = useState<string[]>([]);
-  useEffect(() => { if (invite && !players.length) get<LeaderboardPage>("/leaderboard?per_page=500").then((b) => setPlayers(b.data.map((u) => u.name)), () => {}); }, [invite]);
+  useEffect(() => { if (invite && !players.length) A.call<{ names: string[] }>("userPick", { kind: "verified" }).then((r) => setPlayers(r.names || []), () => {}); }, [invite]);
   const leader = clan.role === 2, alone = clan.members.length <= 1;
   const members = useMemo(() => clan.members, [clan]);
   return (
@@ -209,12 +207,7 @@ function InClan({ clan, me, busy, run }: { clan: NonNullable<Mine["clan"]>; me: 
           </table>
         </div>
       </div>
-      {clan.inv.length > 0 && clan.role > 0 && (
-        <p className="text-secondary-light text-sm mt-3">Pending invitations: {clan.inv.map((i, k) => (
-          <span key={i.name}>{k ? ", " : ""}{i.name}{leader && <button type="button" aria-label={"Cancel the invitation to " + i.name} className="ml-1 align-middle text-secondary-light hover:text-destructive cursor-pointer" onClick={() => run({ op: "uninvite", user: i.name }, "Invitation cancelled.")}><X className="inline size-3.5" /></button>}</span>
-        ))}</p>
-      )}
-      {invite && <Picker title="Select User" head="User" value="" allowTyped items={players.filter((p) => !members.some((m) => m.name.toLowerCase() === p.toLowerCase())).map((p) => ({ key: p, label: p }))} onClose={() => setInvite(false)} onSave={(v) => { setInvite(false); if (v) run({ op: "invite", user: v }, { loading: "Inviting member...", error: "Failed to invite member: ", success: "Invited " + v }); }} />}
+      {invite && <Picker title="Select User" head="User" value="" items={players.filter((p) => !members.some((m) => m.name.toLowerCase() === p.toLowerCase())).map((p) => ({ key: p, label: p }))} onClose={() => setInvite(false)} onSave={(v) => { setInvite(false); if (v) run({ op: "invite", user: v }, { loading: "Inviting member...", error: "Failed to invite member: ", success: "Invited " + v }); }} />}
       {ask?.kind === "leave" && <Confirm title="Leave clan" text="Are you sure you want to leave the clan? This action cannot be undone." onClose={() => setAsk(null)} onConfirm={() => run({ op: "leave" }, { loading: "Leaving clan...", error: "Failed to leave clan: ", success: "Left clan" })} />}
       {ask?.kind === "delete" && <Confirm title="Delete clan" text="Are you sure you want to delete the clan? This action cannot be undone." onClose={() => setAsk(null)} onConfirm={() => run({ op: "delete" }, { loading: "Deleting clan...", error: "Failed to delete clan: ", success: "Clan deleted" })} />}
       {ask?.kind === "transfer" && <Confirm title="Transfer leadership" text={"Are you sure you want to transfer leadership to " + ask.who + "? This action cannot be undone."} onClose={() => setAsk(null)} onConfirm={() => run({ op: "transfer", user: ask.who }, { loading: "Transferring leadership...", error: "Failed to transfer leadership: ", success: "Transferred leadership to " + ask.who })} />}
@@ -223,7 +216,7 @@ function InClan({ clan, me, busy, run }: { clan: NonNullable<Mine["clan"]>; me: 
   );
 }
 
-function NoClan({ invites, busy, run }: { invites: Mine["invites"]; busy: boolean; run: (b: Record<string, unknown>, msg: string | ToastMessages<{ ok: boolean; message?: string }>) => Promise<void> }) {
+function NoClan({ invites, busy, run }: { invites: Mine["invites"]; busy: boolean; run: (b: Record<string, unknown>, msg: ToastMessages<{ ok: boolean; message?: string }>) => Promise<void> }) {
   const [ask, setAsk] = useState<null | { kind: "accept" | "reject"; inv: Mine["invites"][number] }>(null);
   return (
     <>

@@ -1,0 +1,1 @@
+import{Jn as e,ur as t}from"./index-BGDWBJPA.js";var n=t(),r=()=>n.jsx(e,{text:`User not found.`});export{r as notFoundComponent};

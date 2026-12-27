@@ -2,18 +2,20 @@ import { PagePending } from "../components/Load";
 import { ScrollView } from "../components/ui/scroll";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ChevronDown, Plus, RefreshCcw } from "lucide-react";
+import { ChevronDown, Pencil, Plus, RefreshCcw } from "lucide-react";
 import clsx from "clsx";
 import { useForm, useStore } from "@tanstack/react-form";
 import { z } from "zod";
 import { FieldLabel } from "../components/ui/form";
 import { clearReads } from "../lib/query";
-import { get, type LeaderboardPage, type Level } from "../lib/api";
-import { useAuth } from "../lib/auth";
+import { get, type Level } from "../lib/api";
+import { useAuth, madeUpMail } from "../lib/auth";
 import { useRequireAuth } from "../lib/authToast";
 import { AVATAR_DEFAULT } from "../lib/avatar";
 import { Dropdown, MenuRadios } from "../components/Menu";
 import { Picker } from "../components/Picker";
+import { TextBox, SubmitButton, emailRule, passwordRule } from "../components/LoginDialog";
+import { GoogleIcon } from "../components/icons";
 import { BTN_DESTRUCTIVE, BTN_OUTLINE, BTN_PRIMARY, Confirm, Toggle } from "../components/SettingsDialog";
 import { act, toast } from "../components/Toaster";
 import { useDecoration } from "../components/Avatar";
@@ -52,20 +54,6 @@ function Sw({ id, checked, onChange, label, wrap = "flex gap-2 py-2" }: { id: st
       <label htmlFor={id}>{label}</label>
     </div>
   );
-}
-
-function readImage(file: File): Promise<string> {
-  return new Promise((res, rej) => {
-    const fr = new FileReader();
-    fr.onload = () => {
-      const im = new Image();
-      im.onload = () => { const c = document.createElement("canvas"), x = c.getContext("2d")!, s = Math.min(im.width, im.height); c.width = c.height = 192; x.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 192, 192); res(c.toDataURL("image/jpeg", 0.85)); };
-      im.onerror = () => rej(new Error("image"));
-      im.src = String(fr.result);
-    };
-    fr.onerror = () => rej(new Error("read"));
-    fr.readAsDataURL(file);
-  });
 }
 
 function Settings() {
@@ -112,15 +100,14 @@ function SignedIn() {
   const [pick, setPick] = useState<"" | "country" | "background" | "merge">("");
   const [levels, setLevels] = useState<Level[]>([]), [beaten, setBeaten] = useState<string[]>([]);
   const [players, setPlayers] = useState<string[]>([]);
-  const [merge, setMerge] = useState(""), [mergeReq, setMergeReq] = useState<{ target: string; st: string } | null>(null);
+  const [merge, setMerge] = useState("");
+  const [ban, setBan] = useState<{ t: number; why: string } | null>(null);
   const [delAt, setDelAt] = useState(0), [ask, setAsk] = useState<"" | "delete" | "revoke">("");
   const [life, setLife] = useState("");
-  const avIn = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     A.call<{ bio: string; bglv?: string }>("profGet", { u: name }).then((r) => { setBio0(r.bio || ""); setBglv0(r.bglv || ""); form.setFieldValue("description", r.bio || "", { dontUpdateMeta: true }); form.setFieldValue("background_level", r.bglv || "", { dontUpdateMeta: true }); });
-    A.call<{ cn: number; delReq: number }>("mySet").then((r) => { listForm.setFieldValue("clan_notifications", String(Number(r.cn) || 0), { dontUpdateMeta: true }); setDelAt(Number(r.delReq) || 0); });
-    A.call<{ req: { target: string; st: string } | null }>("mergeMine").then((r) => setMergeReq(r.req || null));
+    A.call<{ cn: number; delReq: number; ban?: { t: number; why: string } | null }>("mySet").then((r) => { listForm.setFieldValue("clan_notifications", String(Number(r.cn) || 0), { dontUpdateMeta: true }); setDelAt(Number(r.delReq) || 0); setBan(r.ban || null); });
     A.call<{ names?: string[]; part?: string[] }>("unranked").then((r) => { const me = name.toLowerCase(), low = (a?: string[]) => (a || []).map((x) => String(x).toLowerCase()); setUnranked(low(r.names).includes(me)); setFull(!low(r.part).includes(me)); savedU.current = { on: low(r.names).includes(me), full: !low(r.part).includes(me) }; });
     get<Level[]>("/levels").then(setLevels, () => {});
     get<{ records: { level: { id: number | string } | null }[] }>("/users/" + encodeURIComponent(name)).then((u) => setBeaten(u.records.map((r) => String(r.level?.id))), () => {});
@@ -132,7 +119,7 @@ function SignedIn() {
       if (x?.exists()) { const o = x.data() as Record<string, unknown>; setDc({ name: String(o.name || o.username || o.n || ""), at: Number(o.at || o.ts || 0) }); }
     })();
   }, [name]);
-  useEffect(() => { if (pick === "merge" && !players.length) get<LeaderboardPage>("/leaderboard?per_page=500").then((b) => setPlayers(b.data.map((u) => u.name)), () => {}); }, [pick]);
+  useEffect(() => { if (pick === "merge" && !players.length) A.call<{ names: string[] }>("userPick", { kind: "placeholder" }).then((r) => setPlayers(r.names || []), () => {}); }, [pick]);
 
   // AREDL's profile settings form: TanStack Form, checked with its schema on every change
   const form = useForm({
@@ -171,12 +158,19 @@ function SignedIn() {
   });
   const submitWith = (f: { handleSubmit: () => unknown }) => (e: React.FormEvent) => { e.preventDefault(); e.stopPropagation(); f.handleSubmit(); };
   const errs = (m: { isTouched: boolean; isValid: boolean; errors: unknown[] }, tried: boolean) => ((tried || m.isTouched) && !m.isValid ? (m.errors as { message?: string }[]) : null);
-  // AREDL's Refresh Avatar: pulls your picture (and decoration) from Discord again. Without Discord linked, pick a picture instead.
+  // AREDL's Refresh Avatar: pulls your picture (and decoration) from Discord again, or from Google for an account without Discord.
   const myDeco = useDecoration(name);
   const qc = useQueryClient();
   const refreshAvatar = async () => {
-    if (!dc) { avIn.current?.click(); return; }
     await act({ loading: "Refreshing avatar...", error: "Failed to refresh avatar: ", success: "Avatar refreshed successfully, changes might take a few minutes to appear" }, async () => {
+      if (!dc) {
+        const g = A.user!.providerData.find((p) => p.providerId === "google.com")?.photoURL;
+        if (!g || !/^https:\/\//.test(g)) return { ok: false, message: "Connect your Discord account first." };
+        const F = await import("firebase/firestore");
+        await F.setDoc(F.doc(A.db!, "profiles/" + lower), { uid: A.user!.uid, avatar: g, ts: Date.now() }, { merge: true });
+        saved.current = { ...saved.current, avatar: g }; setProf((p) => ({ ...p, avatar: g })); clearReads();
+        return { ok: true };
+      }
       const t = await A.token();
       await fetch("/api/discord-link?step=refresh", { method: "POST", headers: { Authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify({ uid: A.user!.uid, force: true }) }).catch(() => null);
       const F = await import("firebase/firestore");
@@ -195,17 +189,13 @@ function SignedIn() {
     const j = await fetch("/api/discord-link?step=start", { method: "POST", headers: { Authorization: "Bearer " + t } }).then((r) => r.json()).catch(() => ({}));
     if (j?.url) location.href = j.url; else toast("Failed to connect account: " + (j?.message || "Unknown error"), true);
   };
-  const unlinkDiscord = async () => {
-    const t = await A.token();
-    const j = await fetch("/api/discord-link?step=unlink", { method: "POST", headers: { Authorization: "Bearer " + t } }).then((r) => r.json()).catch(() => ({}));
-    if (j?.ok) setDc(null); else toast(j?.message || "Couldn't unlink.", true);
-  };
   const cc = useStore(form.store, (st) => st.values.country), bglv = useStore(form.store, (st) => st.values.background_level);
   const country = COUNTRIES.find(([c]) => c === cc);
   const bgLevel = levels.find((l) => String(l.id) === bglv);
   // with none picked, the profile uses the hardest beaten level, so the preview shows that one (captioned "None", like AREDL)
   const bgShown = bgLevel || levels.filter((l) => l.position && beaten.includes(String(l.id))).sort((x, y) => (x.position || 0) - (y.position || 0))[0];
   const cnv = useStore(listForm.store, (st) => st.values.clan_notifications);
+  const own = A.user!.uid.startsWith("discord_"); // the account was made with Discord
   const google = A.user!.providerData.find((p) => p.providerId === "google.com");
 
   return (
@@ -228,29 +218,29 @@ function SignedIn() {
             </div>
             <div className="flex w-1/3 flex-col gap-4 items-center">
               <div className="relative inline-block shrink-0 overflow-visible size-32"><img alt="Avatar" className="size-9 rounded-full w-full h-full" referrerPolicy="no-referrer" src={prof.avatar || AVATAR_DEFAULT} />{myDeco && <img alt="Discord Avatar Decoration" className="pointer-events-none absolute left-1/2 top-1/2 z-10 size-[120%] max-w-none -translate-x-1/2 -translate-y-1/2 object-contain" src={myDeco} />}</div>
-              <input ref={avIn} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) { try { const v = await readImage(f); setProf((p) => ({ ...p, avatar: v })); toast("New picture ready. Press Save Changes to keep it."); } catch { toast("Couldn't read that image.", true); } } e.target.value = ""; }} />
               <button type="button" className={BTN_PRIMARY} onClick={refreshAvatar}><RefreshCcw />Refresh Avatar</button>
-              
             </div>
           </div>
           <div className="flex flex-col w-full">
             <form.Field name="country">{(f) => <FieldLabel htmlFor="country" label="Country:" errors={errs(f.state.meta, tried)} />}</form.Field>
-            <p className={NOTE}>{ccLocked ? "Note: You have already set your country. Please contact a staff member to be able to change it." : "Your flag shows next to your name everywhere on the list. Pick the country you play from."}</p>
+            <p className={NOTE}>{ccLocked ? "Note: You have already set your country. Please contact a staff member to be able to change it." : "Note: You can only set your country once. After it has been set, you will have to contact a staff member to change it again."}</p>
             <button type="button" id="country" disabled={ccLocked} className={clsx(ccLocked ? BTN_OUTLINE.replace("cursor-pointer ", "") : BTN_OUTLINE, "w-fit max-w-none", ccLocked && "opacity-50 cursor-not-allowed")} onClick={() => setPick("country")}>
               <span className="text-secondary-foreground flex gap-2 items-center"><img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain" src={"/assets/flags/" + cc + ".svg"} alt="" />{country ? country[1] : cc.toUpperCase()}</span>
             </button>
           </div>
           <div className="flex flex-col w-full gap-2">
+            {ban ? <>Leaderboard status: <p className="text-secondary-light">You have been banned from the list.</p></> : (<>
             <div className="flex flex-col">
               <label htmlFor="unranked">Leaderboard status:</label>
               <p className={NOTE}>You can choose here whether you want to be on the leaderboard or not. If unranked, you will still be able to submit records and see your profile, but you will not get any points for your completions nor will you appear on the leaderboard.</p>
-              <Sw id="unranked" checked={unranked} label="Unranked" onChange={(v) => setUnranked(v)} />
+              <Sw id="unranked" checked={unranked} label={unranked ? "Unranked" : "Normal"} onChange={(v) => setUnranked(v)} />
             </div>
-            <div className="flex flex-col">
+            {unranked && <div className="flex flex-col">
               <label htmlFor="full_unranked">Unranked status:</label>
               <p className={NOTE}>When unranked, whether your completions should still contribute points to your country and clan&apos;s profiles or not. (Regardless of this setting, your own profile will stay unranked)</p>
-              <Sw id="full_unranked" checked={full} label="Fully unranked" onChange={(v) => setFull(v)} />
-            </div>
+              <Sw id="full_unranked" checked={full} label={full ? "Fully unranked" : "User profile only"} onChange={(v) => setFull(v)} />
+            </div>}
+            </>)}
           </div>
           <div className="flex flex-col">
             <form.Field name="background_level">{(f) => <FieldLabel htmlFor="background_level" label="Profile background:" errors={errs(f.state.meta, tried)} />}</form.Field>
@@ -269,6 +259,18 @@ function SignedIn() {
           <button type="submit" disabled={busy} className={SUBMIT}><p>Save Changes</p></button>
         </form>
       </Section>
+
+      {ban && (
+        <Section title="Ban History">
+          <div className="flex flex-col gap-4"><div className="flex gap-4 flex-col lg:flex-row">
+            <div className="p-4 border rounded-lg text-destructive">
+              <p className="text-secondary-light">{ban.t ? new Date(ban.t).toLocaleDateString("en-US") + " - " : ""}Permanent</p>
+              <p className="text-destructive font-semibold uppercase">Banned</p>
+              <p className="text-secondary-foreground">Reason: {ban.why || "No reason provided"}</p>
+            </div>
+          </div></div>
+        </Section>
+      )}
 
       <Section title="List Settings">
         <form id="submit-list-settings" className="w-full flex flex-col gap-4 items-center py-2" onSubmit={submitWith(listForm)}>
@@ -294,10 +296,10 @@ function SignedIn() {
           <div className="flex flex-col gap-4 sm:gap-6">
             <Section title="Merge Request" className="">
               <div className="flex flex-col w-full gap-2">
-                <p className="text-secondary-light wrap-break-word leading-relaxed">You can request here for your account to be merged with a placeholder player (a player who is on the list from the old website, or because they created, verified or published a level, but who has no account yet).{mergeReq ? " Your request to be merged with " + mergeReq.target + " is " + (mergeReq.st === "done" ? "done." : mergeReq.st === "declined" ? "declined." : "waiting for the staff.") : ""}</p>
+                <p className="text-secondary-light wrap-break-word leading-relaxed">You can request here for your account to be merged with a placeholder account (one that was created automatically after the data migration from the previous website, or because you created/verified/published a level on the list).</p>
                 <div className="flex flex-col lg:flex-row w-full max-w-full gap-2">
                   <button type="button" className={clsx(BTN_OUTLINE, "w-fit gap-1 text-secondary-foreground")} onClick={() => setPick("merge")}>Selected User:<span className="text-secondary-light">{merge || "None"}</span></button>
-                  <button type="button" className={clsx(BTN_PRIMARY, "w-full")} onClick={async () => { const r = await act({ loading: "Submitting merge request...", error: "Failed to submit merge request: ", success: () => "Submitted merge request for " + merge }, async () => merge ? A.call<{ target: string }>("mergeReq", { target: merge }) : { ok: false, message: "No user selected." }); if (r.ok) setMergeReq({ target: merge, st: "pending" }); }}>Submit merge request</button>
+                  <button type="button" className={clsx(BTN_PRIMARY, "w-full")} onClick={() => { if (merge) act({ loading: "Submitting merge request...", error: "Failed to submit merge request: ", success: () => "Submitted merge request for " + merge }, () => A.call<{ target: string }>("mergeReq", { target: merge })); }}>Submit merge request</button>
                 </div>
               </div>
             </Section>
@@ -314,26 +316,29 @@ function SignedIn() {
               <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" fill="#7289da" viewBox="0 0 24 24"><title>Discord</title><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" /></svg>
               <div className="flex flex-col justify-center ml-4 w-2xs">
                 <h3 className="text-lg font-semibold">Discord</h3>
-                {dc ? <><p>{dc.name}</p>{dc.at ? <p className="text-secondary-light">Added on {new Date(dc.at).toLocaleDateString("en-US")}</p> : null}<button type="button" className="text-secondary-light text-sm w-fit hover:text-destructive hover:underline cursor-pointer" onClick={unlinkDiscord}>Unlink</button></>
+                {dc ? <><p>{dc.name}</p>{dc.at ? <p className="text-secondary-light">Added on {new Date(dc.at).toLocaleDateString("en-US")}</p> : null}</>
                   : <button type="button" className={clsx(BTN_PRIMARY, "w-fit")} onClick={linkDiscord}><Plus />Connect</button>}
               </div>
+              {dc && !own && <button type="button" aria-label="Change the connected Discord account" className="ml-2 size-8 cursor-pointer hover:text-secondary-light self-center" onClick={linkDiscord}><Pencil /></button>}
             </div>
-            <p className="text-secondary-light block flex-1 text-justify">Link your Discord account so you can log in with it and your Discord name shows on your profile. If you ever want to move your Timmylist account to another Discord account, unlink it here and connect the new one, or ask the list staff.</p>
+            <p className="text-secondary-light block flex-1 text-justify">{own ? "This is the main account you use to log in. If you ever want to move your Timmylist account to another discord account, please contact the list staff." : "You can link your Discord account here to log in with it as well. Your avatar and its decoration are taken from it."}</p>
           </div>
           <div className="flex gap-4 flex-col lg:flex-row">
             <div className="flex gap-4">
-              <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24"><title>Google</title><path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.58-5.17 3.58-8.81Z" /><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.9l-3.88-3.01c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.1A12 12 0 0 0 12 24Z" /><path fill="#FBBC05" d="M5.29 14.29A7.2 7.2 0 0 1 4.91 12c0-.8.14-1.57.38-2.29v-3.1H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4.01-3.1Z" /><path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44A11.97 11.97 0 0 0 12 0 12 12 0 0 0 1.28 6.61l4.01 3.1C6.23 6.88 8.88 4.77 12 4.77Z" /></svg>
+              <GoogleIcon size={64} />
               <div className="flex gap-2 ml-4 w-2xs items-center">
                 <div className="flex flex-col justify-center">
                   <h3 className="text-lg font-semibold">Google</h3>
-                  {google ? <><p>{google.email || google.displayName}</p><p className="text-secondary-light">Used to log in</p></> : <p className="text-secondary-light">Not connected</p>}
+                  {google ? <p>{google.email || google.displayName}</p> : <button type="button" className={clsx(BTN_PRIMARY, "w-fit")} onClick={() => act({ loading: "Connecting account...", error: "Failed to connect account: ", success: "Google account connected" }, async () => { const e = await A.linkGoogle(); return { ok: !e, message: e }; })}><Plus />Connect</button>}
                 </div>
               </div>
             </div>
-            <p className="text-secondary-light block flex-1">You can also log in with Google. The Google account you log in with stays attached to your Timmylist account; to use a different one, ask the list staff.</p>
+            <p className="text-secondary-light block flex-1">You can link a Google account here to log in with it as well. This is useful if you ever lose access to your Discord account.</p>
           </div>
         </div>
       </Section>
+
+      <PasswordSection />
 
       <Section title="Developer Settings" className="">
         <div>
@@ -367,10 +372,41 @@ function SignedIn() {
 
       {pick === "country" && <Picker title="Select Country" head="Country" value={cc} items={COUNTRIES.map(([c, n]) => ({ key: c, label: n, img: "/assets/flags/" + c + ".svg" }))} onClose={() => setPick("")} onSave={(v) => { if (v) { form.setFieldValue("country", v); form.setFieldMeta("country", (m) => ({ ...m, isTouched: true })); } setPick(""); }} />}
       {pick === "background" && <Picker title="Select Level" head="Level" value={bglv} items={levels.filter((l) => beaten.includes(String(l.id))).map((l) => ({ key: String(l.id), label: (l.position ? "#" + l.position + " " : "") + l.name }))} onClose={() => setPick("")} onSave={(v) => { form.setFieldValue("background_level", v); form.setFieldMeta("background_level", (m) => ({ ...m, isTouched: true })); setPick(""); }} />}
-      {pick === "merge" && <Picker title="Select User" head="User" value={merge} items={players.filter((p) => p.toLowerCase() !== name.toLowerCase()).map((p) => ({ key: p, label: p }))} onClose={() => setPick("")} onSave={(v) => { setMerge(v); setPick(""); }} />}
-      {ask === "delete" && <Confirm title="Delete account" text="Are you sure you want to delete your account? The list staff will be asked to delete it. This action cannot be undone." destructive onClose={() => setAsk("")} onConfirm={async () => { const r = await A.call<{ t: number }>("delReq"); if (r.ok) { setDelAt(r.t || Date.now()); toast("Your request was sent. The staff will delete your account soon."); } else toast("Failed to delete user: " + (r.message || "Unknown error"), true); }} />}
+      {pick === "merge" && <Picker title="Select User" sub="Merge requests can only be used for accounts that haven't previously been linked to another discord account. If you cannot find your account here, ask the list staff." head="User" value={merge} items={players.filter((p) => p.toLowerCase() !== name.toLowerCase()).map((p) => ({ key: p, label: p }))} onClose={() => setPick("")} onSave={(v) => { setMerge(v); setPick(""); }} />}
+      {ask === "delete" && <Confirm title="Confirm Account Deletion" button="Delete" text="Are you sure you want to delete your account? This action cannot be undone." destructive onClose={() => setAsk("")} onConfirm={async () => { const r = await A.call<{ t: number }>("delReq"); if (r.ok) { setDelAt(r.t || Date.now()); toast("Your request was sent. The staff will delete your account soon."); } else toast("Failed to delete user: " + (r.message || "Unknown error"), true); }} />}
       {ask === "revoke" && <Confirm title="Log out all sessions" text="Are you sure you want to log out of every device and revoke all your API keys? You will need to log in again." destructive onClose={() => setAsk("")} onConfirm={async () => { const r = await act({ loading: "Logging out all sessions...", error: "Failed to logout all sessions: ", success: "Logged out all sessions successfully" }, () => A.call("revokeAll")); if (r.ok) A.signOut(); }} />}
     </>
+  );
+}
+
+// Login & Password: change the password (and give an email, so a forgotten password can be reset), or set one for an
+// account made with Discord or Google.
+function PasswordSection() {
+  const A = useAuth();
+  const has = A.user!.providerData.some((p) => p.providerId === "password"), mail = madeUpMail(A.user!.email) ? "" : A.user!.email || "";
+  const [cur, setCur] = useState(""), [next, setNext] = useState(""), [again, setAgain] = useState(""), [email, setEmail] = useState(has ? "" : mail), [busy, setBusy] = useState(false);
+  const bad = (rule: z.ZodType, v: string) => { if (!v) return null; const r = rule.safeParse(v); return r.success ? null : [{ message: r.error.issues[0].message }]; };
+  const eMail = bad(emailRule, email), eNext = bad(passwordRule, next), eAgain = again && again !== next ? [{ message: "The passwords do not match." }] : null;
+  const ready = !!next && next === again && !eNext && (has ? !!cur : !!email && !eMail);
+  const run = async (m: Parameters<typeof act>[0], f: () => Promise<string>, done: () => void) => { setBusy(true); const r = await act(m, async () => { const e = await f(); return { ok: !e, message: e }; }); setBusy(false); if (r.ok) done(); };
+  return (
+    <Section title="Login & Password" className="">
+      <p className={TEXT}>{has ? (mail ? "Your email is " + mail + ". It is only used to log in and to reset your password." : "Your account has no email yet. Add one to be able to reset your password if you ever forget it.") : "Set a password to also log in with your username or email. The email is only used to log in and to reset your password."}</p>
+      <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (ready) run({ loading: "Updating password...", error: "Failed to update password: ", success: "Password updated" }, () => A.setPassword(cur, next, email.trim()), () => { setCur(""); setNext(""); setAgain(""); }); }}>
+        <div className="flex flex-col lg:flex-row gap-4">
+          {has ? <TextBox id="cur-pass" label="Current password" type="password" placeholder="Your current password" auto="current-password" value={cur} onChange={setCur} /> : <TextBox id="set-email" label="Email" type="email" placeholder="you@example.com" auto="email" value={email} onChange={setEmail} errors={eMail} />}
+          <TextBox id="new-pass" label="New password" type="password" placeholder="At least 8 characters" auto="new-password" value={next} onChange={setNext} errors={eNext} />
+          <TextBox id="new-pass2" label="Confirm new password" type="password" placeholder="Repeat it" auto="new-password" value={again} onChange={setAgain} errors={eAgain} />
+        </div>
+        <SubmitButton label={has ? "Change password" : "Set password"} busy={busy} disabled={!ready} className="w-fit" />
+      </form>
+      {has && !mail && (
+        <form className="flex flex-col lg:flex-row gap-4 lg:items-end" onSubmit={(e) => { e.preventDefault(); if (cur && email && !eMail) run({ loading: "Sending email...", error: "Failed to add email: ", success: "Open the link we sent to " + email.trim() + " to finish" }, () => A.setEmail(cur, email.trim()), () => { setCur(""); setEmail(""); }); }}>
+          <TextBox id="add-email" label="Add an email" type="email" placeholder="you@example.com" auto="email" help={cur ? undefined : "Type your current password above first."} value={email} onChange={setEmail} errors={eMail} />
+          <SubmitButton label="Add email" busy={busy} disabled={!cur || !email || !!eMail} className="" />
+        </form>
+      )}
+    </Section>
   );
 }
 

@@ -23,7 +23,13 @@ export type AuthState = {
   login: () => void;
   /** AREDL's completeLogin: finishes the sign-in on /login and says which pop-up to show */
   completeLogin: (token: string, name: string) => Promise<{ ok: boolean; showToast: string }>;
-  password: (name: string, pass: string, create?: { confirm: string }) => Promise<void>;
+  /** each of these answers "" when it worked, or what went wrong */
+  password: (name: string, pass: string) => Promise<string>;
+  signUp: (name: string, email: string, pass: string) => Promise<string>;
+  resetPassword: (email: string) => Promise<string>;
+  linkGoogle: () => Promise<string>;
+  setPassword: (current: string, next: string, email: string) => Promise<string>;
+  setEmail: (current: string, email: string) => Promise<string>;
   claim: (name: string) => Promise<void>;
   signOut: () => Promise<void>;
   token: () => Promise<string>;
@@ -38,18 +44,32 @@ type Me = { uid: string; prof: Prof; admin: boolean };
 const ME = "tml-me";
 const readMe = (): Me | null => { try { const m = JSON.parse(localStorage.getItem(ME) || "null"); return m && m.uid && m.prof?.username ? m : null; } catch { return null; } };
 const keepMe = (m: Me | null) => { try { if (m) localStorage.setItem(ME, JSON.stringify(m)); else localStorage.removeItem(ME); } catch { /* ignore */ } };
-const hello = () => { import("../components/Toaster").then(({ toast }) => toast("Logged in successfully")); };
+const toast2 = (t: string) => { import("../components/Toaster").then(({ toast }) => toast(t)); };
+const hello = () => toast2("Logged in successfully");
 export const useAuth = () => useContext(Ctx)!;
 export const validName = (u: string) => /^[A-Za-z0-9_-]{3,20}$/.test(u);
+const WRONG = "Wrong username or password";
+/** emails the old site made up for accounts without one */
+export const madeUpMail = (e?: string | null) => !!e && /@users\.timmylist\.app$/.test(e);
+// "Stay logged in": off keeps the login for this tab only
+const STAY = "tml-stay";
+export const staysIn = () => { try { return localStorage.getItem(STAY) !== "0"; } catch { return true; } };
+export const setStay = (v: boolean) => { try { if (v) localStorage.removeItem(STAY); else localStorage.setItem(STAY, "0"); } catch { /* ignore */ } };
+const keepFor = (A: typeof import("firebase/auth"), auth: Auth) => A.setPersistence(auth, staysIn() ? A.browserLocalPersistence : A.browserSessionPersistence).catch(() => {});
 const mail = (n: string) => n.toLowerCase() + "@users.timmylist.app";
 const errText = (e: unknown) => {
   const c = String((e as { code?: string })?.code || "");
-  if (/wrong-password|invalid-credential|user-not-found|invalid-login/.test(c)) return "Wrong username or password.";
-  if (/email-already-in-use/.test(c)) return "That username is taken.";
-  if (/popup-closed|cancelled-popup/.test(c)) return "Sign-in was cancelled.";
-  if (/too-many-requests/.test(c)) return "Too many tries. Wait a minute and try again.";
-  if (/unauthorized-domain/.test(c)) return "Sign-in isn't set up for this address yet.";
-  return "Couldn't sign in. Try again.";
+  if (/wrong-password|invalid-credential|user-not-found|invalid-login/.test(c)) return WRONG;
+  if (/tml.taken/.test(c)) return "That username is taken";
+  if (/email-already-in-use/.test(c)) return "This email already has an account";
+  if (/popup-closed|cancelled-popup/.test(c)) return "The login was cancelled";
+  if (/too-many-requests/.test(c)) return "Too many tries. Wait a few minutes and try again";
+  if (/unauthorized-domain/.test(c)) return "Logging in isn't set up for this address yet";
+  if (/weak-password/.test(c)) return "The password is too weak";
+  if (/invalid-email/.test(c)) return "This isn't a valid email";
+  if (/requires-recent-login/.test(c)) return "Log out and back in first, then try again";
+  if (/popup-blocked/.test(c)) return "Your browser blocked the Google window";
+  return "Something went wrong. Try again";
 };
 
 function loadConfig(): Promise<Record<string, string> | null> {
@@ -78,6 +98,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const nav = useNavigate();
   const inflight = useRef<{ uid: string; p: Promise<void> } | null>(null);
   const newName = useRef<string | null>(null);
+  const creating = useRef(false); // a sign up is still saving its username
+  const claimed = useRef<{ uid: string; prof: Prof } | null>(null);
+  const [version, bump] = useState(0); // goes up when a login method was added
 
   // your profile and staff rights; one read at a time, shared by whoever asks (AREDL's `inflight`)
   const loadUser = (u: User, db: Firestore): Promise<void> => {
@@ -103,8 +126,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const exp = await u.getIdTokenResult().then((r) => new Date(r.expirationTime).getTime()).catch(() => 0);
         const old = readMe();
         if (!read && old?.uid === u.uid) { prof = old.prof; adm = old.admin; }
+        if (!prof && claimed.current?.uid === u.uid) prof = claimed.current.prof;
         if (read) keepMe(prof ? { uid: u.uid, prof, admin: adm } : null);
-        setUser(u); setProfile(prof); setNoName(read && !prof); setAdmin(adm); setExpires(exp);
+        setUser(u); setProfile(prof); setNoName(read && !prof && !creating.current); setAdmin(adm); setExpires(exp);
       }
     })();
     inflight.current = { uid: u.uid, p };
@@ -135,7 +159,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const [{ initializeApp }, A, F] = await Promise.all([import("firebase/app"), import("firebase/auth"), import("firebase/firestore")]);
       const app = initializeApp(cfg);
       const auth = A.getAuth(app), db = F.getFirestore(app);
-      await A.setPersistence(auth, A.browserLocalPersistence).catch(() => {});
+      await keepFor(A, auth);
       setFb({ app, auth, db });
       off = A.onAuthStateChanged(auth, async (u) => {
         clearTimeout(again);
@@ -154,11 +178,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const F = await import("firebase/firestore");
       const lower = name.toLowerCase();
       const taken = await F.getDoc(F.doc(fb!.db, "usernames/" + lower));
-      if (taken.exists()) throw { code: "auth/email-already-in-use" };
+      if (taken.exists()) throw { code: "tml/taken" };
       const b = F.writeBatch(fb!.db);
       b.set(F.doc(fb!.db, "usernames/" + lower), { uid, lower });
       b.set(F.doc(fb!.db, "users/" + uid), { username: name, lower, ts: Date.now() });
       await b.commit();
+      claimed.current = { uid, prof: { username: name, lower } };
       keepMe({ uid, prof: { username: name, lower }, admin: false });
       setProfile({ username: name, lower }); setNoName(false);
     };
@@ -170,6 +195,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       google: async () => {
         if (!fb) return; setError("");
         const A = await import("firebase/auth");
+        await keepFor(A, fb.auth);
         await A.signInWithPopup(fb.auth, new A.GoogleAuthProvider()).catch((e) => { setError(errText(e)); throw e; });
         hello();
       },
@@ -179,6 +205,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const A = await import("firebase/auth");
         newName.current = name;
         try {
+          await keepFor(A, fb.auth);
           const c = await A.signInWithCustomToken(fb.auth, tok).catch((e) => { console.error("Failed to complete login:", e?.code); return null; });
           if (!c) return { ok: false, showToast: "loginFailedToken" };
           try { await loadUser(c.user, fb.db); }
@@ -186,25 +213,59 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return { ok: true, showToast: "loginSuccess" };
         } finally { newName.current = null; }
       },
-      password: async (name, pass, create) => {
-        if (!fb) return; setError("");
-        if (!validName(name)) { setError("Usernames are 3-20 characters: letters, numbers, _ or -"); throw new Error("name"); }
+      password: async (name, pass) => {
+        if (!fb) return "Something went wrong. Try again";
         const A = await import("firebase/auth");
-        if (create) {
-          if (pass.length < 8) { setError("Pick a longer password (at least 8 characters)."); throw new Error("pass"); }
-          if (pass !== create.confirm) { setError("The two passwords don't match."); throw new Error("pass"); }
-          const F = await import("firebase/firestore");
-          if ((await F.getDoc(F.doc(fb.db, "usernames/" + name.toLowerCase()))).exists()) { setError("That username is taken."); throw new Error("taken"); }
-          const cr = await A.createUserWithEmailAndPassword(fb.auth, mail(name), pass).catch((e) => { setError(errText(e)); throw e; });
-          await claimName(cr.user.uid, name).catch(async (e) => { await cr.user.delete().catch(() => {}); setError(errText(e)); throw e; });
-        } else {
-          // after a name change the password still belongs to the name the account was made with
-          const F = await import("firebase/firestore");
-          const un = await F.getDoc(F.doc(fb.db, "usernames/" + name.toLowerCase())).catch(() => null);
-          const key = un?.exists() ? String((un.data() as { login?: string }).login || name) : name;
-          await A.signInWithEmailAndPassword(fb.auth, mail(key), pass).catch((e) => { setError(errText(e)); throw e; });
-        }
-        hello();
+        await keepFor(A, fb.auth);
+        const mailLogin = (m: string) => A.signInWithEmailAndPassword(fb.auth, m, pass).then(() => "", (e) => errText(e));
+        if (name.includes("@")) { const r = await mailLogin(name); if (!r) hello(); return r; }
+        if (!validName(name)) return WRONG;
+        // accounts from the old site have a made-up email from the name they were created with; the others are looked up by the server
+        const F = await import("firebase/firestore");
+        const un = await F.getDoc(F.doc(fb.db, "usernames/" + name.toLowerCase())).catch(() => null);
+        const first = await mailLogin(mail(un?.exists() ? String((un.data() as { login?: string }).login || name) : name));
+        if (!first) { hello(); return ""; }
+        if (first !== WRONG) return first;
+        const r = await fetch("/api/social", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ a: "pwLogin", name, pass }) }).then((x) => x.json()).catch(() => ({ message: "Couldn't reach the site. Try again" }));
+        if (!r.ok) return r.message || WRONG;
+        const e = await A.signInWithCustomToken(fb.auth, r.token).then(() => "", errText); if (!e) hello(); return e;
+      },
+      signUp: async (name, email, pass) => {
+        if (!fb) return "Something went wrong. Try again";
+        const A = await import("firebase/auth"), F = await import("firebase/firestore");
+        await keepFor(A, fb.auth);
+        if ((await F.getDoc(F.doc(fb.db, "usernames/" + name.toLowerCase())).catch(() => null))?.exists() !== false) return "That username is taken";
+        creating.current = true;
+        try {
+          const cr = await A.createUserWithEmailAndPassword(fb.auth, email, pass);
+          try { await claimName(cr.user.uid, name); } catch (e) { await cr.user.delete().catch(() => {}); throw e; }
+          toast2("Account created successfully"); return "";
+        } catch (e) { return errText(e); } finally { creating.current = false; }
+      },
+      resetPassword: async (email) => {
+        if (!fb) return "Something went wrong. Try again";
+        const A = await import("firebase/auth");
+        return A.sendPasswordResetEmail(fb.auth, email).then(() => "", (e) => (/user-not-found/.test(String(e?.code)) ? "" : errText(e)));
+      },
+      linkGoogle: async () => {
+        if (!user) return "You must be logged in";
+        const A = await import("firebase/auth");
+        return A.linkWithPopup(user, new A.GoogleAuthProvider()).then(() => { bump((n) => n + 1); return ""; }, (e) => (/credential-already-in-use|email-already-in-use/.test(String(e?.code)) ? "This Google account already belongs to another player" : errText(e)));
+      },
+      setPassword: async (cur, next, email) => {
+        if (!user) return "You must be logged in";
+        const A = await import("firebase/auth"), has = user.providerData.some((p) => p.providerId === "password");
+        try {
+          if (has) { await A.reauthenticateWithCredential(user, A.EmailAuthProvider.credential(user.email!, cur)); await A.updatePassword(user, next); }
+          else await A.linkWithCredential(user, A.EmailAuthProvider.credential(email, next));
+          bump((n) => n + 1); return "";
+        } catch (e) { return /wrong-password|invalid-credential/.test(String((e as { code?: string })?.code)) ? "The current password is wrong" : errText(e); }
+      },
+      setEmail: async (cur, email) => {
+        if (!user?.email) return "You must be logged in";
+        const A = await import("firebase/auth");
+        try { await A.reauthenticateWithCredential(user, A.EmailAuthProvider.credential(user.email, cur)); await A.verifyBeforeUpdateEmail(user, email); return ""; }
+        catch (e) { return /wrong-password|invalid-credential/.test(String((e as { code?: string })?.code)) ? "The current password is wrong" : errText(e); }
       },
       claim: async (name) => {
         setError("");
@@ -227,7 +288,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return j;
       },
     };
-  }, [ready, user, profile, isAdmin, error, fb, remembered, noName]);
+  }, [ready, user, profile, isAdmin, error, fb, remembered, noName, version]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

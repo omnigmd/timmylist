@@ -33,7 +33,7 @@ export async function profilePage({ request, env, params, waitUntil }) {
   const url = new URL(request.url), origin = url.origin;
   let raw = String(params.name || ""); try { raw = decodeURIComponent(raw); } catch (e) { /* keep as is */ }
   raw = raw.replace(/\.png$/i, "").slice(0, 40);
-  const go = "/#/player/" + encodeURIComponent(raw);
+  const go = "/profile/user/" + encodeURIComponent(raw);
   if (!url.searchParams.has("embed") && !BOT.test(request.headers.get("user-agent") || "")) return person(env, origin, go); // ?embed=1 shows the preview page itself (for checking)
   // Same tags AREDL's profile pages carry: "<name>'s Profile", the description, and a 1200x630 summary_large_image card
   let title = "Unknown User's Profile", image = SITE + "/icon-512.png", card = "summary", canon = SITE + "/profile/user/" + encodeURIComponent(raw), alt = "Unknown User";
@@ -54,7 +54,7 @@ export async function profilePage({ request, env, params, waitUntil }) {
 export async function levelPage({ request, env, params }) {
   const url = new URL(request.url), origin = url.origin;
   const id = String(params.id || "").replace(/[^0-9-]/g, "").slice(0, 12);
-  const go = "/#/level/" + id;
+  const go = "/list/" + id;
   if (!url.searchParams.has("embed") && !BOT.test(request.headers.get("user-agent") || "")) return person(env, origin, go); // ?embed=1 shows the preview page itself (for checking)
   let title = "The Timmylist | Hardest Timmy Levels in Geometry Dash, Ranked", desc = "The Timmylist is a ranked list of the hardest Timmy levels in Geometry Dash, with records, verifiers and a points leaderboard.", image = SITE + "/icon-512.png", card = "summary", heading = "Opening the list";
   try {

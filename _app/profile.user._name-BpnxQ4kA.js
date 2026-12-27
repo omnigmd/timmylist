@@ -1,1 +1,0 @@
-import{Vn as e,or as t}from"./index-FLORP9j-.js";var n=t(),r=()=>n.jsx(e,{text:`User not found.`});export{r as notFoundComponent};

@@ -97,6 +97,19 @@ async function authToken(sa) {
   if (!j.access_token) throw new Error("auth token");
   return j.access_token;
 }
+// The account's real email in Firebase Auth (accounts made on the old site have a made-up one)
+async function authUser(sa, uid) {
+  const r = await fetch("https://identitytoolkit.googleapis.com/v1/projects/" + sa.project_id + "/accounts:lookup", { method: "POST", headers: { "content-type": "application/json", Authorization: "Bearer " + (await authToken(sa)) }, body: JSON.stringify({ localId: [uid] }) });
+  if (!r.ok) throw new Error("lookup " + r.status);
+  const j = await r.json(); return (j.users && j.users[0]) || null;
+}
+// A Firebase custom token: signs the browser in to this account
+async function customToken(sa, uid) {
+  const now = Math.floor(Date.now() / 1000);
+  const body = { iss: sa.client_email, sub: sa.client_email, aud: "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit", iat: now, exp: now + 600, uid };
+  const data = b64uStr(JSON.stringify({ alg: "RS256", typ: "JWT" })) + "." + b64uStr(JSON.stringify(body));
+  return data + "." + (await rs256(sa.private_key, data));
+}
 // Sign-in check. First choice: verify the Firebase ID token's signature ourselves against Google's public keys
 // (needs no API key, so a key restricted to browser referrers can't break it). Fallback: ask Firebase (accounts:lookup).
 async function jwks() {
@@ -1011,6 +1024,10 @@ function lvlInfoPub(d, staffView) {
   return { updates: u, notes: n };
 }
 
+const REMOVED = new Set(("dcSay presence online clipGet lvcList progLevel progGet chalGet pollGet sugGet clipList vote inbox msgs send quiet disSet schedSet schedRun wpSet wpGet react img del edit pin search report block notes "
+  + "progDel chalPost chalDel pollVote pollEnd sugAdd sugVote sugPromote sugDel frFeed frHide frOnline frList frRemove frReq frAccept frDecline frCancel clipNew clipPut clipDone clipMine clipDel clipLike clipCm clipCmDel lvcDel clipReport "
+  + "grpDelete grpCreate grpInfo grpAdd grpLeave grpKick grpRename gcKick gcInfo gcJoin gcPoll gcSig callStart callEnd callGet callAnswer ctlStop ctlList ctlEnd ctlStart pushKey pushState pushSub pushOff pushPrefs pushTest stSet stGet "
+  + "hist pins appeal modMute setLock setWords chatCfg setMod mods appeals appealAct clipReports clipRepAct mod modDel repimg dismiss mute unmute purge").split(" "));
 export async function onRequestPost(context) {
   const { request, env } = context;
   // alerts finish after the reply when the platform allows it; otherwise (tests, local runs) they are awaited
@@ -1024,7 +1041,23 @@ export async function onRequestPost(context) {
   if (!body || typeof body !== "object") return json({ error: "bad request" }, 400);
   const a = body.a, bearer = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   try {
+    // features of the old site that AREDL doesn't have, switched off (their saved data is untouched)
+    if (REMOVED.has(a)) return json({ error: "removed", message: "This feature was removed." }, 410);
     const uid = bearer ? await verifyIdToken(bearer, FIREBASE_API_KEY, sa.project_id) : null;
+
+    // ---------- log in with a username: Firebase only knows emails, so the password is checked here for the account behind the name ----------
+    if (a === "pwLogin") {
+      const nm = oneLine(body.name, 40).trim(), pass = String(body.pass || "").slice(0, 200), ip = request.headers.get("cf-connecting-ip") || "x", no = () => json({ error: "wrong", message: "Wrong username or password" }, 401);
+      if (!rate("ip" + ip, "pwl", 10, 60000) || !rate("n" + nm.toLowerCase(), "pwl", 10, 300000)) return json({ error: "slow", message: "Too many tries. Wait a few minutes and try again" }, 429);
+      if (!nm || pass.length < 6) return no();
+      const u = await uidOf(sa, nm), au = u ? await authUser(sa, u) : null;
+      if (!au || !au.email || au.disabled) return no();
+      const key = FIREBASE_API_KEY || (await loadModel(env, new URL(request.url).origin)).pg.key;
+      const r = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + encodeURIComponent(key), { method: "POST", headers: { "content-type": "application/json", Referer: "https://www.timmylist.org/" }, body: JSON.stringify({ email: au.email, password: pass, returnSecureToken: true }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || j.localId !== u) return /TOO_MANY/.test(String(j.error && j.error.message)) ? json({ error: "slow", message: "Too many tries. Wait a few minutes and try again" }, 429) : no();
+      return json({ ok: true, token: await customToken(sa, u) });
+    }
 
     // ---------- v286: leaderboard status (public list of accounts that chose Unranked) ----------
     if (a === "unranked") {
@@ -1259,7 +1292,7 @@ export async function onRequestPost(context) {
       steps.push({ n: "Signed in", ok: true, d: "account ..." + uid.slice(-4) });
       await step("Profile found", async () => { const n = await userName(sa, uid); if (!n) throw new Error("no profile for this account"); return n; });
       await step("Database read", async () => { await fsGet(sa, "chatcfg/main"); return "ok"; });
-      await step("Chat history", async () => { const r = await fsMsgs(sa, "main", "", 1); return r.length + " message(s) found"; });
+      await step("Username login", async () => { const u = await authUser(sa, uid); if (!u) throw new Error("account not found"); return "ok"; });
       await step("Database write", async () => { await fsSet(sa, "chatdiag/" + uid, [[["ts"], Date.now()]]); return "ok"; });
       return json({ ok: true, steps, allOk: steps.every((s) => s.ok), v: "v242" });
     }
@@ -2027,7 +2060,8 @@ export async function onRequestPost(context) {
     // v470: your own list settings, and asking the staff to delete your account
     if (a === "mySet") {
       const d = (await fsGet(sa, "profx/" + uid)) || {}, dr = await fsGet(sa, "delreq/" + uid);
-      return json({ ok: true, cn: Number(d.cn) || 0, delReq: dr && dr.t ? Number(dr.t) : 0 });
+      const bn = ((await fsGet(sa, "approved/cfg_bans")) || {}).names || {}, b = bn[String(name).toLowerCase()];
+      return json({ ok: true, cn: Number(d.cn) || 0, delReq: dr && dr.t ? Number(dr.t) : 0, ban: b ? { t: Number(b.t) || 0, why: String(b.why || "") } : null });
     }
     // v3: sign this account out everywhere (Firebase stops refreshing every session it has; each one ends within the hour)
     if (a === "revokeAll") {
@@ -2779,6 +2813,7 @@ export async function onRequestPost(context) {
       if (!rate(uid, "merge", 4, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
       const target = oneLine(body.target, 40);
       if (!target) return json({ error: "bad request", message: "Pick the player to merge with." }, 400);
+      { const tu = await uidOf(sa, target), td = tu ? await fsGet(sa, "users/" + tu) : null; if (td && String(td.username || "").toLowerCase() === target.toLowerCase()) return json({ error: "account", message: "This account isn't a placeholder." }, 409); }
       if (target.toLowerCase() === String(name).toLowerCase()) return json({ error: "self", message: "That is already your name." }, 400);
       const prev = await fsGet(sa, "mergereq/" + uid);
       await fsSet(sa, "mergereq/" + uid, [[["uid"], uid], [["name"], name], [["target"], target], [["ts"], Date.now()], [["up"], Date.now()], [["st"], "pending"], [["by"], undefined], [["bn"], undefined]]);
@@ -2789,7 +2824,18 @@ export async function onRequestPost(context) {
       const d = await fsGet(sa, "mergereq/" + uid);
       return json({ ok: true, req: d ? { target: d.target || "", ts: d.ts || 0, st: d.st || "pending" } : null });
     }
-    // ---------- admins change a player's name (Settings). Accounts and placeholder players; everything saved under the old name moves along ----------
+    // ---------- the players AREDL's "Select User" windows offer: placeholders (merge requests) or players with an account (clan invites) ----------
+    if (a === "userPick") {
+      if (!rate(uid, "upick", 20, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
+      const accs = (await fsList(sa, "users", 1500)).map((u) => String(u.username || "")).filter(Boolean), by = (p, q) => p.toLowerCase().localeCompare(q.toLowerCase());
+      if (body.kind !== "placeholder") return json({ ok: true, names: accs.sort(by) });
+      const has = new Set(accs.map((n) => n.toLowerCase())), out = new Map(), put = (n) => { n = String(n || "").trim(); const k = n.toLowerCase(); if (n && !has.has(k) && !out.has(k)) out.set(k, n); };
+      const M = await loadModel(env, new URL(request.url).origin);
+      for (const r of M.BASE) put(r.user);
+      for (const l of M.LEVELS) { put(l.verifier); put(l.publisher); for (const c of Array.isArray(l.creators) ? l.creators : []) put(typeof c === "string" ? c : c && (c.name || c.user)); }
+      return json({ ok: true, names: [...out.values()].sort(by) });
+    }
+    // ---------- admins change a player's name (admin panel). Accounts and placeholder players; everything saved under the old name moves along ----------
     if (a === "nameList") {
       if (!admin) return json({ error: "forbidden", message: "Admins only." }, 403);
       const M = await loadModel(env, new URL(request.url).origin), out = new Map(), put = (n, acc) => { n = String(n || "").trim(); const k = n.toLowerCase(); if (n && !(out.has(k) && !acc)) out.set(k, { n, acc }); };

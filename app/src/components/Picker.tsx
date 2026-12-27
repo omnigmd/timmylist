@@ -6,7 +6,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, CheckBox, Dialog } from "./SettingsDialog";
 import { PAGER_BASE, PAGER_ON, PAGER_OUTLINE, PAGER_SIZE } from "../lib/ui";
 
 // AREDL's ItemSelector: a "Select X" window with a search box, pages, a table with tick boxes and "Selected x: ..."
-export function Picker({ title, head, value, items: all, onSave, onClose, allowTyped, multi }: { multi?: boolean; title: string; head: string; value: string; items: { key: string; label: string; img?: string }[]; onSave: (v: string) => void; onClose: () => void; allowTyped?: boolean }) {
+export function Picker({ title, head, value, items: all, onSave, onClose, multi, sub }: { multi?: boolean; title: string; sub?: string; head: string; value: string; items: { key: string; label: string; img?: string }[]; onSave: (v: string) => void; onClose: () => void }) {
   const [sel, setSel] = useState(value);
   // multi: several keys, joined with commas
   const keys = multi ? sel.split(",").filter(Boolean) : [];
@@ -14,13 +14,11 @@ export function Picker({ title, head, value, items: all, onSave, onClose, allowT
   const flip = (k: string) => setSel(multi ? (keys.includes(k) ? keys.filter((x) => x !== k) : [...keys, k]).join(",") : sel === k ? "" : k);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  // allowTyped: a name typed in the search box can be picked even when it isn't in the list (e.g. a new account)
-  const typed = q.trim();
-  const items = allowTyped && typed && !all.some((i) => i.key.toLowerCase() === typed.toLowerCase()) ? [{ key: typed, label: typed }, ...all] : all;
+  const items = all;
   const PERP = 9, list = items.filter((i) => !q.trim() || i.label.toLowerCase().includes(q.trim().toLowerCase()));
   const pages = Math.max(1, Math.ceil(list.length / PERP));
   return (
-    <Dialog title={title} onClose={onClose}
+    <Dialog title={title} sub={sub} onClose={onClose}
       footer={<><button type="button" className={BTN_SECONDARY} onClick={onClose}>Cancel</button><button type="button" className={BTN_PRIMARY} onClick={() => onSave(sel)}>Save</button></>}>
       <div className="flex flex-col gap-2 mt-2">
         <div className="flex flex-col gap-2 lg:gap-0 lg:flex-row lg:justify-between">

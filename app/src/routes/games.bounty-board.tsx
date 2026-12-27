@@ -6,6 +6,7 @@ import { Collapsible } from "radix-ui";
 import { ChevronDown, CircleCheckBig } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { get } from "../lib/api";
+import { slideToInfo } from "../lib/ui";
 import { Flag, YouTubeIcon, fmtDate } from "../components/aredl";
 import { Avatar } from "../components/Avatar";
 import type { Badge, Level } from "../lib/api";
@@ -40,7 +41,7 @@ function Card({ x, on, pick }: { x: Bounty; on: boolean; pick: (id: string) => v
   const TEXT = { "green-500": "text-green-500", "gray-500": "text-gray-500", pending: "text-pending", "yellow-500": "text-yellow-500" }[C];
   const pct = x.goal ? Math.min(100, (n * 100) / x.goal) : 100;
   return (
-    <a href={"#" + x.id} onClick={(e) => { e.preventDefault(); pick(x.id); }} aria-current={on ? "page" : undefined}
+    <a href={"#" + x.id} onClick={(e) => { slideToInfo(e); e.preventDefault(); pick(x.id); }} aria-current={on ? "page" : undefined}
       className={clsx("block w-full clamp-[p-1-2-clamp] rounded-xl border-2 transition-colors", on ? clsx(BORDER, FILL) : clsx("hover:bg-background-light", BORDER))}>
       <div className={clsx("flex justify-between items-center mb-1.5", on && "text-black")}>
         <div className="min-w-0">
@@ -65,13 +66,13 @@ export function BountyBoard({ list, initial }: { list: Bounty[]; initial?: strin
   const nav = useNavigate();
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60000); return () => clearInterval(t); }, []);
-  const order = { event: 0, monthly: 1, weekly: 2, bounty: 3 };
-  // AREDL opens on the current weekly (then monthly, event, any open bounty)
-  const [sel, setSelState] = useState<string>(() => (initial && list.some((b) => b.id === initial) ? initial : (["weekly", "monthly", "event", "bounty"].map((k) => list.find((b) => b.kind === k && live(b))).find(Boolean) || list[0])?.id) || "");
+  // AREDL's order: running ones first (event, weekly, monthly, bounty, then the newest), ended ones by when they ended
+  const sorted = useMemo(() => { const order = { event: 0, weekly: 1, monthly: 2, bounty: 3 }; return [...list].sort((a, c) => Number(live(c)) - Number(live(a)) || (live(a) ? order[a.kind] - order[c.kind] || (c.added_at || "").localeCompare(a.added_at || "") : (c.ends_at || "").localeCompare(a.ends_at || ""))); }, [list]);
+  const [sel, setSelState] = useState<string>(() => (initial && list.some((b) => b.id === initial) ? initial : sorted[0]?.id) || "");
   const setSel = (id: string) => { setSelState(id); nav({ to: "/games/bounty-board/$bountyid", params: { bountyid: id }, replace: true } as never); };
   useEffect(() => { if (sel && sel !== initial) nav({ to: "/games/bounty-board/$bountyid", params: { bountyid: sel }, replace: true } as never); }, []);
   const b = list.find((x) => x.id === sel) || null;
-  const cols = useMemo(() => (["easy", "medium", "hard"] as const).map((d) => [d, list.filter((x) => x.difficulty === d).sort((a, c) => order[a.kind] - order[c.kind] || (c.added_at || "").localeCompare(a.added_at || ""))] as const), [list]);
+  const cols = useMemo(() => (["easy", "medium", "hard"] as const).map((d) => [d, sorted.filter((x) => x.difficulty === d)] as const), [sorted]);
   return (
     <div className="mt-8 lg:mt-10 flex items-start justify-center">
       <div className="flex w-full h-[85vh] gap-4 overflow-x-scroll snap-x snap-mandatory lg:overflow-x-hidden lg:snap-none">
@@ -142,7 +143,6 @@ export function BountyBoard({ list, initial }: { list: Bounty[]; initial?: strin
                     </div>
                   </>
                 )}
-                {b.reward && <p className="text-secondary-light text-sm">Reward: <span className="text-foreground">{b.reward}</span></p>}
                 <div className="mt-4 flex min-h-0 flex-1 flex-col">
                 {b.completions.length > 0 ? <h3 className="text-lg font-semibold">Completed by: ({b.completions.length})</h3> : <p className="text-center text-secondary-light mt-4">No one has completed this bounty.</p>}
                 <ScrollView root="relative flex flex-col overflow-hidden w-full min-h-0 flex-1" className="px-3 w-full">
@@ -162,9 +162,7 @@ export function BountyBoard({ list, initial }: { list: Bounty[]; initial?: strin
                 </ScrollView>
                 </div>
               </>
-            ) : (
-              <p className="text-secondary-light">There are no bounties right now. The list team posts them here.</p>
-            )}
+            ) : null}
           </div>
         </div>
       </div>

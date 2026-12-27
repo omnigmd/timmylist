@@ -10,7 +10,6 @@
 <meta name="description" content="The Timmylist is a ranked list of the hardest Timmy levels in Geometry Dash, with records, verifiers and a points leaderboard.">
 <meta name="theme-color" content="#0c4492">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="alternate" type="application/atom+xml" title="The Timmylist: list changes" href="/feed.xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14132,7 +14131,7 @@ STATE.faces={}; /* v357: no demon faces anywhere on the list */
     var C=window.TML_FIREBASE; if(!C||!C.apiKey||!C.projectId) throw new Error("no config"); N.configured=true;
     return loadJS(CDN+"firebase-app-compat.js").then(function(){ return loadJS(CDN+"firebase-auth-compat.js"); }).then(function(){ return loadJS(CDN+"firebase-firestore-compat.js"); }).then(function(){
       firebase.initializeApp(C); N.auth=firebase.auth(); N.db=firebase.firestore(); N.on=true; N.discord=!!C.discord;
-      var perP=Promise.resolve(); try{ perP=N.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function(){}); }catch(e){}
+      var perP=Promise.resolve(); try{ perP=N.auth.setPersistence(firebase.auth.Auth.Persistence[(function(){ try{ return localStorage.getItem('tml-stay')==='0'; }catch(e){ return false; } })()?'SESSION':'LOCAL']).catch(function(){}); }catch(e){}
       var hm=/^#dt=([^&]+)&dn=([^&]*)/.exec(location.hash), pre=perP;
       if(hm){ try{ sessionStorage.setItem("tml_dn",decodeURIComponent(hm[2])); }catch(e){} var ret="#/"; try{ ret=sessionStorage.getItem("tml_ret")||"#/"; sessionStorage.removeItem("tml_ret"); if(!/^#\/[\w\/.%-]*$/.test(ret)) ret="#/"; }catch(e){} try{ history.replaceState(null,"",location.pathname+location.search+ret); }catch(e){}
         N.viaDiscord=true; pre=perP.then(function(){ return N.auth.signInWithCustomToken(hm[1]); }).catch(function(){ N.dcErr="Sign-in failed. Please try again."; }); }
@@ -16344,7 +16343,7 @@ var PS_TAB="profile";
 
 var r0=route(); show(r0.v,r0.a,true);
 </script>
-<script>try{if("serviceWorker" in navigator&&/^https?:/.test(location.protocol)&&location.hostname!=="claude.ai"&&!/claudeusercontent|artifact/.test(location.hostname)){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){});});}}catch(e){}</script><script>(function(){try{
+<script>(function(){try{
 var h=location.hostname; if(!/^https?:/.test(location.protocol)||h==="claude.ai"||/claudeusercontent|artifact/.test(h)) return;
 if(matchMedia("(display-mode:standalone)").matches||navigator.standalone||/Electron/i.test(navigator.userAgent)) return;
 var ua=navigator.userAgent, ios=/iphone|ipad|ipod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1), dp=null;

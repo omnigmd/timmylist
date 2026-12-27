@@ -14,7 +14,7 @@ export const Route = createFileRoute("/profile/clan/$tag")({
     const [c, levels] = await Promise.all([get<Clan>("/clans/" + encodeURIComponent(params.tag)).catch(() => { throw notFound(); }), get<Level[]>("/levels").catch(() => [] as Level[])]);
     return { c, levels };
   },
-  head: ({ loaderData }) => ({ meta: [{ title: loaderData ? (loaderData.c.name || loaderData.c.tag) + "'s Profile" : "[] Unknown Clan Clan's Profile" }] }),
+  head: ({ loaderData }) => ({ meta: [{ title: loaderData ? "[" + (loaderData.c.tag || "") + "] " + (loaderData.c.name || "Unknown Clan") + " Clan's Profile" : "[] Unknown Clan Clan's Profile" }, { name: "description", content: loaderData?.c.description || "This clan hasn't provided a description yet." }] }),
   component: ClanPage,
   notFoundComponent: () => <NotFound text="Clan not found." />,
 });

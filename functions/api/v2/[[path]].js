@@ -95,7 +95,7 @@ async function model(env, origin) {
 function levelBrief(X, l) {
   return { id: l.id, position: l.rank > 0 ? l.rank : null, name: l.name, points: X.pts(l), pending: !l.legacy && (!!l.unverified || !(l.rank > 0)), legacy: !!l.legacy, upcoming: !!l.upcoming, platformer: /plat/i.test(str(l.mode || "")), level_id: /^\d+$/.test(str(l.id)) && +l.id > 0 ? +l.id : null,
     verifier: l.verifier || null, publisher: l.publisher || null, creators: list(l.creators).map(nameOf).filter(Boolean), tags: list(l.tags).map(String),
-    song: songOf(l), thumbnail: img(l), youtube_id: X.vid(l), url: SITE + "/#/level/" + encodeURIComponent(l.id),
+    song: songOf(l), thumbnail: img(l), youtube_id: X.vid(l), url: SITE + "/list/" + encodeURIComponent(l.id),
     nlw_tier: NLW_TIERS.find((t) => t.toLowerCase() === str(l.nlw).trim().toLowerCase()) || null,
     edel_enjoyment: l.edel === "" || l.edel == null || !isFinite(+l.edel) ? null : Math.round(+l.edel * 100) / 100,
     is_edel_pending: !!l.edelp, // the EDEL rating has few enjoyments yet (AREDL's "Unreliable Rating")
@@ -122,7 +122,7 @@ function userOut(X, s, full) {
   const cl = X.clanOf(s.key), c = X.cc(s.key);
   const o = { name: s.name, rank: s.rank || null, country: c, country_name: countryName(X.M, c), clan: cl ? { tag: cl.tag || null, name: cl.name || null } : null,
     total_points: s.total_points, level_points: s.level_points, pack_points: s.pack_points, extremes: s.main, verifications: s.verified,
-    hardest: s.hardest ? { id: s.hardest.id, position: s.hardest.rank, name: s.hardest.name } : null, url: SITE + "/#/player/" + encodeURIComponent(s.name),
+    hardest: s.hardest ? { id: s.hardest.id, position: s.hardest.rank, name: s.hardest.name } : null, url: SITE + "/profile/user/" + encodeURIComponent(s.name),
     discord_avatar_decoration: decoOf(X.M, s.key) };
   if (full) {
     o.records = s.records.map((r) => recordOut(X, r)).sort((a, b) => (a.level && a.level.position || 1e9) - (b.level && b.level.position || 1e9));

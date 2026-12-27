@@ -10,6 +10,8 @@ export async function onRequest(ctx) {
   const req = ctx.request;
   let u;
   try { u = new URL(req.url); } catch (e) { return ctx.next(); }
+  // The old single-page site only runs the staff panel now (inside /staff). Opened by itself it goes to the home page.
+  if (/^\/classic(\.html)?\/?$/.test(u.pathname) && !["iframe", ""].includes(req.headers.get("sec-fetch-dest") || "")) return new Response(null, { status: 302, headers: { Location: "/", "Cache-Control": "no-store" } });
   if (u.hostname !== OLD || (req.method !== "GET" && req.method !== "HEAD") || u.pathname.startsWith("/api/")) return ctx.next();
   const ask = u.searchParams.has("old");
   const stay = ask || /(?:^|;\s*)tml_old=1(?:;|$)/.test(req.headers.get("cookie") || "");
