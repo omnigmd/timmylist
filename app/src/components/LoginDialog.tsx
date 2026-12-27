@@ -1,17 +1,18 @@
 // The login screens, put together the way AREDL builds its own windows and forms: its dialog sizes ("w-xl"), the form
 // spacing of "Create a new clan", its field labels, notes, switch and checkbox fields, its submit button (usable until
 // the form is wrong) and its loading pop-ups that turn into the result.
-import { useEffect, useState, type ReactNode } from "react";
-import { Eye, EyeOff, LoaderCircleIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Eye, EyeOff, KeyRound, LoaderCircleIcon, X } from "lucide-react";
 import clsx from "clsx";
 import { useForm } from "@tanstack/react-form";
 import { Link } from "@tanstack/react-router";
 import { z } from "zod";
-import { useAuth, setStay, staysIn } from "../lib/auth";
+import { useAuth, forgetLast, readLast, setStay, staysIn, type LastLogin } from "../lib/auth";
 import { DiscordIcon, GoogleIcon } from "./icons";
 import { Tabs } from "./aredl";
+import { Avatar } from "./Avatar";
 import { FieldLabel } from "./ui/form";
-import { BTN_PRIMARY, BTN_SECONDARY, Box, CloseButton, Dialog, Toggle } from "./SettingsDialog";
+import { BTN_PRIMARY, BTN_SECONDARY, Box, CloseButton, Dialog, Tip, Toggle } from "./SettingsDialog";
 import { act, toast } from "./Toaster";
 
 const FIELD = "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 w-full login-box";
@@ -62,11 +63,33 @@ function Social({ verb, busy, run }: { verb: string; busy: boolean; run: (f: () 
   );
 }
 
+// "Sign back in with": the account last used in this browser. Discord and Google log it in with one click; an account with
+// a password gets its username filled in.
+const WAYS = { discord: "Discord", google: "Google", password: "Username and password" };
+function SignBackIn({ last, busy, onClick, onForget }: { last: LastLogin; busy: boolean; onClick: () => void; onForget: () => void }) {
+  return (
+    <div className="flex flex-col w-full">
+      <p>Sign back in with:</p>
+      <div className="relative w-full">
+        <button type="button" disabled={busy} onClick={onClick} aria-label={"Sign back in as " + last.name + " with " + WAYS[last.how]} className="flex w-full cursor-pointer items-center gap-4 rounded-md bg-background-light p-4 pr-14 text-left ring-offset-background transition-colors hover:bg-background-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
+          <Avatar name={last.name} className="size-12" />
+          <div className="min-w-0">
+            <p className="truncate text-lg font-semibold">{last.name}</p>
+            <p className="flex items-center gap-1.5 text-secondary-light">{last.how === "discord" ? <span className="text-[#7289da]"><DiscordIcon size={18} /></span> : last.how === "google" ? <GoogleIcon size={16} /> : <KeyRound className="size-4" />}{WAYS[last.how]}</p>
+          </div>
+        </button>
+        <Tip text="Forget this account" side="top"><button type="button" disabled={busy} aria-label="Forget this account" onClick={onForget} className="absolute right-4 top-1/2 -translate-y-1/2 cursor-pointer text-secondary-light hover:text-secondary-foreground"><X className="size-6" /></button></Tip>
+      </div>
+    </div>
+  );
+}
+
 type View = "in" | "up" | "reset";
 export function LoginDialog({ onClose, initial = "in" }: { onClose: () => void; initial?: View }) {
   const A = useAuth();
   const [view, setView] = useState<View>(initial);
   const [busy, setBusy] = useState(false);
+  const [last, setLast] = useState(readLast), [fill, setFill] = useState({ n: 0, name: "" });
   useEffect(() => { if (A.user && A.profile) onClose(); }, [A.user, A.profile, onClose]);
   const google = async (f: () => Promise<void>) => { setBusy(true); try { await f(); } catch (e) { const c = String((e as { code?: string })?.code || ""); if (!/popup-closed|cancelled-popup/.test(c)) toast("Failed to login: " + (/popup-blocked/.test(c) ? "Your browser blocked the Google window" : "Something went wrong. Try again"), true); } setBusy(false); };
   if (A.needsName) return <NamePicker onClose={onClose} />;
@@ -77,24 +100,27 @@ export function LoginDialog({ onClose, initial = "in" }: { onClose: () => void; 
       sub={up ? "Create an account to submit records, join a clan and customize your profile. If you already have a placeholder account on the list, you can submit a merge request from your settings afterwards." : "Login to your account to submit records, join a clan and customize your profile."}>
       <div className="flex flex-col gap-4 mt-4">
         <Tabs size="md" tabs={[{ value: "in", label: "LOGIN" }, { value: "up", label: "SIGN UP" }]} value={up ? "up" : "in"} onChange={(v) => setView(v as View)} />
+        {!up && last && <SignBackIn last={last} busy={busy} onForget={() => { forgetLast(); setLast(null); }} onClick={() => { if (last.how === "password") setFill((f) => ({ n: f.n + 1, name: last.name })); else google(() => A.signBackIn(last)); }} />}
         <Social verb={up ? "Sign up" : "Login"} busy={busy} run={google} />
         <Separator />
-        {up ? <SignUp busy={busy} setBusy={setBusy} /> : <SignIn busy={busy} setBusy={setBusy} forgot={() => setView("reset")} />}
+        {up ? <SignUp busy={busy} setBusy={setBusy} /> : <SignIn busy={busy} setBusy={setBusy} forgot={() => setView("reset")} fill={fill} />}
       </div>
     </Dialog>
   );
 }
 
 type FormProps = { busy: boolean; setBusy: (b: boolean) => void };
-function SignIn({ busy, setBusy, forgot }: FormProps & { forgot: () => void }) {
+function SignIn({ busy, setBusy, forgot, fill }: FormProps & { forgot: () => void; fill: { n: number; name: string } }) {
   const A = useAuth();
   const [stay, setStayS] = useState(staysIn);
   const form = useForm({
     defaultValues: { name: "", pass: "" }, validators: { onChange: loginSchema },
     onSubmit: async ({ value }) => { setBusy(true); await act({ loading: "Logging in...", error: "Failed to login: ", success: "Logged in successfully" }, async () => done(await A.password(value.name.trim(), value.pass))); setBusy(false); },
   });
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (!fill.n) return; form.setFieldValue("name", fill.name); ref.current?.querySelector<HTMLInputElement>("#login-pass")?.focus(); }, [fill]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <form id="login" className={FORM} onSubmit={(e) => { e.preventDefault(); form.handleSubmit(); }}>
+    <form id="login" ref={ref} className={FORM} onSubmit={(e) => { e.preventDefault(); form.handleSubmit(); }}>
       <form.Field name="name">{(f) => <TextBox id="login-name" label="Username:" placeholder="Your username or email" auto="username" value={f.state.value} onChange={f.handleChange} onBlur={f.handleBlur} errors={errs(f.state.meta)} />}</form.Field>
       <form.Field name="pass">{(f) => <TextBox id="login-pass" label="Password:" type="password" placeholder="Your password" auto="current-password" value={f.state.value} onChange={f.handleChange} onBlur={f.handleBlur} errors={errs(f.state.meta)} side={<button type="button" className={LINK} onClick={forgot}>Forgot password?</button>} />}</form.Field>
       <div className="flex gap-2 py-2"><Toggle id="login-stay" checked={stay} disabled={busy} onChange={(v) => { setStayS(v); setStay(v); }} /><label htmlFor="login-stay">{stay ? "Stay logged in" : "Log out when this tab is closed"}</label></div>

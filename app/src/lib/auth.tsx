@@ -24,6 +24,7 @@ export type AuthState = {
   /** AREDL's completeLogin: finishes the sign-in on /login and says which pop-up to show */
   completeLogin: (token: string, name: string) => Promise<{ ok: boolean; showToast: string }>;
   /** each of these answers "" when it worked, or what went wrong */
+  signBackIn: (l: LastLogin) => Promise<void>;
   password: (name: string, pass: string) => Promise<string>;
   signUp: (name: string, email: string, pass: string) => Promise<string>;
   resetPassword: (email: string) => Promise<string>;
@@ -46,6 +47,15 @@ const readMe = (): Me | null => { try { const m = JSON.parse(localStorage.getIte
 const keepMe = (m: Me | null) => { try { if (m) localStorage.setItem(ME, JSON.stringify(m)); else localStorage.removeItem(ME); } catch { /* ignore */ } };
 const toast2 = (t: string) => { import("../components/Toaster").then(({ toast }) => toast(t)); };
 const hello = () => toast2("Logged in successfully");
+// The account this browser last logged in with, for "Sign back in with" on the login screen. Only what is needed to show it
+// and to ask Discord/Google for the same account: never a password or a token. Not kept when "Stay logged in" is off.
+export type LastLogin = { uid: string; name: string; how: "discord" | "google" | "password"; email?: string };
+const LAST = "tml-last", EXPECT = "tml-expect";
+export const readLast = (): LastLogin | null => { try { const l = JSON.parse(localStorage.getItem(LAST) || "null"); return l && l.uid && l.name && /^(discord|google|password)$/.test(l.how) ? l : null; } catch { return null; } };
+export const forgetLast = () => { try { localStorage.removeItem(LAST); } catch { /* ignore */ } };
+const keepLast = (l: LastLogin) => { try { if (staysIn()) localStorage.setItem(LAST, JSON.stringify(l)); } catch { /* ignore */ } };
+const expect = (uid: string) => { try { if (uid) sessionStorage.setItem(EXPECT, uid); else sessionStorage.removeItem(EXPECT); } catch { /* ignore */ } };
+const expected = () => { try { return sessionStorage.getItem(EXPECT) || ""; } catch { return ""; } };
 export const useAuth = () => useContext(Ctx)!;
 export const validName = (u: string) => /^[A-Za-z0-9_-]{3,20}$/.test(u);
 const WRONG = "Wrong username or password";
@@ -100,6 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const nav = useNavigate();
   const inflight = useRef<{ uid: string; p: Promise<void> } | null>(null);
   const newName = useRef<string | null>(null);
+  const how = useRef<LastLogin["how"] | null>(null); // the way of the login going on now
   const creating = useRef(false); // a sign up is still saving its username
   const claimed = useRef<{ uid: string; prof: Prof } | null>(null);
   const [version, bump] = useState(0); // goes up when a login method was added
@@ -129,6 +140,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const old = readMe();
         if (!read && old?.uid === u.uid) { prof = old.prof; adm = old.admin; }
         if (!prof && claimed.current?.uid === u.uid) prof = claimed.current.prof;
+        if (read && prof) {
+          const g = u.providerData.find((x) => x.providerId === "google.com"), last = readLast();
+          const way = how.current || (last?.uid === u.uid ? last.how : u.uid.startsWith("discord_") ? "discord" : g ? "google" : "password");
+          keepLast({ uid: u.uid, name: prof.username, how: way, ...(way === "google" && g?.email ? { email: g.email } : {}) });
+          // Discord and Google decide which account comes back, so say it when it's another one
+          const want = expected(), site = way === "google" ? "Google" : "Discord";
+          if (want && want !== u.uid) { const n = prof.username; import("../components/Toaster").then(({ toast }) => toast("You are logged in as " + n + ", as that is the account you used on " + site + ". Switch accounts on " + site + " to login with another one.", "info")); }
+          expect(""); how.current = null;
+        }
         if (read) keepMe(prof ? { uid: u.uid, prof, admin: adm } : null);
         setUser(u); setProfile(prof); setNoName(read && !prof && !creating.current); setAdmin(adm); setExpires(exp);
       }
@@ -185,28 +205,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       b.set(F.doc(fb!.db, "users/" + uid), { username: name, lower, ts: Date.now() });
       await b.commit();
       claimed.current = { uid, prof: { username: name, lower } };
+      keepLast({ uid, name, how: how.current || (uid.startsWith("discord_") ? "discord" : "google"), ...(how.current !== "password" && user?.uid === uid && user.email ? { email: user.email } : {}) });
+      expect(""); how.current = null;
       keepMe({ uid, prof: { username: name, lower }, admin: false });
       setProfile({ username: name, lower }); setNoName(false);
+    };
+    const google = async (hint?: string) => {
+      if (!fb) return; setError("");
+      const A = await import("firebase/auth");
+      await keepFor(A, fb.auth);
+      const pr = new A.GoogleAuthProvider(); if (hint) pr.setCustomParameters({ login_hint: hint });
+      how.current = "google";
+      const c = await A.signInWithPopup(fb.auth, pr).catch((e) => { how.current = null; setError(errText(e)); throw e; });
+      // a first login still has to pick a username; that window says when the account is made
+      const F = await import("firebase/firestore");
+      if (await F.getDoc(F.doc(fb.db, "users/" + c.user.uid)).then((d) => d.exists(), () => true)) hello();
     };
     const token = async () => (user ? user.getIdToken() : "");
     return {
       ready, user, profile, isAdmin, error, db: fb?.db ?? null,
       remembered,
       needsName: !!user && ready && noName && !profile,
-      google: async () => {
-        if (!fb) return; setError("");
-        const A = await import("firebase/auth");
-        await keepFor(A, fb.auth);
-        const c = await A.signInWithPopup(fb.auth, new A.GoogleAuthProvider()).catch((e) => { setError(errText(e)); throw e; });
-        // a first login still has to pick a username; that window says when the account is made
-        const F = await import("firebase/firestore");
-        if (await F.getDoc(F.doc(fb.db, "users/" + c.user.uid)).then((d) => d.exists(), () => true)) hello();
+      google: () => { expect(""); return google(); },
+      signBackIn: async (l) => {
+        expect(l.uid);
+        if (l.how === "google") await google(l.email).catch((e) => { expect(""); throw e; });
+        else location.href = "/api/discord-auth";
       },
-      login: () => { location.href = "/api/discord-auth"; },
+      login: () => { expect(""); location.href = "/api/discord-auth"; },
       completeLogin: async (tok, name) => {
         if (!fb) return { ok: false, showToast: "loginFailedUnknown" };
         const A = await import("firebase/auth");
-        newName.current = name;
+        newName.current = name; how.current = "discord";
         try {
           await keepFor(A, fb.auth);
           const c = await A.signInWithCustomToken(fb.auth, tok).catch((e) => { console.error("Failed to complete login:", e?.code); return null; });
@@ -220,6 +250,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!fb) return "Something went wrong. Try again";
         const A = await import("firebase/auth");
         await keepFor(A, fb.auth);
+        expect(""); how.current = "password";
         const mailLogin = (m: string) => A.signInWithEmailAndPassword(fb.auth, m, pass).then(() => "", (e) => errText(e));
         if (name.includes("@")) return mailLogin(name);
         if (!validName(name)) return WRONG;
@@ -238,7 +269,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const A = await import("firebase/auth"), F = await import("firebase/firestore");
         await keepFor(A, fb.auth);
         if ((await F.getDoc(F.doc(fb.db, "usernames/" + name.toLowerCase())).catch(() => null))?.exists() !== false) return "That username is taken";
-        creating.current = true;
+        creating.current = true; how.current = "password";
         try {
           const cr = await A.createUserWithEmailAndPassword(fb.auth, email, pass);
           try { await claimName(cr.user.uid, name); } catch (e) { await cr.user.delete().catch(() => {}); throw e; }

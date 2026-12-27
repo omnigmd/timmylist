@@ -1,1 +1,0 @@
-import{Bn as e,ar as t}from"./index-C1mUhKcq.js";var n=t(),r=()=>n.jsx(e,{text:`Level not found`});export{r as notFoundComponent};
