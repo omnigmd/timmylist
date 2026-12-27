@@ -11,7 +11,7 @@
 // Secrets (Cloudflare Pages > Settings > Variables and Secrets):
 //   DISCORD_PUBLIC_KEY    the app's "Public Key" (Discord developer portal > General Information)   required
 //   DISCORD_APP_ID        the app's "Application ID"                                                  only for registering the commands
-//   DISCORD_BOT_TOKEN     the bot's token (Bot > Reset Token)                                         only for registering the commands
+//   DISCORD_BOT_TOKEN     the bot's token (Bot > Reset Token)          registering the commands, refreshing avatars, record DMs
 //   DISCORD_REGISTER_KEY  any long random text you choose; it guards the register link                only for registering the commands
 //
 // Setup: set the app's "Interactions Endpoint URL" to https://www.timmylist.org/api/discord (Discord sends a signed ping and this

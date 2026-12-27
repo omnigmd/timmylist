@@ -1,4 +1,5 @@
 import { probe as mediaProbe } from "../_lib/mediaprobe.js";
+import { sendDm, recordMessage, dmStatus } from "../_lib/discorddm.js";
 // Likes/dislikes, chat and voice-call signalling for The Timmylist (Cloudflare Pages Function, /api/social).
 // Writes to Firestore with the same service account the Discord link and live wheel use, so the
 // Firestore security rules do not need to change.
@@ -899,7 +900,20 @@ async function logDecision(sa, id, uid, name, dec, lvl) {
   try { await fsSet(sa, "staff/queue", [[["q", id], undefined]]); } catch (e) {}
 }
 // the shared part of accepting or declining a submission: the player's record status, their alert, and the stats log
-async function recDecideCore(sa, body, uid, name, defer) {
+// the Discord account behind a Timmylist account: accounts made with Discord carry the id, others have it once they link Discord
+async function discordIdOf(sa, u) {
+  const own = /^discord_(\d{5,25})$/.exec(u); if (own) return own[1];
+  const dd = (await fsGet(sa, "discord/" + u)) || {}, id = String(dd.id || "");
+  return /^\d{5,25}$/.test(id) ? id : (/\/avatars\/(\d{5,25})\//.exec(String(dd.avatar || "")) || [])[1] || "";
+}
+// DM the player on Discord that their record was accepted or denied; how it went is kept with the decision (staff/decisions d.<id>.dm)
+async function dmDecision(sa, token, tuid, id, rec) {
+  if (!token) return;
+  const did = await discordIdOf(sa, tuid); if (!did) return;
+  let st; try { st = await sendDm(token, did, recordMessage(rec)); } catch (e) { st = "error"; }
+  await fsSet(sa, "staff/decisions", [[["d", id, "dm"], st]]);
+}
+async function recDecideCore(sa, body, uid, name, defer, token) {
   if (!okPid(body.id)) throw fail(400, "bad request");
   const dec = body.decision === "accepted" ? "accepted" : body.decision === "declined" ? "declined" : "";
   if (!dec) throw fail(400, "bad request");
@@ -921,6 +935,8 @@ async function recDecideCore(sa, body, uid, name, defer) {
     if (cm) { try { const cc = await fsGet(sa, "clips/" + cm[1]); if (cc && cc.o === tuid) await clipWipe(sa, cm[1], cc, cc.o); } catch (e) {} }
   }
   if (dec === "accepted") { try { await defer(clanNotify(sa, rec, tuid)); } catch (e) {} }
+  const was = ru.d && ru.d[body.id];
+  if (!was || was.s !== dec) { try { await defer(dmDecision(sa, token, tuid, body.id, rec)); } catch (e) {} } // one DM per decision
   try { await defer(notifyUser(sa, tuid, { kind: "rec", title: dec === "accepted" ? "Record accepted" : "Record declined", body: "Your record on " + (rec.ln || "a level") + (dec === "accepted" ? " was accepted." : " was declined" + (rec.r ? ": " + rec.r : ".")), url: "#/sub", tag: "rec-" + body.id })); } catch (e) {}
   return { ok: true };
 }
@@ -1327,9 +1343,12 @@ export async function onRequestPost(context) {
       if (a === "sqDiscord") {
         needPerm(st, "submission_review");
         const u = okUid(body.uid) ? String(body.uid) : ""; if (!u) return json({ error: "bad request" }, 400);
-        const own = /^discord_(\d{5,25})$/.exec(u); if (own) return json({ ok: true, id: own[1] });
-        const dd = (await fsGet(sa, "discord/" + u)) || {}, m = /^\d{5,25}$/.test(String(dd.id || "")) ? String(dd.id) : (/\/avatars\/(\d{5,25})\//.exec(String(dd.avatar || "")) || [])[1];
-        return json({ ok: true, id: m || "" });
+        return json({ ok: true, id: await discordIdOf(sa, u) });
+      }
+      // owner: is the bot ready to DM players? Sends nothing
+      if (a === "sqDmCheck") {
+        if (!st.owner) return json({ error: "forbidden" }, 403);
+        return json(Object.assign({ ok: true }, await dmStatus(env.DISCORD_BOT_TOKEN, await discordIdOf(sa, uid))));
       }
       // AREDL's pencil and ruler ("Open tools"): the Exif Checker
       if (a === "sqProbe") {
@@ -1358,7 +1377,7 @@ export async function onRequestPost(context) {
         if (!canTouch(q)) return json({ error: "claimed", message: "Someone else has claimed this submission." }, 409);
         const dec = body.decision === "accepted" ? "accepted" : "declined";
         if (dec === "accepted") await fsSet(sa, "approved/" + "s" + sid(), [[["lvl"], Number(pend.lvl)], [["user"], oneLine(pend.user, 30)], [["video"], okVideo(pend.video)], [["ts"], Date.now()], [["by"], name]]);
-        const r = await recDecideCore(sa, Object.assign({}, body, { decision: dec, lvl: pend.lvl, user: pend.user, video: pend.video }), uid, name, defer);
+        const r = await recDecideCore(sa, Object.assign({}, body, { decision: dec, lvl: pend.lvl, user: pend.user, video: pend.video }), uid, name, defer, env.DISCORD_BOT_TOKEN);
         await fsDelete(sa, "pending/" + body.id);
         return json(Object.assign({}, r, { decision: dec }));
       }
@@ -2937,7 +2956,7 @@ export async function onRequestPost(context) {
       await modLog(sa, name, body.lift ? "appealLift" : "appealKeep", (ap && ap.n) || "", "");
       return json({ ok: true });
     }
-    if (a === "recDecide") return json(await recDecideCore(sa, body, uid, name, defer));
+    if (a === "recDecide") return json(await recDecideCore(sa, body, uid, name, defer, env.DISCORD_BOT_TOKEN));
     if (a === "clipReports") {
       const raw = await fsList(sa, "clipreports", 200);
       if (body.lite) return json({ ok: true, open: raw.length });
