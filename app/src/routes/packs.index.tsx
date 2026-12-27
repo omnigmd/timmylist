@@ -7,7 +7,7 @@ export const Route = createFileRoute("/packs/")({
   loader: async () => {
     const packs = await get<Pack[]>("/packs");
     const first = TIERS.map((t) => packs.find((p) => p.tier === t.key)).find(Boolean) || packs[0];
-    if (first) throw redirect({ to: "/packs/$id", params: { id: first.name }, replace: true });
+    if (first) throw redirect({ to: "/packs/$id", params: { id: first.name }, search: true, replace: true });
     return null;
   },
 });

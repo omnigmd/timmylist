@@ -1,6 +1,7 @@
 import { Load } from "../components/Load";
 import { ScrollView } from "../components/ui/scroll";
 import { useEffect, useMemo, useState } from "react";
+import { keepList, pageNo, text, useList, useUrl } from "../lib/url";
 import { MenuSelect } from "../components/Menu";
 import { Pager, Picker } from "../components/Picker";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -38,6 +39,7 @@ const PER_PAGE = 10;
 
 type Errs = { message?: string }[] | null;
 // AREDL's submission rules (submission-*.js / submissions-*.js), with its own messages
+const needsRaw = (mode: "classic" | "platformer", p: number | null) => mode === "platformer" || (p != null && p <= 400);
 const subSchema = (mode: "classic" | "platformer", pos: (id: string) => number | null) => z.object({
   level: z.string().refine((v) => !!v, "No level selected."),
   video_url: z.string().refine((v) => !!v && v.length > 0, "No completion video URL provided.").pipe(z.url()),
@@ -47,10 +49,11 @@ const subSchema = (mode: "classic" | "platformer", pos: (id: string) => number |
   raw_url: z.union([z.literal(""), z.url()]),
   user_notes: z.string().max(300),
   completion_time: z.number().min(0),
+  list: z.string(),
 }).superRefine((v, ctx) => {
   if (mode === "platformer" && !v.completion_time) ctx.addIssue({ code: "custom", path: ["completion_time"], message: "Completion time is required for platformer submissions." });
   const p = pos(v.level);
-  if (!v.raw_url.trim() && (mode === "platformer" || (v.level && p != null && p <= 400)))
+  if (!v.raw_url.trim() && (needsRaw(mode, p)))
     ctx.addIssue({ code: "custom", path: ["raw_url"], message: mode === "platformer" ? "Raw footage is required for platformer submissions." : "Raw footage is required for levels in the top 400." });
 });
 
@@ -185,15 +188,16 @@ function EditSubmission({ it, queue, name, onClose, onSaved }: { it: Item; queue
   const [busy, setBusy] = useState(false);
   const den = it.s === "declined", acc = it.s === "accepted";
   // AREDL: problems show next to the field labels (its form checks), the save itself as "Updating submission..." -> result
-  const [fe, setFe] = useState<Record<string, { message: string }[]>>({});
+  const [tried, setTried] = useState(false);
+  const now = { video_url: v.trim(), mobile: dev, mod_menu: mod, custom_copy_id: cid.replace(/\D/g, ""), raw_url: raw.trim(), user_notes: notes };
+  const [start] = useState<Record<string, string>>(now);
+  const chk = subSchema("classic", () => null).safeParse({ level: String(it.lvl), ...now, completion_time: 0, list: "classic" });
+  // like AREDL's forms: a field shows its problems once you change it, and saving is off while anything is wrong
+  const fe: Record<string, { message: string }[]> = {}, dirty = Object.entries(now).some(([k, x]) => x !== start[k]);
+  if (!chk.success) for (const i of chk.error.issues) { const k = String(i.path[0] ?? ""); if (tried || now[k as keyof typeof now] !== start[k]) (fe[k] = fe[k] || []).push({ message: i.message }); }
+  const bad = !chk.success && (tried || dirty);
   const send = async () => {
-    const chk = subSchema("classic", () => null).safeParse({ level: String(it.lvl), video_url: v.trim(), mobile: dev, mod_menu: mod, custom_copy_id: cid.replace(/\D/g, ""), raw_url: raw.trim(), user_notes: notes, completion_time: 0 });
-    if (!chk.success) {
-      const m: Record<string, { message: string }[]> = {};
-      for (const i of chk.error.issues) { const k = String(i.path[0] ?? ""); (m[k] = m[k] || []).push({ message: i.message }); }
-      setFe(m); return;
-    }
-    setFe({});
+    if (!chk.success) { setTried(true); return; }
     setBusy(true);
     const j = await act({ loading: "Updating submission...", error: "Failed to update submission: ", success: "Submission updated successfully" }, () => A.call("subUpdate", { id: it.id, video: v.trim(), dev, mod, cid: cid.replace(/\D/g, ""), raw: raw.trim(), notes: notes.trim() }));
     setBusy(false);
@@ -250,7 +254,7 @@ function EditSubmission({ it, queue, name, onClose, onSaved }: { it: Item; queue
             </div>
             <div className="flex flex-col"><FieldLabel htmlFor="e_raw" label="Raw Footage" errors={fe.raw_url} /><input id="e_raw" type="url" disabled={locked} className={FIELD} placeholder="Link to your raw footage" value={raw} onChange={(e) => setRaw(e.target.value)} /></div>
             <div className="flex flex-col"><label htmlFor="e_notes">Additional Notes</label><textarea id="e_notes" maxLength={300} disabled={locked} className="flex w-full min-h-10 max-h-30 rounded-md bg-background-light hover:bg-background-semilight px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring field-sizing-content max-w-full hover:bg-background-dark" placeholder="Anything you'd like the staff to know" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
-            <div className="flex justify-center"><button type="submit" disabled={busy || locked} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 clamp-[text-lg-xl-clamp] p-4 w-1/2">Update submission</button></div>
+            <div className="flex justify-center"><button type="submit" disabled={busy || locked || bad} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 clamp-[text-lg-xl-clamp] p-4 w-1/2">Update submission</button></div>
             </fieldset>
           </form>
         </div>
@@ -293,7 +297,7 @@ function copyWarning(level: Level | undefined, raw: string) {
 function Submissions() {
   const levels = Route.useLoaderData();
   const A = useAuth();
-  const [mode, setMode] = useState<"classic" | "platformer">("classic");
+  const [mode, setMode] = useList();
   const [msg, setMsg] = useState<{ t: string; ok?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [queue, setQueue] = useState<number | null>(null);
@@ -301,7 +305,10 @@ function Submissions() {
   const [mine, setMine] = useState<Item[] | null>(null);
   const [q, setQ] = useState<Queue | null>(null);
   const [edit, setEdit] = useState<Item | null>(null);
-  const [fl, setFl] = useState(""); const [fs, setFs] = useState(""); const [fd, setFd] = useState("");
+  // the filters and page of "Previous Submissions" are in the address, like AREDL
+  const [fl, putFl] = useUrl("level", "", text()); const [fs, putFs] = useUrl("status", "", text()); const [mob, putFd] = useUrl<boolean | null>("mobile", null, (v) => (typeof v === "boolean" ? v : undefined));
+  const fd = mob === null ? "" : mob ? "Mobile" : "PC";
+  const setFl = (v: string) => putFl(v, { page: undefined }), setFs = (v: string) => putFs(v, { page: undefined }), setFd = (v: string) => putFd(v ? v === "Mobile" : null, { page: undefined });
   const [login, setLogin] = useState(false);
   const list = levels.filter((l) => !l.upcoming && !!l.platformer === (mode === "platformer"));
   const lv = (id: string | number) => levels.find((l) => String(l.id) === String(id));
@@ -315,7 +322,7 @@ function Submissions() {
 
   const pos = (id: string) => levels.find((l) => String(l.id) === id)?.position ?? null;
   const schema = useMemo(() => subSchema(mode, pos), [mode, levels]);
-  const EMPTY = { level: "", video_url: "", mobile: "" as "PC" | "Mobile", mod_menu: "", custom_copy_id: "", raw_url: "", user_notes: "", completion_time: 0 };
+  const EMPTY = { level: "", video_url: "", mobile: "" as "PC" | "Mobile", mod_menu: "", custom_copy_id: "", raw_url: "", user_notes: "", completion_time: 0, list: "classic" as string };
   const form = useForm({
     defaultValues: EMPTY,
     validators: { onChange: schema },
@@ -334,17 +341,20 @@ function Submissions() {
           await F.addDoc(F.collection(A.db!, "pending"), full).catch(() => F.addDoc(F.collection(A.db!, "pending"), base));
           return { ok: true };
         });
-        if (r.ok) { copyWarning(lv(v.level), v.custom_copy_id); form.reset(); setTimeout(loadMine, 800); }
+        if (r.ok) { copyWarning(lv(v.level), v.custom_copy_id); clearForm(); setTimeout(loadMine, 800); }
       } catch { setMsg({ t: "Couldn't send it. Try again later." }); }
       setBusy(false);
     },
   });
+  // AREDL: after a record is sent, and when you switch lists, everything but the device and mod menu is emptied. This also checks
+  // the form once, which is why "Submit Record" is greyed out until everything required is filled in.
+  const clearForm = () => { (["level", "video_url", "completion_time", "custom_copy_id", "raw_url", "user_notes"] as const).forEach((k) => form.resetField(k)); form.setFieldValue("list", mode); };
+  useEffect(clearForm, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const errs = (m: { isTouched: boolean; isValid: boolean; errors: unknown[] }, tried: boolean): Errs => ((tried || m.isTouched) && !m.isValid ? (m.errors as { message?: string }[]) : null);
 
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useUrl("page", 1, pageNo);
   const shown = useMemo(() => (mine || []).filter((i) => (!fl || String(i.lvl) === fl) && (!fs || statusOf(i) === fs) && (!fd || (i.dev || "PC") === fd)), [mine, fl, fs, fd]);
   const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
-  useEffect(() => { setPage(1); }, [fl, fs, fd]);
   return (
     <div className="flex flex-col lg:flex-row gap-3">
       <div className="w-full lg:w-7/12 lg:h-[calc(100vh-150px)] bg-background-dark rounded-xl py-2">
@@ -353,7 +363,7 @@ function Submissions() {
             <h1 className="text-3xl font-bold text-secondary-foreground">RECORD SUBMISSION</h1>
             <p className="text-center text-secondary-light py-2">{queue == null ? "\u00a0" : "There are currently " + queue + " submissions in the queue."}</p>
             {!A.ready || A.user ? (<>
-            <div className="my-2 w-5/6"><Tabs size="lg" tabs={[{ value: "classic", label: "Classic" }, { value: "platformer", label: "Platformer" }]} value={mode} onChange={(m) => { setMode(m); form.setFieldValue("level", ""); }} /></div>
+            <div className="my-2 w-5/6"><Tabs size="lg" tabs={[{ value: "classic", label: "Classic" }, { value: "platformer", label: "Platformer" }]} value={mode} onChange={(m) => setMode(m, { page: undefined, level: undefined, status: undefined, mobile: undefined })} /></div>
             {!open.ok ? (
               // AREDL: while submissions are closed this box stands where the form is
               <div className="m-7 p-4 bg-red-900/30 rounded-lg text-center">
@@ -365,36 +375,37 @@ function Submissions() {
               <form.Subscribe selector={(st) => st.submissionAttempts > 0}>{(tried) => (<>
                 <div className="flex w-full gap-3 justify-center flex-wrap">
                   <form.Field name="level">{(f) => (
-                    <LevelField value={f.state.value} errors={errs(f.state.meta, tried)} onChange={(v) => { f.handleChange(v); f.handleBlur(); }} options={list.map((l) => ({ value: String(l.id), label: levelPrefix(l) + l.name }))} />
+                    <LevelField value={f.state.value} errors={errs(f.state.meta, tried)} onChange={(v) => { f.handleChange(v); }} options={list.map((l) => ({ value: String(l.id), label: levelPrefix(l) + l.name }))} />
                   )}</form.Field>
                     <form.Field name="video_url">{(f) => (
-                      <div className="flex flex-col"><FieldLabel htmlFor="video_url" label="Completion Link" required errors={errs(f.state.meta, tried)} /><input id="video_url" name="video_url" type="text" className={clsx(FIELD, "max-w-md")} placeholder="Video link to your completion" value={f.state.value} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} /></div>
+                      <div className="flex flex-col"><FieldLabel htmlFor="video_url" label="Completion Link" required errors={errs(f.state.meta, tried)} /><input id="video_url" name="video_url" type="text" className={clsx(FIELD, "max-w-md")} placeholder="Video link to your completion" value={f.state.value} onChange={(e) => f.handleChange(e.target.value)} /></div>
                     )}</form.Field>
                   <form.Field name="mobile">{(f) => (
-                    <Select id="mobile" label="Device" required value={f.state.value} errors={errs(f.state.meta, tried)} onChange={(v) => { f.handleChange(v as "PC" | "Mobile"); f.handleBlur(); }} placeholder="Select a device" options={[{ value: "PC", label: "PC" }, { value: "Mobile", label: "Mobile" }]} />
+                    <Select id="mobile" label="Device" required value={f.state.value} errors={errs(f.state.meta, tried)} onChange={(v) => { f.handleChange(v as "PC" | "Mobile"); }} placeholder="Select a device" options={[{ value: "PC", label: "PC" }, { value: "Mobile", label: "Mobile" }]} />
                   )}</form.Field>
                   <form.Field name="mod_menu">{(f) => (
-                    <Select id="mod_menu" label="Mod Menu" required value={f.state.value} errors={errs(f.state.meta, tried)} onChange={(v) => { f.handleChange(v); f.handleBlur(); }} placeholder="Select a mod menu" options={MODS.map((m) => ({ value: m, label: m }))} />
+                    <Select id="mod_menu" label="Mod Menu" required value={f.state.value} errors={errs(f.state.meta, tried)} onChange={(v) => { f.handleChange(v); }} placeholder="Select a mod menu" options={MODS.map((m) => ({ value: m, label: m }))} />
                   )}</form.Field>
                 </div>
                 <div className="w-full justify-center flex flex-wrap gap-3">
                   {mode === "platformer" && (
-                    <form.Field name="completion_time">{(f) => <CompletionTime value={f.state.value} errors={errs(f.state.meta, tried)} onChange={(ms) => { f.handleChange(ms); f.handleBlur(); }} />}</form.Field>
+                    <form.Field name="completion_time">{(f) => <CompletionTime value={f.state.value} errors={errs(f.state.meta, tried)} onChange={(ms) => { f.handleChange(ms); }} />}</form.Field>
                   )}
                     <form.Field name="custom_copy_id">{(f) => (
-                      <div className="flex flex-col"><FieldLabel htmlFor="custom_copy_id" label="Custom ID" errors={errs(f.state.meta, tried)} /><input id="custom_copy_id" name="custom_copy_id" type="text" inputMode="numeric" className={clsx(FIELD, "max-w-lg")} placeholder="ID of the level copy used" value={f.state.value} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} /></div>
+                      <div className="flex flex-col"><FieldLabel htmlFor="custom_copy_id" label="Custom ID" errors={errs(f.state.meta, tried)} /><input id="custom_copy_id" name="custom_copy_id" type="text" inputMode="numeric" className={clsx(FIELD, "max-w-lg")} placeholder="ID of the level copy used" value={f.state.value} onChange={(e) => f.handleChange(e.target.value)} /></div>
                     )}</form.Field>
-                    <form.Field name="raw_url">{(f) => (
-                      <div className="flex flex-col"><FieldLabel htmlFor="raw_url" label="Raw Footage" errors={errs(f.state.meta, tried)} /><input id="raw_url" name="raw_url" type="text" className={clsx(FIELD, "max-w-md")} placeholder="Link to your raw footage" value={f.state.value} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} /></div>
-                    )}</form.Field>
+                    {/* AREDL: the red star appears once the chosen level needs raw footage, and the error shows right away */}
+                    <form.Subscribe selector={(st) => !!st.values.level && needsRaw(mode, pos(st.values.level))}>{(need) => <form.Field name="raw_url">{(f) => (
+                      <div className="flex flex-col"><FieldLabel htmlFor="raw_url" label="Raw Footage" required={need} errors={errs(f.state.meta, true)} /><input id="raw_url" name="raw_url" type="text" className={clsx(FIELD, "max-w-md")} placeholder="Link to your raw footage" value={f.state.value} onChange={(e) => f.handleChange(e.target.value)} /></div>
+                    )}</form.Field>}</form.Subscribe>
                     <form.Field name="user_notes">{(f) => (
-                      <div className="flex flex-col"><FieldLabel htmlFor="user_notes" label="Additional Notes" errors={errs(f.state.meta, tried)} /><input id="user_notes" name="user_notes" type="text" maxLength={300} className={clsx(FIELD, "max-w-lg")} placeholder="Anything you'd like the staff to know" value={f.state.value} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} /></div>
+                      <div className="flex flex-col"><FieldLabel htmlFor="user_notes" label="Additional Notes" errors={errs(f.state.meta, tried)} /><input id="user_notes" name="user_notes" type="text" maxLength={300} className={clsx(FIELD, "max-w-lg")} placeholder="Anything you'd like the staff to know" value={f.state.value} onChange={(e) => f.handleChange(e.target.value)} /></div>
                     )}</form.Field>
                 </div>
               </>)}</form.Subscribe>
-              <p className="text-center text-secondary-foreground">By submitting this record, you acknowledge that it follows the <Link to="/guidelines" className="text-primary font-bold hover:underline transition-colors">submission guidelines</Link>.</p>
+              <p className="text-center text-secondary-foreground">By submitting this record, you acknowledge that it follows the <Link to="/guidelines" search={keepList} className="text-primary font-bold hover:underline transition-colors">submission guidelines</Link>.</p>
               {msg && <p className={clsx("text-center", msg.ok ? "text-confirm-light" : "text-destructive-light")} role="status">{msg.t}</p>}
-              <button type="submit" disabled={busy} className="cursor-pointer items-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 flex justify-center disabled:cursor-not-allowed clamp-[text-sm-2xl-clamp] p-6 w-1/2"><p>{!A.user ? "Log in to submit" : busy ? "Sending..." : "Submit Record"}</p></button>
+              <form.Subscribe selector={(st) => st.canSubmit}>{(can) => <button type="submit" disabled={!can || busy} className="cursor-pointer items-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 flex justify-center disabled:cursor-not-allowed clamp-[text-sm-2xl-clamp] p-6 w-1/2"><p>{!A.user ? "Log in to submit" : busy ? "Sending..." : "Submit Record"}</p></button>}</form.Subscribe>
             </form>
             )}
             <h2>Previous Submissions</h2>
@@ -439,7 +450,7 @@ function Submissions() {
         <div className="relative flex min-h-0 flex-col overflow-hidden pr-6">
         <ScrollView className="min-h-0 flex-1 px-3 w-full">
           <div className="flex justify-center items-center gap-x-2 w-fit clamp-[text-xl-3xl-clamp] border-b border-secondary-foreground pb-3 group cursor-pointer">
-            <h1 className="clamp-[text-xl-3xl-clamp] leading-none"><Link to="/guidelines" className="text-white group-hover:text-primary transition-colors">Submission Guidelines</Link></h1>
+            <h1 className="clamp-[text-xl-3xl-clamp] leading-none"><Link to="/guidelines" search={keepList} className="text-white group-hover:text-primary transition-colors">Submission Guidelines</Link></h1>
             <ExternalLink size={30} className="text-white group-hover:text-primary transition-colors" />
           </div>
           <div className="text-lg leading-relaxed text-justify space-y-3">

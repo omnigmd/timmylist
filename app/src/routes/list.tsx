@@ -7,6 +7,7 @@ import { ClockFading, Funnel, Star } from "lucide-react";
 import clsx from "clsx";
 import { get, type Change, type Level } from "../lib/api";
 import { SearchBar, Tabs } from "../components/aredl";
+import { useList } from "../lib/url";
 import { useAuth } from "../lib/auth";
 import { Box, BTN_DESTRUCTIVE, BTN_PRIMARY, BTN_SECONDARY, Dialog, Radios, SortArrow, SwitchRow } from "../components/SettingsDialog";
 import { NLW_BORDER, NLW_TEXT, NLW_TIERS } from "../lib/nlw";
@@ -148,7 +149,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
   const nav = useNavigate();
   const setSearch = (p: Partial<Search>) => nav({ to: ".", search: (old: Search) => ({ ...old, ...p }), replace: true } as never);
   const filters = sp.filters || DEFAULT_FILTERS;
-  const [mode, setMode] = useState<"classic" | "platformer">("classic");
+  const [mode, setMode] = useList();
   const [open, setOpen] = useState<"" | "filters" | "time">("");
   const [view, setView] = useState<View>(readView);
   const A = useAuth();
@@ -208,7 +209,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
         ref={on ? active : undefined}
         to="/list/$id"
         params={{ id: String(l.id) }}
-        search={(old: Search) => old}
+        search={((old: Record<string, unknown>) => ({ ...old, records: undefined })) as never}
         activeProps={{}}
         className={clsx(
           "p-1.5 rounded-md my-0.5 group flex w-full items-center transition cursor-pointer focus-visible:bg-primary focus-visible:text-primary-foreground outline-none",
@@ -230,7 +231,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
     <section className="flex shrink-0 w-screen snap-center overflow-y-hidden lg:snap-none lg:shrink lg:basis-1/4 lg:min-w-0 lg:flex-col lg:w-max lg:flex-1 h-full lg:overflow-x-hidden bg-background-dark rounded-2xl">
       <div className="flex flex-col items-center gap-4 w-full">
         <div className="pt-4 pb-2 w-5/6">
-          <Tabs size="md" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={(m) => { setMode(m); const first = base.filter((l) => !!l.platformer === (m === "platformer")).sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9))[0]; if (first) nav({ to: "/list/$id", params: { id: String(first.id) }, search: (old: Search) => old }); }} />
+          <Tabs size="md" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={(m) => { const first = base.filter((l) => !!l.platformer === (m === "platformer")).sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9))[0]; if (first) nav({ to: "/list/$id", params: { id: String(first.id) }, search: (old: Record<string, unknown>) => ({ ...old, records: undefined, list: m === "platformer" ? m : undefined }) } as never); else setMode(m); }} />
         </div>
         <div className="flex justify-between items-center mb-2 w-11/12">
           <SearchBar value={sp.search || ""} onChange={(q) => setSearch({ search: q || undefined })} />

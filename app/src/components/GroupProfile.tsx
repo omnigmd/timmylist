@@ -9,6 +9,7 @@ import { Flag, LevelRow, NO_ROWS, SearchBar, Tabs, UserChip, fmtDate, pointsText
 import { VideoIcon } from "./VideoIcon";
 import { Dialog } from "./SettingsDialog";
 import { Avatar } from "./Avatar";
+import { oneOf, useList, useUrl } from "../lib/url";
 import { SortMenus } from "./Menu";
 import { ThemedImg } from "./ThemedImg";
 import { usePageBackground } from "./Background";
@@ -46,8 +47,8 @@ function GroupRecords({ kind, group, members, level, onClose }: { kind: "country
 }
 
 export function GroupProfile({ head, title, sub, group, levels, kind, leader, foot, groupName }: { groupName?: string; head: ReactNode; title: string; sub?: ReactNode; group: Group; levels: Level[]; kind: "country" | "clan"; leader?: string | null; foot?: ReactNode }) {
-  const [tab, setTab] = useState<"completed" | "created">("completed");
-  const [mode, setMode] = useState<"classic" | "platformer">("classic");
+  const [tab, setTab] = useUrl<"completed" | "created">("tab", "completed", oneOf<"completed" | "created">("completed", "created"));
+  const [mode, setMode] = useList();
   const [q, setQ] = useState("");
   const [desc, setDesc] = useState(true);
   const [by, setBy] = useState<"rank" | "date">("rank");

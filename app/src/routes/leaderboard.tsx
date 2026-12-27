@@ -1,7 +1,8 @@
 import { ScrollView } from "../components/ui/scroll";
 import { Pager, Picker } from "../components/Picker";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { oneOf, pageNo, text, useList, useSetUrl, useUrl } from "../lib/url";
 import clsx from "clsx";
 import { Funnel } from "lucide-react";
 import { get, type LeaderboardPage, type Level, type LevelRef } from "../lib/api";
@@ -17,7 +18,7 @@ type Country = Cols & { rank: number; country: string; country_name: string; tot
 type Clan = Cols & { tag: string | null; name: string | null; members: { name: string; total_points: number }[]; total_points: number };
 
 export const Route = createFileRoute("/leaderboard")({
-  validateSearch: (s: Record<string, unknown>): { tab?: Tab; country?: string; clan?: string } => ({ tab: s.tab === "countries" || s.tab === "clans" ? s.tab : undefined, country: typeof s.country === "string" && /^[a-z]{2}$/i.test(s.country) ? s.country.toLowerCase() : undefined, clan: typeof s.clan === "string" && s.clan.trim() ? s.clan.trim().slice(0, 12) : undefined }),
+  validateSearch: (s: Record<string, unknown>): { type?: Tab; country?: string; clan?: string } => ({ type: s.type === "countries" || s.type === "clans" ? s.type : s.tab === "countries" || s.tab === "clans" ? s.tab : undefined, country: typeof s.country === "string" && /^[a-z]{2}$/i.test(s.country) ? s.country.toLowerCase() : undefined, clan: typeof s.clan === "string" && s.clan.trim() ? s.clan.trim().slice(0, 12) : undefined }),
   loader: async () => {
     const [board, countries, clans, levels] = await Promise.all([
       get<LeaderboardPage>("/leaderboard?per_page=200"),
@@ -120,16 +121,16 @@ function LeaderboardSettings({ users, sortBy, cc, clan, clans, onApply, onClose 
 function Leaderboard() {
   const { board, countries, clans } = Route.useLoaderData();
   const search = Route.useSearch();
-  const navigate = useNavigate({ from: "/leaderboard" });
-  const tab: Tab = search.tab ?? "users";
-  const setTab = (t: Tab) => { setPage(1); navigate({ search: { tab: t === "users" ? undefined : t }, replace: true }); };
-  const [mode, setMode] = useState<"classic" | "platformer">("classic");
-  const [q, setQ] = useState("");
-  const [page, setPage] = useState(1);
+  // everything here lives in the address, like AREDL (?type=clans&sort=count&search=…&page=2)
+  const setUrl = useSetUrl();
+  const tab: Tab = search.type ?? "users";
+  const setTab = (t: Tab) => setUrl({ type: t === "users" ? undefined : t, tab: undefined, page: undefined });
+  const [mode, setMode] = useList();
+  const [q, setQ] = useUrl("search", "", text());
+  const [page, setPage] = useUrl("page", 1, pageNo);
   const [filter, setFilter] = useState(false);
-  const [cc, setCc] = useState(() => search.country ?? "");
-  const [clanTag, setClanTag] = useState(() => search.clan ?? "");
-  const [sortBy, setSortBy] = useState<SortBy>("total");
+  const cc = search.country ?? "", clanTag = search.clan ?? "";
+  const [sortBy] = useUrl<SortBy>("sort", "total", oneOf<SortBy>("total", "points", "count", "hardest"));
   const [loadedAt] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
@@ -159,7 +160,7 @@ function Leaderboard() {
               <h1 className="text-secondary-foreground clamp-[text-5xl-6xl-clamp] font-semibold">Leaderboard</h1>
             </div>
             <div className="my-2">
-              <Tabs size="lg" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={(m) => { setMode(m); setPage(1); }} />
+              <Tabs size="lg" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={(m) => setMode(m, { page: undefined })} />
             </div>
           </div>
           <div className="hidden lg:flex self-end mr-4">Last updated {mins < 1 ? "just now" : mins + " minute" + (mins === 1 ? "" : "s") + " ago"}</div>
@@ -171,12 +172,12 @@ function Leaderboard() {
                 <div className="flex mx-auto lg:hidden">{tabs}</div>
                 <div className="flex w-full justify-between items-center py-2">
                   <div className="flex w-full gap-4">
-                    <SearchBar value={q} onChange={(v) => { setQ(v); setPage(1); }} />
+                    <SearchBar value={q} onChange={(v) => setQ(v, { page: undefined })} />
                     <div className="flex gap-2 items-center relative">
                       <button type="button" aria-label="Filters" aria-expanded={filter} onClick={() => setFilter((f) => !f)}>
                         <Funnel size={40} className={"mx-2 transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer"} />
                       </button>
-                      {filter && <LeaderboardSettings users={tab === "users"} sortBy={sortBy} cc={cc} clan={clanTag} clans={clans.map((c) => c.tag || "").filter(Boolean)} onClose={() => setFilter(false)} onApply={(o) => { setSortBy(o.sortBy); setCc(o.cc); setClanTag(o.clan); setPage(1); setFilter(false); }} />}
+                      {filter && <LeaderboardSettings users={tab === "users"} sortBy={sortBy} cc={cc} clan={clanTag} clans={clans.map((c) => c.tag || "").filter(Boolean)} onClose={() => setFilter(false)} onApply={(o) => { setUrl({ sort: o.sortBy === "total" ? undefined : o.sortBy, country: o.cc, clan: o.clan, search: undefined, page: undefined }); setFilter(false); }} />}
                       <div className="hidden lg:block">{tabs}</div>
                     </div>
                   </div>
@@ -185,7 +186,7 @@ function Leaderboard() {
                   </div>
                 </div>
                 <div className="rounded-lg border overflow-hidden">
-                  <div className="relative w-full overflow-auto">
+                  <div className="relative w-full overflow-x-auto overflow-y-hidden">
                     <table className="w-full caption-bottom text-sm">
                       <thead className="[&_tr]:border-b">
                         {tab === "users" && (

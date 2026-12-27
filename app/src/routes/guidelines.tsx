@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import G from "../lib/guidelines.json";
 import { Tabs } from "../components/aredl";
+import { useList } from "../lib/url";
 
 // AREDL's guidelines page: contents on the left, each section in its own card on the right. Text: the Timmylist's own rules.
 export const Route = createFileRoute("/guidelines")({ head: () => ({ meta: [{ title: "Guidelines" }, { name: "description", content: "Detailed guidelines for submitting completions to the Timmylist." }] }), component: Guidelines });
@@ -16,7 +17,7 @@ const Dot = () => <svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" v
 
 // AREDL's guidelines page: a contents list on the left; on the right one card per main heading, its sections inside it.
 function Guidelines() {
-  const [mode, setMode] = useState<"classic" | "platformer">("classic");
+  const [mode, setMode] = useList();
   const secs = (G as unknown as Record<string, Sec[]>)[mode];
   const main = secs.filter((x) => x[0] !== "changelog"), log = secs.find((x) => x[0] === "changelog");
   const cards: { id: string; title: string; subs: Sec[] }[] = [{ id: "home", title: "Timmylist Guidelines", subs: main }, ...(log ? [{ id: "guidelines-changelog", title: "Changelog", subs: [["changelog-body", "", log[2]] as Sec] }] : [])];

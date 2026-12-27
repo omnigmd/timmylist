@@ -1,1 +1,0 @@
-import{$n as e,Qn as t,Xn as n,jn as r}from"./index-C2AlH-Zw.js";var i=e(t()),a=n();function o(){return i.useEffect(()=>{document.title=`Unknown Pack`},[]),a.jsx(r,{text:`Pack not found.`})}export{o as notFoundComponent};

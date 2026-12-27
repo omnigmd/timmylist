@@ -5,6 +5,7 @@ import { BTN_DESTRUCTIVE, BTN_PRIMARY, BTN_SECONDARY, Box, CloseButton, Dialog, 
 import { NLW_TIERS } from "../lib/nlw";
 import confetti from "canvas-confetti";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { text, useUrl } from "../lib/url";
 import { createFileRoute } from "@tanstack/react-router";
 import { Funnel, MousePointer2 } from "lucide-react";
 import { Pager } from "../components/Picker";
@@ -25,6 +26,9 @@ export const Route = createFileRoute("/games/wheel-spinner")({
 // AREDL's wheel: dark grey sectors with each level's thumbnail clipped in, a dark tint, and the name along the radius
 const R = 250;
 type Picked = { level: string; weight: number };
+const NONE: Picked[] = [];
+// the picked levels are in the address, like AREDL, so a wheel can be shared as a link; a level counts once
+const picked = (v: unknown): Picked[] | undefined => (Array.isArray(v) ? (v as Partial<Picked>[]).filter((x, i, a) => x && x.level != null && a.findIndex((y) => String(y?.level) === String(x.level)) === i).map((x) => ({ level: String(x.level), weight: Number(x.weight) >= 1 ? Number(x.weight) : 1 })) : undefined);
 type Sector = { l: Level; start: number; end: number; mid: number };
 const norm = (a: number) => ((a % 360) + 360) % 360;
 const pt = (a: number, rad = R) => [R + rad * Math.sin((a * Math.PI) / 180), R - rad * Math.cos((a * Math.PI) / 180)];
@@ -114,11 +118,11 @@ function WheelSettings({ value, tags, onApply, onClose }: { value: WF; tags: Tag
 
 function Wheel() {
   const all = Route.useLoaderData();
-  const [sel, setSel] = useSaved<Picked[]>("wheel-levels", []);
+  const [sel, setSel] = useUrl<Picked[]>("selected_levels", NONE, picked);
   const [history, setHistory] = useSaved<(string | number)[]>("wheel-history", []);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useUrl("search", "", text());
   const [page, setPage] = useState(1);
-  const [wf, setWf] = useState<WF>(WF_DEFAULT);
+  const [wf, setWf] = useUrl<WF>("filters", WF_DEFAULT, (v) => (v && typeof v === "object" ? { ...WF_DEFAULT, ...(v as WF), ranges: { ...WF_DEFAULT.ranges, ...(v as WF).ranges } } : undefined));
   const [filter, setFilter] = useState(false);
   const [spinning, setSpinning] = useState(false);
   const [round, setRound] = useState(false); // from the spin until the result window closes; the list is locked meanwhile
@@ -219,7 +223,7 @@ function Wheel() {
                 </div>
                 <div className="flex w-full items-center justify-end gap-3">
                   <button type="button" className={clsx("inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent", PAGER_SIZE, "text-xs px-4 py-2")} onClick={() => setSel((s) => shuffle([...s, ...shown.filter((l) => !s.some((x) => x.level === String(l.id))).map((l) => ({ level: String(l.id), weight: 1 }))]))}>Select All</button>
-                  <button type="button" className={clsx("inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-destructive text-destructive-foreground", PAGER_SIZE, "text-xs px-4 py-2")} onClick={() => { setSel([]); setQ(""); setWf(WF_DEFAULT); setPage(1); }}>Clear All</button>
+                  <button type="button" className={clsx("inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-destructive text-destructive-foreground", PAGER_SIZE, "text-xs px-4 py-2")} onClick={() => { setSel([], { search: undefined, filters: undefined }); setPage(1); }}>Clear All</button>
                 </div>
               </div>
               <ScrollView root="relative flex min-h-0 flex-col overflow-hidden mb-2 h-[425px]" className="min-h-0 flex-1 px-3 w-full">

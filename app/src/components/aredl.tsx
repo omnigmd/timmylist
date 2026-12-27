@@ -1,6 +1,7 @@
 // Building blocks that AREDL uses on every page, with its exact Tailwind classes.
 import type { ReactNode } from "react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { keepList } from "../lib/url";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { CircleCheckBig, Info, Search, X } from "lucide-react";
 import { Tooltip } from "radix-ui";
@@ -11,42 +12,42 @@ import { Tabs as RTabs } from "radix-ui";
 export const TAB_CLASS =
   "inline-flex min-w-25 data-[state=inactive]:text-secondary-light cursor-pointer items-center justify-center whitespace-nowrap border-b-4 border-transparent transition-all data-[state=inactive]:hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=active]:text-secondary-foreground text-lg";
 
-// AREDL's TabSwitch (TabSwitch.js on aredl.net): each label shrinks to fit its tab (never below 11px),
-// and every label in the group then uses the smallest of those sizes.
+// AREDL's TabSwitch and FitTextToWidth: each label shrinks to fit its tab (never below 11px), and every label in the group
+// then takes the smallest size measured so far.
 const TAB_SIZES: Record<string, string> = { sm: "clamp-[text-sm-xl-clamp]", md: "clamp-[text-sm-2xl-clamp]", lg: "clamp-[text-sm-3xl-clamp]" };
 
-function useFitGroup(key: string) {
-  const ref = useRef<HTMLDivElement>(null);
+function FitText({ children, groupPx, onMeasure }: { children: ReactNode; groupPx: number | null; onMeasure: (px: number) => void }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const words = typeof children === "string" ? children : "";
   useLayoutEffect(() => {
-    const box = ref.current; if (!box) return;
-    let group: number | null = null;
+    const el = ref.current; if (!el) return;
     const fit = () => {
-      const spans = [...box.querySelectorAll<HTMLSpanElement>(":scope > button > span")];
-      for (const e of spans) {
-        e.style.fontSize = ""; e.style.whiteSpace = "nowrap";
-        const n = parseFloat(getComputedStyle(e).fontSize || "16"), i = e.parentElement ? e.parentElement.clientWidth : e.clientWidth, a = e.scrollWidth;
-        const u = Math.max(11, a <= i || a === 0 || i === 0 ? n : (i / a) * n);
-        group = group == null ? u : Math.min(group, u);
-      }
-      if (group != null) for (const e of spans) e.style.fontSize = Math.max(11, group) + "px";
+      el.style.fontSize = ""; el.style.whiteSpace = "nowrap";
+      const base = parseFloat(getComputedStyle(el).fontSize || "16"), room = el.parentElement ? el.parentElement.clientWidth : el.clientWidth, natural = el.scrollWidth;
+      const next = Math.max(11, natural <= room || natural === 0 || room === 0 ? base : base * (room / natural));
+      onMeasure(next);
+      el.style.fontSize = groupPx !== null ? Math.max(11, groupPx) + "px" : next >= base ? "" : next + "px";
     };
     fit();
-    const ro = new ResizeObserver(() => { group = null; fit(); });
-    ro.observe(box);
+    const ro = new ResizeObserver(fit);
+    ro.observe(el); if (el.parentElement) ro.observe(el.parentElement);
     return () => ro.disconnect();
-  }, [key]);
-  return ref;
+  }, [words, groupPx, onMeasure]);
+  return <span ref={ref} aria-hidden={false} className="uppercase inline-block whitespace-nowrap pointer-events-none color-[inherit] font-[inherit] leading-[inherit] tracking-[inherit] text-inherit align-middle">{children}</span>;
 }
 
 export function Tabs<T extends string>(props: { tabs: { value: T; label: ReactNode }[]; value: T; onChange: (v: T) => void; size?: string }) {
   const size = props.size ?? "sm";
-  const ref = useFitGroup(props.tabs.map((t) => String(t.value)).join("|") + "|" + size);
+  const key = props.tabs.map((t) => t.value + ":" + (typeof t.label === "string" ? t.label : "")).join("|") + "|" + size;
+  const [m, setM] = useState<{ key: string; px: number | null }>({ key, px: null });
+  const shared = m.key === key ? m.px : null;
+  const measure = useCallback((px: number) => setM((o) => { const n = o.key !== key || o.px == null ? px : Math.min(o.px, px); return o.key === key && o.px === n ? o : { key, px: n }; }), [key]);
   return (
     <RTabs.Root value={props.value} onValueChange={(v) => props.onChange(v as T)} className="contents">
-      <RTabs.List ref={ref} className="shrink-0 flex justify-center gap-4" style={{ outline: "none" }}>
+      <RTabs.List className="shrink-0 flex justify-center gap-4" style={{ outline: "none" }}>
         {props.tabs.map((t) => (
           <RTabs.Trigger key={t.value} value={t.value} className={clsx(TAB_CLASS, "flex-1", TAB_SIZES[size] ?? size, "font-semibold text-center px-4 py-2")}>
-            <span className="uppercase inline-block whitespace-nowrap pointer-events-none color-[inherit] font-[inherit] leading-[inherit] tracking-[inherit] text-inherit align-middle">{t.label}</span>
+            <FitText groupPx={shared} onMeasure={measure}>{t.label}</FitText>
           </RTabs.Trigger>
         ))}
       </RTabs.List>
@@ -57,6 +58,16 @@ export function Tabs<T extends string>(props: { tabs: { value: T; label: ReactNo
 // AREDL's search box. "profile" is the version on profile pages: it fits its text, sits in a flex column and has no hover colour.
 export function SearchBar(props: { value: string; onChange: (v: string) => void; className?: string; variant?: "profile" }) {
   const prof = props.variant === "profile";
+  // AREDL shows what you type at once and searches a quarter of a second after you stop
+  const [input, setInput] = useState(props.value);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), sent = useRef<string[]>([]), send = useRef(props.onChange);
+  send.current = props.onChange;
+  const type = (v: string, now?: boolean) => { setInput(v); clearTimeout(timer.current); const go = () => { if (v !== props.value) sent.current.push(v); send.current(v); }; if (now) go(); else timer.current = setTimeout(go, 250); };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => { // our own searches come back in order; anything else was changed from outside (Reset, Clear All)
+    const i = sent.current.indexOf(props.value);
+    if (i >= 0) sent.current.splice(0, i + 1); else { sent.current = []; setInput(props.value); }
+  }, [props.value]);
   const bar = (
     <div className={clsx("flex items-center gap-4 bg-background-darker p-2 rounded-xl w-full", prof ? "field-sizing-content max-w-lg" : "max-w-xl", props.className)}>
       <div className="flex items-center justify-center h-6 text-secondary-light">
@@ -65,14 +76,14 @@ export function SearchBar(props: { value: string; onChange: (v: string) => void;
       <input
         type="text"
         placeholder="Search"
-        value={props.value}
-        onChange={(e) => props.onChange(e.target.value)}
+        value={input}
+        onChange={(e) => type(e.target.value)}
         className={prof
           ? "rounded-md text-lg ring-offset-background transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 bg-transparent text-secondary-light font-medium outline-none focus:ring-0 p-2 w-full hover:bg-transparent"
           : "rounded-md text-lg ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 w-full bg-transparent text-secondary-light font-medium outline-none focus:ring-0 p-2"}
       />
-      {props.value && (
-        <button type="button" aria-label="Clear search" onClick={() => props.onChange("")} className="flex items-center justify-center h-6 w-6 rounded-md cursor-pointer transition-colors text-secondary-light hover:bg-background-dark hover:text-secondary-foreground">
+      {input && (
+        <button type="button" aria-label="Clear search" onClick={() => type("", true)} className="flex items-center justify-center h-6 w-6 rounded-md cursor-pointer transition-colors text-secondary-light hover:bg-background-dark hover:text-secondary-foreground">
           <X className="w-5 h-5" />
         </button>
       )}
@@ -156,8 +167,8 @@ export function LevelRow(props: {
   const by = props.by ?? (total === 1 ? { label: peopleLabel, name: pub || others[0] } : null);
   const chips = (names: string[]) => <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">{names.map((n) => <Link key={n} to="/profile/user/$name" params={{ name: n }}><div className="group rounded-sm px-1 bg-background-light text-white border-secondary-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors"><p>{n}</p></div></Link>)}</div>;
   return (
-    <RowBox thumb={props.thumb} grey={props.grey} label={props.label} onOpen={props.onClick ?? (() => nav({ to: "/list/$id", params: { id: String(props.id) } }))}>
-      <Link to="/list/$id" params={{ id: String(props.id) }} onClick={stop}>
+    <RowBox thumb={props.thumb} grey={props.grey} label={props.label} onOpen={props.onClick ?? (() => nav({ to: "/list/$id", params: { id: String(props.id) }, search: keepList }))}>
+      <Link to="/list/$id" params={{ id: String(props.id) }} search={keepList} onClick={stop}>
         <div className="flex items-center gap-2 clamp-[min-h-12-24-clamp]">
           <p className="clamp-[text-xs-2xl-clamp] font-medium text-shadow-3 clamp-[w-8-24-clamp] text-center">{props.position ? "#" + props.position : "-"}</p>
           <div>

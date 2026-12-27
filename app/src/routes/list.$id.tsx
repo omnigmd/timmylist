@@ -4,6 +4,7 @@ import { VideoPlayer, getVideoIdFromURL } from "../components/VideoPlayer";
 import { PartnerDialog } from "../components/PartnerDialog";
 import { tagDescription } from "../lib/tags";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { pageNo, text, useUrl } from "../lib/url";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { Collapsible } from "radix-ui";
 import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, Info, MessageCircleWarning } from "lucide-react";
@@ -204,10 +205,10 @@ type Item = { rec: Rec } | { upd: LevelUpdate };
 const at = (s: string | null | undefined) => { const t = Date.parse(s || ""); return Number.isNaN(t) ? 0 : t; };
 function Records({ level }: { level: LevelDetails }) {
   const A = useAuth();
-  const [q, setQ] = useState("");
-  const [page, setPage] = useState(1);
+  const [{ search: q, page }, setRec] = useUrl("records", { search: "", page: 1 }, (v) => { const o = v as { search?: unknown; page?: unknown } | undefined; return o && typeof o === "object" ? { search: text()(o.search) ?? "", page: pageNo(o.page) ?? 1 } : undefined; });
+  const setPage = (n: number) => setRec((o) => ({ ...o, page: n }));
   const [upds, setUpds] = useState<LevelUpdate[]>([]);
-  useEffect(() => { setUpds([]); setQ(""); setPage(1); A.call<{ updates?: LevelUpdate[] }>("lvlInfo", { lv: String(level.id) }).then((r) => setUpds(r.updates || []), () => {}); }, [level.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setUpds([]); A.call<{ updates?: LevelUpdate[] }>("lvlInfo", { lv: String(level.id) }).then((r) => setUpds(r.updates || []), () => {}); }, [level.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const recs = useMemo(() => level.records.filter((r) => !r.is_verification), [level]);
   const shown = recs.filter((r) => !q.trim() || r.submitted_by.name.toLowerCase().includes(q.trim().toLowerCase()));
   const pages = Math.max(1, Math.ceil(shown.length / PER)), rows = shown.slice((page - 1) * PER, page * PER);
@@ -228,7 +229,7 @@ function Records({ level }: { level: LevelDetails }) {
           <h2 className="border-b border-secondary-light pb-2 clamp-[text-xl-2xl-clamp] font-medium">{shown.length ? "Records (" + shown.length + ")" : "No records"}</h2>
           {recs.length > 0 && (
             <>
-              <SearchBar value={q} onChange={(v) => { setQ(v); setPage(1); }} />
+              <SearchBar value={q} key={level.id} onChange={(v) => setRec({ search: v, page: 1 })} />
               <div className="relative flex min-h-0 flex-col overflow-hidden w-full h-[calc(100vh-320px)] pr-3">
                 <ScrollView className="min-h-0 flex-1 px-3 w-full">
                   {items.map((x) => "upd" in x ? (

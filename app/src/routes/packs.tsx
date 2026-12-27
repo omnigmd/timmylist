@@ -10,6 +10,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, CheckBox, Dialog, H3, Radios, SortArrow } f
 import { Funnel, SquarePlus, X } from "lucide-react";
 import { get, type Pack } from "../lib/api";
 import { SearchBar, Tabs } from "../components/aredl";
+import { text, useList, useUrl } from "../lib/url";
 import { NotFoundInline } from "../components/NotFound";
 import { Picker } from "../components/Picker";
 import { TIERS, packSlug } from "../lib/packs";
@@ -44,6 +45,11 @@ export { Progress };
 
 type PackOpts = { sort: "name" | "points"; desc: boolean; progress: boolean; include: string[]; exclude: string[] };
 const PACK_DEFAULT: PackOpts = { sort: "name", desc: false, progress: false, include: [], exclude: [] };
+const packOpts = (v: unknown): PackOpts | undefined => {
+  if (!v || typeof v !== "object") return undefined;
+  const o = v as Partial<PackOpts>, ids = (a: unknown) => (Array.isArray(a) ? a.map(String) : []);
+  return { sort: o.sort === "points" ? "points" : "name", desc: o.desc === true, progress: o.progress === true, include: ids(o.include), exclude: ids(o.exclude) };
+};
 
 // AREDL's "Packs Search Settings" window: sort, a progress filter, and levels a pack must (or must not) have
 function PackSettings({ packs, value, onApply, onClose }: { packs: Pack[]; value: PackOpts; onApply: (o: PackOpts) => void; onClose: () => void }) {
@@ -95,10 +101,10 @@ function PackSettings({ packs, value, onApply, onClose }: { packs: Pack[]; value
 function Packs() {
   const packs = Route.useLoaderData();
   const params = useParams({ strict: false }) as { id?: string };
-  const [mode, setMode] = useState<"classic" | "platformer">("classic");
-  const [q, setQ] = useState("");
+  const [mode, setMode] = useList();
+  const [q, setQ] = useUrl("search", "", text());
   const [filter, setFilter] = useState(false);
-  const [opt, setOpt] = useState<PackOpts>(PACK_DEFAULT);
+  const [opt, setOpt] = useUrl<PackOpts>("filters", PACK_DEFAULT, packOpts);
   const done = useDone();
   // AREDL scrolls its lists to the open pack
   const active = useRef<HTMLAnchorElement>(null);
@@ -125,7 +131,7 @@ function Packs() {
             <div className="flex flex-col lg:flex-row items-center lg:gap-8 pb-2">
               <h1 className="text-secondary-foreground text-[3rem] font-semibold">Packs</h1>
               <div className="my-2">
-                <Tabs size="md" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={setMode} />
+                <Tabs size="md" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={(m) => setMode(m, { filters: undefined })} />
               </div>
             </div>
             <div className="flex items-center justify-between">
@@ -134,7 +140,7 @@ function Packs() {
                 <button type="button" aria-label="Filters" aria-expanded={filter} onClick={() => setFilter((f) => !f)}>
                   <Funnel size={32} className="mx-2 transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer" />
                 </button>
-                {filter && <PackSettings packs={packs} value={opt} onClose={() => setFilter(false)} onApply={(o) => { setOpt(o); setFilter(false); }} />}
+                {filter && <PackSettings packs={packs} value={opt} onClose={() => setFilter(false)} onApply={(o) => { setOpt(o, { search: undefined }); setFilter(false); }} />}
               </div>
             </div>
           </div>
@@ -159,6 +165,7 @@ function Packs() {
                                 ref={on ? active : undefined}
                                 to="/packs/$id"
                                 params={{ id: p.name }}
+                                search={((old: unknown) => old) as never}
                                 className={on ? "transition-all p-2 cursor-pointer rounded-lg text-left bg-primary hover:bg-primary text-primary-foreground hover:text-primary-foreground" : "transition-all bg-background-dark hover:bg-background-light p-2 cursor-pointer rounded-lg text-left"}
                                 style={p.color && !on ? { boxShadow: "inset 4px 0 0 " + p.color } : undefined}
                               >
