@@ -1,5 +1,5 @@
 import { probe as mediaProbe } from "../_lib/mediaprobe.js";
-import { sendDm, recordMessage, dmStatus, setBotAvatar } from "../_lib/discorddm.js";
+import { sendDm, recordMessage, dmStatus, setBotProfile } from "../_lib/discorddm.js";
 // Likes/dislikes, chat and voice-call signalling for The Timmylist (Cloudflare Pages Function, /api/social).
 // Writes to Firestore with the same service account the Discord link and live wheel use, so the
 // Firestore security rules do not need to change.
@@ -1359,12 +1359,17 @@ export async function onRequestPost(context) {
         m.embeds[0].footer.text = "The Timmylist \u2022 Test message, no record was changed";
         return json({ ok: true, dm: await sendDm(env.DISCORD_BOT_TOKEN, did, m) });
       }
-      // owner: give the Discord bot the site's round T icon as its picture
-      if (a === "sqBotAvatar") {
+      // owner: put the Discord bot's name, picture (the round T icon) and banner back to the Timmylist's
+      if (a === "sqBotProfile") {
         if (!st.owner) return json({ error: "forbidden" }, 403);
         if (!env.DISCORD_BOT_TOKEN) return json({ error: "no-bot", message: "The bot's token isn't set." }, 400);
-        const img = await env.ASSETS.fetch(new URL("/icon-512.png", request.url)); if (!img.ok || !/image\/png/.test(img.headers.get("content-type") || "")) return json({ error: "no image" }, 500);
-        return json(await setBotAvatar(env.DISCORD_BOT_TOKEN, await img.arrayBuffer()));
+        const png = async (path) => { const r = await env.ASSETS.fetch(new URL(path, request.url)); if (!r.ok || !/image\/png/.test(r.headers.get("content-type") || "")) throw fail(500, "no image"); return r.arrayBuffer(); };
+        const w = Array.isArray(body.set) ? body.set : [], p = {};
+        if (w.includes("name")) p.username = "TML Manager";
+        if (w.includes("avatar")) p.avatar = await png("/icon-512.png");
+        if (w.includes("banner")) p.banner = await png("/og-assets/bot-banner.png");
+        if (!Object.keys(p).length) return json({ error: "bad request" }, 400);
+        return json(await setBotProfile(env.DISCORD_BOT_TOKEN, p));
       }
       // AREDL's pencil and ruler ("Open tools"): the Exif Checker
       if (a === "sqProbe") {

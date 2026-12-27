@@ -40,9 +40,10 @@ export async function dmStatus(token, discordId) {
   for (const x of (g.ok ? g.j : []).slice(0, 10)) { const r = discordId ? await call(token, "/guilds/" + x.id + "/members/" + discordId) : { ok: false }; servers.push({ name: x.name, member: r.ok }); }
   return { token: true, works: me.ok, bot: me.ok ? me.j.username : "", botId: me.ok ? me.j.id : "", servers };
 }
-// set the bot's profile picture (png bytes)
-export async function setBotAvatar(token, bytes) {
-  let s = ""; const b = new Uint8Array(bytes); for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
-  const r = await call(token, "/users/@me", "PATCH", { avatar: "data:image/png;base64," + btoa(s) });
-  return r.ok ? { ok: true, bot: r.j.username, avatar: r.j.avatar ? "https://cdn.discordapp.com/avatars/" + r.j.id + "/" + r.j.avatar + ".png?size=512" : "" } : { ok: false, status: r.status, message: String(r.j.message || "").slice(0, 200), errors: JSON.stringify(r.j.errors || {}).slice(0, 300) };
+// change the bot's profile: { username?, avatar?, banner? } (pictures as png bytes)
+const dataUrl = (bytes) => { let s = ""; const b = new Uint8Array(bytes); for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return "data:image/png;base64," + btoa(s); };
+export async function setBotProfile(token, p) {
+  const o = {}; if (p.username) o.username = p.username; if (p.avatar) o.avatar = dataUrl(p.avatar); if (p.banner) o.banner = dataUrl(p.banner);
+  const r = await call(token, "/users/@me", "PATCH", o), cdn = (k, h) => (h ? "https://cdn.discordapp.com/" + k + "/" + r.j.id + "/" + h + ".png?size=1024" : "");
+  return r.ok ? { ok: true, bot: r.j.username, avatar: cdn("avatars", r.j.avatar), banner: cdn("banners", r.j.banner) } : { ok: false, status: r.status, message: String(r.j.message || "").slice(0, 200), errors: JSON.stringify(r.j.errors || {}).slice(0, 300) };
 }
