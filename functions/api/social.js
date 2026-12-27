@@ -1350,6 +1350,15 @@ export async function onRequestPost(context) {
         if (!st.owner) return json({ error: "forbidden" }, 403);
         return json(Object.assign({ ok: true }, await dmStatus(env.DISCORD_BOT_TOKEN, await discordIdOf(sa, uid))));
       }
+      // owner: send yourself a test of the record DM (only ever to your own Discord; changes no record)
+      if (a === "sqDmTest") {
+        if (!st.owner) return json({ error: "forbidden" }, 403);
+        if (!rate(uid, "dmtest", 3, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
+        const did = await discordIdOf(sa, uid); if (!env.DISCORD_BOT_TOKEN || !did) return json({ error: "not ready", message: "The bot or your Discord link is missing." }, 400);
+        const m = recordMessage({ s: body.s === "declined" ? "declined" : "accepted", ln: "Test level", r: body.s === "declined" ? "[Video unavailable] The video is private, deleted or the link does not work." : "", ts: Date.now() });
+        m.embeds[0].footer.text = "The Timmylist \u2022 Test message, no record was changed";
+        return json({ ok: true, dm: await sendDm(env.DISCORD_BOT_TOKEN, did, m) });
+      }
       // owner: give the Discord bot the site's round T icon as its picture
       if (a === "sqBotAvatar") {
         if (!st.owner) return json({ error: "forbidden" }, 403);
