@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { get, type Level } from "../lib/api";
-import { GAME_INPUT, MENU_BTN, START_BTN, SaveButtons, Switch, Video, inRange, shuffle, useSaved } from "../components/games";
+import { GAME_INPUT, MENU_BTN, START_BTN, SaveButtons, Switch, Video, gamePool, inRange, rangeErrors, shuffle, useSaved, type RangeErrors } from "../components/games";
+import { FieldLabel } from "../components/ui/form";
 import { toast } from "../components/Toaster";
 import { UserChip } from "../components/aredl";
 import { CircleCheckBig } from "lucide-react";
@@ -17,32 +18,34 @@ type Game = { order: (string | number)[]; history: { id: string | number; percen
 
 function Roulette() {
   const levels = Route.useLoaderData();
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
-  const [pending, setPending] = useState(false);
-  const [plat, setPlat] = useState(false);
+  // AREDL keeps these settings between games
+  const [cfg, setCfg] = useSaved("roulette-settings", { start: "", end: "", duo: false, legacy: false });
+  const [fe, setFe] = useState<RangeErrors>({});
   const [game, setGame] = useSaved<Game>("roulette", null);
   const [pct, setPct] = useState("");
-  const lv = (id: string | number) => levels.find((l) => String(l.id) === String(id));
+  const every = gamePool(levels, { duo: true, legacy: true });
+  const lv = (id: string | number) => every.find((l) => String(l.id) === String(id)) ?? levels.find((l) => String(l.id) === String(id));
 
   if (!game) {
     return (
       <div className="mt-8 lg:mt-10 flex items-start justify-center">
         <form className="bg-background-dark clamp-[py-6-24-clamp] clamp-[px-6-28-clamp] rounded-xl shadow-lg w-full max-w-7xl lg:h-160 backdrop-blur-md" onSubmit={(e) => {
           e.preventDefault();
-          const pool = inRange(levels, start, end, { pending, platformer: plat });
+          const from = gamePool(levels, cfg), bad = rangeErrors(cfg.start, cfg.end, gamePool(levels, { duo: true, legacy: cfg.legacy }).length);
+          setFe(bad ?? {}); if (bad) return;
+          const pool = inRange(from, cfg.start, cfg.end);
           if (!pool.length) { toast("There are no levels available to pick from.", "warn"); return; }
           setGame({ order: shuffle(pool).map((l) => l.id), history: [], need: 1, done: false, gaveUp: false });
         }}>
           <h1 className="text-center mb-6 text-secondary-foreground font-bold" style={{ fontSize: "3rem" }}>ROULETTE</h1>
           <p className="text-center mb-8 text-secondary-light text-lg">Select the level range to continue: (Leave empty for all levels)</p>
           <div className="flex gap-6 mb-6 justify-center">
-            <div className="flex flex-col w-full max-w-xs"><label htmlFor="rs">Range Start</label><input id="rs" className={GAME_INPUT} placeholder="Range Start" inputMode="numeric" value={start} onChange={(e) => setStart(e.target.value)} /></div>
-            <div className="flex flex-col w-full max-w-xs"><label htmlFor="re">Range End</label><input id="re" className={GAME_INPUT} placeholder="Range End" inputMode="numeric" value={end} onChange={(e) => setEnd(e.target.value)} /></div>
+            <div className="flex flex-col w-full max-w-xs"><FieldLabel htmlFor="rangeStart" label="Range Start" errors={fe.rangeStart} /><input id="rangeStart" className={GAME_INPUT} placeholder="Range Start" inputMode="numeric" value={cfg.start} onChange={(e) => setCfg({ ...cfg, start: e.target.value.replace(/\D/g, "") })} /></div>
+            <div className="flex flex-col w-full max-w-xs"><FieldLabel htmlFor="rangeEnd" label="Range End" errors={fe.rangeEnd} /><input id="rangeEnd" className={GAME_INPUT} placeholder="Range End" inputMode="numeric" value={cfg.end} onChange={(e) => setCfg({ ...cfg, end: e.target.value.replace(/\D/g, "") })} /></div>
           </div>
           <div className="flex justify-center gap-8 mb-6">
-            <Switch label="Include Pending Levels" checked={pending} onChange={setPending} />
-            <Switch label="Include Platformer Levels" checked={plat} onChange={setPlat} />
+            <Switch label="Include 2P (Duo) Levels" checked={cfg.duo} onChange={(v) => setCfg({ ...cfg, duo: v })} />
+            <Switch label="Include Legacy Levels" checked={cfg.legacy} onChange={(v) => setCfg({ ...cfg, legacy: v })} />
           </div>
           <div className="flex flex-col items-center gap-6">
             <button type="submit" className={START_BTN}><p>START</p></button>
@@ -106,11 +109,11 @@ function Roulette() {
         <div><h1 className="text-5xl font-bold text-center text-white">Current Level</h1></div>
         <div className="flex flex-col lg:flex-row w-full items-center justify-center">
           <div className="flex items-center justify-center w-full grow mt-8 min-h-[15vh] lg:min-h-[30vh]">
-            <div className="w-3/5 flex justify-center"><Video id={cur!.youtube_id} title={cur!.name} fallback={cur!.thumbnail} /></div>
+            <div className="w-3/5 flex justify-center"><Video id={cur!.youtube_id} title={cur!.name} text /></div>
             <div className="w-2/5 lg:w-1/3 text-left clamp-[ml-2-8-clamp]">
               <h2 className="clamp-[text-sm-3xl-clamp] font-semibold clamp-[mb-0-2-clamp] wrap-break-word max-w-xs">{cur!.position ? "#" + cur!.position : "Pending"}</h2>
               <h3 className="clamp-[text-base-3xl-clamp] font-medium text-foreground clamp-[mb-0-2-clamp] wrap-break-word max-w-xs">{cur!.name}</h3>
-              <p className="text-input clamp-[text-xs-2xl-clamp] mb-2">({cur!.level_id ?? cur!.id})</p>
+              <p className="text-input clamp-[text-xs-2xl-clamp] mb-2">({cur!.level_id ?? "Unknown"})</p>
               {(cur!.publisher || cur!.verifier) && <><p className="text-secondary-light clamp-[text-xs-lg-clamp]">{cur!.publisher ? "Published by:" : "Verified by:"}</p><UserChip name={(cur!.publisher || cur!.verifier)!} /></>}
             </div>
           </div>

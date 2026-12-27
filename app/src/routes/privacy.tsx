@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProsePage } from "../components/Prose";
 
-export const Route = createFileRoute("/privacy")({ head: () => ({ meta: [{ title: "Privacy Policy" }] }), component: Privacy });
+export const Route = createFileRoute("/privacy")({ head: () => ({ meta: [{ title: "Privacy Policy" }, { name: "description", content: "Privacy policy for the Timmylist." }] }), component: Privacy });
 
 function Privacy() {
   return (

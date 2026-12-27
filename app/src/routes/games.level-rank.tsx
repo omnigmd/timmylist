@@ -183,7 +183,7 @@ function LevelRank() {
             {shown && (
               <div className="flex flex-col gap-4">
                 <Video id={shown.youtube_id} title={shown.name} fallback={shown.thumbnail} />
-                <div className="px-1"><h3 className="clamp-[text-base-3xl-clamp] font-semibold text-foreground wrap-break-word">{game.checked ? "#" + shown.position + " - " + shown.name : shown.name}</h3><p className="text-input clamp-[text-xs-lg-clamp]">ID: {shown.level_id ?? shown.id}</p></div>
+                <div className="px-1"><h3 className="clamp-[text-base-3xl-clamp] font-semibold text-foreground wrap-break-word">{game.checked ? "#" + shown.position + " - " + shown.name : shown.name}</h3><p className="text-input clamp-[text-xs-lg-clamp]">ID: {shown.level_id ?? "Unknown"}</p></div>
               </div>
             )}
           </section>

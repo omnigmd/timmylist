@@ -6,6 +6,7 @@ import { PagePending } from "../components/Load";
 // AREDL's /logout: signs you out, then goes to ?redirectTo (or the home page) with its "You have been logged out" pop-up
 export const Route = createFileRoute("/logout")({
   validateSearch: (s: Record<string, unknown>) => ({ redirectTo: typeof s.redirectTo === "string" ? s.redirectTo : undefined, showToast: typeof s.showToast === "string" ? s.showToast : undefined }),
+  head: () => ({ meta: [{ title: "Logout" }, { name: "description", content: "Logout from your Timmylist account" }] }),
   component: Logout,
 });
 

@@ -65,7 +65,9 @@ export function Switch({ label, checked, onChange, disabled }: { label: string; 
   );
 }
 
-export function Video({ id, title, fallback }: { id: string | null | undefined; title: string; fallback?: string | null }) {
+export function Video({ id, title, fallback, text }: { id: string | null | undefined; title: string; fallback?: string | null; text?: boolean }) {
+  // AREDL writes this line in the games when a level has no verification video
+  if (text && !id) return <p className="text-secondary-foreground clamp-[text-xs-base-clamp]">No video available</p>;
   return (
     <div className="relative w-full aspect-video h-full overflow-hidden rounded-2xl">
       {id ? (
@@ -83,17 +85,29 @@ export function GameCard({ children, className }: { children: ReactNode; classNa
   return <div className={clsx("bg-background-dark rounded-xl shadow-lg backdrop-blur-md", className)}>{children}</div>;
 }
 
-// Range of positions, like AREDL's "Range Start / Range End" (empty = every level).
-export function inRange(levels: Level[], start: string, end: string, opts: { pending?: boolean; platformer?: boolean } = {}) {
-  const a = parseInt(start, 10), b = parseInt(end, 10);
-  return levels.filter((l) => {
-    if (l.legacy || l.upcoming || (l.pending && !opts.pending)) return false; // legacy and unfinished levels are never picked
-    if (l.platformer && !opts.platformer) return false;
-    const p = l.position ?? 1e9;
-    if (!isNaN(a) && p < a) return false;
-    if (!isNaN(b) && p > b) return false;
-    return true;
-  });
+/** a two-player level, which AREDL's games leave out unless "Include 2P (Duo) Levels" is on */
+export const isDuo = (l: Level) => l.tags.includes("2P") || /\(2P\)/i.test(l.name);
+// The levels a game can pick from: the classic main list, and the legacy list right below it when it is included
+// (legacy levels carry on counting from the last placed one, like AREDL's own positions).
+export function gamePool(levels: Level[], opts: { duo?: boolean; legacy?: boolean } = {}) {
+  const main = levels.filter((l) => l.position && !l.pending && !l.platformer).sort((a, b) => a.position! - b.position!);
+  const old = opts.legacy ? levels.filter((l) => l.legacy && !l.platformer).map((l, i) => ({ ...l, position: main.length + 1 + i })) : [];
+  return [...main, ...old].filter((l) => opts.duo || !isDuo(l));
+}
+export const inRange = (levels: Level[], start: string, end: string) => {
+  const [lo, hi] = [start.trim() ? Number(start) : 0, end.trim() ? Number(end) : Infinity].sort((a, b) => a - b);
+  return levels.filter((l) => l.position! >= lo && l.position! <= hi);
+};
+export type RangeErrors = { rangeStart?: { message: string }[]; rangeEnd?: { message: string }[] };
+/** AREDL's checks on the "Range Start" and "Range End" fields */
+export function rangeErrors(start: string, end: string, max?: number): RangeErrors | null {
+  const e: RangeErrors = {};
+  for (const [k, v, label] of [["rangeStart", start, "Range start"], ["rangeEnd", end, "Range end"]] as const) {
+    if (!v.trim()) continue;
+    if (!(Number(v) >= 1)) e[k] = [{ message: label + " must be at least 1." }];
+    else if (max && Number(v) > max) e[k] = [{ message: "Invalid range. Only positions 1 to " + max + " exist." }];
+  }
+  return Object.keys(e).length ? e : null;
 }
 export const shuffle = <T,>(a: T[], rnd: () => number = Math.random) => { const x = a.slice(); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
 // Same random numbers for everyone on a given day (the daily Timmydle).

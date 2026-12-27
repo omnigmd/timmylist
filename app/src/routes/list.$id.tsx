@@ -84,7 +84,7 @@ function Copies({ copies, onClose }: { copies: NonNullable<LevelDetails["custom_
         <div className="flex flex-wrap items-center gap-4 py-2">
           {copies.map((c) => (
             <div key={String(c.id)} role="button" tabIndex={0} onClick={() => copy(String(c.id))} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); copy(String(c.id)); } }} className="max-w-xs w-full rounded-xl border p-2 transition-colors bg-background-light hover:bg-background-darker cursor-pointer">
-              {c.type && <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className={clsx("group rounded-sm px-2 py-1 font-medium uppercase", COPY_TAG[c.type.replace(/\W/g, "").toLowerCase()] ?? "bg-gray-500/30 text-gray-300 border-gray-500")}><p>{c.type}</p></div></div>}
+              {c.type && <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className={clsx("group rounded-sm px-2 py-1 font-medium uppercase", COPY_TAG[c.type.replace(/\W/g, "").toLowerCase()] ?? "bg-gray-500/20 text-gray-500 border-gray-500")}><p>{c.type}</p></div></div>}
               <h4 className="font-semibold text-2xl">ID: {c.id}</h4>
               <p className="text-secondary-light break-words">Notes: {c.notes || "No description provided."}</p>
             </div>

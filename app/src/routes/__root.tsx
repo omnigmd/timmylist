@@ -21,7 +21,7 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "The Timmylist | Hardest Timmy Levels in Geometry Dash, Ranked" },
-      { name: "description", content: "A ranked list of the hardest Timmy levels in Geometry Dash, with records and a points leaderboard." },
+      { name: "description", content: "The Timmylist (TML) is a community based on ranking every Timmy level in Geometry Dash as accurately as we can." },
       { name: "theme-color", content: "#1b1a1e" },
     ],
     links: [

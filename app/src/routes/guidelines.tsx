@@ -5,7 +5,7 @@ import G from "../lib/guidelines.json";
 import { Tabs } from "../components/aredl";
 
 // AREDL's guidelines page: contents on the left, each section in its own card on the right. Text: the Timmylist's own rules.
-export const Route = createFileRoute("/guidelines")({ head: () => ({ meta: [{ title: "Guidelines" }] }), component: Guidelines });
+export const Route = createFileRoute("/guidelines")({ head: () => ({ meta: [{ title: "Guidelines" }, { name: "description", content: "Detailed guidelines for submitting completions to the Timmylist." }] }), component: Guidelines });
 
 type Sec = [string, string, string];
 const CARD = "bg-background-dark/80 backdrop-blur-md rounded-xl p-5 px-[5vw] mb-6 shadow-md border border-gray-800 w-full";

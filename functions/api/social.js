@@ -1094,7 +1094,7 @@ export async function onRequestPost(context) {
       const ip = request.headers.get("cf-connecting-ip") || "local";
       if (!rate(ip, "profget", 120, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
       const pu = await uidOf(sa, oneLine(body.u, 20));
-      if (!pu) return json({ ok: true, bio: "", pin: null });
+      if (!pu) return json({ ok: true, bio: "", pin: null, ph: 1 }); // nobody has claimed this name yet
       const d = (await fsGet(sa, "profx/" + pu)) || {};
       let pin = null;
       if (okClip(d.pin)) { const c = await fsGet(sa, "clips/" + d.pin); if (c && c.st === "ok" && c.o === pu) pin = { id: d.pin, by: String(c.on || ""), ts: c.ts || 0, dur: c.dur || 0, lv: String(c.lv || ""), p: c.p || "", likes: clipLikes(c), cn: c.cn || 0 }; }

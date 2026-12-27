@@ -4,30 +4,55 @@ import { ScrollView } from "../components/ui/scroll";
 import { BTN_DESTRUCTIVE, BTN_PRIMARY, BTN_SECONDARY, Box, CloseButton, Dialog, Radios, SortArrow } from "../components/SettingsDialog";
 import { NLW_TIERS } from "../lib/nlw";
 import confetti from "canvas-confetti";
-import { useMemo, useRef, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
 import { Funnel, MousePointer2 } from "lucide-react";
-import { Check } from "lucide-react";
-import { PAGER_BASE, PAGER_ON, PAGER_OUTLINE, PAGER_SIZE } from "../lib/ui";
+import { Pager } from "../components/Picker";
+import { PAGER_SIZE } from "../lib/ui";
 import clsx from "clsx";
-import { get, type Level } from "../lib/api";
+import { get, levelPrefix, type Level } from "../lib/api";
 import { SearchBar } from "../components/aredl";
-import { useSaved } from "../components/games";
+import { shuffle, useSaved } from "../components/games";
 import { toast } from "../components/Toaster";
 
 // AREDL's Wheel Spinner: pick levels, spin the wheel, and let fate decide.
 export const Route = createFileRoute("/games/wheel-spinner")({
   loader: () => get<Level[]>("/levels"),
-  head: () => ({ meta: [{ title: "Wheel Spinner" }] }),
+  head: () => ({ meta: [{ title: "Wheel Spinner" }, { name: "description", content: "Select levels, spin the wheel, and let fate decide." }] }),
   component: Wheel,
 });
 
 // AREDL's wheel: dark grey sectors with each level's thumbnail clipped in, a dark tint, and the name along the radius
 const R = 250;
-let measureCtx: CanvasRenderingContext2D | null = null;
-const fontSize = (name: string) => {
-  try { measureCtx ??= document.createElement("canvas").getContext("2d"); if (!measureCtx) return 18; measureCtx.font = "700 18px Poppins"; const w = measureCtx.measureText(name).width; return w > R * 0.55 ? (18 * R * 0.55) / w : 18; } catch { return 18; }
-};
+type Picked = { level: string; weight: number };
+type Sector = { l: Level; start: number; end: number; mid: number };
+const norm = (a: number) => ((a % 360) + 360) % 360;
+const pt = (a: number, rad = R) => [R + rad * Math.sin((a * Math.PI) / 180), R - rad * Math.cos((a * Math.PI) / 180)];
+const wOf = (w: number) => (Number.isFinite(w) && w > 0 ? w : 1);
+// a level's slice is as wide as its share of all the weights
+function sectorsOf(items: { l: Level; weight: number }[]): Sector[] {
+  const total = items.reduce((t, x) => t + wOf(x.weight), 0); let a = 0;
+  return items.map((x) => { const start = a, end = (a += (wOf(x.weight) / total) * 360); return { l: x.l, start, end, mid: (start + end) / 2 }; });
+}
+function sectorPath(s: Sector) {
+  if (s.end - s.start >= 359.999) return `M ${R} 0 A ${R} ${R} 0 1 1 ${R} ${2 * R} A ${R} ${R} 0 1 1 ${R} 0 Z`;
+  const [x1, y1] = pt(s.start), [x2, y2] = pt(s.end);
+  return `M ${R} ${R} L ${x1} ${y1} A ${R} ${R} 0 ${s.end - s.start > 180 ? 1 : 0} 1 ${x2} ${y2} Z`;
+}
+const fontSize = (s: Sector) => Math.max(9, Math.min(18, (R * 0.62) / (Math.max(s.l.name.length, 1) * 0.58), (((s.end - s.start) * Math.PI * (R - 22)) / 180) * 0.65));
+const SPIN_MS = 10000, TURNS = 6;
+const ease = (p: number) => 1 - Math.pow(1 - p, 2) * Math.exp(-0.8 * p);
+
+// AREDL's NumberInput with two decimals: shows 1.00 and keeps what you type while the field is focused
+function WeightInput({ value, onChange, disabled, label }: { value: number; onChange: (n: number) => void; disabled: boolean; label: string }) {
+  const [typing, setTyping] = useState<string | null>(null);
+  return (
+    <input type="text" inputMode="decimal" aria-label={label} disabled={disabled} value={typing ?? value.toFixed(2)}
+      className="rounded-md bg-background-light ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 h-8 w-16 p-2 text-sm text-center"
+      onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onFocus={() => setTyping(value.toFixed(2))} onBlur={() => setTyping(null)}
+      onChange={(e) => { setTyping(e.target.value); const n = Number(e.target.value); if (e.target.value === "") onChange(1); else if (!isNaN(n)) onChange(n); }} />
+  );
+}
 const PER = 20;
 
 type WF = { sort: "rank" | "enjoyment"; reverse: boolean; tiers: string[]; ranges: Record<"rank" | "edel_enjoyment" | "gddl_tier", { min?: number; max?: number }>; tags: Record<string, boolean> };
@@ -89,42 +114,52 @@ function WheelSettings({ value, tags, onApply, onClose }: { value: WF; tags: Tag
 
 function Wheel() {
   const all = Route.useLoaderData();
-  const [sel, setSel] = useSaved<string[]>("wheel-selected", []);
+  const [sel, setSel] = useSaved<Picked[]>("wheel-levels", []);
   const [history, setHistory] = useSaved<(string | number)[]>("wheel-history", []);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [wf, setWf] = useState<WF>(WF_DEFAULT);
   const [filter, setFilter] = useState(false);
-  const [angle, setAngle] = useState(0);
   const [spinning, setSpinning] = useState(false);
+  const [round, setRound] = useState(false); // from the spin until the result window closes; the list is locked meanwhile
   const [winner, setWinner] = useState<Level | null>(null);
-  const spins = useRef(0);
+  const wheel = useRef<HTMLDivElement>(null), turned = useRef(0), raf = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
   const inR = (v: number | null | undefined, r: { min?: number; max?: number }) => (r.min == null || (v != null && v >= r.min)) && (r.max == null || (v != null && v <= r.max));
   const list = useMemo(() => {
-    const out = all.filter((l) => !l.pending && !l.legacy && (!q.trim() || l.name.toLowerCase().includes(q.trim().toLowerCase()))
+    const out = all.filter((l) => !l.platformer && (!q.trim() || l.name.toLowerCase().includes(q.trim().toLowerCase()))
       && (!wf.tiers.length || (l.nlw_tier != null && wf.tiers.includes(l.nlw_tier)))
       && inR(l.position, wf.ranges.rank) && inR(l.edel_enjoyment, wf.ranges.edel_enjoyment) && inR(l.gddl_tier, wf.ranges.gddl_tier)
       && Object.entries(wf.tags).every(([t, want]) => (l.tags ?? []).includes(t) === want));
-    const key = (l: Level) => (wf.sort === "enjoyment" ? -(l.edel_enjoyment ?? -Infinity) : l.position ?? Infinity);
+    // placed levels first, then legacy, then pending ones
+    const key = (l: Level) => (wf.sort === "enjoyment" ? -(l.edel_enjoyment ?? -1) : l.position ?? (l.legacy ? 1e6 : 1e7));
     out.sort((a, b) => key(a) - key(b));
     return wf.reverse ? out.reverse() : out;
   }, [all, q, wf]);
-  const filtered = JSON.stringify(wf) !== JSON.stringify(WF_DEFAULT);
-  const pages = Math.max(1, Math.ceil(list.length / PER));
-  const chosen = all.filter((l) => sel.includes(String(l.id)));
-  const n = chosen.length, seg = n ? 360 / n : 360;
-  const toggle = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const pages = Math.max(1, Math.ceil(list.length / PER)), shown = list.slice((page - 1) * PER, page * PER);
+  const items = sel.map((x) => ({ l: all.find((l) => String(l.id) === x.level), weight: x.weight })).filter((x): x is { l: Level; weight: number } => !!x.l);
+  const sectors = sectorsOf(items), n = sectors.length;
+  const weightOf = (id: string) => sel.find((x) => x.level === id)?.weight;
+  const toggle = (id: string) => setSel((s) => (s.some((x) => x.level === id) ? s.filter((x) => x.level !== id) : shuffle([...s, { level: id, weight: 1 }])));
   const spin = () => {
-    if (!n || spinning) return;
-    const i = Math.floor(Math.random() * n);
-    spins.current += 5 + Math.floor(Math.random() * 3);
-    // AREDL's pointer sits on the right of the wheel (90deg clockwise from the top); land sector i's middle (with a little jitter) under it
-    const jitter = (Math.random() - 0.5) * seg * 0.7;
-    const target = spins.current * 360 + ((((90 - (i * seg + seg / 2 + jitter)) % 360) + 360) % 360);
-    setSpinning(true); setWinner(null); setAngle(target);
-    setTimeout(() => { setSpinning(false); setWinner(chosen[i]); setHistory((h) => [chosen[i].id, ...h].slice(0, 50)); try { confetti({ particleCount: 150, spread: 90, origin: { y: 0.6 } }); } catch { /* no canvas */ } }, 5200);
+    if (!n || round) return;
+    // a heavier level is that much more likely
+    let ticket = Math.random() * items.reduce((t, x) => t + wOf(x.weight), 0), i = n - 1;
+    for (let k = 0; k < n; k++) { ticket -= wOf(items[k].weight); if (ticket < 0) { i = k; break; } }
+    const s = sectors[i], from = turned.current, target = s.start + Math.random() * (s.end - s.start);
+    // the pointer sits on the right of the wheel, 90 degrees clockwise from the top
+    const to = from + norm(90 - (from + target)) + TURNS * 360, t0 = performance.now();
+    setRound(true); setSpinning(true); setWinner(null);
+    const step = (now: number) => {
+      const p = Math.min(1, (now - t0) / SPIN_MS); turned.current = from + (to - from) * ease(p);
+      if (wheel.current) wheel.current.style.transform = "rotate(" + turned.current + "deg)";
+      if (p < 1) { raf.current = requestAnimationFrame(step); return; }
+      setSpinning(false); setWinner(s.l); setHistory((h) => [s.l.id, ...h].slice(0, 50));
+      try { confetti(); } catch { /* no canvas */ }
+    };
+    raf.current = requestAnimationFrame(step);
   };
-  const pt = (a: number, rad = R) => [R + rad * Math.sin((a * Math.PI) / 180), R - rad * Math.cos((a * Math.PI) / 180)];
+  const closeResult = () => { setWinner(null); setRound(false); };
   return (
     <div className="mt-8 lg:mt-10 flex flex-col items-center justify-center gap-4">
       <div className="bg-background-dark py-8 px-8 rounded-xl shadow-lg w-full max-w-360 backdrop-blur-md text-center">
@@ -133,21 +168,19 @@ function Wheel() {
         <div className="flex flex-col lg:flex-row justify-center gap-10 w-full">
           <div className="flex flex-col items-center gap-4 w-full lg:w-1/2">
             {n ? (
-              <div className="relative inline-block rounded-full aspect-square w-[min(80vw,31.25rem)] max-w-full" style={{ boxShadow: "rgba(0, 0, 0, 0.6) 0px 0px 20px" }}>
+              <div className="relative inline-block rounded-full aspect-square w-[min(80vw,31.25rem)] max-w-full" style={{ pointerEvents: round ? "none" : undefined, boxShadow: "rgba(0, 0, 0, 0.6) 0px 0px 20px" }}>
                 <div className="relative overflow-hidden rounded-full w-full h-full">
-                  <div className="h-full w-full" style={{ willChange: spinning ? "transform" : "auto", transform: "rotate(" + angle + "deg)", transition: spinning ? "transform 5s cubic-bezier(0.17, 0.67, 0.12, 0.99)" : undefined }}>
+                  <div ref={wheel} className="h-full w-full" style={{ willChange: spinning ? "transform" : "auto", transform: "rotate(" + turned.current + "deg)" }}>
                     <svg viewBox="0 0 500 500" className="block h-full w-full rounded-full" role="img" aria-label={"Wheel with " + n + " items"}>
-                      <defs>{chosen.map((l, i) => { const [x1, y1] = pt(i * seg), [x2, y2] = pt((i + 1) * seg); return <clipPath key={String(l.id)} id={"wheel-sector-" + i}>{n === 1 ? <circle cx={R} cy={R} r={R} /> : <path d={`M ${R} ${R} L ${x1} ${y1} A ${R} ${R} 0 ${seg > 180 ? 1 : 0} 1 ${x2} ${y2} Z`} />}</clipPath>; })}</defs>
-                      {chosen.map((l, i) => {
-                        const [x1, y1] = pt(i * seg), [x2, y2] = pt((i + 1) * seg);
-                        const d = n === 1 ? `M ${R} 0 A ${R} ${R} 0 1 1 ${R - 0.01} 0 Z` : `M ${R} ${R} L ${x1} ${y1} A ${R} ${R} 0 ${seg > 180 ? 1 : 0} 1 ${x2} ${y2} Z`;
-                        const mid = i * seg + seg / 2; const [tx, ty] = pt(mid, R - 22);
+                      <defs>{sectors.map((x, i) => <clipPath key={String(x.l.id)} id={"wheel-sector-" + i}><path d={sectorPath(x)} /></clipPath>)}</defs>
+                      {sectors.map((x, i) => {
+                        const d = sectorPath(x), [tx, ty] = pt(x.mid, R - 22), pic = n <= 30 ? x.l.thumbnail : null; // AREDL leaves the pictures out above 30 levels
                         return (
-                          <g key={String(l.id)}>
+                          <g key={String(x.l.id)}>
                             <path d={d} fill={i % 2 ? "#1f1f1f" : "#3b3b3b"} />
-                            {l.thumbnail && <image href={l.thumbnail} x="0" y="0" width="500" height="500" preserveAspectRatio="xMidYMid slice" clipPath={"url(#wheel-sector-" + i + ")"} opacity="0.9" />}
-                            <path d={d} fill="rgba(0,0,0,0.35)" />
-                            <text x={tx} y={ty} fill="#ffffff" fontFamily="Poppins" fontSize={fontSize(l.name)} fontWeight="700" paintOrder="stroke" stroke="rgba(0,0,0,0.6)" strokeWidth="3" strokeLinejoin="round" textAnchor="end" dominantBaseline="middle" transform={`rotate(${mid - 90}, ${tx}, ${ty})`}>{l.name}</text>
+                            {pic && <image href={pic} x="0" y="0" width="500" height="500" preserveAspectRatio="xMidYMid slice" clipPath={"url(#wheel-sector-" + i + ")"} opacity="0.9" />}
+                            {pic && <path d={d} fill="rgba(0,0,0,0.35)" />}
+                            <text x={tx} y={ty} fill="#ffffff" fontFamily="Poppins" fontSize={fontSize(x)} fontWeight="700" paintOrder="stroke" stroke="rgba(0,0,0,0.6)" strokeWidth="3" strokeLinejoin="round" textAnchor="end" dominantBaseline="middle" transform={`rotate(${x.mid - 90}, ${tx}, ${ty})`}>{x.l.name}</text>
                           </g>
                         );
                       })}
@@ -157,8 +190,8 @@ function Wheel() {
                 <div className="pointer-events-none absolute left-1/2 top-1/2" style={{ transform: "translate(-50%, -50%) rotate(90deg) translateY(calc(-0.63 * min(80vw, 31.25rem)))" }}>
                   <div className="absolute left-1/2 top-full -translate-x-1/2" style={{ width: 100, height: 100 }}>
                     <div className="relative w-full h-full">
-                      <MousePointer2 className="absolute inset-0 w-full h-full rotate-225 text-black opacity-60 blur-sm scale-110" />
-                      <MousePointer2 className="absolute inset-0 w-full h-full rotate-225 text-primary" />
+                      <MousePointer2 className="absolute inset-0 w-full h-full rotate-225 text-black opacity-60 blur-sm scale-110" strokeWidth={3} />
+                      <MousePointer2 className="absolute inset-0 w-full h-full rotate-225 text-primary" fill="currentColor" strokeWidth={2} />
                     </div>
                   </div>
                 </div>
@@ -166,42 +199,46 @@ function Wheel() {
             ) : (
               <p className="text-secondary-light italic mt-4">Please select at least one level to spin.</p>
             )}
-            <button type="button" onClick={spin} disabled={!n || spinning} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 mt-4 px-6 py-3 rounded-lg font-semibold transition-opacity">Spin the Wheel</button>
+            {!round ? (
+              <button type="button" onClick={spin} disabled={!n} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 mt-4 px-6 py-3 rounded-lg font-semibold transition-opacity">Spin the Wheel</button>
+            ) : <div className="mt-4 h-10 text-sm text-secondary-light">{spinning ? "Spinning..." : ""}</div>}
             {winner && (
-              <Dialog title="Winner" onClose={() => setWinner(null)} width="w-lg" titleClass="mb-1 text-secondary-foreground font-semibold tracking-tight text-2xl text-shadow-3" footerClass="flex flex-col-reverse py-2 gap-2 lg:flex-row lg:justify-end" style={winner.thumbnail ? { backgroundImage: "url(" + JSON.stringify(winner.thumbnail) + ")", backgroundSize: "cover", backgroundPosition: "center center" } : undefined}
-                footer={<><CloseButton className={BTN_SECONDARY}>Close</CloseButton><CloseButton className={BTN_PRIMARY} onClick={() => setSel((s) => s.filter((x) => x !== String(winner.id)))}>Remove</CloseButton></>}>
-                <h2 className="text-3xl my-4 font-semibold text-white text-shadow-3">{winner.position ? "#" + winner.position + " " : ""}{winner.name}</h2>
+              <Dialog title="Winner" onClose={closeResult} width="w-lg" titleClass="mb-1 text-secondary-foreground font-semibold tracking-tight text-2xl text-shadow-3" footerClass="flex flex-col-reverse py-2 gap-2 lg:flex-row lg:justify-end" style={winner.thumbnail ? { backgroundImage: "url(" + JSON.stringify(winner.thumbnail) + ")", backgroundSize: "cover", backgroundPosition: "center center" } : undefined}
+                footer={<><CloseButton className={BTN_SECONDARY}>Close</CloseButton><CloseButton className={BTN_PRIMARY} onClick={() => setSel((s) => s.filter((x) => x.level !== String(winner.id)))}>Remove</CloseButton></>}>
+                <h2 className="text-3xl my-4 font-semibold text-white text-shadow-3">{levelPrefix(winner)}{winner.name}</h2>
               </Dialog>
             )}
           </div>
           <div className="w-full lg:w-[40%] max-h-150 flex flex-col gap-4">
             <div className="bg-background-light p-4 rounded-md h-full border border-border flex flex-col">
-              <div className="px-1 flex flex-col items-center justify-between gap-3 mb-4">
+              <div className={clsx("px-1 flex flex-col items-center justify-between gap-3 mb-4", round && "pointer-events-none opacity-50")}>
                 <div className="flex items-center gap-3 w-full relative">
                   <SearchBar value={q} onChange={(v) => { setQ(v); setPage(1); }} />
-                  <button type="button" aria-label="Filters" onClick={() => setFilter(true)}><Funnel className={clsx("w-8 h-8 hover:text-secondary-foreground cursor-pointer transition-colors", filtered ? "text-primary" : "text-secondary-light")} /></button>
+                  <button type="button" aria-label="Filters" onClick={() => setFilter(true)}><Funnel className={"w-8 h-8 text-secondary-light hover:text-secondary-foreground cursor-pointer transition-colors"} /></button>
                   {filter && <WheelSettings value={wf} tags={tagsFor(false)} onApply={(f) => { setWf(f); setPage(1); }} onClose={() => setFilter(false)} />}
                 </div>
                 <div className="flex w-full items-center justify-end gap-3">
-                  <button type="button" className={clsx("inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent", PAGER_SIZE, "text-xs px-4 py-2")} onClick={() => setSel([...new Set([...sel, ...list.map((l) => String(l.id))])])}>Select All</button>
-                  <button type="button" className={clsx("inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-destructive text-destructive-foreground", PAGER_SIZE, "text-xs px-4 py-2")} onClick={() => setSel([])}>Clear All</button>
+                  <button type="button" className={clsx("inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent", PAGER_SIZE, "text-xs px-4 py-2")} onClick={() => setSel((s) => shuffle([...s, ...shown.filter((l) => !s.some((x) => x.level === String(l.id))).map((l) => ({ level: String(l.id), weight: 1 }))]))}>Select All</button>
+                  <button type="button" className={clsx("inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-destructive text-destructive-foreground", PAGER_SIZE, "text-xs px-4 py-2")} onClick={() => { setSel([]); setQ(""); setWf(WF_DEFAULT); setPage(1); }}>Clear All</button>
                 </div>
               </div>
-              <ScrollView className="mb-2 min-h-0 px-3">
+              <ScrollView root="relative flex min-h-0 flex-col overflow-hidden mb-2 h-[425px]" className="min-h-0 flex-1 px-3 w-full">
                 <div className="flex flex-col gap-1 pr-2">
-                  {list.slice((page - 1) * PER, page * PER).map((l) => { const on = sel.includes(String(l.id)); return (
-                    <div key={String(l.id)} role="button" tabIndex={0} onClick={() => toggle(String(l.id))} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(String(l.id)); } }} className="flex items-center justify-between px-3 py-1.5 rounded-md transition-colors hover:bg-muted cursor-pointer">
-                      <span className="min-w-0 flex-1 truncate text-left text-sm text-secondary-foreground">{l.position ? "#" + l.position : "-"} {l.name}</span>
+                  {shown.map((l) => { const id = String(l.id), w = weightOf(id), on = w != null; return (
+                    <div key={id} role="button" tabIndex={0} onClick={() => { if (!round) toggle(id); }} onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !round) { e.preventDefault(); toggle(id); } }} className={clsx("flex items-center justify-between px-3 py-1.5 rounded-md transition-colors", round ? "opacity-50 cursor-not-allowed" : "hover:bg-muted cursor-pointer")}>
+                      <span className={clsx("min-w-0 flex-1 truncate text-left text-sm text-secondary-foreground", l.legacy && "opacity-50")}>{levelPrefix(l)}{l.name}</span>
+                      {on && (
+                        <div className="ml-2 flex items-center gap-1 text-xs text-secondary-light">
+                          <p>Weight</p>
+                          <WeightInput value={w} disabled={round} label={"Weight for " + l.name} onChange={(v) => setSel((s) => s.map((x) => (x.level === id ? { ...x, weight: v } : x)))} />
+                        </div>
+                      )}
                       <Box on={on} onClick={() => {}} className="pointer-events-none" />
                     </div>
                   ); })}
                 </div>
               </ScrollView>
-              <div className="flex items-center justify-center space-x-2">
-                <button type="button" className={clsx(PAGER_BASE, PAGER_OUTLINE, PAGER_SIZE)} disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
-                {Array.from({ length: pages }, (_, i) => i + 1).map((p) => <button key={p} type="button" className={clsx(PAGER_BASE, p === page ? PAGER_ON : PAGER_OUTLINE, PAGER_SIZE)} onClick={() => setPage(p)}>{p}</button>)}
-                <button type="button" className={clsx(PAGER_BASE, PAGER_OUTLINE, PAGER_SIZE)} disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
-              </div>
+              <div className={round ? "pointer-events-none opacity-50" : ""}><Pager page={page} pages={pages} setPage={setPage} /></div>
             </div>
           </div>
         </div>
@@ -213,14 +250,14 @@ function Wheel() {
             {history.map((id, i) => { const l = all.find((x) => String(x.id) === String(id)); if (!l) return null; return (
               <div key={i} className="relative rounded-xl overflow-hidden clamp-[p-2-6-clamp] bg-black/20">
                 {l.thumbnail && <img className="absolute inset-0 w-full h-full object-cover" src={l.thumbnail} alt="" />}
-                <div className="relative z-10 flex justify-between items-center h-full px-4"><h3 className="clamp-[text-sm-xl-clamp] font-bold text-shadow-3">{l.position ? "#" + l.position + " - " : ""}{l.name}</h3></div>
+                <div className="relative z-10 flex justify-between items-center h-full px-4"><h3 className="clamp-[text-sm-xl-clamp] font-bold text-shadow-3">{l.position ? "#" + l.position + " - " : l.legacy ? "Legacy - " : "Pending - "}{l.name}</h3></div>
               </div>
             ); })}
           </div>
         ) : <p className="text-center text-secondary-light italic text-lg">No spins yet.</p>}
       </div>
       {/* AREDL: a full-width button under the history; clearing it says "Spin history reset." */}
-      <button type="button" className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2 w-full max-w-180" onClick={() => { setHistory([]); toast("Spin history reset.", "warn"); }}>Clear Spin History</button>
+      {history.length > 0 && <button type="button" className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2 w-full max-w-180" onClick={() => { setHistory([]); toast("Spin history reset.", "warn"); }}>Clear Spin History</button>}
     </div>
   );
 }

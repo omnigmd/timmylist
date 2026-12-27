@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, CalendarDays, Flag, RotateCcw, Search } from "lucide-react";
 import { get, type Level } from "../lib/api";
-import { Switch, Video, useSaved } from "../components/games";
+import { Switch, Video, useSaved, gamePool, inRange, rangeErrors, type RangeErrors } from "../components/games";
+import { FieldLabel } from "../components/ui/form";
 import { BTN_DESTRUCTIVE, BTN_SECONDARY, CloseButton, Dialog } from "../components/SettingsDialog";
 import { Load } from "../components/Load";
 import { toast } from "../components/Toaster";
@@ -10,7 +11,7 @@ import { toast } from "../components/Toaster";
 // AREDL's AREDLE, as Timmydle: guess the level; each guess says how close you are.
 export const Route = createFileRoute("/games/timmydle")({
   loader: () => get<Level[]>("/levels"),
-  head: () => ({ meta: [{ title: "Timmydle" }] }),
+  head: () => ({ meta: [{ title: "Timmydle" }, { name: "description", content: "Guess the Timmy level. Each guess gives information about its placement, victors, enjoyment and tags compared to the hidden levels info." }] }),
   component: Timmydle,
 });
 
@@ -111,14 +112,15 @@ const INP = "rounded-md bg-background-light p-4 text-lg ring-offset-background h
 function Timmydle() {
   const all = Route.useLoaderData();
   // AREDLE plays the main list only (placed, not pending)
-  const ranked = useMemo(() => all.filter((l) => l.position && !l.pending && !l.platformer), [all]);
+  const ranked = useMemo(() => gamePool(all, { duo: true }), [all]);
   const [st, setSt] = useSaved<Saved>("timmydle", { run: null, daily: null, streak: 0, best: 0, lastWin: null, solved: 0 });
-  const [start, setStart] = useState(""); const [end, setEnd] = useState(""); const [pending, setPending] = useState(false);
+  const [start, setStart] = useState(""); const [end, setEnd] = useState(""); const [legacy, setLegacy] = useSaved("timmydle-legacy", false); const [fe, setFe] = useState<RangeErrors>({});
   const [q, setQ] = useState(""); const [clock, setClock] = useState(untilReset());
   const [hi, setHi] = useState(0); const [open, setOpen] = useState(false);
   const [confirmGiveUp, setConfirmGiveUp] = useState(false);
   useEffect(() => { const t = setInterval(() => setClock(untilReset()), 1000); return () => clearInterval(t); }, []);
-  const lv = (id: string | number) => all.find((l) => String(l.id) === String(id));
+  const every = useMemo(() => gamePool(all, { duo: true, legacy: true }), [all]);
+  const lv = (id: string | number) => every.find((l) => String(l.id) === String(id));
   const today = dayKey(new Date());
   const dailyAnswer = useMemo(() => pickDaily(ranked, today), [ranked, today]);
   const dr = st.daily && st.daily.day === today && Array.isArray(st.daily.guesses) ? st.daily : null; // older saves stored a different shape
@@ -139,15 +141,12 @@ function Timmydle() {
     setSt({ ...st, daily: r, run: r });
   };
   const practicePool = () => {
-    const a = start.trim() ? parseInt(start, 10) : 1, b = end.trim() ? parseInt(end, 10) : Infinity;
-    if (start.trim() && !(a >= 1)) { toast("Range start must be at least 1.", true); return null; }
-    if (end.trim() && !(b >= 1)) { toast("Range end must be at least 1.", true); return null; }
-    const [lo, hiR] = [a, b].sort((x, y) => x - y);
-    return all.filter((l) => l.position && !l.platformer && (!l.pending || pending) && l.position >= lo && l.position <= hiR);
+    const bad = rangeErrors(start, end); setFe(bad ?? {}); if (bad) return null;
+    return inRange(gamePool(all, { duo: true, legacy }), start, end);
   };
   const startPractice = () => {
     const pool = practicePool(); if (!pool) return;
-    if (!pool.length) { toast("No levels match your practice settings.", true); return; }
+    if (!pool.length) { toast("No levels match these settings.", true); return; }
     const a = pool[Math.floor(Math.random() * pool.length)];
     setSt({ ...st, run: { mode: "practice", answer: a.id, guesses: [], over: false, gaveUp: false } });
   };
@@ -178,10 +177,10 @@ function Timmydle() {
               <div className="flex-1 flex flex-col justify-evenly">
                 <div className="self-center flex items-center gap-2.5 rounded-full border border-white/10 bg-black/20 px-4 py-1.5 shadow-lg"><span className="rounded-full bg-white/6 px-9 py-1.5 text-sm font-semibold uppercase tracking-[0.18em] text-secondary-light leading-none">Solved</span><span className="h-6 w-px bg-white/10" /><span className="min-w-6 text-center text-xl font-bold leading-none text-white">{st.solved}</span></div>
                 <div className="flex gap-4">
-                  <div className="flex flex-col w-full text-center"><label htmlFor="rangeStart">Range Start</label><input className={INP} inputMode="numeric" id="rangeStart" placeholder="Start" type="text" value={start} onChange={(e) => setStart(e.target.value)} /></div>
-                  <div className="flex flex-col w-full text-center"><label htmlFor="rangeEnd">Range End</label><input className={INP} inputMode="numeric" id="rangeEnd" placeholder="End" type="text" value={end} onChange={(e) => setEnd(e.target.value)} /></div>
+                  <div className="flex flex-col w-full text-center"><FieldLabel htmlFor="rangeStart" label="Range Start" errors={fe.rangeStart} /><input className={INP} inputMode="numeric" id="rangeStart" placeholder="Start" type="text" value={start} onChange={(e) => setStart(e.target.value.replace(/\D/g, ""))} /></div>
+                  <div className="flex flex-col w-full text-center"><FieldLabel htmlFor="rangeEnd" label="Range End" errors={fe.rangeEnd} /><input className={INP} inputMode="numeric" id="rangeEnd" placeholder="End" type="text" value={end} onChange={(e) => setEnd(e.target.value.replace(/\D/g, ""))} /></div>
                 </div>
-                <div className="self-center flex flex-col gap-1"><Switch label="Include Pending Levels" checked={pending} onChange={setPending} /></div>
+                <div className="self-center flex flex-col gap-1"><Switch label="Include Legacy Levels" checked={legacy} onChange={setLegacy} /></div>
               </div>
               <button className="cursor-pointer items-center whitespace-nowrap text-sm ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 flex justify-center disabled:cursor-not-allowed py-4 font-semibold rounded-xl w-full" type="submit"><p>START PRACTICE</p></button>
             </form>
@@ -202,7 +201,7 @@ function Timmydle() {
   }
   const guessed = new Set(run.guesses.map(String));
   const term = q.trim().toLowerCase();
-  const sugg = term ? ranked.filter((l) => !guessed.has(String(l.id)) && l.name.toLowerCase().includes(term)).slice(0, 8) : [];
+  const sugg = term ? (run.mode === "practice" && legacy ? every : ranked).filter((l) => !guessed.has(String(l.id)) && l.name.toLowerCase().includes(term)).slice(0, 8) : [];
   const save = (next: Run, extra: Partial<Saved> = {}) => setSt({ ...st, ...extra, run: next, ...(next.mode === "daily" ? { daily: next } : {}) });
   const guess = (l: Level) => {
     if (run.over) return; setQ(""); setOpen(false); setHi(0);

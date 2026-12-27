@@ -197,7 +197,7 @@ function EditSubmission({ it, queue, name, onClose, onSaved }: { it: Item; queue
     setBusy(true);
     const j = await act({ loading: "Updating submission...", error: "Failed to update submission: ", success: "Submission updated successfully" }, () => A.call("subUpdate", { id: it.id, video: v.trim(), dev, mod, cid: cid.replace(/\D/g, ""), raw: raw.trim(), notes: notes.trim() }));
     setBusy(false);
-    if (j.ok) { onClose(); setTimeout(onSaved, 600); }
+    if (j.ok) { get<Level[]>("/levels").then((ls) => copyWarning(ls.find((l) => String(l.id) === String(it.lvl)), cid), () => {}); onClose(); setTimeout(onSaved, 600); }
   };
   const status = statusOf(it);
   const locked = !!it.lk || status === "Claimed" || status === "UnderConsideration" || status === "UnderReview";
@@ -283,6 +283,13 @@ function EditSubmission({ it, queue, name, onClose, onSaved }: { it: Item; queue
   );
 }
 
+// AREDL: after sending a record made on another copy of the level, it warns you if staff haven't approved that copy
+function copyWarning(level: Level | undefined, raw: string) {
+  const id = raw.replace(/\D/g, "");
+  if (!id || !level || id === String(level.level_id) || level.custom_copies?.some((c) => String(c.id) === id)) return;
+  toast("The custom copy ID you provided has not been approved by our staff yet. Please contact our support on Discord. (Note that this is simply a warning, your submission has been submitted successfully.)", "warn");
+}
+
 function Submissions() {
   const levels = Route.useLoaderData();
   const A = useAuth();
@@ -322,12 +329,12 @@ function Submissions() {
         const base = { lvl: Number(v.level), user: A.profile.username, video: v.video_url.trim(), ts: Date.now(), uid: A.user.uid, by: A.profile.username };
         const full = { ...base, dev: v.mobile, mod: v.mod_menu, cid: v.custom_copy_id, raw: v.raw_url.trim(), notes: v.user_notes.slice(0, 300), ...(mode === "platformer" ? { ct: v.completion_time } : {}) };
         // same as the classic site: send the extra details, and the plain submission if the database refuses them
-        // AREDL: "Creating submission..." -> "Submission created successfully" (or "Failed to create submission: …")
-        const r = await act({ loading: "Creating submission...", error: "Failed to create submission: ", success: "Submission created successfully" }, async () => {
+        // AREDL: "Submitting completion..." -> "Completion submitted successfully" (or "Failed to submit completion: …")
+        const r = await act({ loading: "Submitting completion...", error: "Failed to submit completion: ", success: "Completion submitted successfully" }, async () => {
           await F.addDoc(F.collection(A.db!, "pending"), full).catch(() => F.addDoc(F.collection(A.db!, "pending"), base));
           return { ok: true };
         });
-        if (r.ok) { form.reset(); setTimeout(loadMine, 800); }
+        if (r.ok) { copyWarning(lv(v.level), v.custom_copy_id); form.reset(); setTimeout(loadMine, 800); }
       } catch { setMsg({ t: "Couldn't send it. Try again later." }); }
       setBusy(false);
     },

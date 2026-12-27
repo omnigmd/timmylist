@@ -3,14 +3,14 @@ import { CircleCheckBig } from "lucide-react";
 import { createFileRoute } from "@tanstack/react-router";
 import clsx from "clsx";
 import { get, type Level } from "../lib/api";
-import { useSaved, shuffle, START_BTN, Switch, SaveButtons } from "../components/games";
+import { useSaved, shuffle, START_BTN, Switch, SaveButtons, gamePool } from "../components/games";
 import { toast } from "../components/Toaster";
 import { Confirm } from "../components/SettingsDialog";
 
 // AREDL's Higher or Lower: is the next level placed higher (harder) or lower than the one you know?
 export const Route = createFileRoute("/games/higher-lower")({
   loader: () => get<Level[]>("/levels"),
-  head: () => ({ meta: [{ title: "Higher or Lower" }] }),
+  head: () => ({ meta: [{ title: "Higher or Lower" }, { name: "description", content: "Compare two Timmylist placements and keep the streak alive in Higher or Lower." }] }),
   component: HigherLower,
 });
 
@@ -56,11 +56,12 @@ function Card({ l, tag, show, count, result }: { l?: Level; tag: string; show: b
 
 function HigherLower() {
   const all = Route.useLoaderData();
-  const [plat, setPlat] = useState(false);
+  const [cfg, setCfg] = useSaved("higher-lower-settings", { duo: false, legacy: false });
   const [game, setGame] = useSaved<Game>("higher-lower", null);
   const [best, setBest] = useSaved<number>("higher-lower-best", 0);
-  const levels = all.filter((l) => l.position && (plat || !l.platformer));
-  const lv = (id: string | number) => all.find((l) => String(l.id) === String(id))!;
+  const levels = gamePool(all, cfg);
+  const every = gamePool(all, { duo: true, legacy: true });
+  const lv = (id: string | number) => every.find((l) => String(l.id) === String(id))!;
 
   const fresh = () => ({ order: shuffle(levels).map((l) => l.id), i: 0, streak: 0, over: false, reveal: null, pick: null }) as Game;
   const [askReset, setAskReset] = useState(false), [askReturn, setAskReturn] = useState(false);
@@ -82,7 +83,8 @@ function HigherLower() {
               <p>Original Game Reference by:</p>
               <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className="group rounded-sm px-1 text-secondary-light bg-background-light"><p>rapidjonte</p></div></div>
             </div>
-            <div className="mt-8 flex flex-wrap justify-center gap-8"><Switch label="Include Platformer Levels" checked={plat} onChange={setPlat} /></div>
+            <div className="mt-8 flex flex-wrap justify-center gap-8"><Switch label="Include 2P (Duo) Levels" checked={cfg.duo} onChange={(v) => setCfg({ ...cfg, duo: v })} />
+            <Switch label="Include Legacy Levels" checked={cfg.legacy} onChange={(v) => setCfg({ ...cfg, legacy: v })} /></div>
             <div className="mt-10 flex flex-col items-center gap-3">
               <button type="submit" className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 py-2 w-[min(100%,38rem)] min-h-[6.35rem] rounded-[1.45rem] px-12 text-[2.15rem] font-black tracking-[0.09em] disabled:cursor-not-allowed">START</button>
             </div>

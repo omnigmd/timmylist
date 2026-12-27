@@ -4,7 +4,7 @@ import { ScrollView } from "../components/ui/scroll";
 import { Tooltip } from "radix-ui";
 import { useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
-import { ChevronDown } from "lucide-react";
+import { Info } from "lucide-react";
 import { get, type LeaderboardPage, type Level, type Pack, type Profile, type TeamGroup } from "../lib/api";
 import { Flag, LevelRow, NO_ROWS, PackRow, Tabs, fmtDate, fmtNum, pointsText } from "../components/aredl";
 import { Filters } from "../components/GroupProfile";
@@ -214,8 +214,9 @@ function ProfilePage() {
   // AREDL: the profile's background is the level the player picked in Settings, or else their hardest beaten level, faded
   const [bglv, setBglv] = useState("");
   const [bio, setBio] = useState("");
+  const [placeholder, setPlaceholder] = useState(false);
   const [cq, setCq] = useState("");
-  useEffect(() => { setBglv(""); setBio(""); setQ(""); setCq(""); A.call<{ bglv?: string; bio?: string }>("profGet", { u: user.name }).then((r) => { setBglv(r.bglv || ""); setBio(r.bio || ""); }, () => {}); }, [user.name]);
+  useEffect(() => { setBglv(""); setBio(""); setPlaceholder(false); setQ(""); setCq(""); A.call<{ bglv?: string; bio?: string; ph?: number }>("profGet", { u: user.name }).then((r) => { setBglv(r.bglv || ""); setBio(r.bio || ""); setPlaceholder(!!r.ph); }, () => {}); }, [user.name]);
   const bgLevel = (bglv && levels.find((l) => String(l.id) === bglv)) || [...user.records].map((r) => levels.find((l) => String(l.id) === String(r.level?.id))).filter((l): l is Level => !!l && !!l.position).sort((x, y) => (x.position || 1e9) - (y.position || 1e9))[0];
   usePageBackground(bgLevel?.thumbnail);
   const lv = (id: number | string | undefined) => levels.find((l) => String(l.id) === String(id));
@@ -265,6 +266,20 @@ function ProfilePage() {
                     </span>
                     {unranked && (
                       <div className="my-1"><div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className="group rounded-sm px-2 py-1 font-medium bg-claimed-transparent text-claimed-light border-claimed"><p>UNRANKED</p></div></div></div>
+                    )}
+                    {placeholder && (
+                      // AREDL: a player on the list who hasn't made an account yet
+                      <p className="text-secondary-foreground bg-pending-transparent border-pending border rounded-md py-1 px-2 my-1">
+                        This user is a placeholder account{" "}
+                        <Tooltip.Root>
+                          <Tooltip.Trigger><Info className="inline h-4 w-4" /></Tooltip.Trigger>
+                          <Tooltip.Portal>
+                            <Tooltip.Content side="right" sideOffset={4} className={POINTS_TIP.replace("bg-popover", "bg-background-light")}>
+                              <p className="w-lg">Placeholder accounts are not associated with an actual Discord account yet. <br />If you own this account and would like to claim it, please submit a merge request <Link to="/settings" className="text-primary underline">on the settings page</Link>.</p>
+                            </Tooltip.Content>
+                          </Tooltip.Portal>
+                        </Tooltip.Root>
+                      </p>
                     )}
                   </div>
                   <p className="text-center text-secondary-light mt-2">{bio || <>This user hasn&apos;t provided a description yet.</>}</p>

@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import clsx from "clsx";
 import { Collapsible } from "radix-ui";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, CircleCheckBig } from "lucide-react";
+import { useAuth } from "../lib/auth";
 import { get } from "../lib/api";
 import { Flag, YouTubeIcon, fmtDate } from "../components/aredl";
 import { Avatar } from "../components/Avatar";
@@ -27,14 +28,16 @@ function endsIn(iso: string) {
 }
 
 const live = (x: Bounty) => !x.ends_at || new Date(x.ends_at).getTime() > Date.now();
-// AREDL's bounty card: coloured by kind (bounty = pending colour, weekly and monthly = yellow, ended = grey);
+// AREDL's bounty card: coloured by kind (completed by you = green, bounty = pending colour, weekly and monthly = yellow, ended = grey);
 // the selected one is filled with its colour and has black text
 function Card({ x, on, pick }: { x: Bounty; on: boolean; pick: (id: string) => void }) {
   const ended = !live(x), n = x.completions.length;
-  const C = ended ? "gray-500" : x.kind === "bounty" ? "pending" : "yellow-500";
-  const BORDER = { "gray-500": "border-gray-500", pending: "border-pending", "yellow-500": "border-yellow-500" }[C];
-  const FILL = { "gray-500": "bg-gray-500", pending: "bg-pending", "yellow-500": "bg-yellow-500" }[C];
-  const TEXT = { "gray-500": "text-gray-500", pending: "text-pending", "yellow-500": "text-yellow-500" }[C];
+  // AREDL: a bounty you have completed turns green and gets a check mark
+  const me = useAuth().profile?.username.toLowerCase(), mine = !!me && x.completions.some((c) => c.name.toLowerCase() === me);
+  const C = mine ? "green-500" : ended ? "gray-500" : x.kind === "bounty" ? "pending" : "yellow-500";
+  const BORDER = { "green-500": "border-green-500", "gray-500": "border-gray-500", pending: "border-pending", "yellow-500": "border-yellow-500" }[C];
+  const FILL = { "green-500": "bg-green-500", "gray-500": "bg-gray-500", pending: "bg-pending", "yellow-500": "bg-yellow-500" }[C];
+  const TEXT = { "green-500": "text-green-500", "gray-500": "text-gray-500", pending: "text-pending", "yellow-500": "text-yellow-500" }[C];
   const pct = x.goal ? Math.min(100, (n * 100) / x.goal) : 100;
   return (
     <a href={"#" + x.id} onClick={(e) => { e.preventDefault(); pick(x.id); }} aria-current={on ? "page" : undefined}
@@ -42,9 +45,10 @@ function Card({ x, on, pick }: { x: Bounty; on: boolean; pick: (id: string) => v
       <div className={clsx("flex justify-between items-center mb-1.5", on && "text-black")}>
         <div className="min-w-0">
           <p className={clsx("font-semibold uppercase clamp-[text-xs-base-clamp]", on ? "text-black" : TEXT)}>{KIND[x.kind]}</p>
-          <p className="font-semibold clamp-[text-xs-xl-clamp] leading-tight wrap-break-word"><span className={on ? "text-black" : "text-secondary-light"}>{x.level.position ? "#" + x.level.position : "Pending"} </span>- {x.level.name}</p>
-          <p className="clamp-[text-xs-sm-clamp] leading-tight">{x.kind !== "bounty" && x.ends_at ? (live(x) ? endsIn(x.ends_at) : "Ended on " + fmtDate(x.ends_at)) : "Added on " + fmtDate(x.added_at)}</p>
+          <p className="font-semibold clamp-[text-xs-xl-clamp] leading-tight wrap-break-word"><span className={on ? "text-black" : "text-secondary-light"}>{x.level.position ? "#" + x.level.position : x.level.legacy ? "Legacy" : "Pending"} </span>- {x.level.name}</p>
+          <p className="clamp-[text-xs-sm-clamp] leading-tight">{x.ends_at ? (live(x) ? endsIn(x.ends_at) : "Ended on " + fmtDate(x.ends_at)) : "Added on " + fmtDate(x.added_at)}</p>
         </div>
+        {mine && <CircleCheckBig size={44} className={clsx("shrink-0", on ? "text-black" : TEXT)} />}
       </div>
       <div role="progressbar" aria-valuemin={0} aria-valuemax={x.goal || n} aria-valuenow={n} className="relative overflow-hidden rounded shrink-0 bg-secondary-light" style={{ width: "100%", height: 20 }}>
         <div className={clsx("block", on ? "bg-white" : FILL)} style={{ width: pct + "%", height: "100%" }}>
@@ -108,15 +112,15 @@ export function BountyBoard({ list, initial }: { list: Bounty[]; initial?: strin
             {b ? (
               <>
                 <div className="flex justify-between"><h2 className="uppercase font-semibold w-fit border-b-2 border-secondary-foreground pb-2">{KIND[b.kind]} Timmy Level</h2></div>
-                <Link to="/list/$id" params={{ id: String(b.level.id) }} className="text-secondary-foreground clamp-[text-xl-2xl-clamp] font-semibold"><span className="text-secondary-light">{b.level.position ? "#" + b.level.position : "Pending"} </span>{b.level.name}</Link>
-                {b.kind !== "bounty" && b.ends_at && b.added_at ? (
+                <Link to="/list/$id" params={{ id: String(b.level.id) }} className="text-secondary-foreground clamp-[text-xl-2xl-clamp] font-semibold"><span className="text-secondary-light">{b.level.position ? "#" + b.level.position : b.level.legacy ? "Legacy" : "Pending"} </span>{b.level.name}</Link>
+                {b.ends_at && b.added_at ? (
                   // AREDL: start and end dates over a bar showing how much of the time has passed
                   <div className="flex flex-col gap-0.5">
                     <div className="flex justify-between font-semibold"><p>{fmtDate(b.added_at)}</p><p>{fmtDate(b.ends_at)}</p></div>
                     {(() => { const a = Date.parse(b.added_at!), e = Date.parse(b.ends_at!), pct = Math.max(0, Math.min(100, ((Date.now() - a) * 100) / Math.max(1, e - a))); return (
                       <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="relative overflow-hidden rounded shrink-0 bg-secondary-light" style={{ width: "100%", height: 20 }}>
                         <div className="block bg-primary" style={{ width: pct + "%", height: "100%" }}>
-                          <span className="absolute inset-0 flex items-center justify-center text-xs font-medium text-primary-foreground">{live(b) ? endsIn(b.ends_at!) : "Ended on " + fmtDate(b.ends_at)}</span>
+                          <span className="absolute inset-0 flex items-center justify-center text-xs font-medium text-primary-foreground">{live(b) ? endsIn(b.ends_at!) : "Ended"}</span>
                         </div>
                       </div>
                     ); })()}
@@ -129,6 +133,14 @@ export function BountyBoard({ list, initial }: { list: Bounty[]; initial?: strin
                       <div className="block bg-primary" style={{ width: "100%", height: "100%" }}><span className="absolute inset-0 flex items-center justify-center text-xs font-medium text-primary-foreground">No end date</span></div>
                     </div>
                   </div>
+                )}
+                {b.goal > 0 && (
+                  <>
+                    <p>This bounty will be closed after {b.goal} people have completed it.</p>
+                    <div role="progressbar" aria-valuemin={0} aria-valuemax={b.goal} aria-valuenow={b.completions.length} className="relative overflow-hidden rounded shrink-0 bg-secondary-light" style={{ width: "100%", height: 20 }}>
+                      <div className="block bg-primary" style={{ width: Math.min(100, (b.completions.length * 100) / b.goal) + "%", height: "100%" }}><span className="absolute inset-0 flex items-center justify-center text-xs font-medium text-primary-foreground">{b.completions.length}/{b.goal} completions</span></div>
+                    </div>
+                  </>
                 )}
                 {b.reward && <p className="text-secondary-light text-sm">Reward: <span className="text-foreground">{b.reward}</span></p>}
                 <div className="mt-4 flex min-h-0 flex-1 flex-col">

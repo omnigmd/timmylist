@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ProsePage } from "../components/Prose";
 
-export const Route = createFileRoute("/terms")({ head: () => ({ meta: [{ title: "Terms of Service" }] }), component: Terms });
+export const Route = createFileRoute("/terms")({ head: () => ({ meta: [{ title: "Terms of Service" }, { name: "description", content: "Terms of Service for using the Timmylist." }] }), component: Terms });
 
 function Terms() {
   return (

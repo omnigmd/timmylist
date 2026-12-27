@@ -44,6 +44,7 @@ export function get<T>(path: string): Promise<T> {
 
 async function load<T>(path: string): Promise<T> {
   const r = await fetch(API + path, { headers: { accept: "application/json" } });
+  if (r.status === 429) throw new Error("You are being rate limited. Please try again later.");
   if (!r.ok) throw new Error((await r.json().catch(() => null))?.message || "Request failed (" + r.status + ")");
   const t = await r.text();
   return JSON.parse(t, (k, v) => (k === "thumbnail" && typeof v === "string" ? v.replace(SITE, "") : v));
