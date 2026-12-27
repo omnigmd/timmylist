@@ -48,13 +48,12 @@ function GamesMenu() {
 }
 
 // AREDL's account menu: the avatar opens PROFILE / CLAN / SETTINGS / LOGOUT
-function UserMenu() {
+function UserMenu({ name }: { name: string }) {
   const A = useAuth();
-  const name = A.profile!.username;
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [clanTag, setClanTag] = useState<string | null>(null);
   // the clan you're in (same source as the /clan page)
-  useEffect(() => { A.call<{ clan?: { tag?: string } | null }>("clanLead", { op: "mine" }).then((j) => setClanTag(j.ok && j.clan?.tag ? j.clan.tag : null), () => {}); }, [name]);
+  useEffect(() => { if (A.user) A.call<{ clan?: { tag?: string } | null }>("clanLead", { op: "mine" }).then((j) => setClanTag(j.ok && j.clan?.tag ? j.clan.tag : null), () => {}); }, [name, !!A.user]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Dropdown
       wrapClass="flex items-center"
@@ -150,6 +149,9 @@ function BellMenu() {
 
 export function Header() {
   const A = useAuth();
+  // while the login is being checked: who was here last time, and no LOGIN button (AREDL never flashes it either)
+  const me = A.user ? A.profile : A.ready ? null : A.remembered;
+  const out = A.ready && (!A.user || A.needsName);
   const [login, setLogin] = useState(false);
   // LOGIN goes straight to Discord (AREDL). The window is only for an account that still has to pick its username.
   useEffect(() => { if (A.needsName) setLogin(true); }, [A.needsName]);
@@ -209,15 +211,15 @@ export function Header() {
               </Collapsible.Root>
               <Link to="/submissions" className={mobileLink}>SUBMIT A RECORD</Link>
               <div className="shrink-0 bg-border h-0.5 w-full my-4" />
-              {A.user && A.profile ? (
+              {me ? (
                 <>
-                  <Link to="/profile/user/$name" params={{ name: A.profile.username }} className={mobileLink}>PROFILE</Link>
+                  <Link to="/profile/user/$name" params={{ name: me.username }} className={mobileLink}>PROFILE</Link>
                   <Link to="/clan" className={mobileLink}>CLAN</Link>
                   <Link to="/settings" className={mobileLink}>SETTINGS</Link>
                   {A.isAdmin && <Link to="/staff" className={mobileLink}>STAFF</Link>}
                   <Link to="/logout" search={{ redirectTo: loc } as never} className={mobileLink}>LOGOUT</Link>
                 </>
-              ) : (
+              ) : out && (
                 <Link to="/login" className={mobileLink}>LOGIN</Link>
               )}
             </div>
@@ -225,13 +227,13 @@ export function Header() {
         </div>
       </nav>
       <div className="hidden xl:flex flex-row items-center gap-2">
-        {A.user && A.profile ? (
+        {me ? (
           <>
             <Link to="/settings" hash="accounts" aria-label="Discord account" title="Discord account" className="w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110 flex items-center justify-center"><DiscordIcon size={28} /></Link>
             <BellMenu />
-            <UserMenu />
+            <UserMenu name={me.username} />
           </>
-        ) : (
+        ) : out && (
           <>
             <button type="button" onClick={A.login} aria-label="Log in with Discord" title="Log in with Discord" className="w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110 flex items-center justify-center">
               <DiscordIcon size={28} />

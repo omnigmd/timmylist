@@ -9,6 +9,8 @@ import type { Firestore } from "firebase/firestore";
 
 type Prof = { username: string; lower: string };
 export type AuthState = {
+  /** who was logged in last time, for the header while the login is still being checked */
+  remembered: Prof | null;
   ready: boolean;
   user: User | null;
   profile: Prof | null;
@@ -30,6 +32,12 @@ export type AuthState = {
 
 const BUFFER_BEFORE_REFRESH = 20_000;
 const Ctx = createContext<AuthState | null>(null);
+// The account you were last logged in with. The login itself is kept by Firebase; this only means the header can show you
+// straight away, and a profile that fails to load never makes you look logged out.
+type Me = { uid: string; prof: Prof; admin: boolean };
+const ME = "tml-me";
+const readMe = (): Me | null => { try { const m = JSON.parse(localStorage.getItem(ME) || "null"); return m && m.uid && m.prof?.username ? m : null; } catch { return null; } };
+const keepMe = (m: Me | null) => { try { if (m) localStorage.setItem(ME, JSON.stringify(m)); else localStorage.removeItem(ME); } catch { /* ignore */ } };
 const hello = () => { import("../components/Toaster").then(({ toast }) => toast("Logged in successfully")); };
 export const useAuth = () => useContext(Ctx)!;
 export const validName = (u: string) => /^[A-Za-z0-9_-]{3,20}$/.test(u);
@@ -64,6 +72,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
 
+  const [remembered, setRemembered] = useState<Prof | null>(null);
+  const [noName, setNoName] = useState(false); // the profile was read and there is none yet
   const [expires, setExpires] = useState(0);
   const nav = useNavigate();
   const inflight = useRef<{ uid: string; p: Promise<void> } | null>(null);
@@ -73,13 +83,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadUser = (u: User, db: Firestore): Promise<void> => {
     if (inflight.current?.uid === u.uid) return inflight.current.p;
     const p = (async () => {
-      let prof: Prof | null = null, adm = false;
+      let prof: Prof | null = null, adm = false, read = false;
       try {
         const F = await import("firebase/firestore");
         const d = await F.getDoc(F.doc(db, "users/" + u.uid));
         prof = d.exists() ? (d.data() as Prof) : null;
         // a first Discord sign-in takes the Discord name straight away, like AREDL
         if (!prof && newName.current != null) prof = await autoName(u.uid, db, F, newName.current).catch(() => null);
+        read = true;
         const a = await F.getDoc(F.doc(db, "admins/" + u.uid)).catch(() => null);
         adm = !!a?.exists();
         if (!adm && prof) {
@@ -90,7 +101,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } finally {
         inflight.current = null;
         const exp = await u.getIdTokenResult().then((r) => new Date(r.expirationTime).getTime()).catch(() => 0);
-        setUser(u); setProfile(prof); setAdmin(adm); setExpires(exp);
+        const old = readMe();
+        if (!read && old?.uid === u.uid) { prof = old.prof; adm = old.admin; }
+        if (read) keepMe(prof ? { uid: u.uid, prof, admin: adm } : null);
+        setUser(u); setProfile(prof); setNoName(read && !prof); setAdmin(adm); setExpires(exp);
       }
     })();
     inflight.current = { uid: u.uid, p };
@@ -113,7 +127,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [expires, user, fb]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    let off = () => {};
+    let off = () => {}, gone = false, again = 0;
+    setRemembered(readMe()?.prof || null);
     (async () => {
       const cfg = await loadConfig();
       if (!cfg?.apiKey) { setReady(true); return; }
@@ -123,12 +138,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await A.setPersistence(auth, A.browserLocalPersistence).catch(() => {});
       setFb({ app, auth, db });
       off = A.onAuthStateChanged(auth, async (u) => {
-        if (!u) { setUser(null); setProfile(null); setAdmin(false); setExpires(0); setReady(true); return; }
-        await loadUser(u, db).catch(() => { /* offline: stay signed in without the profile */ });
+        clearTimeout(again);
+        if (!u) { keepMe(null); setRemembered(null); setNoName(false); setUser(null); setProfile(null); setAdmin(false); setExpires(0); setReady(true); return; }
+        // couldn't read the profile (offline, or the site is just updating): stay logged in and try again
+        const load = () => loadUser(u, db).catch(() => { if (!gone && auth.currentUser?.uid === u.uid) again = window.setTimeout(load, 10_000); });
+        await load();
         setReady(true);
       });
-    })();
-    return () => off();
+    })().catch(() => setReady(true));
+    return () => { gone = true; clearTimeout(again); off(); };
   }, []);
 
   const value = useMemo<AuthState>(() => {
@@ -141,12 +159,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       b.set(F.doc(fb!.db, "usernames/" + lower), { uid, lower });
       b.set(F.doc(fb!.db, "users/" + uid), { username: name, lower, ts: Date.now() });
       await b.commit();
-      setProfile({ username: name, lower });
+      keepMe({ uid, prof: { username: name, lower }, admin: false });
+      setProfile({ username: name, lower }); setNoName(false);
     };
     const token = async () => (user ? user.getIdToken() : "");
     return {
       ready, user, profile, isAdmin, error, db: fb?.db ?? null,
-      needsName: !!user && ready && !profile,
+      remembered,
+      needsName: !!user && ready && noName && !profile,
       google: async () => {
         if (!fb) return; setError("");
         const A = await import("firebase/auth");
@@ -202,7 +222,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return j;
       },
     };
-  }, [ready, user, profile, isAdmin, error, fb]);
+  }, [ready, user, profile, isAdmin, error, fb, remembered, noName]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

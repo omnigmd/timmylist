@@ -22,6 +22,14 @@ const oldIndex = path.join(root, "index.html"), classic = path.join(root, "class
 if (fs.existsSync(oldIndex) && fs.readFileSync(oldIndex, "utf8").includes('<script id="state"')) fs.copyFileSync(oldIndex, classic);
 if (!fs.existsSync(classic)) throw new Error("classic.html is missing: the list data would be lost");
 
-fs.rmSync(path.join(root, "_app"), { recursive: true, force: true });
+// Keep the files of the last few builds, so a tab that was open during an update keeps working (and stays logged in)
+// instead of asking for files that are gone. builds.json says which build each file belongs to.
+const dir = path.join(root, "_app"), log = path.join(app, "builds.json"), KEEP = 6;
+const now = fs.readdirSync(path.join(out, "_app"));
+let builds = fs.existsSync(log) ? JSON.parse(fs.readFileSync(log, "utf8")) : fs.existsSync(dir) ? [fs.readdirSync(dir)] : [];
+builds = [now, ...builds.filter((b) => b.join() !== now.join())].slice(0, KEEP);
+const keep = new Set(builds.flat());
+if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) if (!keep.has(f)) fs.rmSync(path.join(dir, f), { recursive: true, force: true });
 fs.cpSync(out, root, { recursive: true });
+fs.writeFileSync(log, JSON.stringify(builds));
 console.log("site written to", root, "(" + css.length + " stylesheet" + (css.length === 1 ? "" : "s") + ")");

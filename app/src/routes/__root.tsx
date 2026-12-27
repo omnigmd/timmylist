@@ -58,6 +58,18 @@ function Layout() {
   // header and footer are drawn once more after start-up; then the link to the page you're on is marked "active" like on AREDL.
   const [live, setLive] = useState(false);
   useEffect(() => setLive(true), []);
+  // A tab left open through several updates can ask for a page file that no longer exists: load the new version once.
+  useEffect(() => {
+    const f = (e: Event) => {
+      let last = 0; try { last = Number(sessionStorage.getItem("tml-reload") || 0); } catch { return; }
+      if (Date.now() - last < 60_000) return;
+      e.preventDefault();
+      try { sessionStorage.setItem("tml-reload", String(Date.now())); } catch { return; }
+      location.reload();
+    };
+    window.addEventListener("vite:preloadError", f);
+    return () => window.removeEventListener("vite:preloadError", f);
+  }, []);
   useEffect(() => { applyTheme(readTheme()); try { document.documentElement.classList.toggle("no-thumbs", localStorage.getItem("tml-thumbs") === "0"); document.documentElement.classList.toggle("no-recdetails", localStorage.getItem("tml-recdetails") === "0"); } catch { /* ignore */ } }, []);
   return (
     <QueryClientProvider client={queryClient}>
