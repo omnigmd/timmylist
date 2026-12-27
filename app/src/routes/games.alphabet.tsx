@@ -42,7 +42,10 @@ function Alphabet() {
   const cur = lv(s.cur);
   const opts = [3, 5, 10].filter((n) => n < all.length);
   const BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg";
-  const reset = () => setS({ ...START, ex: s.ex, duo: s.duo, legacy: s.legacy });
+  const clean = { ...START, ex: s.ex, duo: s.duo, legacy: s.legacy };
+  const toMenu = () => { setS(clean); toast("Progress reset.", "warn"); };
+  const restart = () => setS(pool.length ? pick({ ...clean, on: true }) : clean); // AREDL: a reset starts a new round right away
+  const confirmReturn = askReturn && <Confirm title="Return to Menu" text="Returning to the menu will erase your current progress. Are you sure?" onConfirm={toMenu} onClose={() => setAskReturn(false)} />;
   const historyBox = (
     <div className="w-full lg:w-1/2 clamp-[p-2-4-clamp] bg-background-dark rounded-xl shadow-md mx-auto">
       <h2 className="clamp-[text-2xl-3xl-clamp] font-bold text-center  text-foreground">Level History</h2>
@@ -71,9 +74,10 @@ function Alphabet() {
         <div className="bg-background-light p-12 rounded-xl shadow-2xl text-center max-w-x3 mx-auto">
           <h1 className="text-6xl font-bold text-primary drop-shadow-lg">Congratulations!</h1>
           <p className="text-xl mt-4 text-foreground leading-relaxed">You have completed an entire Timmy Level Alphabet challenge!</p>
-          <button type="button" onClick={reset} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap ring-offset-background focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 mt-6 px-10 py-4 rounded-lg transition-transform text-lg font-semibold shadow-md">Return to Menu</button>
+          <button type="button" onClick={() => setAskReturn(true)} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap ring-offset-background focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 mt-6 px-10 py-4 rounded-lg transition-transform text-lg font-semibold shadow-md">Return to Menu</button>
         </div>
         {historyBox}
+        {confirmReturn}
       </div>
     );
   }
@@ -100,11 +104,11 @@ function Alphabet() {
           <div className="flex justify-center mt-2">
             <button type="button" className={BTN + " bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2 clamp-[px-6-12-clamp] clamp-[py-2-6-clamp] rounded-md clamp-[text-sm-lg-clamp] font-semibold"} onClick={() => { const st = { ...s, done: [...s.done, { l: LET[s.i], id: s.cur }], i: s.i + 1 }; setS(pick(st)); }}>Mark as Complete</button>
           </div>
-          <div className="flex justify-center -mt-4"><SaveButtons name="alphabet" value={s} confirmReset onImport={(v) => setS(v)} onReset={reset} /></div>
+          <div className="flex justify-center -mt-4"><SaveButtons name="alphabet" value={s} confirmReset onImport={(v) => setS(v)} onReset={restart} /></div>
           <div className="flex justify-center pt-1 mb-4"><button type="button" className={BTN + " text-primary-foreground h-10 bg-background-darker py-1 px-10 rounded-xl hover:bg-background-darker hover:text-white"} onClick={() => setAskReturn(true)}>Return to Menu</button></div>
         </div>
         {historyBox}
-        {askReturn && <Confirm title="Return to Menu" text="Returning to the menu will erase your current progress. Are you sure?" onConfirm={reset} onClose={() => setAskReturn(false)} />}
+        {confirmReturn}
       </div>
     );
   }

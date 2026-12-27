@@ -137,7 +137,7 @@ function Packs() {
             <div className="flex items-center justify-between">
               <div className="flex items-center w-full relative">
                 <SearchBar value={q} onChange={setQ} />
-                <button type="button" aria-label="Filters" aria-expanded={filter} onClick={() => setFilter((f) => !f)}>
+                <button type="button" className="contents" aria-label="Filters" aria-expanded={filter} onClick={() => setFilter((f) => !f)}>
                   <Funnel size={32} className="mx-2 transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer" />
                 </button>
                 {filter && <PackSettings packs={packs} value={opt} onClose={() => setFilter(false)} onApply={(o) => { setOpt(o, { search: undefined }); setFilter(false); }} />}

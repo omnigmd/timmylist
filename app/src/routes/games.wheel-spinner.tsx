@@ -5,7 +5,7 @@ import { BTN_DESTRUCTIVE, BTN_PRIMARY, BTN_SECONDARY, Box, CloseButton, Dialog, 
 import { NLW_TIERS } from "../lib/nlw";
 import confetti from "canvas-confetti";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { text, useUrl } from "../lib/url";
+import { text, useSetUrl, useUrl } from "../lib/url";
 import { createFileRoute } from "@tanstack/react-router";
 import { Funnel, MousePointer2 } from "lucide-react";
 import { Pager } from "../components/Picker";
@@ -123,6 +123,17 @@ function Wheel() {
   const [q, setQ] = useUrl("search", "", text());
   const [page, setPage] = useState(1);
   const [wf, setWf] = useUrl<WF>("filters", WF_DEFAULT, (v) => (v && typeof v === "object" ? { ...WF_DEFAULT, ...(v as WF), ranges: { ...WF_DEFAULT.ranges, ...(v as WF).ranges } } : undefined));
+  // AREDL keeps the wheel in the browser too: without anything in the address, the last one comes back
+  const setUrl = useSetUrl(), [kept, setKept] = useSaved<Record<string, unknown> | null>("wheel-settings", null), opened = useRef(false);
+  useEffect(() => {
+    if (!opened.current) {
+      opened.current = true;
+      let last = kept;
+      if (!last) { try { last = { selected_levels: picked(JSON.parse(localStorage.getItem("tml-wheel-levels") || "[]")) }; } catch { /* nothing saved */ } }
+      if (last && !sel.length && !q && wf === WF_DEFAULT && Object.values(last).some((x) => x && Object.keys(x).length)) { setUrl(last); return; }
+    }
+    setKept({ selected_levels: sel, search: q, filters: wf === WF_DEFAULT || JSON.stringify(wf) === JSON.stringify(WF_DEFAULT) ? undefined : wf });
+  }, [sel, q, wf]); // eslint-disable-line react-hooks/exhaustive-deps
   const [filter, setFilter] = useState(false);
   const [spinning, setSpinning] = useState(false);
   const [round, setRound] = useState(false); // from the spin until the result window closes; the list is locked meanwhile
@@ -216,9 +227,9 @@ function Wheel() {
           <div className="w-full lg:w-[40%] max-h-150 flex flex-col gap-4">
             <div className="bg-background-light p-4 rounded-md h-full border border-border flex flex-col">
               <div className={clsx("px-1 flex flex-col items-center justify-between gap-3 mb-4", round && "pointer-events-none opacity-50")}>
-                <div className="flex items-center gap-3 w-full relative">
+                <div className="flex items-center gap-3">
                   <SearchBar value={q} onChange={(v) => { setQ(v); setPage(1); }} />
-                  <button type="button" aria-label="Filters" onClick={() => setFilter(true)}><Funnel className={"w-8 h-8 text-secondary-light hover:text-secondary-foreground cursor-pointer transition-colors"} /></button>
+                  <button type="button" className="contents" aria-label="Filters" onClick={() => setFilter(true)}><Funnel className={"w-8 h-8 text-secondary-light hover:text-secondary-foreground cursor-pointer transition-colors"} /></button>
                   {filter && <WheelSettings value={wf} tags={tagsFor(false)} onApply={(f) => { setWf(f); setPage(1); }} onClose={() => setFilter(false)} />}
                 </div>
                 <div className="flex w-full items-center justify-end gap-3">

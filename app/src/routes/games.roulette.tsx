@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { get, type Level } from "../lib/api";
 import { GAME_INPUT, MENU_BTN, START_BTN, SaveButtons, Switch, Video, gamePool, inRange, rangeErrors, shuffle, useSaved, type RangeErrors } from "../components/games";
 import { FieldLabel } from "../components/ui/form";
+import { Confirm } from "../components/SettingsDialog";
 import { toast } from "../components/Toaster";
 import { UserChip } from "../components/aredl";
 import { CircleCheckBig } from "lucide-react";
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/games/roulette")({
   component: Roulette,
 });
 
-type Game = { order: (string | number)[]; history: { id: string | number; percent: number }[]; need: number; done: boolean; gaveUp: boolean } | null;
+type Game = { order: (string | number)[]; history: { id: string | number; percent: number }[]; need: number; done: boolean; gaveUp: boolean; pct?: string } | null;
 
 function Roulette() {
   const levels = Route.useLoaderData();
@@ -22,10 +23,13 @@ function Roulette() {
   const [cfg, setCfg] = useSaved("roulette-settings", { start: "", end: "", duo: false, legacy: false });
   const [fe, setFe] = useState<RangeErrors>({});
   const [game, setGame] = useSaved<Game>("roulette", null);
-  const [pct, setPct] = useState("");
+  const pct = game?.pct ?? "", setPct = (v: string) => setGame((g) => (g ? { ...g, pct: v } : g)); // what you typed is kept with the round
+  const [askReturn, setAskReturn] = useState(false);
   const every = gamePool(levels, { duo: true, legacy: true });
   const lv = (id: string | number) => every.find((l) => String(l.id) === String(id)) ?? levels.find((l) => String(l.id) === String(id));
 
+  const deal = (pool: Level[]): Game => ({ order: shuffle(pool).map((l) => l.id), history: [], need: 1, done: false, gaveUp: false });
+  const toMenu = () => { setGame(null); toast("Progress reset.", "warn"); };
   if (!game) {
     return (
       <div className="mt-8 lg:mt-10 flex items-start justify-center">
@@ -35,7 +39,7 @@ function Roulette() {
           setFe(bad ?? {}); if (bad) return;
           const pool = inRange(from, cfg.start, cfg.end);
           if (!pool.length) { toast("There are no levels available to pick from.", "warn"); return; }
-          setGame({ order: shuffle(pool).map((l) => l.id), history: [], need: 1, done: false, gaveUp: false });
+          setGame(deal(pool));
         }}>
           <h1 className="text-center mb-6 text-secondary-foreground font-bold" style={{ fontSize: "3rem" }}>ROULETTE</h1>
           <p className="text-center mb-8 text-secondary-light text-lg">Select the level range to continue: (Leave empty for all levels)</p>
@@ -59,12 +63,11 @@ function Roulette() {
   const cur = game.done ? null : lv(game.order[game.history.length]);
   const finished = game.done || !cur;
   const submit = () => {
+    if (pct === "") return; // AREDL: nothing typed, nothing happens
     const n = parseInt(pct, 10);
-    if (isNaN(n) || n < game.need) { toast("You must complete at least " + game.need + "% of the current level before moving on.", true); return; }
-    if (n > 100) { toast("You must complete at least " + game.need + "% of the current level before moving on.", true); return; }
-    setPct("");
+    if (n < game.need) { toast("You must complete at least " + game.need + "% of the current level before moving on.", true); return; }
     const history = [...game.history, { id: cur!.id, percent: n }];
-    setGame({ ...game, history, need: n + 1, done: n >= 100 || history.length >= game.order.length });
+    setGame({ ...game, pct: "", history, need: n + 1, done: n >= 100 || history.length >= game.order.length });
   };
   const BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap ring-offset-background focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50";
   const historyBox = (
@@ -74,7 +77,7 @@ function Roulette() {
         <div className="space-y-2">
           {game.history.map((h, i) => { const l = lv(h.id); return (
             <div key={i} className="relative rounded-xl overflow-hidden clamp-[p-2-6-clamp] bg-black/20 ">
-              {l?.thumbnail && <img className="absolute inset-0 w-full h-full object-cover" src={l.thumbnail} alt="" />}
+              {l?.thumbnail && <img className="absolute inset-0 w-full h-full object-cover" src={l.thumbnail} alt={"Thumbnail for level " + l.name} />}
               <div className="relative z-10 flex justify-between items-center h-full px-4">
                 <div className="flex flex-col">
                   <h3 className="clamp-[text-sm-xl-clamp]! font-bold text-shadow-3">{l?.position ? "#" + l.position + " - " : ""}{l?.name ?? "Level"}</h3>
@@ -91,15 +94,17 @@ function Roulette() {
       ) : <p className="text-center text-secondary-light italic text-lg">No levels have been completed yet.</p>}
     </div>
   );
+  const confirmReturn = askReturn && <Confirm title="Return to Menu" text="Returning to the menu will erase your current round progress. Are you sure?" onConfirm={toMenu} onClose={() => setAskReturn(false)} />;
   if (finished) {
     return (
       <div className="flex flex-col justify-center items-center min-h-screen pt-32 space-y-20">
         <div className="bg-background-light p-12 rounded-xl shadow-2xl text-center max-w-x3 mx-auto">
           <h1 className="text-6xl font-bold text-primary drop-shadow-lg">Congratulations!</h1>
           <p className="text-xl mt-4 text-foreground leading-relaxed">You have conquered the Timmy Roulette!</p>
-          <button type="button" onClick={() => setGame(null)} className={BTN + " hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 mt-6 px-10 py-4 rounded-lg hover:brightness-110 transition-transform text-lg font-semibold shadow-md"}>Return to Menu</button>
+          <button type="button" onClick={() => setAskReturn(true)} className={BTN + " hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 mt-6 px-10 py-4 rounded-lg hover:brightness-110 transition-transform text-lg font-semibold shadow-md"}>Return to Menu</button>
         </div>
         {historyBox}
+        {confirmReturn}
       </div>
     );
   }
@@ -118,15 +123,16 @@ function Roulette() {
             </div>
           </div>
           <div className="flex flex-col items-center justify-center lg:ml-auto lg:mr-6 space-y-4">
-            <input className="p-4 ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 w-48 px-4 py-3 rounded-xl bg-black/20 text-foreground placeholder-muted-foreground focus:ring-2 focus:ring-primary outline-none text-center text-base" placeholder={"AT LEAST " + game.need + "%"} inputMode="numeric" value={pct} onChange={(e) => setPct(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); }} />
+            <input className="p-4 ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 w-48 px-4 py-3 rounded-xl bg-black/20 text-foreground placeholder-muted-foreground focus:ring-2 focus:ring-primary outline-none text-center text-base" placeholder={"AT LEAST " + game.need + "%"} inputMode="numeric" value={pct} onChange={(e) => { const v = e.target.value.replace(/\D/g, ""); setPct(v === "" ? "" : String(Math.min(100, Number(v)))); }} onKeyDown={(e) => { if (e.key === "Enter") submit(); }} />
             <button type="button" onClick={submit} className={BTN + " transition-all hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-12 py-6 rounded-md text-lg font-semibold"}>Done</button>
           </div>
         </div>
         <div className="flex flex-col w-full"><div className="space-y-4" /></div>
-        <div className="flex justify-center mt-auto"><SaveButtons name="roulette" value={game} onImport={(v) => setGame(v)} onReset={() => setGame(null)} /></div>
-        <div className="flex justify-center mt-5"><button type="button" className={MENU_BTN} onClick={() => setGame(null)}>Return to Menu</button></div>
+        <div className="flex justify-center mt-auto"><SaveButtons name="roulette" value={game} confirmReset onImport={(v) => setGame(v)} onReset={() => { const pool = inRange(gamePool(levels, cfg), cfg.start, cfg.end); setGame(pool.length ? deal(pool) : null); }} /></div>
+        <div className="flex justify-center mt-5"><button type="button" className={MENU_BTN} onClick={() => setAskReturn(true)}>Return to Menu</button></div>
       </div>
       {historyBox}
+      {confirmReturn}
     </div>
   );
 }

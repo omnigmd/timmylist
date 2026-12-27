@@ -19,7 +19,7 @@ export const Route = createFileRoute("/games/level-rank")({
 
 type Game = { pool: (string | number)[]; slots: (string | number | null)[]; checked: boolean; elapsed?: number; newPb?: boolean } | null;
 type Settings = { start: string; end: string; count: string; only: boolean; timer: boolean };
-const ROW = "relative min-h-14 w-full min-w-0 overflow-hidden rounded-xl bg-black/20 text-left ring-2 transition-all hover:brightness-110";
+const DRAG = "application/x-level-rank-id";
 const SEC = "flex flex-col min-h-0 rounded-xl bg-black/20 p-3 max-h-[70vh] lg:max-h-none";
 // AREDL credits the original Level Rank game to these two players
 const ORIGINAL_BY = ["Damianovich", "Stormzy"];
@@ -33,6 +33,56 @@ function Duration({ ms }: { ms: number }) {
   return <span>{[...fmtDuration(ms)].map((c, i) => (/\d/.test(c) ? <span key={i} className="inline-block w-[1ch] text-center text-foreground">{c}</span> : <span key={i} className="text-foreground">{c}</span>))}</span>;
 }
 
+type CardProps = { level: Level; selected: boolean; result?: "correct" | "wrong"; badge?: React.ReactNode; reserve?: boolean; onClick: () => void; draggable?: boolean; onDragStart?: (e: React.DragEvent) => void };
+function LevelCard({ level, selected, result, badge, reserve, onClick, ...drag }: CardProps) {
+  return (
+    <button type="button" onClick={onClick} {...drag} className={clsx("relative min-h-14 w-full min-w-0 overflow-hidden rounded-xl bg-black/20 text-left ring-2 transition-all hover:brightness-110", drag.draggable && "cursor-grab active:cursor-grabbing", result === "correct" ? "ring-confirm" : result === "wrong" ? "ring-destructive" : selected ? "ring-primary" : "ring-transparent")}>
+      {level.thumbnail && <img src={level.thumbnail} alt={"Thumbnail for level " + level.name} className="absolute inset-0 h-full w-full object-cover pointer-events-none" draggable={false} />}
+      <div className="absolute inset-0 bg-linear-to-r from-black/70 via-black/40 to-black/50" />
+      <div className={clsx("relative z-10 flex min-h-14 items-center gap-3 py-3", reserve ? "pl-4 pr-12" : "px-4")}>
+        {badge}
+        {!badge && drag.draggable && <GripVertical size={18} className="shrink-0 text-white/60" />}
+        <div className="flex min-w-0 grow flex-col">
+          <h3 className="truncate clamp-[text-sm-lg-clamp]! font-bold text-white text-shadow-3">{level.name}</h3>
+          {result === "wrong" && <p className="clamp-[text-xs-base-clamp]! text-white/85 text-shadow-3">Actually #{level.position}</p>}
+        </div>
+        {result === "correct" && <CircleCheckBig size={28} className="shrink-0 text-green-400" />}
+        {result === "wrong" && <CircleX size={28} className="shrink-0 text-red-400" />}
+      </div>
+    </button>
+  );
+}
+
+function PositionBadge({ position, filled }: { position: number; filled?: boolean }) {
+  return <span className={clsx("min-w-14 shrink-0 rounded-lg px-2 py-0.5 text-center font-bold tabular-nums", filled ? "bg-black/55 text-white" : "bg-white/5 text-secondary-light")}>#{position}</span>;
+}
+
+function PlacementSlot({ position, level, selected, result, disabled, placeLabel, onPlaceSelected, onSelect, onRemove, onDrop, dragProps }: {
+  position: number; level?: Level; selected: boolean; result?: "correct" | "wrong"; disabled: boolean; placeLabel?: string;
+  onPlaceSelected: () => void; onSelect: () => void; onRemove: () => void; onDrop: (e: React.DragEvent) => void; dragProps: Pick<CardProps, "draggable" | "onDragStart">;
+}) {
+  const [over, setOver] = useState(false);
+  return (
+    <div className="group relative"
+      onDragOver={(e) => { if (disabled) return; e.preventDefault(); setOver(true); }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
+      onDrop={(e) => { if (disabled) return; e.stopPropagation(); setOver(false); onDrop(e); }}>
+      {level ? (
+        <>
+          <LevelCard level={level} selected={selected || over} result={result} badge={<PositionBadge position={position} filled />} reserve={!disabled} onClick={onSelect} {...dragProps} />
+          {!disabled && <button type="button" aria-label="Remove from slot" title="Remove from slot" onClick={onRemove} className="absolute right-3 top-1/2 z-20 -translate-y-1/2 cursor-pointer rounded-full bg-black/50 p-1 text-white/80 transition-opacity hover:bg-black/70 hover:text-white focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"><X size={16} /></button>}
+        </>
+      ) : (
+        <button type="button" aria-disabled={disabled || !placeLabel} onClick={() => { if (placeLabel) onPlaceSelected(); }}
+          className={clsx("flex h-14 w-full min-w-0 items-center gap-3 rounded-xl border-2 border-dashed px-3.5 text-left text-sm transition-colors", over ? "border-primary bg-primary/10 text-foreground" : "border-white/20 text-secondary-light", placeLabel && "cursor-pointer hover:border-primary hover:text-foreground")}>
+          <PositionBadge position={position} />
+          {placeLabel && <span className="truncate opacity-0 transition-opacity group-hover:opacity-100">{placeLabel}</span>}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function LevelRank() {
   const all = Route.useLoaderData();
   const levels = all.filter((l) => l.position && !l.platformer && !l.pending);
@@ -42,8 +92,8 @@ function LevelRank() {
   // AREDL's default of 15 levels assumes its long list; ours caps the count at how many levels there are
   const cfg = Number(cfg0.count) > levels.length && levels.length >= 2 ? { ...cfg0, count: String(levels.length) } : cfg0;
   const [pbs, setPbs] = useSaved<Record<string, number>>("level-rank-pb", {});
+  // the level that is selected: it shows its video and goes into the slot you click (AREDL starts on the first one)
   const [pick, setPick] = useState<string | number | null>(null);
-  const [view, setView] = useState<string | number | null>(null);
   const [askReturn, setAskReturn] = useState(false);
   const [fe, setFe] = useState<Record<string, { message: string }[]>>({});
   const [done, setDone] = useState<Set<string> | null>(null);
@@ -116,26 +166,36 @@ function LevelRank() {
     );
   }
 
-  const placed = new Set(game.slots.filter((x) => x != null).map(String));
-  const left = game.pool.filter((id) => !placed.has(String(id)));
-  const order = game.pool.map((id) => lv(id)!).filter(Boolean).sort((a, b) => a.position! - b.position!);
-  const put = (slot: number, id: string | number) => {
-    if (game.checked) return;
-    const slots = game.slots.map((x) => (String(x) === String(id) ? null : x));
-    slots[slot] = id; setGame({ ...game, slots }); setPick(null); setView(id);
+  // AREDL keeps the faster of the current and the imported personal bests, and never clears them on a reset
+  const load = (v: { currentGameState?: Game; personalBests?: Record<string, number>; settings?: Settings; pool?: unknown }) => {
+    const g = (v.currentGameState ?? v) as Game;
+    if (!g || !Array.isArray(g.pool) || !Array.isArray(g.slots)) throw new Error("not a Level Rank save");
+    const best = { ...pbs }; for (const [n, t] of Object.entries(v.personalBests ?? {})) if (typeof t === "number" && (best[n] === undefined || t < best[n])) best[n] = t;
+    setPbs(best); if (v.settings) setCfg(v.settings); setGame(g);
   };
+  const same = (a: unknown, b: unknown) => a != null && b != null && String(a) === String(b);
+  const placed = new Set(game.slots.filter((x) => x != null).map(String));
+  const left = game.pool.filter((id) => !placed.has(String(id)) && lv(id));
+  const order = game.pool.map((id) => lv(id)!).filter(Boolean).sort((a, b) => a.position! - b.position!);
+  // falls back to the first level when the selection is from an earlier round
+  const chosen = game.pool.find((id) => same(id, pick) && lv(id)) ?? game.pool.find((id) => lv(id)) ?? null;
+  const shown = lv(chosen), canPlace = !game.checked && chosen != null && !placed.has(String(chosen));
+  // AREDL: a level already in that slot swaps places with the dragged one, or goes back to the pool if the dragged one came from there
+  const put = (id: string | number, slot: number) => {
+    if (game.checked) return;
+    const slots = game.slots.slice(), from = slots.findIndex((x) => same(x, id));
+    if (from === slot) return;
+    const inSlot = slots[slot]; if (from !== -1) slots[from] = inSlot; slots[slot] = id;
+    setGame((g) => (g ? { ...g, slots } : g));
+    if (from === -1) setPick(inSlot ?? left.find((x) => !same(x, id)) ?? id); // on to the next level that still needs a slot
+  };
+  const unplace = (id: string | number) => setGame((g) => (g ? { ...g, slots: g.slots.map((x) => (same(x, id) ? null : x)) } : g));
+  const dragged = (e: React.DragEvent) => { e.preventDefault(); const id = e.dataTransfer.getData(DRAG); return game.pool.find((x) => same(x, id)); };
+  const dragProps = (id: string | number) => (game.checked ? {} : { draggable: true, onDragStart: (e: React.DragEvent) => { e.dataTransfer.setData(DRAG, String(id)); e.dataTransfer.effectAllowed = "move"; } });
   const score = game.slots.filter((x, i) => x != null && String(x) === String(order[i]?.id)).length;
   const perfect = game.checked && score === order.length;
   // AREDL: a perfect round faster than the saved time for this many levels becomes the new personal best
   const submit = () => { flush(); setGame((g) => { if (!g) return g; const t = g.elapsed || 0, n = String(g.pool.length), best = pbs[n]; const ok = g.slots.every((x, i) => x != null && String(x) === String(order[i]?.id)); const nb = ok && (best === undefined || t < best); if (nb) setPbs({ ...pbs, [n]: t }); return { ...g, checked: true, newPb: nb }; }); };
-  const shown = lv(view ?? pick ?? left[0] ?? game.slots.find((x) => x != null) ?? null);
-  const card = (id: string | number, extra?: React.ReactNode, ring?: string, sub?: string, icon?: React.ReactNode) => { const l = lv(id)!; return (
-    <button type="button" draggable={!game.checked} onDragStart={(e) => { e.dataTransfer.setData("text/plain", String(id)); setPick(id); }} onClick={() => { setPick(pick === id ? null : id); setView(id); }} className={clsx(ROW, !game.checked && "cursor-grab active:cursor-grabbing", ring ?? (pick === id ? "ring-primary" : "ring-transparent"))}>
-      {l.thumbnail && <img alt={"Thumbnail for level " + l.name} className="absolute inset-0 h-full w-full object-cover pointer-events-none" draggable={false} src={l.thumbnail} />}
-      <div className="absolute inset-0 bg-linear-to-r from-black/70 via-black/40 to-black/50" />
-      <div className="relative z-10 flex min-h-14 items-center gap-3 px-4 py-3">{extra ?? <GripVertical className="shrink-0 text-white/60" />}<div className="flex min-w-0 grow flex-col"><h3 className="truncate clamp-[text-sm-lg-clamp]! font-bold text-white text-shadow-3">{l.name}</h3>{sub && <p className="clamp-[text-xs-base-clamp]! text-white/85 text-shadow-3">{sub}</p>}</div>{icon}</div>
-    </button>
-  ); };
   return (
     <div className="flex flex-col items-center mt-10 lg:mt-0 gap-4 px-2">
       <div className="bg-background-dark clamp-[p-4-8-clamp] rounded-xl shadow-lg w-full max-w-[110rem] flex flex-col items-center lg:h-[calc(100vh-150px)]">
@@ -153,28 +213,20 @@ function LevelRank() {
           {game.checked ? (perfect ? "Perfect! You placed all " + order.length + " levels correctly." : "You placed " + score + "/" + order.length + " levels in the correct slot.") : "Drag each level into the slot matching its placement on the list, or select a level and click an empty slot."}
         </p>
         <div className="grid w-full grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)] lg:grid-rows-[minmax(0,1fr)] lg:min-h-0 lg:flex-1 gap-4">
-          <section className={SEC}>
+          <section className={SEC} onDragOver={(e) => { if (!game.checked) e.preventDefault(); }} onDrop={(e) => { const id = dragged(e); if (id != null && !game.checked) unplace(id); }}>
             <div className="mb-3 flex items-baseline justify-between gap-2 px-1"><h2 className="text-2xl font-bold text-foreground">Levels</h2><span className="text-sm text-secondary-light">{left.length} left</span></div>
-            <ScrollView root="relative flex flex-col grow min-h-0 overflow-hidden" className="px-0"><div className="flex flex-col gap-2 p-1 pr-4">{left.map((id) => <div key={String(id)}>{card(id)}</div>)}</div></ScrollView>
+            <ScrollView root="relative flex flex-col grow min-h-0 overflow-hidden" className="px-0"><div className="flex flex-col gap-2 p-1 pr-4">{left.map((id) => <LevelCard key={String(id)} level={lv(id)!} selected={same(chosen, id)} onClick={() => setPick(id)} {...dragProps(id)} />)}</div></ScrollView>
           </section>
           <section className={SEC}>
             <div className="mb-3 flex items-baseline justify-between gap-2 px-1"><h2 className="text-2xl font-bold text-foreground">Placements</h2><span className="text-sm text-secondary-light">{placed.size} / {order.length}</span></div>
             <ScrollView root="relative flex flex-col grow min-h-0 overflow-hidden" className="px-0"><div className="flex flex-col gap-2 p-1 pr-4">
-              {order.map((target, i) => { const id = game.slots[i]; const ok = game.checked && id != null && String(id) === String(target.id);
-                const tag = <span className={clsx("min-w-14 shrink-0 rounded-lg px-2 py-0.5 text-center font-bold tabular-nums", id != null ? "bg-black/55 text-white" : "bg-white/5 text-secondary-light")}>#{target.position}</span>;
-                return (
-                  <div key={i} className="group relative" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); put(i, e.dataTransfer.getData("text/plain")); }}>
-                    {id != null ? (
-                      <>
-                        {card(id, tag, game.checked ? (ok ? "ring-confirm" : "ring-destructive") : "ring-primary", game.checked && !ok ? "Actually #" + lv(id)?.position : undefined, game.checked ? (ok ? <CircleCheckBig size={28} className="shrink-0 text-green-400" /> : <CircleX size={28} className="shrink-0 text-red-400" />) : undefined)}
-                        {!game.checked && <button type="button" aria-label="Remove from slot" title="Remove from slot" onClick={() => setGame({ ...game, slots: game.slots.map((x, k) => (k === i ? null : x)) })} className="absolute right-3 top-1/2 z-20 -translate-y-1/2 cursor-pointer rounded-full bg-black/50 p-1 text-white/80 transition-opacity hover:bg-black/70 hover:text-white focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"><X className="w-4 h-4" /></button>}
-                      </>
-                    ) : (
-                      <button type="button" onClick={() => { if (pick != null) put(i, pick); }} className={clsx("flex h-14 w-full min-w-0 items-center gap-3 rounded-xl border-2 border-dashed px-3.5 text-left text-sm text-secondary-light transition-colors", pick != null ? "border-primary/60 hover:bg-primary/10" : "border-white/20")}>{tag}</button>
-                    )}
-                  </div>
-                );
-              })}
+              {order.map((target, i) => { const id = game.slots[i], l = lv(id); return (
+                <PlacementSlot key={String(target.id)} position={target.position!} level={l} selected={!!l && same(chosen, id)} disabled={game.checked}
+                  result={game.checked ? (same(id, target.id) ? "correct" : "wrong") : undefined}
+                  placeLabel={canPlace && shown ? "Place " + shown.name + " here" : undefined}
+                  onPlaceSelected={() => { if (canPlace) put(chosen!, i); }} onSelect={() => { if (l) setPick(id); }} onRemove={() => { if (l) unplace(id!); }}
+                  onDrop={(e) => { const d = dragged(e); if (d != null) put(d, i); }} dragProps={l ? dragProps(id!) : {}} />
+              ); })}
             </div></ScrollView>
           </section>
           <section className={SEC}>
@@ -194,10 +246,10 @@ function LevelRank() {
         </div>
       </div>
       <div className="flex flex-col items-center">
-        <div className="flex justify-center"><SaveButtons name="level-rank" value={game} confirmReset onImport={(v) => setGame(v)} onReset={() => { setPbs({}); setGame(deal(cfg)); }} /></div>
-        <div className="flex justify-center mt-5"><button type="button" className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-secondary text-white h-10 bg-background-darker py-1 px-10 rounded-xl hover:bg-background-darker hover:brightness-110" onClick={() => setAskReturn(true)}>Return to Menu</button></div>
+        <div className="flex justify-center"><SaveButtons name="level-rank" value={{ currentGameState: game, personalBests: pbs, settings: cfg0 }} confirmReset onImport={load} onReset={() => setGame(deal(cfg))} /></div>
+        <div className="flex justify-center mt-5"><button type="button" className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg text-white h-10 bg-background-darker py-1 px-10 rounded-xl hover:bg-background-darker hover:brightness-110" onClick={() => setAskReturn(true)}>Return to Menu</button></div>
       </div>
-      {askReturn && <Confirm title="Return to Menu" text="Returning to the menu will erase your current round progress. Are you sure?" onConfirm={() => setGame(null)} onClose={() => setAskReturn(false)} />}
+      {askReturn && <Confirm title="Return to Menu" text="Returning to the menu will erase your current round progress. Are you sure?" onConfirm={() => { setGame(null); toast("Progress reset.", "warn"); }} onClose={() => setAskReturn(false)} />}
     </div>
   );
 }

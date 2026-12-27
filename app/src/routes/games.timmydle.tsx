@@ -114,7 +114,7 @@ function Timmydle() {
   // AREDLE plays the main list only (placed, not pending)
   const ranked = useMemo(() => gamePool(all, { duo: true }), [all]);
   const [st, setSt] = useSaved<Saved>("timmydle", { run: null, daily: null, streak: 0, best: 0, lastWin: null, solved: 0 });
-  const [start, setStart] = useState(""); const [end, setEnd] = useState(""); const [legacy, setLegacy] = useSaved("timmydle-legacy", false); const [fe, setFe] = useState<RangeErrors>({});
+  const [start, setStart] = useSaved("timmydle-start", ""); const [end, setEnd] = useSaved("timmydle-end", ""); const [legacy, setLegacy] = useSaved("timmydle-legacy", false); const [fe, setFe] = useState<RangeErrors>({});
   const [q, setQ] = useState(""); const [clock, setClock] = useState(untilReset());
   const [hi, setHi] = useState(0); const [open, setOpen] = useState(false);
   const [confirmGiveUp, setConfirmGiveUp] = useState(false);
@@ -146,7 +146,7 @@ function Timmydle() {
   };
   const startPractice = () => {
     const pool = practicePool(); if (!pool) return;
-    if (!pool.length) { toast("No levels match these settings.", true); return; }
+    if (!pool.length) { toast("No levels match your practice settings.", true); return; }
     const a = pool[Math.floor(Math.random() * pool.length)];
     setSt({ ...st, run: { mode: "practice", answer: a.id, guesses: [], over: false, gaveUp: false } });
   };
@@ -201,7 +201,7 @@ function Timmydle() {
   }
   const guessed = new Set(run.guesses.map(String));
   const term = q.trim().toLowerCase();
-  const sugg = term ? (run.mode === "practice" && legacy ? every : ranked).filter((l) => !guessed.has(String(l.id)) && l.name.toLowerCase().includes(term)).slice(0, 8) : [];
+  const sugg = term ? every.filter((l) => !guessed.has(String(l.id)) && l.name.toLowerCase().includes(term)).slice(0, 8) : [];
   const save = (next: Run, extra: Partial<Saved> = {}) => setSt({ ...st, ...extra, run: next, ...(next.mode === "daily" ? { daily: next } : {}) });
   const guess = (l: Level) => {
     if (run.over) return; setQ(""); setOpen(false); setHi(0);
@@ -268,7 +268,7 @@ function Timmydle() {
             <div className="relative w-full max-w-xl">
               <div className="flex items-center gap-3 bg-background-darker p-2 rounded-xl">
                 <Search className="w-6 h-6 text-secondary-light shrink-0 ml-1" />
-                <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(0); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+                <input type="text" autoComplete="off" value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(0); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
                   onKeyDown={(e) => { if (!open || !sugg.length) return; if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => (h + 1) % sugg.length); } else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => (h - 1 + sugg.length) % sugg.length); } else if (e.key === "Enter") { e.preventDefault(); guess(sugg[hi]); } else if (e.key === "Escape") setOpen(false); }}
                   className="rounded-md text-lg ring-offset-background transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 w-full bg-transparent hover:bg-transparent p-2 text-secondary-foreground outline-none" placeholder="Guess a level..." aria-label="Guess a level" />
               </div>
