@@ -1,0 +1,1 @@
+import{Xn as e,jn as t}from"./index-DaWAw0eU.js";var n=e(),r=()=>n.jsx(t,{text:`Level not found`});export{r as notFoundComponent};

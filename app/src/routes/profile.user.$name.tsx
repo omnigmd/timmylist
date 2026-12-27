@@ -267,8 +267,8 @@ function ProfilePage() {
                     {unranked && (
                       <div className="my-1"><div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className="group rounded-sm px-2 py-1 font-medium bg-claimed-transparent text-claimed-light border-claimed"><p>UNRANKED</p></div></div></div>
                     )}
-                    {placeholder && (
-                      // AREDL: a player on the list who hasn't made an account yet
+                    {placeholder && !user.clan && (
+                      // AREDL: a player on the list who hasn't made an account yet (anyone in a clan is clearly around, whatever name they signed up with)
                       <p className="text-secondary-foreground bg-pending-transparent border-pending border rounded-md py-1 px-2 my-1">
                         This user is a placeholder account{" "}
                         <Tooltip.Root>
