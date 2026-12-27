@@ -13,7 +13,7 @@ import { z } from "zod";
 import { FieldLabel } from "../components/ui/form";
 import { get, levelPrefix, type Level } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { LevelRow, Tabs, fmtDate } from "../components/aredl";
+import { LevelRow, Tabs, fmtDate, fmtTime } from "../components/aredl";
 import { LoginDialog } from "../components/LoginDialog";
 import { BTN_PRIMARY, BTN_SECONDARY, CloseButton, Dialog } from "../components/SettingsDialog";
 import { act, toast } from "../components/Toaster";
@@ -39,8 +39,9 @@ const PER_PAGE = 10;
 
 type Errs = { message?: string }[] | null;
 // AREDL's submission rules (submission-*.js / submissions-*.js), with its own messages
-const needsRaw = (mode: "classic" | "platformer", p: number | null) => mode === "platformer" || (p != null && p <= 400);
-const subSchema = (mode: "classic" | "platformer", pos: (id: string) => number | null) => z.object({
+// raw footage: every platformer level, the top 400, and pending levels the staff marked
+const needsRaw = (mode: "classic" | "platformer", l: Level | undefined) => mode === "platformer" || (!!l && (l.position != null ? l.position <= 400 : !!l.requires_raw_footage));
+const subSchema = (mode: "classic" | "platformer", level: (id: string) => Level | undefined) => z.object({
   level: z.string().refine((v) => !!v, "No level selected."),
   video_url: z.string().refine((v) => !!v && v.length > 0, "No completion video URL provided.").pipe(z.url()),
   mobile: z.enum(["PC", "Mobile"]),
@@ -52,13 +53,12 @@ const subSchema = (mode: "classic" | "platformer", pos: (id: string) => number |
   list: z.string(),
 }).superRefine((v, ctx) => {
   if (mode === "platformer" && !v.completion_time) ctx.addIssue({ code: "custom", path: ["completion_time"], message: "Completion time is required for platformer submissions." });
-  const p = pos(v.level);
-  if (!v.raw_url.trim() && (needsRaw(mode, p)))
+  if (!v.raw_url.trim() && needsRaw(mode, level(v.level)))
     ctx.addIssue({ code: "custom", path: ["raw_url"], message: mode === "platformer" ? "Raw footage is required for platformer submissions." : "Raw footage is required for levels in the top 400." });
 });
 
-type Queue = { total: number; raw: number; priority: number };
-type Item = { qp?: number; id: string; lvl: number; ln?: string; v?: string; s: string; qs?: string; r?: string; ts?: number; n?: string; dev?: string; mod?: string; cid?: string; raw?: string; sts?: number; ps?: string; pr?: string; pt?: number; pst?: number; pn?: string; ed?: number; lk?: number };
+type Queue = { total: number; raw: number; priority: number; praw?: number };
+type Item = { qp?: number; pq?: number; ct?: number; id: string; lvl: number; ln?: string; v?: string; s: string; qs?: string; r?: string; ts?: number; n?: string; dev?: string; mod?: string; cid?: string; raw?: string; sts?: number; ps?: string; pr?: string; pt?: number; pst?: number; pn?: string; ed?: number; lk?: number };
 
 // AREDL's select fields: a field that opens a menu of radio items
 const SELECT_FIELD = "flex items-center w-full max-w-full rounded-md bg-background-light p-4 text-lg ring-offset-background cursor-pointer hover:bg-background-semilight transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
@@ -90,12 +90,11 @@ function LevelField({ value, options, onChange, errors }: { value: string; optio
 
 // AREDL's platformer "Completion Time" field: shows hh:mm:ss.mmm and opens the "Set completion time" window
 const pad = (n: number, w = 2) => String(n).padStart(w, "0");
-const fmtTime = (ms: number) => pad(Math.floor(ms / 3600000)) + ":" + pad(Math.floor(ms / 60000) % 60) + ":" + pad(Math.floor(ms / 1000) % 60) + "." + pad(ms % 1000, 3);
 const TIME_INPUT = "rounded-md p-4 text-lg ring-offset-background transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 lg:max-w-40 bg-background-dark hover:bg-background-light";
-function CompletionTime({ value, onChange, errors }: { value: number; onChange: (ms: number) => void; errors?: Errs }) {
+function CompletionTime({ value, onChange, errors, disabled }: { value: number; onChange: (ms: number) => void; errors?: Errs; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
   const [t, setT] = useState({ hours: "00", minutes: "00", seconds: "00", milliseconds: "000" });
-  const show = () => { setT({ hours: pad(Math.floor(value / 3600000)), minutes: pad(Math.floor(value / 60000) % 60), seconds: pad(Math.floor(value / 1000) % 60), milliseconds: pad(value % 1000, 3) }); setOpen(true); };
+  const show = () => { if (disabled) return; setT({ hours: pad(Math.floor(value / 3600000)), minutes: pad(Math.floor(value / 60000) % 60), seconds: pad(Math.floor(value / 1000) % 60), milliseconds: pad(value % 1000, 3) }); setOpen(true); };
   const part = (k: keyof typeof t, label: string, ph: string) => (
     <div className="flex flex-col">
       <label htmlFor={k}>{label}</label>
@@ -107,7 +106,8 @@ function CompletionTime({ value, onChange, errors }: { value: number; onChange: 
     <div className="flex flex-col">
       <FieldLabel htmlFor="completion_time" label="Completion Time" required errors={errors} />
       <div id="completion_time" role="button" tabIndex={0} aria-haspopup="dialog" aria-expanded={open} onClick={show} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(); } }}
-        className="rounded-md bg-background-light p-4 text-lg ring-offset-background hover:cursor-pointer hover:bg-background-semilight transition-colors placeholder:text-secondary-light disabled:cursor-not-allowed disabled:opacity-50">
+        aria-disabled={disabled || undefined}
+        className={clsx("rounded-md bg-background-light p-4 text-lg ring-offset-background hover:cursor-pointer hover:bg-background-semilight transition-colors placeholder:text-secondary-light disabled:cursor-not-allowed disabled:opacity-50", disabled && "cursor-not-allowed! opacity-50")}>
         <p className={value ? undefined : "text-secondary-light"}>{fmtTime(value)}</p>
       </div>
       {open && (
@@ -140,6 +140,13 @@ function LevelFilter({ value, options, onChange }: { value: string; options: { v
     </div>
   );
 }
+
+const Closed = ({ list, why }: { list: "classic" | "platformer"; why: string }) => (
+  <div className="m-7 p-4 bg-red-900/30 rounded-lg text-center">
+    <p className="text-lg font-semibold text-red-200">{list === "classic" ? "Classic" : "Platformer"} submissions are currently closed, please try again later.</p>
+    {why && <p className="mt-1 text-red-200">{why}</p>}
+  </div>
+);
 
 // AREDL's "Edit Submission" window: click one of your submissions to see its history (with the reviewer's reason)
 // and change it. A reviewed submission goes back into the queue as pending (/api/social "subUpdate").
@@ -181,30 +188,31 @@ function history(it: Item) {
   }
   return h.filter((x) => x.t);
 }
-function EditSubmission({ it, queue, name, onClose, onSaved }: { it: Item; queue: Queue | null; name: string; onClose: () => void; onSaved: () => void }) {
+function EditSubmission({ it, queue, name, level, open, onClose, onSaved }: { it: Item; queue: Queue | null; name: string; level?: Level; open: { ok: boolean; why: string }; onClose: () => void; onSaved: () => void }) {
   const A = useAuth();
   const [v, setV] = useState(it.v || ""), [dev, setDev] = useState(it.dev || ""), [mod, setMod] = useState(it.mod || "");
+  const plat = !!level?.platformer, [time, setTime] = useState(it.ct || 0);
   const [cid, setCid] = useState(it.cid || ""), [raw, setRaw] = useState(it.raw || ""), [notes, setNotes] = useState(it.n || "");
   const [busy, setBusy] = useState(false);
   const den = it.s === "declined", acc = it.s === "accepted";
   // AREDL: problems show next to the field labels (its form checks), the save itself as "Updating submission..." -> result
   const [tried, setTried] = useState(false);
-  const now = { video_url: v.trim(), mobile: dev, mod_menu: mod, custom_copy_id: cid.replace(/\D/g, ""), raw_url: raw.trim(), user_notes: notes };
+  const now = { video_url: v.trim(), mobile: dev, mod_menu: mod, custom_copy_id: cid.replace(/\D/g, ""), raw_url: raw.trim(), user_notes: notes, completion_time: String(time) };
   const [start] = useState<Record<string, string>>(now);
-  const chk = subSchema("classic", () => null).safeParse({ level: String(it.lvl), ...now, completion_time: 0, list: "classic" });
-  // like AREDL's forms: a field shows its problems once you change it, and saving is off while anything is wrong
+  const chk = subSchema(plat ? "platformer" : "classic", () => level).safeParse({ level: String(it.lvl), ...now, completion_time: time, list: plat ? "platformer" : "classic" });
+  // like AREDL's forms: a field shows its problems once you change it (raw footage: once you change anything), and saving is off while anything is wrong
   const fe: Record<string, { message: string }[]> = {}, dirty = Object.entries(now).some(([k, x]) => x !== start[k]);
-  if (!chk.success) for (const i of chk.error.issues) { const k = String(i.path[0] ?? ""); if (tried || now[k as keyof typeof now] !== start[k]) (fe[k] = fe[k] || []).push({ message: i.message }); }
+  if (!chk.success) for (const i of chk.error.issues) { const k = String(i.path[0] ?? ""); if (tried || (k === "raw_url" && dirty) || now[k as keyof typeof now] !== start[k]) (fe[k] = fe[k] || []).push({ message: i.message }); }
   const bad = !chk.success && (tried || dirty);
   const send = async () => {
     if (!chk.success) { setTried(true); return; }
     setBusy(true);
-    const j = await act({ loading: "Updating submission...", error: "Failed to update submission: ", success: "Submission updated successfully" }, () => A.call("subUpdate", { id: it.id, video: v.trim(), dev, mod, cid: cid.replace(/\D/g, ""), raw: raw.trim(), notes: notes.trim() }));
+    const j = await act({ loading: "Updating submission...", error: "Failed to update submission: ", success: "Submission updated successfully" }, () => A.call("subUpdate", { id: it.id, video: v.trim(), dev, mod, cid: cid.replace(/\D/g, ""), raw: raw.trim(), notes: notes.trim(), ...(plat ? { ct: time } : {}) }));
     setBusy(false);
     if (j.ok) { get<Level[]>("/levels").then((ls) => copyWarning(ls.find((l) => String(l.id) === String(it.lvl)), cid), () => {}); onClose(); setTimeout(onSaved, 600); }
   };
   const status = statusOf(it);
-  const locked = !!it.lk || status === "Claimed" || status === "UnderConsideration" || status === "UnderReview";
+  const locked = !!it.lk || !open.ok || status === "Claimed" || status === "UnderConsideration" || status === "UnderReview";
   const withRaw = !!it.raw || status === "UnderReview";
   const devs = ["PC", "Mobile"].concat(dev && !["PC", "Mobile"].includes(dev) ? [dev] : []);
   const mods = MODS.concat(mod && !MODS.includes(mod) ? [mod] : []);
@@ -217,15 +225,15 @@ function EditSubmission({ it, queue, name, onClose, onSaved }: { it: Item; queue
             {(status === "Pending" || status === "UnderReview") && queue && (
               <>
                 <br /><br />
-                Position in queue: {it.qp || queue.total}
+                Position in {it.pq ? "priority queue: " : "queue: "}{it.qp || (it.pq ? queue.priority : queue.total)}
                 <TooltipPrimitive.Root>
                   <TooltipPrimitive.Trigger asChild><Info className="inline-block ml-1 size-4" /></TooltipPrimitive.Trigger>
                   <TooltipPrimitive.Portal>
                     <TooltipPrimitive.Content side="right" sideOffset={4} className="z-50 overflow-hidden rounded-md border bg-popover px-2 py-1.5 text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 text-sm max-w-lg">
                       <p>
                         Submissions are processed differently based on whether they have a raw footage link attached or not. <br />
-                        {!withRaw ? <>This submission is currently in the<span className="text-primary"> without raw footage </span>sub-queue.<br />There are currently<span className="text-primary"> {queue.total - queue.raw} </span>submissions in this sub-queue.</>
-                          : <>There are currently<span className="text-primary"> {queue.total} </span>submissions in queue, including <span className="text-primary"> {queue.raw} </span>with raw footage.</>}
+                        {!withRaw ? <>This submission is currently in the<span className="text-primary"> without raw footage </span>sub-queue.<br />There are currently<span className="text-primary"> {it.pq ? queue.priority - (queue.praw ?? 0) : queue.total - queue.raw} </span>submissions in this sub-queue.</>
+                          : <>There are currently<span className="text-primary"> {it.pq ? queue.priority : queue.total} </span>submissions in queue, including <span className="text-primary"> {it.pq ? queue.praw ?? 0 : queue.raw} </span>with raw footage.</>}
                       </p>
                     </TooltipPrimitive.Content>
                   </TooltipPrimitive.Portal>
@@ -238,10 +246,10 @@ function EditSubmission({ it, queue, name, onClose, onSaved }: { it: Item; queue
             )}
           </p>
           {!!it.lk && (
-            <p className="flex items-center gap-2 text-white my-4 px-4 py-2 border-2 rounded-lg bg-destructive/30 border-destructive">
-              <LockKeyhole className="shrink-0" />
-              This submission has been locked and cannot be edited. If you would like to appeal this decision, please contact us on our discord server.
-            </p>
+            <div className="flex items-center gap-2 text-white my-4 px-4 py-2 border-2 rounded-lg bg-destructive/30 border-destructive">
+              <LockKeyhole className="size-10" />
+              <p>This submission has been locked and cannot be edited. If you would like to appeal this decision, please contact us on our discord server.</p>
+            </div>
           )}
           <form id="edit-submission" className="w-full flex flex-col gap-3 justify-center" onSubmit={(e) => { e.preventDefault(); if (!busy && !locked) send(); }}>
             <fieldset disabled={locked} className="contents">
@@ -251,10 +259,11 @@ function EditSubmission({ it, queue, name, onClose, onSaved }: { it: Item; queue
               <Select id="e_dev" label="Device" value={dev} onChange={setDev} placeholder="Select a device" errors={fe.mobile} options={devs.map((d) => ({ value: d, label: d }))} />
               <Select id="e_mod" label="Mod Menu" value={mod} onChange={setMod} placeholder="Select a mod menu" errors={fe.mod_menu} options={mods.map((m) => ({ value: m, label: m }))} />
               <div className="flex flex-col"><FieldLabel htmlFor="e_cid" label="Custom ID" errors={fe.custom_copy_id} /><input id="e_cid" inputMode="numeric" disabled={locked} className={FIELD} placeholder="ID of the copy used" value={cid} onChange={(e) => setCid(e.target.value.replace(/\D/g, ""))} /></div>
+              {plat && <CompletionTime value={time} onChange={setTime} errors={fe.completion_time} disabled={locked} />}
             </div>
             <div className="flex flex-col"><FieldLabel htmlFor="e_raw" label="Raw Footage" errors={fe.raw_url} /><input id="e_raw" type="url" disabled={locked} className={FIELD} placeholder="Link to your raw footage" value={raw} onChange={(e) => setRaw(e.target.value)} /></div>
             <div className="flex flex-col"><label htmlFor="e_notes">Additional Notes</label><textarea id="e_notes" maxLength={300} disabled={locked} className="flex w-full min-h-10 max-h-30 rounded-md bg-background-light hover:bg-background-semilight px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring field-sizing-content max-w-full hover:bg-background-dark" placeholder="Anything you'd like the staff to know" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
-            <div className="flex justify-center"><button type="submit" disabled={busy || locked || bad} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 clamp-[text-lg-xl-clamp] p-4 w-1/2">Update submission</button></div>
+            {open.ok ? <div className="flex justify-center"><button type="submit" disabled={busy || locked || bad} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 clamp-[text-lg-xl-clamp] p-4 w-1/2">Update submission</button></div> : <Closed list={plat ? "platformer" : "classic"} why={open.why} />}
             </fieldset>
           </form>
         </div>
@@ -271,7 +280,7 @@ function EditSubmission({ it, queue, name, onClose, onSaved }: { it: Item; queue
                         <tr key={i} className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group">
                           <td className="p-4 align-middle has-[[role=checkbox]]:pr-0 px-0.5 py-2 lg:px-2"><div className="relative z-1"><div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className={"group rounded-sm px-2 py-1 font-medium " + TAG[h.s]}><p>{camel(h.s)}</p></div></div></div></td>
                           <td className="p-4 align-middle has-[[role=checkbox]]:pr-0 px-0.5 py-2 lg:px-2"><div className="relative z-1">{h.n ? <NoteText n={h.n} /> : null}</div></td>
-                          <td className="p-4 align-middle has-[[role=checkbox]]:pr-0 px-0.5 py-2 lg:px-2"><div className="relative z-1">{h.t ? new Date(h.t).toLocaleString("en-US") : ""}</div></td>
+                          <td className="p-4 align-middle has-[[role=checkbox]]:pr-0 px-0.5 py-2 lg:px-2"><div className="relative z-1">{h.t ? new Date(h.t).toLocaleString() : ""}</div></td>
                         </tr>
                       ))}
                     </tbody>
@@ -290,7 +299,10 @@ function EditSubmission({ it, queue, name, onClose, onSaved }: { it: Item; queue
 // AREDL: after sending a record made on another copy of the level, it warns you if staff haven't approved that copy
 function copyWarning(level: Level | undefined, raw: string) {
   const id = raw.replace(/\D/g, "");
-  if (!id || !level || id === String(level.level_id) || level.custom_copies?.some((c) => String(c.id) === id)) return;
+  if (!id || !level || id === String(level.level_id)) return;
+  const copy = level.custom_copies?.find((c) => String(c.id) === id);
+  if (copy?.status === "Banned") { toast("The custom copy ID you provided was previously banned. Please contact our support on Discord if you believe this is a mistake. " + (copy.notes ? "Copy Description: " + copy.notes : ""), "warn"); return; }
+  if (copy) return;
   toast("The custom copy ID you provided has not been approved by our staff yet. Please contact our support on Discord. (Note that this is simply a warning, your submission has been submitted successfully.)", "warn");
 }
 
@@ -306,7 +318,7 @@ function Submissions() {
   const [q, setQ] = useState<Queue | null>(null);
   const [edit, setEdit] = useState<Item | null>(null);
   // the filters and page of "Previous Submissions" are in the address, like AREDL
-  const [fl, putFl] = useUrl("level", "", text()); const [fs, putFs] = useUrl("status", "", text()); const [mob, putFd] = useUrl<boolean | null>("mobile", null, (v) => (typeof v === "boolean" ? v : undefined));
+  const [fl, putFl] = useUrl("level", "", text(), true); const [fs, putFs] = useUrl("status", "", text(), true); const [mob, putFd] = useUrl<boolean | null>("mobile", null, (v) => (typeof v === "boolean" ? v : undefined), true);
   const fd = mob === null ? "" : mob ? "Mobile" : "PC";
   const setFl = (v: string) => putFl(v, { page: undefined }), setFs = (v: string) => putFs(v, { page: undefined }), setFd = (v: string) => putFd(v ? v === "Mobile" : null, { page: undefined });
   const [login, setLogin] = useState(false);
@@ -314,14 +326,15 @@ function Submissions() {
   const lv = (id: string | number) => levels.find((l) => String(l.id) === String(id));
 
   useEffect(() => {
-    fetch("/api/social", { method: "POST", body: JSON.stringify({ a: "queueCount" }) }).then((r) => r.json()).then((j) => j?.ok && setQueue(j.n)).catch(() => {});
     fetch("/api/social", { method: "POST", body: JSON.stringify({ a: "subOpen" }) }).then((r) => r.json()).then((j) => j?.ok && setOpen({ ok: j.open !== false, why: j.why || "" })).catch(() => {});
   }, []);
+  // AREDL: each list has its own queue
+  useEffect(() => { let on = true; fetch("/api/social", { method: "POST", body: JSON.stringify({ a: "queueCount", list: mode }) }).then((r) => r.json()).then((j) => on && j?.ok && setQueue(j.n)).catch(() => {}); return () => { on = false; }; }, [mode]);
   const loadMine = () => { if (A.ready && !A.user) { setMine([]); return; } if (A.user && A.profile) A.call<{ items: Item[]; queue?: Queue }>("myRecords", {}).then((j) => { setMine(j.items || []); setQ(j.queue || null); }, () => setMine([])); };
   useEffect(loadMine, [A.ready, A.user, A.profile]);
 
-  const pos = (id: string) => levels.find((l) => String(l.id) === id)?.position ?? null;
-  const schema = useMemo(() => subSchema(mode, pos), [mode, levels]);
+  const byId = (id: string) => levels.find((l) => String(l.id) === id);
+  const schema = useMemo(() => subSchema(mode, byId), [mode, levels]); // eslint-disable-line react-hooks/exhaustive-deps
   const EMPTY = { level: "", video_url: "", mobile: "" as "PC" | "Mobile", mod_menu: "", custom_copy_id: "", raw_url: "", user_notes: "", completion_time: 0, list: "classic" as string };
   const form = useForm({
     defaultValues: EMPTY,
@@ -338,7 +351,10 @@ function Submissions() {
         // same as the classic site: send the extra details, and the plain submission if the database refuses them
         // AREDL: "Submitting completion..." -> "Completion submitted successfully" (or "Failed to submit completion: …")
         const r = await act({ loading: "Submitting completion...", error: "Failed to submit completion: ", success: "Completion submitted successfully" }, async () => {
-          await F.addDoc(F.collection(A.db!, "pending"), full).catch(() => F.addDoc(F.collection(A.db!, "pending"), base));
+          const own = await A.call<{ banned?: boolean }>("mySet").catch(() => null);
+          if (own?.banned) return { ok: false, message: "You have been banned from submitting records." };
+          const put = (d: object) => F.addDoc(F.collection(A.db!, "pending"), d), { ct, ...noTime } = full as typeof full & { ct?: number };
+          await put(full).catch(() => (ct ? put({ ...noTime, notes: ("Completion time: " + fmtTime(ct) + (v.user_notes ? ". " + v.user_notes : "")).slice(0, 300) }) : Promise.reject())).catch(() => put(base));
           return { ok: true };
         });
         if (r.ok) { copyWarning(lv(v.level), v.custom_copy_id); clearForm(); setTimeout(loadMine, 800); }
@@ -352,7 +368,7 @@ function Submissions() {
   useEffect(clearForm, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const errs = (m: { isTouched: boolean; isValid: boolean; errors: unknown[] }, tried: boolean): Errs => ((tried || m.isTouched) && !m.isValid ? (m.errors as { message?: string }[]) : null);
 
-  const [page, setPage] = useUrl("page", 1, pageNo);
+  const [page, setPage] = useUrl("page", 1, pageNo, true);
   const shown = useMemo(() => (mine || []).filter((i) => (!fl || String(i.lvl) === fl) && (!fs || statusOf(i) === fs) && (!fd || (i.dev || "PC") === fd)), [mine, fl, fs, fd]);
   const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
   return (
@@ -366,10 +382,7 @@ function Submissions() {
             <div className="my-2 w-5/6"><Tabs size="lg" tabs={[{ value: "classic", label: "Classic" }, { value: "platformer", label: "Platformer" }]} value={mode} onChange={(m) => setMode(m, { page: undefined, level: undefined, status: undefined, mobile: undefined })} /></div>
             {!open.ok ? (
               // AREDL: while submissions are closed this box stands where the form is
-              <div className="m-7 p-4 bg-red-900/30 rounded-lg text-center">
-                <p className="text-lg font-semibold text-red-200">{mode === "classic" ? "Classic" : "Platformer"} submissions are currently closed, please try again later.</p>
-                {open.why && <p className="mt-1 text-red-200">{open.why}</p>}
-              </div>
+              <Closed list={mode} why={open.why} />
             ) : (
             <form className="w-full flex flex-col gap-3 items-center justify-center p-6" noValidate onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); form.handleSubmit(); }}>
               <form.Subscribe selector={(st) => st.submissionAttempts > 0}>{(tried) => (<>
@@ -395,7 +408,7 @@ function Submissions() {
                       <div className="flex flex-col"><FieldLabel htmlFor="custom_copy_id" label="Custom ID" errors={errs(f.state.meta, tried)} /><input id="custom_copy_id" name="custom_copy_id" type="text" inputMode="numeric" className={clsx(FIELD, "max-w-lg")} placeholder="ID of the level copy used" value={f.state.value} onChange={(e) => f.handleChange(e.target.value)} /></div>
                     )}</form.Field>
                     {/* AREDL: the red star appears once the chosen level needs raw footage, and the error shows right away */}
-                    <form.Subscribe selector={(st) => !!st.values.level && needsRaw(mode, pos(st.values.level))}>{(need) => <form.Field name="raw_url">{(f) => (
+                    <form.Subscribe selector={(st) => !!st.values.level && needsRaw(mode, byId(st.values.level))}>{(need) => <form.Field name="raw_url">{(f) => (
                       <div className="flex flex-col"><FieldLabel htmlFor="raw_url" label="Raw Footage" required={need} errors={errs(f.state.meta, true)} /><input id="raw_url" name="raw_url" type="text" className={clsx(FIELD, "max-w-md")} placeholder="Link to your raw footage" value={f.state.value} onChange={(e) => f.handleChange(e.target.value)} /></div>
                     )}</form.Field>}</form.Subscribe>
                     <form.Field name="user_notes">{(f) => (
@@ -470,7 +483,7 @@ function Submissions() {
         </div>
       </div>
       {login && <LoginDialog onClose={() => setLogin(false)} />}
-      {edit && <EditSubmission it={edit} queue={q} name={lv(edit.lvl)?.name || edit.ln || "A level that is no longer on the list"} onClose={() => setEdit(null)} onSaved={loadMine} />}
+      {edit && <EditSubmission it={edit} queue={q} level={lv(edit.lvl)} open={open} name={lv(edit.lvl)?.name || edit.ln || "A level that is no longer on the list"} onClose={() => setEdit(null)} onSaved={loadMine} />}
     </div>
   );
 }

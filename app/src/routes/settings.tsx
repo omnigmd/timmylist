@@ -80,17 +80,21 @@ function Settings() {
 // on Timmylist, so its field stays read-only and isn't part of the form.
 const profileSchema = z.object({
   description: z.string().max(300, "Your description must be at most 300 characters."),
-  country: z.string().refine((v) => COUNTRIES.some(([c]) => c === v), "Invalid country code."),
+  country: z.string().refine((v) => v === "" || COUNTRIES.some(([c]) => c === v), "Invalid country code."),
   background_level: z.string().refine((v) => v === "" || /^\d+$/.test(v), "Invalid background level."),
 });
 const listSchema = z.object({ clan_notifications: z.enum(["0", "1", "2"]) });
+
+/** a ban as /api/social gives it: when, why, until when (0 = permanent) and when it ended (0 = still going) */
+type Ban = { t: number; why: string; until: number; end: number };
+const day = (t: number) => new Date(t).toLocaleDateString();
 
 function SignedIn() {
   const A = useAuth();
   const name = A.profile!.username, lower = A.profile!.lower;
   const [bio0, setBio0] = useState<string | null>(null);
-  const [prof, setProf] = useState<{ avatar: string; banner: string; cc: string; st: string }>({ avatar: "", banner: "", cc: "us", st: "" });
-  const saved = useRef<{ avatar: string; cc: string }>({ avatar: "", cc: "us" });
+  const [prof, setProf] = useState<{ avatar: string; banner: string; cc: string; st: string }>({ avatar: "", banner: "", cc: "", st: "" });
+  const saved = useRef<{ avatar: string; cc: string }>({ avatar: "", cc: "" }); // cc "": no country picked yet
   const savedU = useRef<{ on: boolean; full: boolean } | null>(null);
   const [bglv0, setBglv0] = useState("");
   const [unranked, setUnranked] = useState(false); const [full, setFull] = useState(true);
@@ -101,20 +105,20 @@ function SignedIn() {
   const [levels, setLevels] = useState<Level[]>([]), [beaten, setBeaten] = useState<string[]>([]);
   const [players, setPlayers] = useState<string[]>([]);
   const [merge, setMerge] = useState("");
-  const [ban, setBan] = useState<{ t: number; why: string } | null>(null);
+  const [banned, setBanned] = useState(false), [bans, setBans] = useState<Ban[]>([]);
   const [delAt, setDelAt] = useState(0), [ask, setAsk] = useState<"" | "delete" | "revoke">("");
   const [life, setLife] = useState("");
 
   useEffect(() => {
     A.call<{ bio: string; bglv?: string }>("profGet", { u: name }).then((r) => { setBio0(r.bio || ""); setBglv0(r.bglv || ""); form.setFieldValue("description", r.bio || "", { dontUpdateMeta: true }); form.setFieldValue("background_level", r.bglv || "", { dontUpdateMeta: true }); });
-    A.call<{ cn: number; delReq: number; ban?: { t: number; why: string } | null }>("mySet").then((r) => { listForm.setFieldValue("clan_notifications", String(Number(r.cn) || 0), { dontUpdateMeta: true }); setDelAt(Number(r.delReq) || 0); setBan(r.ban || null); });
+    A.call<{ cn: number; delReq: number; banned?: boolean; bans?: Ban[] }>("mySet").then((r) => { listForm.setFieldValue("clan_notifications", String(Number(r.cn) || 0), { dontUpdateMeta: true }); setDelAt(Number(r.delReq) || 0); setBanned(!!r.banned); setBans(r.bans || []); });
     A.call<{ names?: string[]; part?: string[] }>("unranked").then((r) => { const me = name.toLowerCase(), low = (a?: string[]) => (a || []).map((x) => String(x).toLowerCase()); setUnranked(low(r.names).includes(me)); setFull(!low(r.part).includes(me)); savedU.current = { on: low(r.names).includes(me), full: !low(r.part).includes(me) }; });
     get<Level[]>("/levels").then(setLevels, () => {});
-    get<{ records: { level: { id: number | string } | null }[] }>("/users/" + encodeURIComponent(name)).then((u) => setBeaten(u.records.map((r) => String(r.level?.id))), () => {});
+    get<{ records: { level: { id: number | string } | null }[] }>("/users/" + encodeURIComponent(name) + "?list=all").then((u) => setBeaten(u.records.map((r) => String(r.level?.id))), () => {});
     (async () => {
       const F = await import("firebase/firestore");
       const d = await F.getDoc(F.doc(A.db!, "profiles/" + lower)).catch(() => null);
-      if (d?.exists()) { const o = d.data() as Record<string, string>; setProf({ avatar: o.avatar || "", banner: o.banner || "", cc: o.cc || "us", st: o.st || "" }); saved.current = { avatar: o.avatar || "", cc: o.cc || "us" }; setCcLocked(!!o.cc); form.setFieldValue("country", o.cc || "us", { dontUpdateMeta: true }); }
+      if (d?.exists()) { const o = d.data() as Record<string, string>; setProf({ avatar: o.avatar || "", banner: o.banner || "", cc: o.cc || "", st: o.st || "" }); saved.current = { avatar: o.avatar || "", cc: o.cc || "" }; setCcLocked(!!o.cc); form.setFieldValue("country", o.cc || "", { dontUpdateMeta: true }); }
       const x = await F.getDoc(F.doc(A.db!, "discord/" + A.user!.uid)).catch(() => null);
       if (x?.exists()) { const o = x.data() as Record<string, unknown>; setDc({ name: String(o.name || o.username || o.n || ""), at: Number(o.at || o.ts || 0) }); }
     })();
@@ -123,7 +127,7 @@ function SignedIn() {
 
   // AREDL's profile settings form: TanStack Form, checked with its schema on every change
   const form = useForm({
-    defaultValues: { description: "", country: "us", background_level: "" },
+    defaultValues: { description: "", country: "", background_level: "" },
     validators: { onChange: profileSchema },
     onSubmit: async ({ value }) => {
       setBusy(true);
@@ -142,7 +146,7 @@ function SignedIn() {
         const F = await import("firebase/firestore");
         await F.setDoc(F.doc(A.db!, "profiles/" + lower), { uid: A.user!.uid, avatar: prof.avatar, banner: prof.banner, cc, st: cc === "us" ? prof.st : "", ts: Date.now() });
         saved.current = { avatar: prof.avatar, cc };
-        setProf((p) => ({ ...p, cc }));
+        setProf((p) => ({ ...p, cc })); setCcLocked(!!cc);
         clearReads();
         return { ok: true };
       });
@@ -161,13 +165,14 @@ function SignedIn() {
   // AREDL's Refresh Avatar: pulls your picture (and decoration) from Discord again, or from Google for an account without Discord.
   const myDeco = useDecoration(name);
   const qc = useQueryClient();
+  const whole = (avatar: string) => ({ uid: A.user!.uid, avatar, banner: prof.banner, cc: saved.current.cc, st: prof.st, ts: Date.now() });
   const refreshAvatar = async () => {
     await act({ loading: "Refreshing avatar...", error: "Failed to refresh avatar: ", success: "Avatar refreshed successfully, changes might take a few minutes to appear" }, async () => {
       if (!dc) {
         const g = A.user!.providerData.find((p) => p.providerId === "google.com")?.photoURL;
         if (!g || !/^https:\/\//.test(g)) return { ok: false, message: "Connect your Discord account first." };
         const F = await import("firebase/firestore");
-        await F.setDoc(F.doc(A.db!, "profiles/" + lower), { uid: A.user!.uid, avatar: g, ts: Date.now() }, { merge: true });
+        await F.setDoc(F.doc(A.db!, "profiles/" + lower), whole(g), { merge: true });
         saved.current = { ...saved.current, avatar: g }; setProf((p) => ({ ...p, avatar: g })); clearReads();
         return { ok: true };
       }
@@ -177,7 +182,7 @@ function SignedIn() {
       const x = await F.getDoc(F.doc(A.db!, "discord/" + A.user!.uid));
       const av = x.exists() ? String((x.data() as Record<string, unknown>).avatar || "") : "";
       if (!av) return { ok: false, message: "No Discord avatar found." };
-      await F.setDoc(F.doc(A.db!, "profiles/" + lower), { uid: A.user!.uid, avatar: av, ts: Date.now() }, { merge: true });
+      await F.setDoc(F.doc(A.db!, "profiles/" + lower), whole(av), { merge: true });
       saved.current = { ...saved.current, avatar: av };
       setProf((p) => ({ ...p, avatar: av }));
       clearReads(); qc.invalidateQueries({ queryKey: ["decorations"] });
@@ -191,9 +196,10 @@ function SignedIn() {
   };
   const cc = useStore(form.store, (st) => st.values.country), bglv = useStore(form.store, (st) => st.values.background_level);
   const country = COUNTRIES.find(([c]) => c === cc);
-  const bgLevel = levels.find((l) => String(l.id) === bglv);
-  // with none picked, the profile uses the hardest beaten level, so the preview shows that one (captioned "None", like AREDL)
-  const bgShown = bgLevel || levels.filter((l) => l.position && beaten.includes(String(l.id))).sort((x, y) => (x.position || 0) - (y.position || 0))[0];
+  // AREDL's field: with none picked it shows the hardest beaten classic level, named "<level> (Default)"
+  const order = (l: Level) => l.position ?? (l.legacy ? 1e6 : 2e6);
+  const bgDefault = levels.filter((l) => !l.platformer && beaten.includes(String(l.id))).sort((x, y) => order(x) - order(y))[0];
+  const bgShown = levels.find((l) => String(l.id) === bglv) || bgDefault;
   const cnv = useStore(listForm.store, (st) => st.values.clan_notifications);
   const own = A.user!.uid.startsWith("discord_"); // the account was made with Discord
   const google = A.user!.providerData.find((p) => p.providerId === "google.com");
@@ -225,11 +231,11 @@ function SignedIn() {
             <form.Field name="country">{(f) => <FieldLabel htmlFor="country" label="Country:" errors={errs(f.state.meta, tried)} />}</form.Field>
             <p className={NOTE}>{ccLocked ? "Note: You have already set your country. Please contact a staff member to be able to change it." : "Note: You can only set your country once. After it has been set, you will have to contact a staff member to change it again."}</p>
             <button type="button" id="country" disabled={ccLocked} className={clsx(ccLocked ? BTN_OUTLINE.replace("cursor-pointer ", "") : BTN_OUTLINE, "w-fit max-w-none", ccLocked && "opacity-50 cursor-not-allowed")} onClick={() => setPick("country")}>
-              <span className="text-secondary-foreground flex gap-2 items-center"><img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain" src={"/assets/flags/" + cc + ".svg"} alt="" />{country ? country[1] : cc.toUpperCase()}</span>
+              <span className="text-secondary-foreground flex gap-2 items-center">{!cc ? "None" : <><img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain" src={"/assets/flags/" + cc + ".svg"} alt="" />{country ? country[1] : "Unknown"}</>}</span>
             </button>
           </div>
           <div className="flex flex-col w-full gap-2">
-            {ban ? <>Leaderboard status: <p className="text-secondary-light">You have been banned from the list.</p></> : (<>
+            {banned ? <>Leaderboard status: <p className="text-secondary-light">You have been banned from the list.</p></> : (<>
             <div className="flex flex-col">
               <label htmlFor="unranked">Leaderboard status:</label>
               <p className={NOTE}>You can choose here whether you want to be on the leaderboard or not. If unranked, you will still be able to submit records and see your profile, but you will not get any points for your completions nor will you appear on the leaderboard.</p>
@@ -250,7 +256,7 @@ function SignedIn() {
                 <div className="relative">
                   {/* AREDL: with nothing picked it points at its level-0 thumbnail, which doesn't exist, so the browser shows a broken picture */}
                   <img src={bgShown?.thumbnail || "https://raw.githubusercontent.com/All-Rated-Extreme-Demon-List/Thumbnails/main/levels/full/0.webp"} alt="Profile background" className="w-full object-cover aspect-video" />
-                  <div className="absolute bottom-0 w-full bg-black/50 text-white text-center text-sm py-1 px-2">{bgLevel ? bgLevel.name : "None"}</div>
+                  <div className="absolute bottom-0 w-full bg-black/50 text-white text-center text-sm py-1 px-2">{bgShown ? bgShown.name + (bgShown === bgDefault ? " (Default)" : "") : "None"}</div>
                 </div>
               </button>
             </div>
@@ -260,14 +266,16 @@ function SignedIn() {
         </form>
       </Section>
 
-      {ban && (
+      {bans.length > 0 && (
         <Section title="Ban History">
           <div className="flex flex-col gap-4"><div className="flex gap-4 flex-col lg:flex-row">
-            <div className="p-4 border rounded-lg text-destructive">
-              <p className="text-secondary-light">{ban.t ? new Date(ban.t).toLocaleDateString("en-US") + " - " : ""}Permanent</p>
-              <p className="text-destructive font-semibold uppercase">Banned</p>
-              <p className="text-secondary-foreground">Reason: {ban.why || "No reason provided"}</p>
-            </div>
+            {bans.map((b) => (
+              <div key={b.t} className="p-4 border rounded-lg text-destructive">
+                <p className="text-secondary-light">{day(b.t)} - {b.end ? day(b.end) + " (Ended)" : b.until ? day(b.until) : "Permanent"}</p>
+                <p className="text-destructive font-semibold uppercase">Banned</p>
+                <p className="text-secondary-foreground">Reason: {b.why || "No reason provided"}</p>
+              </div>
+            ))}
           </div></div>
         </Section>
       )}
@@ -316,7 +324,7 @@ function SignedIn() {
               <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" fill="#7289da" viewBox="0 0 24 24"><title>Discord</title><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" /></svg>
               <div className="flex flex-col justify-center ml-4 w-2xs">
                 <h3 className="text-lg font-semibold">Discord</h3>
-                {dc ? <><p>{dc.name}</p>{dc.at ? <p className="text-secondary-light">Added on {new Date(dc.at).toLocaleDateString("en-US")}</p> : null}</>
+                {dc ? <><p>{dc.name}</p>{dc.at ? <p className="text-secondary-light">Added on {new Date(dc.at).toLocaleDateString()}</p> : null}</>
                   : <button type="button" className={clsx(BTN_PRIMARY, "w-fit")} onClick={linkDiscord}><Plus />Connect</button>}
               </div>
               {dc && !own && <button type="button" aria-label="Change the connected Discord account" className="ml-2 size-8 cursor-pointer hover:text-secondary-light self-center" onClick={linkDiscord}><Pencil /></button>}
@@ -344,17 +352,16 @@ function SignedIn() {
         <div>
           <p className={TEXT}>The <a className={A_LINK} href="/api/v2" target="_blank" rel="noopener">Timmylist REST API</a> is publicly available, and you can refer to the <a className={A_LINK} href="/api/v2/docs" target="_blank" rel="noopener">API documentation</a>. To use authenticated endpoints, you must provide your API Key in the header, as a bearer token authorization header (See the documentation for more information). You can create a new API key below:</p>
           <label htmlFor="api-key-lifetime">API Key lifetime (in minutes):</label>
-          <input id="api-key-lifetime" type="text" className={clsx(FIELD, "w-full h-fit whitespace-normal")} placeholder="API Key lifetime (in minutes) (up to 60)" value={life} onChange={(e) => setLife(e.target.value.replace(/\D/g, ""))} />
+          <input id="api-key-lifetime" type="text" className={clsx(FIELD, "w-full h-fit whitespace-normal")} placeholder="API Key lifetime (in minutes) (up to 1 year)" value={life} onChange={(e) => { const v = e.target.value; if (/^\d*$/.test(v)) setLife(v && Number(v) > 525600 ? "525600" : v); }} />
           <div className="flex flex-wrap flex-row gap-3 my-2">
             <button type="button" className={clsx(WRAP_BTN, "bg-primary text-primary-foreground hover:bg-accent")} onClick={async () => {
-              // AREDL: "Creating API key..." then "API key created and copied to clipboard. Expiration date: …"
+              // AREDL: without a lifetime nothing happens; else "Creating API key..." then "API key created and copied to clipboard. Expiration date: …"
+              if (!Number(life)) return;
               let exp = 0;
               await act({ loading: "Creating API key...", error: "Failed to create API key: ", success: () => "API key created and copied to clipboard. Expiration date: " + new Date(exp).toLocaleString() }, async () => {
-                const t = await A.token();
-                if (!t) return { ok: false, message: "Please log in again." };
-                try { exp = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).exp * 1000; } catch { exp = Date.now() + 3600000; }
-                exp = Math.min(exp, Date.now() + Math.min(60, Number(life) || 60) * 60000);
-                await navigator.clipboard.writeText(t);
+                const k = await A.call<{ key: string; exp: number }>("apiKey", { min: Number(life) });
+                if (!k.ok) return k;
+                exp = k.exp; await navigator.clipboard.writeText(k.key);
                 return { ok: true };
               });
             }}>Create and copy API Key to clipboard</button>
@@ -365,7 +372,7 @@ function SignedIn() {
 
       <Section title="Account Deletion" danger className="">
         <div>
-          <p className={TEXT}>You can choose to delete your account here. The list staff will remove your account and your profile, and clear your Discord data. Some logs may still be retained for abuse prevention. Do note that your records and any levels you verified stay on the Timmylist, and your name will be converted back to a placeholder player instead.{delAt ? " You asked for your account to be deleted on " + new Date(delAt).toLocaleDateString("en-US") + "." : ""}</p>
+          <p className={TEXT}>You can choose to delete your account here. The list staff will remove your account and your profile, and clear your Discord data. Some logs may still be retained for abuse prevention. Do note that your records and any levels you verified stay on the Timmylist, and your name will be converted back to a placeholder player instead.{delAt ? " You asked for your account to be deleted on " + new Date(delAt).toLocaleDateString() + "." : ""}</p>
           <button type="button" className={clsx(WRAP_BTN, "bg-destructive text-destructive-foreground self-end")} onClick={() => setAsk("delete")}>Delete Account</button>
         </div>
       </Section>

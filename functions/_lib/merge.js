@@ -15,9 +15,10 @@ export function mergeSummary(M, tbl, name) {
   const tag = (l) => ({ id: l.id, name: l.name });
   const side = (plat) => {
     const by = new Map(), mine = M.LEVELS.filter((l) => isPlat(l) === plat);
-    for (const r of M.BASE) {
+    for (const r of M.ALL || M.BASE) {
       const l = M.lvById.get(r.lvl); if (!l || isPlat(l) !== plat) continue;
-      const u = low(r.user); let s = by.get(u); if (!s) by.set(u, s = { u, d: new Set(), lp: 0 });
+      const u = low(r.user); if (u !== k && M.bans && M.bans[u]) continue; // other banned players don't take a rank
+      let s = by.get(u); if (!s) by.set(u, s = { u, d: new Set(), lp: 0 });
       if (s.d.has(l.id)) continue; s.d.add(l.id); if (l.rank > 0) s.lp += ptsOf(tbl, l.rank) / 10;
     }
     for (const s of by.values()) {
@@ -40,8 +41,8 @@ export function planMerge({ M, docs, from, to, by, now, newId, rename }) {
   const same = f === t; // only the capitals change
   if (!f || !t || (same && !(rename && from !== to))) return { writes: W, moved };
   // records: the same add / remove entries the staff panel saves
-  const mine = new Map((same ? [] : M.BASE).filter((r) => low(r.user) === t).map((r) => [r.lvl, r]));
-  for (const r of M.BASE.filter((x) => low(x.user) === f)) {
+  const mine = new Map((same ? [] : M.ALL || M.BASE).filter((r) => low(r.user) === t).map((r) => [r.lvl, r]));
+  for (const r of (M.ALL || M.BASE).filter((x) => low(x.user) === f)) {
     const have = mine.get(r.lvl);
     if (!have || (!okV(have.video) && okV(r.video))) {
       const e = [[["lvl"], r.lvl], [["user"], to], [["video"], okV(r.video) ? r.video : ""], [["ts"], now + 1], [["by"], by], [["mg"], from]];

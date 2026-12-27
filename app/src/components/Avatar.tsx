@@ -29,7 +29,7 @@ export function BadgeCard({ badge, showStatus = true, selected, onClick }: { bad
       <div className="ml-2">
         <p className="text-sm font-medium">{badge.title}</p>
         <p className="text-xs">{badge.description}</p>
-        {showStatus && <p className="text-xs italic text-secondary-light">{unlocked ? (badge.unlocked_at ? "Unlocked on " + new Date(badge.unlocked_at).toLocaleDateString("en-US") : "Unlocked") : "Locked"}</p>}
+        {showStatus && <p className="text-xs italic text-secondary-light">{unlocked ? (badge.unlocked_at ? "Unlocked on " + new Date(badge.unlocked_at).toLocaleDateString() : "Unlocked") : "Locked"}</p>}
       </div>
     </Tag>
   );

@@ -3,7 +3,11 @@
 import { QueryClient } from "@tanstack/react-query";
 
 export const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 30_000, gcTime: 5 * 60_000, retry: 1, refetchOnWindowFocus: false } },
+  defaultOptions: { queries: {
+    staleTime: 30_000, gcTime: 5 * 60_000, refetchOnWindowFocus: false, refetchOnReconnect: false, retryDelay: 1000,
+    // like AREDL: up to two more tries, but something that does not exist, or "slow down", is not asked again
+    retry: (n, e) => ![404, 429].includes((e as { status?: number })?.status ?? 0) && n < 2,
+  } },
 });
 
 // after anything is saved, forget cached reads so no page shows data from before the change

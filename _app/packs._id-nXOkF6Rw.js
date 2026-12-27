@@ -1,0 +1,1 @@
+import{Sr as e,er as t,xr as n,yr as r}from"./index-CUJ6jF9j.js";var i=e(n()),a=r();function o(){return i.useEffect(()=>{document.title=`Unknown Pack`},[]),a.jsx(t,{text:`Pack not found.`})}export{o as notFoundComponent};

@@ -9,6 +9,7 @@ import { Dropdown, MENU_SEPARATOR, MenuItem, NAV_CONTENT, NAV_ITEM } from "./Men
 import { DiscordIcon } from "./icons";
 import { useAuth } from "../lib/auth";
 import { LoginDialog } from "./LoginDialog";
+import { Logo } from "./Logo";
 import { AVATAR_DEFAULT, avatarUrl } from "../lib/avatar";
 import { Bell } from "lucide-react";
 import { get, type Level } from "../lib/api";
@@ -166,11 +167,13 @@ export function Header() {
   useEffect(() => { setMounted(true); }, []);
   const path = mounted ? loc : "/";
   useEffect(() => { setMobile(false); }, [path]);
+  // /login already shows the login screen: LOGIN goes to its username box instead of opening a second one
+  const openLogin = () => { if (path === "/login") { setMobile(false); document.getElementById("login-name")?.focus(); } else setLogin(true); };
 
   return (
     <header className="flex justify-between items-start xl:items-center p-4 border-b mb-2 xl:mb-4">
       <Link to="/" className="relative inline-block">
-        <img className="block w-auto max-w-37.5 max-h-[51.8px]" src="/logo.png" alt="The Timmylist logo" />
+        <Logo className="block w-auto max-w-37.5 max-h-[51.8px]" />
       </Link>
       <nav className="text-secondary-light font-semibold uppercase">
         <div className="xl:hidden flex items-center justify-end p-4">
@@ -223,7 +226,7 @@ export function Header() {
                   <Link to="/logout" search={{ redirectTo: loc } as never} className={mobileLink}>LOGOUT</Link>
                 </>
               ) : out && (
-                <button type="button" className={mobileLink} onClick={() => setLogin(true)}>LOGIN</button>
+                <button type="button" className={mobileLink} onClick={openLogin}>LOGIN</button>
               )}
             </div>
           </div>
@@ -241,13 +244,13 @@ export function Header() {
             <button type="button" onClick={A.login} aria-label="Log in with Discord" title="Log in with Discord" className="w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110 flex items-center justify-center">
               <DiscordIcon size={28} />
             </button>
-            <button type="button" onClick={() => setLogin(true)} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-semibold ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2">
+            <button type="button" onClick={openLogin} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-semibold ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2">
               LOGIN
             </button>
           </>
         )}
       </div>
-      {login && <LoginDialog onClose={() => setLogin(false)} />}
+      {login && path !== "/login" && <LoginDialog onClose={() => setLogin(false)} />}
     </header>
   );
 }

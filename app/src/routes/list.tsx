@@ -11,7 +11,8 @@ import { useList } from "../lib/url";
 import { centerIn, slideToInfo } from "../lib/ui";
 import { useAuth } from "../lib/auth";
 import { Box, BTN_DESTRUCTIVE, BTN_PRIMARY, BTN_SECONDARY, Dialog, Radios, SortArrow, SwitchRow } from "../components/SettingsDialog";
-import { NLW_BORDER, NLW_TEXT, NLW_TIERS } from "../lib/nlw";
+import { NLW_BORDER, NLW_ESTIMATES, NLW_HOVER, NLW_TEXT, NLW_TIERS } from "../lib/nlw";
+import { useIdl } from "../lib/idl";
 import { earliest, listAt } from "../lib/timeMachine";
 
 // AREDL's list filters, kept in the address bar like AREDL (?search=, ?filters=, ?time_machine=)
@@ -24,13 +25,38 @@ type Filters = {
 };
 const DEFAULT_FILTERS: Filters = { ranges: { position: {}, records: {}, edel_enjoyment: {}, gddl_tier: {} }, tags: {}, tiers: [], completion_status: "all", favorited_by_user: false };
 type Search = { search?: string; filters?: Filters; time_machine?: string };
+// the dot on the filter button: AREDL shows it for every setting but "Favorited by you"
+const hasSettings = (f: Filters) => !isDefault({ ...f, favorited_by_user: false });
 const isDefault = (f: Filters) => JSON.stringify({ ...f, sort: f.sort || "rank", desc: !!f.desc }) === JSON.stringify({ ...DEFAULT_FILTERS, sort: "rank", desc: false });
 
 // The three display switches are saved in this browser, like AREDL's own settings
 type View = { nlw_view_enabled: boolean; always_show_nlw_color_enabled: boolean; show_clan_completions: boolean };
 const VIEW_KEY = "tml-list-view";
 const readView = (): View => { try { return { nlw_view_enabled: false, always_show_nlw_color_enabled: false, show_clan_completions: false, ...JSON.parse(localStorage.getItem(VIEW_KEY) || "{}") }; } catch { return { nlw_view_enabled: false, always_show_nlw_color_enabled: false, show_clan_completions: false }; } };
-const FAV_KEY = (u: string) => "tml-favs:" + u.toLowerCase();
+// Favourite levels are kept in this browser, logged in or not. Older versions kept one list per account: those are put together once.
+const FAV_KEY = "tml-favs";
+function readFavs(): string[] {
+  try {
+    const own = JSON.parse(localStorage.getItem(FAV_KEY) || "null"); if (Array.isArray(own)) return own.map(String);
+    const all = new Set<string>();
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i) || ""; if (k.startsWith(FAV_KEY + ":")) { const a = JSON.parse(localStorage.getItem(k) || "[]"); if (Array.isArray(a)) a.forEach((x) => all.add(String(x))); } }
+    return [...all];
+  } catch { return []; }
+}
+
+// AREDL's sort orders (util/levels.ts). Rank: the main list, then legacy (by its place on the Insane Demon List when it has one),
+// then pending levels by their tier or estimated placement and name.
+type Ranked = Level & { idl: number };
+const tierOrder = (l: Level) => { const i = NLW_ESTIMATES.indexOf(l.nlw_tier ?? l.nlw_tier_estimate ?? ""); return i < 0 ? NLW_ESTIMATES.length : i; };
+function byRank(a: Ranked, b: Ranked) {
+  const pa = !!a.position || !!a.legacy, pb = !!b.position || !!b.legacy;
+  if (pa !== pb) return pa ? -1 : 1;
+  if (!pa) return tierOrder(a) - tierOrder(b) || a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+  if (a.legacy && b.legacy) return a.idl !== -1 && b.idl !== -1 ? a.idl - b.idl : a.idl !== -1 ? -1 : b.idl !== -1 ? 1 : 0;
+  return (a.position ?? 1e9) - (b.position ?? 1e9);
+}
+function byEnjoyment(a: Level, b: Level) { const x = a.edel_enjoyment, y = b.edel_enjoyment; return !!x !== !!y ? (x ? -1 : 1) : x && y ? y - x : 0; }
+const ORDER = { rank: byRank, enjoyment: byEnjoyment, records: (a: Level, b: Level) => (b.records_count ?? 0) - (a.records_count ?? 0), creation_date: (a: Level, b: Level) => (b.level_id ?? 0) - (a.level_id ?? 0) };
 
 const RANGE_INPUT = "p-4 text-lg ring-offset-background transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 rounded-none hover:bg-transparent clamp-[text-sm-lg-clamp] w-18 px-2 py-1 text-center bg-transparent border-b border-secondary-light text-secondary-foreground focus:outline-none focus:border-primary";
 // AREDL's "List Search Settings" window
@@ -114,13 +140,13 @@ function ListSettings({ value, view, platformer, onApply, onClose }: { levels: L
 }
 
 // AREDL's "Time Machine" window
-function TimeMachine({ value, first, onApply, onClose }: { value?: string; first: Date | null; onApply: (iso?: string) => void; onClose: () => void }) {
+function TimeMachine({ value, first, platformer, onApply, onClose }: { value?: string; first: Date | null; platformer: boolean; onApply: (iso?: string) => void; onClose: () => void }) {
   const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   const [v, setV] = useState(() => local(value ? new Date(value) : new Date()));
-  const firstText = first ? new Date(first.getTime() + first.getTimezoneOffset() * 60000).toLocaleString("en-US") : "the day the list started";
+  const firstText = first ? new Date(first.getTime() + first.getTimezoneOffset() * 60000).toLocaleString() : "the day its first level is placed";
   return (
     <Dialog title="Time Machine" width="w-xl" onClose={onClose}
-      sub={"Enter the date you want to see the state of the list at. Note that the earliest available date is " + firstText + ", as that is when the Timmylist was first created."}
+      sub={"Enter the date you want to see the state of the list at. Note that the earliest available date is " + firstText + (platformer ? ", as that is when platformer was added on the website." : ", as that is when the Timmylist was first created.")}
       footer={<>
         <button type="button" className={BTN_PRIMARY} onClick={() => { const d = new Date(v); onApply(Number.isNaN(d.getTime()) ? undefined : d.toISOString()); }}>Apply</button>
         <button type="button" className={BTN_SECONDARY} onClick={onClose}>Cancel</button>
@@ -150,7 +176,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
   const nav = useNavigate();
   const setSearch = (p: Partial<Search>) => nav({ to: ".", search: (old: Search) => ({ ...old, ...p }), replace: true } as never);
   const filters = sp.filters || DEFAULT_FILTERS;
-  const [mode, setMode] = useList();
+  const [mode] = useList();
   const [open, setOpen] = useState<"" | "filters" | "time">("");
   const [view, setView] = useState<View>(readView);
   const A = useAuth();
@@ -158,24 +184,26 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
   const [done, setDone] = useState<Set<string> | null>(null);
   const [clanDone, setClanDone] = useState<Set<string> | null>(null);
   const [favs, setFavs] = useState<string[]>([]);
+  useEffect(() => { setFavs(readFavs()); }, []);
   useEffect(() => {
-    if (!me) { setDone(null); setClanDone(null); setFavs([]); return; }
-    try { setFavs(JSON.parse(localStorage.getItem(FAV_KEY(me)) || "[]")); } catch { setFavs([]); }
-    get<{ records: { level: { id: number | string } | null }[]; clan: { tag: string | null } | null }>("/users/" + encodeURIComponent(me)).then((u) => {
+    if (!me) { setDone(null); setClanDone(null); return; }
+    get<{ records: { level: { id: number | string } | null }[]; clan: { tag: string | null } | null }>("/users/" + encodeURIComponent(me) + "?list=all").then((u) => {
       setDone(new Set(u.records.map((r) => String(r.level?.id))));
-      if (u.clan?.tag) get<{ completed: { level: { id: number | string } }[] }>("/clans/" + encodeURIComponent(u.clan.tag)).then((c) => setClanDone(new Set(c.completed.map((x) => String(x.level.id)))), () => setClanDone(null));
+      if (u.clan?.tag) get<{ completed: { level: { id: number | string } }[] }>("/clans/" + encodeURIComponent(u.clan.tag) + "?list=all").then((c) => setClanDone(new Set(c.completed.map((x) => String(x.level.id)))), () => setClanDone(null));
       else setClanDone(null);
     }, () => setDone(null));
   }, [me]);
-  const toggleFav = (id: string) => { const n = favs.includes(id) ? favs.filter((x) => x !== id) : [...favs, id]; setFavs(n); try { localStorage.setItem(FAV_KEY(me), JSON.stringify(n)); } catch { /* not saved */ } };
+  const toggleFav = (id: string) => { const n = favs.includes(id) ? favs.filter((x) => x !== id) : [...favs, id]; setFavs(n); try { localStorage.setItem(FAV_KEY, JSON.stringify(n)); } catch { /* not saved */ } };
   const params = useParams({ strict: false }) as { id?: string };
   const active = useRef<HTMLAnchorElement>(null);
   const tm = sp.time_machine ? new Date(sp.time_machine) : null;
+  // AREDL: a legacy level shows its place on the Insane Demon List after its name
+  const idlList = useIdl(mode === "classic" && levels.some((l) => l.legacy)), idl = useMemo(() => new Map(idlList.map((l) => [l.name, l.position])), [idlList]);
   const base = useMemo(() => (tm ? listAt(levels, changes, tm) : levels), [levels, changes, sp.time_machine]);
   const shown = useMemo(() => {
     const k = (sp.search || "").trim().toLowerCase(), f = filters, R = f.ranges;
     const inR = (x: number | null | undefined, r: Range) => (r.from === undefined || (x != null && x >= r.from)) && (r.to === undefined || (x != null && x <= r.to));
-    let out = base.filter((l) => !!l.platformer === (mode === "platformer"))
+    let out: Ranked[] = base.filter((l) => !!l.platformer === (mode === "platformer")).map((l) => ({ ...l, idl: l.legacy ? idl.get(l.name) ?? -1 : -1 }))
       .filter((l) => !k || l.name.toLowerCase().includes(k) || String(l.position) === k.replace("#", "") || String(l.level_id) === k || String(l.song?.newgrounds_id ?? "") === k)
       .filter((l) => inR(l.position, R.position) && inR(l.records_count ?? 0, R.records) && (R.edel_enjoyment.from === undefined && R.edel_enjoyment.to === undefined || inR(l.edel_enjoyment, R.edel_enjoyment)) && (R.gddl_tier.from === undefined && R.gddl_tier.to === undefined || inR(l.gddl_tier, R.gddl_tier)))
       .filter((l) => Object.entries(f.tags).every(([t, want]) => l.tags.includes(t) === want))
@@ -186,18 +214,15 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
     if (done && f.completion_status === "user_uncompleted") out = out.filter((l) => !done.has(id(l)));
     if (clanDone && f.completion_status === "clan_completed") out = out.filter((l) => clanDone.has(id(l)));
     if (clanDone && f.completion_status === "clan_uncompleted") out = out.filter((l) => !clanDone.has(id(l)));
-    const sort = f.sort || "rank";
-    const key = (l: Level) => (sort === "enjoyment" ? -(l.edel_enjoyment ?? -1) : sort === "records" ? -(l.records_count ?? 0) : sort === "creation_date" ? -(Date.parse(l.created_at || "") || l.level_id || 0) : l.position ?? 1e9);
-    out = out.slice().sort((a, b) => key(a) - key(b) || (a.position ?? 1e9) - (b.position ?? 1e9));
-    if (f.desc) out.reverse();
-    return out;
-  }, [base, mode, sp.search, filters, done, clanDone, favs]);
-  // NLW View: one section per tier, hardest first; levels with no tier are left out, like AREDL
-  const sections = useMemo(() => (view.nlw_view_enabled ? NLW_TIERS.map((t) => ({ tier: t as string, label: "", rows: shown.filter((l) => l.nlw_tier === t) })).filter((s) => s.rows.length) : (filters.sort || "rank") !== "rank" ? [{ tier: "", label: "", rows: shown }] : [{ tier: "", label: "", rows: shown.filter((l) => l.position) }, { tier: "", label: "Legacy", rows: shown.filter((l) => !l.position && l.legacy) }, { tier: "", label: "Pending", rows: shown.filter((l) => !l.position && !l.legacy) }].filter((s) => s.rows.length)), [shown, view.nlw_view_enabled, filters.sort]);
+    const cmp = ORDER[f.sort || "rank"] ?? byRank;
+    return out.slice().sort((a, b) => (f.desc ? -cmp(a, b) : cmp(a, b)));
+  }, [base, mode, sp.search, filters, done, clanDone, favs, idl]);
+  // NLW View: one section per tier, hardest first (pending levels under their estimate); levels with no tier are left out, like AREDL
+  const sections = useMemo(() => (view.nlw_view_enabled ? NLW_TIERS.map((t) => ({ tier: t as string, label: "", rows: shown.filter((l) => (l.nlw_tier ?? l.nlw_tier_estimate) === t) })).filter((s) => s.rows.length) : (filters.sort || "rank") !== "rank" ? [{ tier: "", label: "", rows: shown }] : [{ tier: "", label: "", rows: shown.filter((l) => l.position) }, { tier: "", label: "Legacy", rows: shown.filter((l) => !l.position && l.legacy) }, { tier: "", label: "Pending", rows: shown.filter((l) => !l.position && !l.legacy) }].filter((s) => s.rows.length)), [shown, view.nlw_view_enabled, filters.sort]);
   // bring the open level into view inside the list only (scrollIntoView would also nudge the phone layout sideways)
   useEffect(() => centerIn(active.current), [params.id, sp.search]);
-  const row = (l: Level) => {
-    const on = String(l.id) === params.id, tier = l.nlw_tier && (view.nlw_view_enabled || view.always_show_nlw_color_enabled) ? l.nlw_tier : "";
+  const row = (l: Ranked) => {
+    const on = String(l.id) === params.id, showTier = view.nlw_view_enabled || view.always_show_nlw_color_enabled, tier = showTier ? NLW_BORDER[l.nlw_tier ?? l.nlw_tier_estimate ?? ""] : undefined;
     const fav = favs.includes(String(l.id)), beaten = !!done?.has(String(l.id)), clan = view.show_clan_completions && clanDone?.has(String(l.id)) && !done?.has(String(l.id));
     return (
       <Link
@@ -210,17 +235,16 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
         onClick={slideToInfo}
         className={clsx(
           "p-1.5 rounded-md my-0.5 group flex w-full items-center transition cursor-pointer focus-visible:bg-primary focus-visible:text-primary-foreground outline-none",
-          tier ? "border-l-8 " + NLW_BORDER[tier] : "pl-3.5",
+          tier ? "border-l-8 " + tier : "pl-3.5",
+          !on && showTier && l.nlw_tier && NLW_HOVER[l.nlw_tier],
           on ? "bg-primary hover:bg-primary text-primary-foreground hover:text-primary-foreground transition-none" : beaten ? "bg-confirm/60 hover:bg-confirm/90" : "bg-background-lighttransparent hover:bg-secondary-light",
-          clan && "inset-ring-3 inset-ring-confirm/30 hover:inset-ring-0",
+          !on && clan && "inset-ring-3 inset-ring-confirm/30 hover:inset-ring-0",
         )}
       >
         <p className="w-20 text-center clamp-[text-xl-2xl-clamp] lg:clamp-[text-sm-lg-clamp]">{l.position ? "#" + l.position : "-"}</p>
-        <p className="text-start clamp-[text-xl-2xl-clamp] lg:clamp-[text-sm-lg-clamp] truncate ">{l.name}</p>
-        {me && (
-          <Star fill={fav ? "currentColor" : "none"} onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleFav(String(l.id)); }}
-            className={clsx("size-6.5 ml-auto cursor-pointer transition-opacity", fav ? "opacity-80 group-hover:opacity-100" : "opacity-0 group-hover:opacity-80 hover:opacity-100")} />
-        )}
+        <p className="text-start clamp-[text-xl-2xl-clamp] lg:clamp-[text-sm-lg-clamp] truncate ">{l.name}{" "}{l.idl !== -1 && <span className="text-secondary-light"> (IDL #{l.idl})</span>}</p>
+        <Star fill={fav ? "currentColor" : "none"} onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleFav(String(l.id)); }}
+          className={clsx("size-6.5 ml-auto cursor-pointer transition-opacity", fav ? "opacity-80 group-hover:opacity-100" : "opacity-0 group-hover:opacity-80 hover:opacity-100")} />
       </Link>
     );
   };
@@ -229,13 +253,13 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
       <div className="flex flex-col items-center gap-4 w-full">
         <div className="pt-4 pb-2 w-5/6">
           {/* AREDL: the other list opens clean, without the search, filters or time machine date */}
-          <Tabs size="md" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={(m) => { const first = levels.filter((l) => !!l.platformer === (m === "platformer")).sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9))[0]; if (first) nav({ to: "/list/$id", params: { id: String(first.id) }, search: m === "platformer" ? { list: m } : {} } as never); else setMode(m, { search: undefined, filters: undefined, time_machine: undefined, records: undefined }); }} />
+          <Tabs size="md" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={(m) => { const first = levels.filter((l) => !!l.platformer === (m === "platformer")).sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9))[0]; if (first) nav({ to: "/list/$id", params: { id: String(first.id) }, search: m === "platformer" ? { list: m } : {} } as never); else nav({ to: "/list", search: m === "platformer" ? { list: m } : {} } as never); }} />
         </div>
         <div className="flex justify-between items-center mb-2 w-11/12">
           <SearchBar value={sp.search || ""} onChange={(q) => setSearch({ search: q || undefined })} />
           <button type="button" aria-label="Open list filters" onClick={() => setOpen("filters")} className="relative mx-2 transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer">
             <Funnel size={32} />
-            {!isDefault(filters) && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-primary" />}
+            {hasSettings(filters) && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-primary" />}
           </button>
           <button type="button" aria-label="Open time machine" onClick={() => setOpen("time")} className="relative mx-2 transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer">
             <ClockFading size={32} />
@@ -243,7 +267,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
           </button>
           {open === "filters" && <ListSettings levels={levels} platformer={mode === "platformer"} value={filters} view={view} onClose={() => setOpen("")}
             onApply={(f, v) => { setView(v); try { localStorage.setItem(VIEW_KEY, JSON.stringify(v)); } catch { /* not saved */ } setSearch({ filters: isDefault(f) ? undefined : f }); setOpen(""); }} />}
-          {open === "time" && <TimeMachine value={sp.time_machine} first={earliest(changes)} onClose={() => setOpen("")} onApply={(iso) => { setSearch({ time_machine: iso }); setOpen(""); }} />}
+          {open === "time" && <TimeMachine value={sp.time_machine} platformer={mode === "platformer"} first={earliest(changes.filter((c) => !!c.platformer === (mode === "platformer")))} onClose={() => setOpen("")} onApply={(iso) => { setSearch({ time_machine: iso }); setOpen(""); }} />}
         </div>
         <div className="relative flex min-h-0 flex-col overflow-hidden h-[calc(100vh-305px)] w-full">
           <ScrollView className="min-h-0 flex-1 px-3 w-full">
@@ -285,7 +309,7 @@ function ListLayout() {
   return (
     <div className="flex h-[calc(100vh-120px)] overflow-y-hidden overflow-x-scroll snap-x snap-mandatory gap-x-2 lg:flex-1 lg:overflow-x-hidden lg:snap-none">
       <Sidebar levels={levels} changes={changes} />
-      <Outlet />
+      <section className="flex shrink-0 lg:snap-none h-full lg:shrink lg:basis-3/4 lg:min-w-0 lg:flex-3 gap-x-2"><Outlet /></section>
     </div>
   );
 }

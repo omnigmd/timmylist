@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "../lib/auth";
 import { PagePending } from "../components/Load";
@@ -19,6 +19,7 @@ function LoginCallback() {
   const nav = useNavigate();
   const [back] = useState(() => { const m = typeof location === "undefined" ? null : /^#dt=([^&]+)&dn=([^&]*)/.exec(location.hash); return m && { token: m[1], name: m[2] }; });
   const completed = useRef(false);
+  const toHome = useCallback(() => { nav({ to: "/", replace: true } as never); }, [nav]);
   const home = (showToast?: string) => nav({ to: "/", search: showToast ? { showToast } : {}, replace: true } as never);
 
   useEffect(() => {
@@ -29,6 +30,6 @@ function LoginCallback() {
     A.completeLogin(back.token, name).then(({ showToast }) => home(showToast)).catch(() => home("loginFailedUnknown"));
   }, [A.ready, back]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!back) return A.ready ? <LoginDialog onClose={() => home()} /> : <PagePending />;
+  if (!back) return A.ready ? <LoginDialog page onClose={toHome} /> : <PagePending />;
   return <PagePending />;
 }

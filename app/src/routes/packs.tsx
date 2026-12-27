@@ -1,6 +1,6 @@
 import { ScrollView } from "../components/ui/scroll";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, Outlet, createFileRoute, useParams } from "@tanstack/react-router";
+import { Link, Outlet, createFileRoute, useNavigate, useParams } from "@tanstack/react-router";
 import clsx from "clsx";
 import { Tooltip } from "radix-ui";
 
@@ -16,7 +16,7 @@ import { NotFoundInline } from "../components/NotFound";
 import { Picker } from "../components/Picker";
 import { TIERS, packSlug } from "../lib/packs";
 
-export type PackFull = Pack & { color?: string | null; victors: { name: string; country: string; finished_at: string | null }[] };
+export type PackFull = Pack & { color?: string | null; description?: string | null; victors: { name: string; country: string; finished_at: string | null }[] };
 
 export const Route = createFileRoute("/packs")({
   loader: () => get<PackFull[]>("/packs"),
@@ -30,7 +30,7 @@ export function useDone() {
   const [done, setDone] = useState<Set<string> | null>(null);
   useEffect(() => {
     const n = A.profile?.username; if (!n) { setDone(null); return; }
-    get<{ records: { level: { id: number | string } | null }[] }>("/users/" + encodeURIComponent(n)).then((u) => setDone(new Set(u.records.map((r) => String(r.level?.id)))), () => setDone(null));
+    get<{ records: { level: { id: number | string } | null }[] }>("/users/" + encodeURIComponent(n) + "?list=all").then((u) => setDone(new Set(u.records.map((r) => String(r.level?.id)))), () => setDone(null));
   }, [A.profile?.username]);
   return done;
 }
@@ -102,7 +102,7 @@ function PackSettings({ packs, value, onApply, onClose }: { packs: Pack[]; value
 function Packs() {
   const packs = Route.useLoaderData();
   const params = useParams({ strict: false }) as { id?: string };
-  const [mode, setMode] = useList();
+  const [mode] = useList(), nav = useNavigate();
   const [q, setQ] = useUrl("search", "", text());
   const [filter, setFilter] = useState(false);
   const [opt, setOpt] = useUrl<PackOpts>("filters", PACK_DEFAULT, packOpts);
@@ -116,7 +116,7 @@ function Packs() {
       && (!opt.progress || p.levels.some((l) => done?.has(String(l.id))))
       && opt.include.every((id) => p.levels.some((l) => String(l.id) === id)) && !opt.exclude.some((id) => p.levels.some((l) => String(l.id) === id));
     const sort = (a: Pack, b: Pack) => (opt.sort === "points" ? b.points - a.points : a.name.localeCompare(b.name)) * (opt.desc ? -1 : 1);
-    return TIERS.map((t) => ({ t, packs: (mode === "classic" ? packs : []).filter((p) => (p.tier || "iron") === t.key && ok(p)).sort(sort) })).filter((g) => g.packs.length);
+    return TIERS.map((t) => ({ t, packs: packs.filter((p) => !!p.platformer === (mode === "platformer") && (p.tier || "iron") === t.key && ok(p)).sort(sort) })).filter((g) => g.packs.length);
   }, [packs, mode, k, opt, done],
   );
   return (
@@ -127,7 +127,7 @@ function Packs() {
             <div className="flex flex-col lg:flex-row items-center lg:gap-8 pb-2">
               <h1 className="text-secondary-foreground text-[3rem] font-semibold">Packs</h1>
               <div className="my-2">
-                <Tabs size="md" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={(m) => setMode(m, { filters: undefined })} />
+                <Tabs size="md" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={(m) => nav({ to: "/packs", search: (old: Record<string, unknown>) => ({ ...old, list: m === "platformer" ? m : undefined, filters: undefined }), replace: true } as never)} />
               </div>
             </div>
             <div className="flex items-center justify-between">
@@ -136,13 +136,13 @@ function Packs() {
                 <button type="button" className="contents" aria-label="Filters" aria-expanded={filter} onClick={() => setFilter((f) => !f)}>
                   <Funnel size={32} className="mx-2 transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer" />
                 </button>
-                {filter && <PackSettings packs={packs} value={opt} onClose={() => setFilter(false)} onApply={(o) => { setOpt(o, { search: undefined }); setFilter(false); }} />}
+                {filter && <PackSettings packs={packs.filter((p) => !!p.platformer === (mode === "platformer"))} value={opt} onClose={() => setFilter(false)} onApply={(o) => { setOpt(o, { search: undefined }); setFilter(false); }} />}
               </div>
             </div>
           </div>
           <div className="relative flex min-h-0 flex-col overflow-hidden lg:h-[calc(100vh-260px)] m-2 pt-4">
             <ScrollView className="min-h-0 flex-1 px-3 w-full">
-              {!groups.length && <NotFoundInline text="No packs found." />}
+              {!groups.length && <div className="px-4 lg:px-8 py-8"><NotFoundInline text="No packs found." /></div>}
               <div className="flex flex-col md:grid md:grid-cols-2 gap-3 px-4 lg:px-8">
                 {groups.map(({ t, packs: ps }) => (
                   <div key={t.key} className="gap-3 bg-background-dark rounded-xl">
@@ -182,7 +182,7 @@ function Packs() {
                                     {p.levels.map((l) => (
                                       <li key={l.id} className={clsx("group transition-all p-2 rounded-lg pointer-cursor", done?.has(String(l.id)) ? "bg-confirm/30 hover:bg-confirm/80" : "bg-background-dark hover:bg-primary hover:text-primary-foreground")}>
                                         <Link className="flex gap-2 items-center justify-center " to="/list/$id" params={{ id: String(l.id) }}>
-                                          <span className="text-secondary-light group-hover:text-secondary-foreground transition-colors">{l.position ? "#" + l.position : "-"}</span>
+                                          <span className={clsx(done?.has(String(l.id)) ? "text-secondary-foreground" : "text-secondary-light", "group-hover:text-secondary-foreground transition-colors")}>{l.position ? "#" + l.position : "-"}</span>
                                           <p className="grow">{l.name}</p>
                                         </Link>
                                       </li>
@@ -198,12 +198,11 @@ function Packs() {
                     </div>
                   </div>
                 ))}
-                
               </div>
             </ScrollView>
           </div>
         </main>
-        <Outlet />
+        <aside className="h-full w-screen snap-start bg-background-dark rounded-xl p-4 pt-8 flex shrink-0 lg:w-max lg:snap-none lg:shrink lg:basis-1/2 lg:min-w-0 lg:flex-1"><Outlet /></aside>
       </div>
     </div>
   );

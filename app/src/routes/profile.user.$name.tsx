@@ -2,11 +2,12 @@ import clsx from "clsx";
 import { NotFound } from "../components/NotFound";
 import { ScrollView } from "../components/ui/scroll";
 import { Tooltip } from "radix-ui";
-import { useEffect, useMemo, useState } from "react";
-import { Link, createFileRoute, notFound } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { Info } from "lucide-react";
-import { get, type LeaderboardPage, type Level, type Pack, type Profile, type TeamGroup } from "../lib/api";
-import { Flag, LevelRow, NO_ROWS, PackRow, Tabs, fmtDate, fmtNum, pointsText } from "../components/aredl";
+import { get, orNotFound, type Level, type Pack, type Profile, type TeamGroup } from "../lib/api";
+import { Flag, LevelRow, NO_ROWS, PackRow, Tabs, fmtDate, fmtTime, pointsText } from "../components/aredl";
+import { PROFILE_TIP, Rankings, SECTION, SECTION_H, UserPoints } from "../components/ProfileParts";
 import { Filters } from "../components/GroupProfile";
 import { Tip } from "../components/SettingsDialog";
 import { rolesOf } from "../lib/roles";
@@ -15,6 +16,7 @@ import { SortMenus } from "../components/Menu";
 import { usePageBackground } from "../components/Background";
 import { useAuth } from "../lib/auth";
 import { NLW_TIERS } from "../lib/nlw";
+import { keepList } from "../lib/url";
 import { ThemedImg } from "../components/ThemedImg";
 import { BadgesDialog } from "../components/BadgesDialog";
 
@@ -26,75 +28,49 @@ export const Route = createFileRoute("/profile/user/$name")({
     ...(s.breakdown === "nlw" ? { breakdown: "nlw" as const } : {}),
     ...(s.tab === "created" || s.tab === "packs" ? { tab: s.tab } : {}),
   }),
+  // like AREDL, the page has the player's profile on both lists and shows the chosen one
   loader: async ({ params }) => {
-    const [user, levels, board, team, packs] = await Promise.all([
-      get<Profile>("/users/" + encodeURIComponent(params.name)).catch(() => { throw notFound(); }),
+    const who = "/users/" + encodeURIComponent(params.name);
+    const [classic, platformer, levels, team, packs] = await Promise.all([
+      get<Profile>(who).catch(orNotFound),
+      get<Profile>(who + "?list=platformer").catch(orNotFound),
       get<Level[]>("/levels").catch(() => [] as Level[]),
-      get<LeaderboardPage>("/leaderboard?per_page=200").catch(() => null),
       get<TeamGroup[]>("/team").catch(() => [] as TeamGroup[]),
       get<Pack[]>("/packs").catch(() => [] as Pack[]),
     ]);
-    return { user, levels, board: board?.data ?? [], team, packs };
+    return { classic, platformer, levels, team, packs };
   },
-  head: ({ loaderData }) => ({ meta: [{ title: loaderData ? loaderData.user.name + "'s Profile" : "Unknown User's Profile" }] }),
+  head: ({ loaderData }) => ({ meta: [{ title: loaderData ? loaderData.classic.name + "'s Profile" : "Unknown User's Profile" }] }),
   component: ProfilePage,
   notFoundComponent: () => <NotFound text="User not found." />,
 });
 
-// Settings > Display: "Compact points display" (on by default) shortens big numbers to 6.06k, like AREDL
-const compact = () => { try { return localStorage.getItem("tml-compact") !== "0"; } catch { return true; } };
-const short = (n: number) => (n >= 1000 && compact() ? (n / 1000).toFixed(2).replace(/\.?0+$/, "") + "k" : fmtNum(n));
+type Mode = "classic" | "platformer";
+// tags left out of the breakdown and the recommendations, like on AREDL (game versions, Long and NONG)
+const EXCLUDED_TAGS = new Set(["2.1", "2.2", "2.0", "1.9", "1.8", "1.6", "1.5", "Long", "NONG"]);
+// AREDL's account status tag under the name
+const STATUS: Record<number, [string, string]> = {
+  1: ["SEMI-UNRANKED", "bg-claimed-transparent text-claimed-light border-claimed"],
+  2: ["UNRANKED", "bg-claimed-transparent text-claimed-light border-claimed"],
+  3: ["BANNED", "bg-destructive-transparent text-destructive-light border-destructive"],
+};
 
-const POINTS_TIP = "z-50 overflow-hidden rounded-md border bg-popover px-2 py-1.5 text-sm text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2";
-function BigStat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="text-center text-secondary-foreground">
-      <p className="clamp-[text-xl-4xl-clamp] lg:clamp-[text-lg-xl-clamp] leading-[1!important] uppercase">{label}</p>
-      <span className="clamp-[text-4xl-6xl-clamp] leading-[1.25!important] lg:clamp-[text-xl-4xl-clamp] font-semibold text-secondary-foreground">{value >= 1000 && compact() ? (
-        // AREDL: compact points show the exact value in a tooltip below
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild><button type="button">{short(value)}</button></Tooltip.Trigger>
-          <Tooltip.Portal>
-            <Tooltip.Content side="bottom" sideOffset={4} className={POINTS_TIP}><p>{Math.round(value * 10) / 10}</p></Tooltip.Content>
-          </Tooltip.Portal>
-        </Tooltip.Root>
-      ) : <button type="button">{short(value)}</button>}</span>
-    </div>
-  );
-}
-
-const SECTION = "mt-8 text-center clamp-[px-3-6-clamp]";
-const SECTION_H = "clamp-[text-2xl-4xl-clamp] lg:clamp-[text-lg-2xl-clamp] font-semibold uppercase";
-
-function RankBox({ title, icon, rows }: { title: string; icon: string; rows: [string, string][] }) {
-  return (
-    <div className={SECTION}>
-      <h3 className={SECTION_H}><ThemedImg name={icon as "globalRank"} alt={icon === "globalRank" ? "global rank icon" : "country rank icon"} className="inline h-6 mr-2" />{title}</h3>
-      <div className="mt-2">
-        {rows.map(([k, v]) => (
-          <div key={k} className="flex justify-between border-b py-2"><span className="text-secondary-foreground">{k}</span><span>{v}</span></div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// AREDL's "Records Breakdown": how many of the player's levels carry each tag.
-function Breakdown({ user, levels }: { user: Profile; levels: Level[] }) {
+// AREDL's "Records Breakdown": how many of the player's levels on this list carry each tag (legacy levels left out)
+function Breakdown({ user, levels, mode }: { user: Profile; levels: Level[]; mode: Mode }) {
   const search = Route.useSearch();
   const go = Route.useNavigate();
   const tab: "tags" | "nlw" = search.breakdown ?? "tags";
   const setTab = (v: "tags" | "nlw") => go({ search: (o: ProfileSearch) => ({ ...o, breakdown: v === "nlw" ? "nlw" : undefined }), replace: true, resetScroll: false });
-  const done = user.records.map((r) => levels.find((l) => String(l.id) === String(r.level?.id))).filter(Boolean) as Level[];
+  const done = user.records.map((r) => levels.find((l) => String(l.id) === String(r.level?.id))).filter((l): l is Level => !!l && !l.legacy && !!l.platformer === (mode === "platformer"));
   const count = new Map<string, number>();
   if (tab === "nlw") for (const t of NLW_TIERS) count.set(t, 0);
-  for (const l of done) for (const t of tab === "tags" ? l.tags : l.nlw_tier ? [l.nlw_tier] : []) count.set(t, (count.get(t) || 0) + 1);
+  for (const l of done) for (const t of tab === "tags" ? l.tags.filter((x) => !EXCLUDED_TAGS.has(x)) : l.nlw_tier ? [l.nlw_tier] : []) count.set(t, (count.get(t) || 0) + 1);
   // NLW Tiers lists every tier hardest first, like AREDL; Tags shows the most common ones
   const rows = tab === "nlw" ? [...count.entries()] : [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
   const max = Math.max(1, ...rows.map((r) => r[1]));
   return (
     <div className={SECTION}>
-      <h3 className={SECTION_H}><ThemedImg name="tagsIcon" alt="breakdown icon" className="inline h-8 mr-2" />Records Breakdown</h3>
+      <h3 className={SECTION_H}><ThemedImg name={tab === "tags" ? "tagsIcon" : "statsIcon"} alt="breakdown icon" className="inline h-8 mr-2" />Records Breakdown</h3>
       <div className="mt-4">
         <Tabs size="sm" tabs={[{ value: "tags", label: "Tags" }, { value: "nlw", label: "NLW Tiers" }]} value={tab} onChange={setTab} />
         {!rows.length ? <p className="text-neutral-400 mt-4">Not enough tag data to display breakdown.</p> : (
@@ -120,11 +96,10 @@ function Breakdown({ user, levels }: { user: Profile; levels: Level[] }) {
 // AREDL's "Recommended Level" (ProfileLevelSuggestion): unbeaten levels within 20 places of the player's average placement
 // that share their 10 most common tags (version, Long and NONG tags left out), scored by tag matches x10 + EDEL enjoyment.
 // Easier / Harder shift the window by 25 places; Skip shows the next of the top 10.
-const EXCLUDED_TAGS = new Set(["2.1", "2.2", "2.0", "1.9", "1.8", "1.6", "1.5", "Long", "NONG"]);
-function Recommended({ user, levels }: { user: Profile; levels: Level[] }) {
+function Recommended({ user, levels, mode }: { user: Profile; levels: Level[]; mode: Mode }) {
   const [idx, setIdx] = useState(0);
   const [off, setOff] = useState(0);
-  const list = levels.filter((l) => !l.pending && !l.legacy && !l.platformer);
+  const list = levels.filter((l) => !l.pending && !l.legacy && !!l.platformer === (mode === "platformer"));
   const byId = new Map(list.map((l) => [String(l.id), l]));
   const done = new Set<Level>();
   for (const r of user.records) { const l = byId.get(String(r.level?.id)); if (l) done.add(l); }
@@ -162,7 +137,7 @@ function Recommended({ user, levels }: { user: Profile; levels: Level[] }) {
       <div className="mt-4 text-left bg-background-light p-4 rounded-xl shadow-lg space-y-4">
         <div className="flex flex-col gap-1">
           <div className="inline-flex flex-row flex-wrap items-center gap-2">
-            <Link to="/list/$id" params={{ id: String(cur.level.id) }}>
+            <Link to="/list/$id" params={{ id: String(cur.level.id) }} search={keepList}>
               <div className="group rounded-sm px-1 bg-background-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors inline-block text-xl sm:text-2xl font-extrabold text-primary leading-tight"><p>#{cur.level.position} {cur.level.name}</p></div>
             </Link>
           </div>
@@ -192,21 +167,20 @@ function Recommended({ user, levels }: { user: Profile; levels: Level[] }) {
 }
 
 function ProfilePage() {
-  const { user, levels, board, team, packs } = Route.useLoaderData();
+  const { classic, platformer, levels, team, packs } = Route.useLoaderData();
   const search = Route.useSearch();
   const go = Route.useNavigate();
   const A = useAuth();
-  const [unranked, setUnranked] = useState(false);
+  const mode: Mode = search.list ?? "classic";
+  const setMode = (v: Mode) => go({ search: (o: ProfileSearch) => ({ ...o, list: v === "platformer" ? "platformer" : undefined }), replace: true, resetScroll: false });
+  const user = mode === "platformer" ? platformer : classic, status = user.account_status ?? 0;
   // keeps the player's Discord picture and decoration current (the server only asks Discord once an hour per player)
   useEffect(() => {
     if (!A.user) return;
     A.token().then((t) => fetch("/api/discord-link?step=refresh", { method: "POST", headers: { Authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify({ name: user.name }) })).catch(() => {});
   }, [A.user, user.name]);
-  useEffect(() => { A.call<{ names?: string[] }>("unranked").then((r) => setUnranked((r.names || []).some((n) => String(n).toLowerCase() === user.name.toLowerCase())), () => {}); }, [user.name]);
   const tab: "completed" | "created" | "packs" = search.tab ?? "completed";
   const setTab = (v: "completed" | "created" | "packs") => go({ search: (o: ProfileSearch) => ({ ...o, tab: v === "completed" ? undefined : v }), replace: true, resetScroll: false });
-  const mode: "classic" | "platformer" = search.list ?? "classic";
-  const setMode = (v: "classic" | "platformer") => go({ search: (o: ProfileSearch) => ({ ...o, list: v === "platformer" ? "platformer" : undefined }), replace: true, resetScroll: false });
   const [q, setQ] = useState("");
   const [desc, setDesc] = useState(true);
   const [by, setBy] = useState<"rank" | "date">("rank");
@@ -217,33 +191,27 @@ function ProfilePage() {
   const [placeholder, setPlaceholder] = useState(false);
   const [cq, setCq] = useState("");
   useEffect(() => { setBglv(""); setBio(""); setPlaceholder(false); setQ(""); setCq(""); A.call<{ bglv?: string; bio?: string; ph?: number }>("profGet", { u: user.name }).then((r) => { setBglv(r.bglv || ""); setBio(r.bio || ""); setPlaceholder(!!r.ph); }, () => {}); }, [user.name]);
-  const bgLevel = (bglv && levels.find((l) => String(l.id) === bglv)) || [...user.records].map((r) => levels.find((l) => String(l.id) === String(r.level?.id))).filter((l): l is Level => !!l && !!l.position).sort((x, y) => (x.position || 1e9) - (y.position || 1e9))[0];
-  usePageBackground(bgLevel?.thumbnail);
   const lv = (id: number | string | undefined) => levels.find((l) => String(l.id) === String(id));
-  const recs = useMemo(() => user.records.filter((r) => r.level && !lv(r.level.id)?.legacy && !!lv(r.level.id)?.platformer === (mode === "platformer")), [user, mode, levels]);
+  const legacy = (id: number | string | undefined) => !!lv(id)?.legacy;
+  const recs = user.records.filter((r) => r.level);
+  usePageBackground(recs.length ? (lv(bglv || undefined) ?? lv(recs[0].level!.id))?.thumbnail : null);
   const k = q.trim().toLowerCase();
-  const done = recs.filter((r) => !k || (r.level?.name || "").toLowerCase().includes(k)).sort((a, b) => (by === "date" ? (Date.parse(b.achieved_at || "") || 0) - (Date.parse(a.achieved_at || "") || 0) : (a.level?.position || 1e9) - (b.level?.position || 1e9)) * (desc ? 1 : -1));
-  // the player's place on the whole board, and among players from the same country
-  type U = (typeof board)[number];
-  const me = board.find((b) => b.name === user.name);
-  const rank = (f: (u: U) => number, pool: U[]) => (me ? "#" + (pool.filter((b) => f(b) < f(me)).length + 1) : "-");
-  const ranks = (pool: U[]): [string, string][] => [
-    ["Points Rank", rank((u) => -u.level_points, pool)],
-    ["Points Rank (with packs)", rank((u) => -u.total_points, pool)],
-    ["Timmy Count Rank", rank((u) => -u.extremes, pool)],
-    ["Hardest Level Rank", me?.hardest?.position ? rank((u) => u.hardest?.position || 1e9, pool) : "-"],
-  ];
+  // AREDL's order: the main list, then legacy, then pending levels; by date the newest first and levels without a date last
+  const when = (r: (typeof recs)[number]) => Date.parse(r.achieved_at || "") || 0;
+  const done = recs.filter((r) => !k || r.level!.name.toLowerCase().includes(k));
+  if (by === "date") done.sort((a, b) => (when(a) && when(b) ? when(b) - when(a) : (when(b) ? 1 : 0) - (when(a) ? 1 : 0)));
+  if (!desc) done.reverse();
+  const total = (p: Profile) => p.records.filter((r) => r.level && !legacy(r.level.id)).length; // legacy levels are listed but not counted
+  const R = user.ranks;
   // what the player did on a level: AREDL's Publisher / Creator / Creator + Publisher label
   const same = (a: string | null | undefined) => !!a && a.toLowerCase() === user.name.toLowerCase();
-  const madeAs = (id: number | string) => { const l = lv(id), p = same(l?.publisher), c = !!l?.creators.some(same); return p && c ? "Creator + Publisher" : p ? "Publisher" : "Creator"; };
-  const made = user.created.filter((l) => !!lv(l.id)?.platformer === (mode === "platformer"));
+  const madeAs = (id: number | string) => { const l = lv(id), p = same(l?.publisher), c = !!l?.creators.some(same); return p && c ? "Creator & Publisher" : p ? "Publisher" : "Creator"; };
+  const made = user.created;
   const ck = cq.trim().toLowerCase(), madeShown = made.filter((l) => { const f = lv(l.id); return !ck || [l.name, f?.publisher, ...(f?.creators ?? [])].some((x) => (x || "").toLowerCase().includes(ck)); }); // AREDL: names of the people count too
-  const myPacks = mode === "classic" ? [...user.packs].sort((a, b) => b.points - a.points) : [];
+  const myPacks = [...user.packs].sort((a, b) => b.points - a.points);
   const packThumb = (name: string) => { const top = packs.find((p) => p.name === name)?.levels.slice().sort((a, b) => (a.position || 1e9) - (b.position || 1e9))[0]; return top ? lv(top.id)?.thumbnail : null; };
-  // AREDL counts main list and pending levels here; legacy ones are left out
-  const counted = user.records.filter((r) => !lv(r.level?.id)?.legacy);
-  const plat = counted.filter((r) => lv(r.level?.id)?.platformer).length;
-  const pts = (pos: number | null, id: number | string) => (unranked ? "" : pointsText(pos, lv(id)?.points ?? 0));
+  // "+500 points | 12/27/2026", or the time on a platformer level; no points for unranked players
+  const details = (r: (typeof recs)[number]) => [status ? "" : pointsText(r.level!.position, lv(r.level!.id)?.points ?? 0, legacy(r.level!.id)), r.completion_time ? "Time: " + fmtTime(r.completion_time) : fmtDate(r.achieved_at)].filter(Boolean).join(" | ");
 
   return (
     <div>
@@ -257,15 +225,15 @@ function ProfilePage() {
                     <Avatar name={user.name} badge={user.featured_badge} className="size-40 mb-2" smallBadge editEmpty={!!A.profile && A.profile.username.toLowerCase() === user.name.toLowerCase()} onBadgeClick={() => setBadges(true)} />
                     {badges && <BadgesDialog name={user.name} onClose={() => setBadges(false)} />}
                     <div className="flex flex-wrap items-center justify-center gap-2">
-                      <Flag cc={user.country} />
+                      <Flag cc={user.country} keep />
                       <p className="clamp-[text-2xl-4xl-clamp] lg:clamp-[text-2xl-3xl-clamp] leading-[1.5!important] font-medium text-secondary-foreground">{user.name}</p>
                       {rolesOf(user.name, team).map((r) => <Tip key={r.title} text={r.title}><img className="h-8" src={r.icon} alt={r.title} /></Tip>)}
                     </div>
                     <span className={clsx("clamp-[text-xl-3xl-clamp] lg:clamp-[text-xl-2xl-clamp] leading-[1!important] text-primary uppercase", user.clan?.tag && "hover:scale-110 transition-all")}>
                       {user.clan?.tag ? <Link to="/profile/clan/$tag" params={{ tag: user.clan.tag }}>Clan: {user.clan.tag}</Link> : <>Clan: None</>}
                     </span>
-                    {unranked && (
-                      <div className="my-1"><div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className="group rounded-sm px-2 py-1 font-medium bg-claimed-transparent text-claimed-light border-claimed"><p>UNRANKED</p></div></div></div>
+                    {STATUS[status] && (
+                      <div className="my-1"><div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className={"group rounded-sm px-2 py-1 font-medium " + STATUS[status][1]}><p>{STATUS[status][0]}</p></div></div></div>
                     )}
                     {placeholder && !user.clan && (
                       // AREDL: a player on the list who hasn't made an account yet (anyone in a clan is clearly around, whatever name they signed up with)
@@ -274,7 +242,7 @@ function ProfilePage() {
                         <Tooltip.Root>
                           <Tooltip.Trigger><Info className="inline h-4 w-4" /></Tooltip.Trigger>
                           <Tooltip.Portal>
-                            <Tooltip.Content side="right" sideOffset={4} className={POINTS_TIP.replace("bg-popover", "bg-background-light")}>
+                            <Tooltip.Content side="right" sideOffset={4} className={PROFILE_TIP.replace("bg-popover", "bg-background-light")}>
                               <p className="w-lg">Placeholder accounts are not associated with an actual Discord account yet. <br />If you own this account and would like to claim it, please submit a merge request <Link to="/settings" className="text-primary underline">on the settings page</Link>.</p>
                             </Tooltip.Content>
                           </Tooltip.Portal>
@@ -284,29 +252,29 @@ function ProfilePage() {
                   </div>
                   <p className="text-center text-secondary-light mt-2">{bio || <>This user hasn&apos;t provided a description yet.</>}</p>
                   <div className="w-10/12 mx-auto">
-                    <Tabs size="md" tabs={[{ value: "classic", label: "Classic (" + (counted.length - plat) + ")" }, { value: "platformer", label: "Platformer (" + plat + ")" }]} value={mode} onChange={setMode} />
+                    <Tabs size="md" tabs={[{ value: "classic", label: "Classic (" + total(classic) + ")" }, { value: "platformer", label: "Platformer (" + total(platformer) + ")" }]} value={mode} onChange={setMode} />
                   </div>
                   <div className="flex justify-center items-center mt-6 gap-2">
-                    <BigStat label="Level Points" value={user.level_points} />
-                    <BigStat label="Total Points" value={user.total_points} />
-                    <BigStat label="Pack Points" value={user.pack_points} />
+                    <UserPoints label="Level Points" value={R && user.level_points} />
+                    <UserPoints label="Total Points" value={R && user.total_points} />
+                    <UserPoints label="Pack Points" value={R && user.pack_points} />
                   </div>
-                  <RankBox title="Global Rankings" icon="globalRank" rows={ranks(board)} />
-                  <RankBox title="Country Rankings" icon="countryRank" rows={ranks(board.filter((b) => b.country === user.country))} />
-                  <Breakdown user={user} levels={levels} />
-                  <Recommended user={user} levels={levels} />
+                  <Rankings title="Global Rankings" icon="globalRank" rows={[["Points Rank", R?.raw_rank], ["Points Rank (with packs)", R?.rank], ["Timmy Count Rank", R?.extremes_rank], ["Hardest Level Rank", R?.hardest_rank]]} />
+                  <Rankings title="Country Rankings" icon="countryRank" rows={[["Points Rank", R?.country_raw_rank], ["Points Rank (with packs)", R?.country_rank], ["Timmy Count Rank", R?.country_extremes_rank], ["Hardest Level Rank", R?.country_hardest_rank]]} />
+                  <Breakdown user={user} levels={levels} mode={mode} />
+                  <Recommended key={mode} user={user} levels={levels} mode={mode} />
                 </ScrollView>
               </div>
             </div>
             <section className="w-full p-2 lg:px-8 lg:w-4/6 text-justify">
-              <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + recs.length + ")" }, { value: "created", label: "Created (" + made.length + ")" }, { value: "packs", label: "Packs (" + myPacks.length + ")" }]} value={tab} onChange={setTab} />
+              <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + total(user) + ")" }, { value: "created", label: "Created (" + made.length + ")" }, { value: "packs", label: "Packs (" + myPacks.length + ")" }]} value={tab} onChange={setTab} />
               <div className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 w-full h-[calc(100vh-240px)]">
                 <ScrollView className="h-full px-3 w-full">
                   {tab === "completed" && (recs.length ? (
                     <>
                       <Filters q={q} setQ={setQ}><SortMenus by={by} setBy={setBy} desc={desc} setDesc={setDesc} /></Filters>
                       {done.map((r) => (
-                        <LevelRow key={String(r.level!.id)} id={r.level!.id} position={r.level!.position} name={r.level!.name} sub={[pts(r.level!.position, r.level!.id), fmtDate(r.achieved_at)].filter(Boolean).join(" | ")} thumb={lv(r.level!.id)?.thumbnail} video={r.video_url} role={r.is_verification ? "Verifier" : null} />
+                        <LevelRow key={String(r.level!.id)} id={r.level!.id} position={r.level!.position} name={r.level!.name} sub={details(r)} thumb={lv(r.level!.id)?.thumbnail} grey={legacy(r.level!.id)} mobile={r.mobile} video={r.video_url} role={r.is_verification ? "Verifier" : null} />
                       ))}
                       {!done.length && <p className={NO_ROWS}>No results found.</p>}
                     </>
@@ -314,12 +282,12 @@ function ProfilePage() {
                   {tab === "created" && (made.length ? (
                     <>
                       <Filters q={cq} setQ={setCq} />
-                      {madeShown.map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub={pts(l.position, l.id)} thumb={lv(l.id)?.thumbnail} role={madeAs(l.id)} />)}
+                      {madeShown.map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub="" thumb={lv(l.id)?.thumbnail} grey={legacy(l.id)} role={madeAs(l.id)} />)}
                       {!madeShown.length && <p className={NO_ROWS}>No results found.</p>}
                     </>
                   ) : <p className={NO_ROWS}>This player has not created any Timmy levels.</p>)}
                   {tab === "packs" && (myPacks.length
-                    ? myPacks.map((p) => <PackRow key={p.name} name={p.name} points={unranked ? null : p.points} thumb={packThumb(p.name)} />)
+                    ? myPacks.map((p) => <PackRow key={p.name} name={p.name} points={status ? null : p.points} thumb={packThumb(p.name)} />)
                     : <p className={NO_ROWS}>This player has not completed any packs.</p>)}
                 </ScrollView>
               </div>

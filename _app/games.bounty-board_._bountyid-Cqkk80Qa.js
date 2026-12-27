@@ -1,0 +1,1 @@
+import{o as e,v as t,yr as n}from"./index-CUJ6jF9j.js";var r=n();function i(){let{bountyid:n}=e.useParams();return r.jsx(t,{list:e.useLoaderData(),initial:n},n)}export{i as component};

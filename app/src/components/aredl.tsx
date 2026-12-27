@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { keepList } from "../lib/url";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { CircleCheckBig, Info, Search, X } from "lucide-react";
+import { CircleCheckBig, Info, Search, Smartphone, X } from "lucide-react";
 import { Tooltip } from "radix-ui";
 import { VideoIcon } from "./VideoIcon";
 import clsx from "clsx";
@@ -96,7 +96,7 @@ export function SearchBar(props: { value: string; onChange: (v: string) => void;
 export function UserChip({ name, className }: { name: string; className?: string }) {
   return (
     <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
-      <Link to="/profile/user/$name" params={{ name }}>
+      <Link to="/profile/user/$name" params={{ name }} search={keepList}>
         <div className={clsx("group rounded-sm px-1 cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors", className ?? "text-secondary-light bg-background-light")}>
           <p>{name}</p>
         </div>
@@ -105,10 +105,10 @@ export function UserChip({ name, className }: { name: string; className?: string
   );
 }
 
-export function Flag({ cc, size = "sm" }: { cc: string; size?: "sm" | "lg" }) {
+export function Flag({ cc, size = "sm", keep }: { cc: string; size?: "sm" | "lg"; keep?: boolean }) {
   const c = (cc || "us").toLowerCase();
   return (
-    <Link to="/profile/country/$cc" params={{ cc: c }} className="transition-transform hover:scale-110 block w-max" title={c.toUpperCase()}>
+    <Link to="/profile/country/$cc" params={{ cc: c }} {...(keep ? { search: keepList } : {})} className="transition-transform hover:scale-110 block w-max" title={c.toUpperCase()}>
       <img className={size === "lg" ? "object-contain min-w-10 min-h-9 max-w-10 max-h-9" : "min-w-8 min-h-8 max-w-8 max-h-8 object-contain"} src={"/assets/flags/" + c + ".svg"} alt={c.toUpperCase()} />
     </Link>
   );
@@ -127,7 +127,7 @@ export function YouTubeIcon({ className }: { className?: string }) {
 export function LevelChip({ id, name, className }: { id: string | number; name: string; className?: string }) {
   return (
     <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
-      <Link to="/list/$id" params={{ id: String(id) }}>
+      <Link to="/list/$id" params={{ id: String(id) }} search={keepList}>
         <div className={clsx("group rounded-sm cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors", className)}><p>{name}</p></div>
       </Link>
     </div>
@@ -158,14 +158,14 @@ export function LevelRow(props: {
   /** "Verified by:" and one name, or several people behind "3 people" */
   by?: { label: string; name: string } | null; people?: { publisher: string | null; creators: string[] } | null;
   /** AREDL's role on a player's own rows: Verifier, Publisher, Creator */
-  role?: string | null; beaten?: boolean; extra?: ReactNode; onClick?: () => void; label?: string;
+  role?: string | null; beaten?: boolean; mobile?: boolean; extra?: ReactNode; onClick?: () => void; label?: string;
 }) {
   const nav = useNavigate();
   const stop = (e: React.MouseEvent) => e.stopPropagation();
   const pub = props.people?.publisher ?? null, all = props.people?.creators ?? [], others = all.filter((c) => c.toLowerCase() !== (pub || "").toLowerCase());
-  const total = others.length + (pub ? 1 : 0), peopleLabel = pub ? (all.length ? "Publisher + Creator(s):" : "Publisher:") : "Creator(s):";
+  const total = others.length + (pub ? 1 : 0), peopleLabel = pub ? (all.length ? "Publisher & Creator(s):" : "Publisher:") : "Creator(s):";
   const by = props.by ?? (total === 1 ? { label: peopleLabel, name: pub || others[0] } : null);
-  const chips = (names: string[]) => <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">{names.map((n) => <Link key={n} to="/profile/user/$name" params={{ name: n }}><div className="group rounded-sm px-1 bg-background-light text-white border-secondary-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors"><p>{n}</p></div></Link>)}</div>;
+  const chips = (names: string[]) => <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">{names.map((n) => <Link key={n} to="/profile/user/$name" params={{ name: n }} search={keepList}><div className="group rounded-sm px-1 bg-background-light text-white border-secondary-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors"><p>{n}</p></div></Link>)}</div>;
   return (
     <RowBox thumb={props.thumb} grey={props.grey} label={props.label} onOpen={props.onClick ?? (() => nav({ to: "/list/$id", params: { id: String(props.id) }, search: keepList }))}>
       <Link to="/list/$id" params={{ id: String(props.id) }} search={keepList} onClick={stop}>
@@ -201,6 +201,12 @@ export function LevelRow(props: {
             </div>
           ) : props.role ? <p className="clamp-[text-sm-2xl-clamp] font-medium text-shadow-3 hidden lg:inline">{props.role}</p> : null}
         </div>
+        {props.mobile && (
+          <div className="relative inline-block transition-transform align-middle">
+            <div className="absolute text-black blur-sm z-0" aria-hidden="true"><Smartphone size={64} /></div>
+            <div className="relative z-10"><Smartphone size={56} aria-label="Mobile" /></div>
+          </div>
+        )}
         {props.extra}
         {props.video && (
           <div className="relative inline-block hover:scale-105 transition-transform align-middle">
@@ -234,8 +240,10 @@ export function PackRow({ name, points, thumb }: { name: string; points: number 
   );
 }
 export const NO_ROWS = "my-6 italic opacity-50 text-center";
-/** "+500 points", or the status for a level that isn't placed yet, like AREDL */
-export const pointsText = (position: number | null | undefined, points: number) => (position ? "+" + fmtNum(points) + " points" : "Pending");
+/** "+500 points", or the status for a level that isn't placed, like AREDL */
+export const pointsText = (position: number | null | undefined, points: number, legacy?: boolean) => (position ? "+" + Math.round(points * 10) / 10 + " points" : legacy ? "Legacy" : "Pending");
+/** a platformer completion time, hh:mm:ss.mmm */
+export const fmtTime = (ms: number) => { const p = (n: number, w = 2) => String(n).padStart(w, "0"); return p(Math.floor(ms / 3600000)) + ":" + p(Math.floor(ms / 60000) % 60) + ":" + p(Math.floor(ms / 1000) % 60) + "." + p(ms % 1000, 3); };
 
-export const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-US") : "");
-export const fmtNum = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
+export const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : "");
+export const fmtNum = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 1 });

@@ -243,7 +243,7 @@ function NoClan({ invites, busy, run }: { invites: Mine["invites"]; busy: boolea
                   {invites.map((i) => (
                     <tr key={i.id} className="border-b transition-colors hover:bg-muted/50 group">
                       <td className={clsx(TD, "clamp-[text-sm-base-clamp]")}><div className={CELL}><Link to="/profile/clan/$tag" params={{ tag: i.tag }} onClick={(e) => e.stopPropagation()}><p>{i.name}</p></Link></div></td>
-                      <td className={clsx(TD, "clamp-[text-sm-base-clamp]")}><div className={CELL}><p>{i.at ? new Date(i.at).toLocaleString("en-US") : "-"}</p></div></td>
+                      <td className={clsx(TD, "clamp-[text-sm-base-clamp]")}><div className={CELL}><p>{i.at ? new Date(i.at).toLocaleString() : "-"}</p></div></td>
                       <td className={clsx(TD, "clamp-[text-sm-base-clamp]")}>
                         <div className={CELL}>
                           <div className="flex gap-2">

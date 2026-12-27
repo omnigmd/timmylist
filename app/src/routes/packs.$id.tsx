@@ -4,7 +4,7 @@ import { ScrollView } from "../components/ui/scroll";
 import { Link, createFileRoute, getRouteApi, notFound } from "@tanstack/react-router";
 import { CircleCheckBig } from "lucide-react";
 import { get, type LeaderboardPage, type Level } from "../lib/api";
-import { LevelRow, fmtNum, pointsText } from "../components/aredl";
+import { LevelRow, pointsText } from "../components/aredl";
 import { TEXT_SHADOW, tierOf } from "../lib/packs";
 import { Avatar } from "../components/Avatar";
 import { Progress, useDone, type PackFull } from "./packs";
@@ -12,8 +12,9 @@ import { Progress, useDone, type PackFull } from "./packs";
 const parent = getRouteApi("/packs");
 
 export const Route = createFileRoute("/packs/$id")({
-  loader: async () => {
-    const [levels, board] = await Promise.all([get<Level[]>("/levels").catch(() => [] as Level[]), get<LeaderboardPage>("/leaderboard?per_page=200").catch(() => null)]);
+  loaderDeps: ({ search }) => ({ list: (search as { list?: string }).list }),
+  loader: async ({ deps }) => {
+    const [levels, board] = await Promise.all([get<Level[]>("/levels").catch(() => [] as Level[]), get<LeaderboardPage>("/leaderboard?per_page=200" + (deps.list === "platformer" ? "&list=platformer" : "")).catch(() => null)]);
     return { levels, board: board?.data ?? [] };
   },
   head: ({ params }) => ({ meta: [{ title: decodeURIComponent(params.id) }] }),
@@ -37,10 +38,10 @@ function PackPage() {
   const p = packs.find((x) => x.name === name || x.name === id);
   if (!p) throw notFound();
   const t = tierOf(p.tier);
-  const thumb = (lid: number | string) => levels.find((l) => String(l.id) === String(lid))?.thumbnail ?? null;
+  const lv = (lid: number | string) => levels.find((l) => String(l.id) === String(lid));
   const nb = done ? p.levels.filter((l) => done.has(String(l.id))).length : 0;
   return (
-    <aside className="h-full w-screen snap-start bg-background-dark rounded-xl p-4 pt-8 flex shrink-0 lg:w-max lg:snap-none lg:shrink lg:basis-1/2 lg:min-w-0 lg:flex-1">
+    <>
       <div className="flex flex-col gap-3 w-full">
         <div className="relative min-h-0 overflow-hidden flex flex-col gap-3 items-start h-[calc(100vh-170px)] w-full">
           <ScrollView className="min-h-0 flex-1 px-3 w-full">
@@ -58,16 +59,16 @@ function PackPage() {
                     <p>{t.label}</p>
                   </div>
                 </div>
-                <p>+{fmtNum(p.points)} points</p>
+                <p>+{Math.round(p.points * 10) / 10} points</p>
               </div>
               <div className="flex items-center"><p className="text-xl">{nb}/{p.levels.length} levels completed</p></div>
             </div>
             <div className="w-full"><Progress pct={p.levels.length ? (nb * 100) / p.levels.length : 0} height={10} /></div>
-            <p className="mt-2"></p>
+            <p className="mt-2">{p.description}</p>
             <h3 className="text-3xl/16 font-semibold">Levels</h3>
             <div className="flex h-full min-h-0 w-full flex-col"><div className="min-h-0 flex-1 w-full">
               {p.levels.map((l) => (
-                <LevelRow key={l.id} id={l.id} position={l.position} name={l.name} sub={pointsText(l.position, l.points)} thumb={thumb(l.id)} grey={!!done && !done.has(String(l.id))} beaten={!!done?.has(String(l.id))} />
+                <LevelRow key={l.id} id={l.id} position={l.position} name={l.name} sub={pointsText(l.position, l.points, lv(l.id)?.legacy)} thumb={lv(l.id)?.thumbnail} grey={(!!done && !done.has(String(l.id))) || !!lv(l.id)?.legacy} beaten={!!done?.has(String(l.id))} />
               ))}
             </div></div>
             <h3 className="text-3xl/16 font-semibold mt-4">{p.victors.length ? "Victors (" + p.victors.length + ")" : "No Victors"}</h3>
@@ -78,13 +79,13 @@ function PackPage() {
                     <Avatar name={v.name} badge={badgeOf(v.name)} className="clamp-[size-10-16-clamp]" />
                     <p className="clamp-[text-xs-base-clamp]">{v.name}</p>
                   </div>
-                  <p className="text-secondary-light text-right clamp-[text-xs-base-clamp]">{v.finished_at ? new Date(v.finished_at).toLocaleString("en-US") : ""}</p>
+                  <p className="text-secondary-light text-right clamp-[text-xs-base-clamp]">{v.finished_at ? new Date(v.finished_at).toLocaleString() : ""}</p>
                 </Link>
               ))}
             </div>
           </ScrollView>
         </div>
       </div>
-    </aside>
+    </>
   );
 }

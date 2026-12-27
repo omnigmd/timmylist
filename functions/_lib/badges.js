@@ -6,14 +6,14 @@ const andList = (a) => (a.length < 2 ? a[0] || "" : a.length === 2 ? a[0] + " an
 const p2 = (n) => ("0" + n).slice(-2);
 var VERSION = ["2.2", "2.0", "1.9", "1.9ps"], LENGTH = ["tiny", "short", "medium", "long", "xl", "xxl", "xxl+"];
 var SINGLE=[
-    {k:'tagged',n:'Tagged Out',d:'Complete at least one level for every tag (excluding version and length tags).',ic:'tag',c:['#ff7a45','#a8320d']},
+    {k:'tagged',n:'Tagged Out',d:'Complete at least one level for every classic tag (excluding version and length tags).',ic:'tag',c:['#ff7a45','#a8320d']},
     {k:'alpha',n:'Alphabetical',d:'Complete at least one level starting with every letter of the alphabet.',ic:'az',c:['#3fd6c6','#0d6b73']},
     {k:'firstvic',n:'First Victor',d:'Be the first player to complete a level on the Timmylist.',ic:'trophy',c:['#ffd25a','#a86a00']},
     {k:'creator',n:'Creator',d:'Be credited as a creator or a publisher of a level on the Timmylist.',ic:'hammer',c:['#8fa0b5','#3a4656']},
     {k:'verifier',n:'Verifier',d:'Be credited as the verifier of a level on the Timmylist.',ic:'check',c:['#5ee36a','#137a2a']},
-    {k:'equil',n:'Equilibrium',d:'Complete one level of each list tier.',ic:'scale',c:['#ffb347','#9a4f00']},
-    {k:'fanfav',n:'Fan Favorite',d:'Complete 3 levels with an enjoyment rating of 90 or higher.',ic:'heart',c:['#ff6f91','#a3183f']},
-    {k:'never',n:'Never Again',d:'Complete 3 levels with an enjoyment rating of 40 or lower.',ic:'down',c:['#ff5252','#7d0a0a']},
+    {k:'equil',n:'Equilibrium',d:'Complete one level of each NLW tier.',ic:'scale',c:['#ffb347','#9a4f00']},
+    {k:'fanfav',n:'Fan Favorite',d:'Complete 3 levels with an EDEL rating of 90 or higher.',ic:'heart',c:['#ff6f91','#a3183f']},
+    {k:'never',n:'Never Again',d:'Complete 3 levels with an EDEL rating of 40 or lower.',ic:'down',c:['#ff5252','#7d0a0a']},
     {k:'ambi',n:'Ambidextrous',d:'Complete a two-player level on both the solo and 2P versions.',ic:'pad',c:['#4fc3ff','#0b5d91']},
     {k:'wr',n:'World Record',d:'Get the fastest time on a platformer level.',ic:'timer',c:['#5d9bff','#1a3f9e']}
   ];
@@ -100,7 +100,7 @@ function tagsOf(l) {
 const creatorsOf = (l) => (Array.isArray(l.creators) ? l.creators.map((c) => (typeof c === "string" ? c : c && c.name) || "") : String(l.creators || "").split(","));
 
 // Things that are the same for every player.
-export function common({ levels, records, packs, board, team, grants, bounties, votes }) {
+export function common({ levels, records, packs, board, team, grants, bounties }) {
   const L = levels, cl = L.filter((l) => l.mode !== "plat"), pl = L.filter((l) => l.mode === "plat");
   const cr = {}, pr = {}; cl.forEach((l, i) => { cr[l.id] = i + 1; }); pl.forEach((l, i) => { pr[l.id] = i + 1; });
   const byId = new Map(L.map((l) => [String(l.id), l]));
@@ -109,13 +109,16 @@ export function common({ levels, records, packs, board, team, grants, bounties, 
   records.forEach((r, i) => { const l = lvl(r.lvl); if (!l || low(r.user) === low(l.verifier)) return; const at = +r.at || +r.ts || 0, f = first[r.lvl];
     if (!f || (at && f.at && at < f.at)) first[r.lvl] = { u: low(r.user), at, i }; });
   const rank = {}; (board || []).forEach((b) => { if (b.rank) rank[low(b.name)] = b.rank; });
-  const allTags = {}; L.forEach((l) => { (Array.isArray(l.tags) ? l.tags : String(l.tags || "").split(",")).forEach((t) => { t = low(t); if (t && VERSION.indexOf(t) < 0 && LENGTH.indexOf(t) < 0) allTags[t] = 1; }); });
-  const bands = [[1, 3], [4, 6], [7, 10], [11, 15], [16, 25], [26, 50], [51, 100], [101, 1e9]].filter((b) => b[0] <= cl.length);
+  const allTags = {}; cl.forEach((l) => { (Array.isArray(l.tags) ? l.tags : String(l.tags || "").split(",")).forEach((t) => { t = low(t); if (t && VERSION.indexOf(t) < 0 && LENGTH.indexOf(t) < 0) allTags[t] = 1; }); });
+  // "Equilibrium": every NLW tier the list uses (at least 5, so one rated level is not enough)
+  const tiers = [...new Set(L.map((l) => low(l.nlw)).filter(Boolean))];
+  // "World Record": the player with the fastest accepted time on each platformer level
+  const wr = {}; records.forEach((r) => { const l = lvl(r.lvl), t = +r.ct || 0; if (!l || l.mode !== "plat" || t <= 0) return; const b = wr[r.lvl]; if (!b || t < b.t || (t === b.t && (+r.at || 0) < b.at)) wr[r.lvl] = { u: low(r.user), t, at: +r.at || 0, name: l.name }; });
   const adm = {}; ["zzephyrgmd", "omni"].forEach((n) => { adm[n] = 1; });
   (team || []).forEach((t) => { if (t && /owner|admin|mod/i.test(t.role || "")) (t.names || []).forEach((n) => { adm[low(n)] = 1; }); });
   const P = (packs || []).map((k) => ({ name: k.name || "Pack", tier: PACKTIER.indexOf(k.tier) >= 0 ? k.tier : "iron", levels: (k.levels || []).filter((i) => !!lvl(i)) })).filter((k) => k.levels.length);
-  const enjoy = (id) => { const c = (votes || {})[String(id)]; if (!c) return null; const up = c[0] || 0, dn = c[1] || 0; return up + dn ? Math.round((up * 100) / (up + dn)) : null; };
-  return { L, R: records, lvl, cr, pr, first, rank, allTags: Object.keys(allTags), bands, P, adm, grants: grants || {}, bounties: bounties || [], enjoy };
+  const enjoy = (id) => { const l = lvl(id), e = l ? l.edel : null; return e === "" || e == null || !isFinite(+e) ? null : +e; }; // the level's EDEL rating
+  return { L, R: records, lvl, cr, pr, first, rank, allTags: Object.keys(allTags), tiers, wr, P, adm, grants: grants || {}, bounties: bounties || [], enjoy };
 }
 
 // Every badge for one player: { key: { tiers: [{ ok, at, x }] } }
@@ -133,7 +136,8 @@ export function compute(g, name) {
   const fv = g.L.filter((l) => { const f = g.first[l.id]; return f && f.u === u; });
   const cre = g.L.filter((l) => low(l.publisher) === u || creatorsOf(l).some((c) => low(c) === u));
   const ver = g.L.filter((l) => low(l.verifier) === u);
-  const eq = g.bands.length > 0 && g.bands.every((b) => list.some((x) => { const r = g.cr[x.id]; return r >= b[0] && r <= b[1]; }));
+  const eqN = Math.max(5, g.tiers.length), eqV = g.tiers.filter((t) => list.some((x) => low(x.l.nlw) === t)).length;
+  const best = Object.values(g.wr).filter((w) => w.u === u).sort((a, b) => a.at - b.at);
   const hi = list.filter((x) => { const e = g.enjoy(x.id); return e !== null && e >= 90; }), lo = list.filter((x) => { const e = g.enjoy(x.id); return e !== null && e <= 40; });
   const one = (ok, at, x, v, n) => ({ tiers: [{ ok: !!ok, at: ok ? at || 0 : 0, x: ok ? x || "" : "", v: ok ? n || 1 : Math.min(v || 0, (n || 1)), n: n || 1 }] });
   out.tagged = one(tagged, 0, "", g.allTags.filter((t) => list.some((x) => tagsOf(x.l).indexOf(t) >= 0)).length, g.allTags.length);
@@ -141,10 +145,11 @@ export function compute(g, name) {
   out.firstvic = one(fv.length, fv.reduce((m, l) => { const a = g.first[l.id].at; return a && (!m || a < m) ? a : m; }, 0), "Awarded for being the first Timmylist victor of " + andList(fv.map((l) => l.name)) + ".");
   out.creator = one(cre.length, 0, "Awarded for creating/publishing " + andList(cre.map((l) => l.name)) + ".");
   out.verifier = one(ver.length, 0, "Awarded for verifying " + andList(ver.map((l) => l.name)) + ".");
-  out.equil = one(eq, 0, "", g.bands.filter((b) => list.some((x) => { const r = g.cr[x.id]; return r >= b[0] && r <= b[1]; })).length, g.bands.length);
+  out.equil = one(eqV >= eqN, 0, "", eqV, eqN);
   out.fanfav = one(hi.length >= 3, nth(hi, 3), "", hi.length, 3);
   out.never = one(lo.length >= 3, nth(lo, 3), "", lo.length, 3);
-  out.ambi = one(false); out.wr = one(false);
+  out.ambi = one(false);
+  out.wr = one(best.length, best.length ? best[0].at : 0, "");
   const pk = g.P.map((p) => { const all = p.levels.every((id) => id in comp), ats = p.levels.map((id) => comp[id] || 0);
     return { p, ok: all, at: all && ats.every(Boolean) ? Math.max(...ats) : 0 }; }).filter((x) => x.ok).sort((a, b) => a.at - b.at);
   const bk = {}; g.bounties.forEach((b) => { const kd = b.kind || "bounty", l = lvl(b.lvl); if (!(b.lvl in comp) || (l && low(l.verifier) === u)) return; (bk[kd] = bk[kd] || []).push({ at: comp[b.lvl] || 0 }); });

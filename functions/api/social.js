@@ -1,8 +1,9 @@
 import { probe as mediaProbe } from "../_lib/mediaprobe.js";
 import { sendDm, recordMessage, dmStatus, setBotProfile, call as dcCall } from "../_lib/discorddm.js";
 import { recordPosts } from "../_lib/botposts.js";
-import { loadModel, loadPts } from "../_lib/data.js";
+import { loadModel, loadPts, isPlat } from "../_lib/data.js";
 import { mergeSummary, planMerge } from "../_lib/merge.js";
+import { makeKey, readKey, MAX_MINUTES } from "../_lib/apikey.js";
 import { COMMAND_DEFS as BOT_COMMANDS } from "../_lib/botcommands.js";
 // shared with the Discord bot (/api/discord)
 export { fsGet, fsSet, fsList, isAdmin, isOwnerUid, playerOf };
@@ -447,6 +448,15 @@ async function discordPost(env, act, who, note) {
   } catch (e) {}
 }
 let MODLOG_SEQ = 0; // keeps two entries made in the same millisecond in the order they happened
+// a player's bans, newest first: { t: when, why, until (0 = permanent), by, end (0 = still going) }. Bans from before the history was
+// kept are read from the list of banned players.
+async function banLog(sa, key) {
+  const [d, c] = await Promise.all([fsGet(sa, "banlog/" + key), fsGet(sa, "approved/cfg_bans")]), b = ((c || {}).names || {})[key], now = Date.now();
+  let l = []; try { l = JSON.parse(String((d || {}).l || "[]")); } catch (e) { l = []; }
+  if (!Array.isArray(l)) l = [];
+  if (b && !l.some((x) => !x.end)) l.unshift({ t: Number(b.t) || 0, why: String(b.why || ""), until: Number(b.until) || 0, by: String(b.by || ""), end: 0 });
+  return l.map((x) => ({ t: Number(x.t) || 0, why: String(x.why || ""), until: Number(x.until) || 0, by: String(x.by || ""), end: Number(x.end) || (Number(x.until) > 0 && Number(x.until) < now ? Number(x.until) : 0) }));
+}
 async function modLog(sa, admin, act, who, note) {
   try {
     const doc = (await fsGet(sa, "modlog/main")) || {}, e = doc.e || {}, id = String(Date.now()).padStart(13, "0") + "-" + String(MODLOG_SEQ++ % 1000).padStart(3, "0") + Math.random().toString(36).slice(2, 4);
@@ -961,6 +971,18 @@ async function postDecision(sa, bot, o, tuid, uid) {
   if (ch.archive) await say(ch.archive, m.staff);
   if (ch.records) { await say(ch.records, m.pub); if (m.video) await say(ch.records, m.video); }
 }
+// a platformer completion time in milliseconds (0 when there is none), at most 100 hours like the site's time box
+const okTime = (v) => { const n = Math.round(Number(v) || 0); return n > 0 && n < 360000000 ? n : 0; };
+// AREDL+ members' submissions wait in a queue of their own; on the Timmylist that is everyone with the Supporters role
+let SUP = { t: 0, v: new Set() };
+async function supporters(sa) {
+  if (SUP.t > Date.now()) return SUP.v;
+  const d = (await fsGet(sa, "approved/cfg_team").catch(() => null)) || {}, v = new Set();
+  for (const t of Array.isArray(d.team) ? d.team : []) if (t && /supporter|(tml|aredl)\s*\+/i.test(String(t.role || ""))) for (const n of t.names || []) v.add(String(n).trim().toLowerCase());
+  SUP = { t: Date.now() + 60000, v };
+  return v;
+}
+const inPrio = (sup, p) => sup.has(String(p.by || p.user || "").toLowerCase()) || sup.has(String(p.user || "").toLowerCase());
 async function recDecideCore(sa, body, uid, name, defer, bot) {
   const token = bot && bot.token;
   if (!okPid(body.id)) throw fail(400, "bad request");
@@ -979,6 +1001,7 @@ async function recDecideCore(sa, body, uid, name, defer, bot) {
   if (!tuid) return { ok: true, skipped: "no account" };
   if (!Number.isFinite(lvl)) throw fail(400, "bad request");
   const rec = { lvl, ln: oneLine(body.ln, 80), u: oneLine(src.user != null ? src.user : body.user, 30), v: okVideo(src.video != null ? src.video : body.video), s: dec, r: dec === "declined" ? oneLine(body.reason, 200) : "", ts: Date.now(), by: name, sts: Number(src.ts) || 0, dev: oneLine(src.dev, 30), mod: oneLine(src.mod, 40), cid: String(src.cid || "").replace(/\D/g, "").slice(0, 12), raw: /^https?:\/\//.test(String(src.raw || "")) ? String(src.raw).slice(0, 300) : "", n: oneLine(src.notes, 300) };
+  if (okTime(src.ct)) rec.ct = okTime(src.ct);
   const ru = (await fsGet(sa, "recuser/" + tuid)) || {}, ents = [[["d", body.id], rec]];
   const old = Object.keys(ru.d || {}).filter((k) => k !== body.id).sort((x, y) => ((ru.d[y] || {}).ts || 0) - ((ru.d[x] || {}).ts || 0));
   for (const k of old.slice(REC_KEEP - 1)) ents.push([["d", k], undefined]);
@@ -1043,7 +1066,13 @@ export async function onRequestPost(context) {
   try {
     // features of the old site that AREDL doesn't have, switched off (their saved data is untouched)
     if (REMOVED.has(a)) return json({ error: "removed", message: "This feature was removed." }, 410);
-    const uid = bearer ? await verifyIdToken(bearer, FIREBASE_API_KEY, sa.project_id) : null;
+    // an API key (only /api/v2 passes one on, for the "@me" pages): it reads your own things and is never staff
+    let viaKey = false, uid = null;
+    if (context.apiKey) {
+      const k = await readKey(sa, context.apiKey);
+      if (!k || !["bell", "mySet", "myRecords"].includes(a) || k.made < Number(((await fsGet(sa, "apikeys/" + k.uid)) || {}).cut || 0)) return json({ error: "key", message: "This API key is invalid, expired or revoked." }, 401);
+      uid = k.uid; viaKey = true; body.clear = body.mark = undefined;
+    } else uid = bearer ? await verifyIdToken(bearer, FIREBASE_API_KEY, sa.project_id) : null;
 
     // ---------- log in with a username: Firebase only knows emails, so the password is checked here for the account behind the name ----------
     if (a === "pwLogin") {
@@ -1261,15 +1290,21 @@ export async function onRequestPost(context) {
 
     // ---------- v488: how many records are waiting in the queue, like AREDL's submit page (anyone can look) ----------
     if (a === "queueCount") {
-      if (QC.t > Date.now()) return json({ ok: true, n: QC.n });
-      let n = null;
-      try {
-        const r = await fetch("https://firestore.googleapis.com/v1/" + root(sa) + ":runAggregationQuery", { method: "POST", headers: await authz(sa), body: JSON.stringify({ structuredAggregationQuery: { structuredQuery: { from: [{ collectionId: "pending" }] }, aggregations: [{ alias: "n", count: {} }] } }) });
-        if (r.ok) { const j = await r.json(); const v = j && j[0] && j[0].result && j[0].result.aggregateFields && j[0].result.aggregateFields.n; if (v) n = Number(v.integerValue || 0); }
-      } catch (e) {}
-      if (n === null) { try { n = (await fsList(sa, "pending", 1800)).length; } catch (e) { n = QC.n || 0; } }
-      QC = { n, t: Date.now() + 30 * 1000 };
-      return json({ ok: true, n });
+      // like AREDL, each list has its own queue: { list: "classic" | "platformer" }; without one, everything that is waiting
+      const reply = () => json({ ok: true, n: body.list === "platformer" ? QC.p || 0 : body.list === "classic" ? Math.max(0, QC.n - (QC.p || 0)) : QC.n });
+      if (QC.t > Date.now()) return reply();
+      const M = await loadModel(env, new URL(request.url).origin).catch(() => null), plat = M ? M.LEVELS.filter((l) => isPlat(l) && Number.isFinite(+l.id)).map((l) => +l.id).slice(0, 30) : [];
+      const count = async (ids) => {
+        try {
+          const r = await fetch("https://firestore.googleapis.com/v1/" + root(sa) + ":runAggregationQuery", { method: "POST", headers: await authz(sa), body: JSON.stringify({ structuredAggregationQuery: { structuredQuery: { from: [{ collectionId: "pending" }], ...(ids ? { where: { fieldFilter: { field: { fieldPath: "lvl" }, op: "IN", value: toFS(ids) } } } : {}) }, aggregations: [{ alias: "n", count: {} }] } }) });
+          if (r.ok) { const j = await r.json(); const v = j && j[0] && j[0].result && j[0].result.aggregateFields && j[0].result.aggregateFields.n; if (v) return Number(v.integerValue || 0); }
+        } catch (e) {}
+        return null;
+      };
+      let [n, p] = await Promise.all([count(), plat.length ? count(plat) : 0]);
+      if (n === null || p === null) { try { const all = await fsList(sa, "pending", 1800); n = all.length; p = all.filter((d) => plat.includes(Number(d.lvl))).length; } catch (e) { n = QC.n || 0; p = QC.p || 0; } }
+      QC = { n, p, t: Date.now() + 30 * 1000 };
+      return reply();
     }
     // ---------- v455: are submissions open? and a level's updates + notes (anyone can look) ----------
     if (a === "subOpen") {
@@ -1310,7 +1345,7 @@ export async function onRequestPost(context) {
     const name = await userName(sa, uid);
     if (!name) return json({ error: "profile", message: "Finish creating your account first." }, 403);
     const cfg = await settings(sa);
-    const admin = await isAdmin(sa, uid);
+    const admin = !viaKey && (await isAdmin(sa, uid));
     // v429: the owner always has an admins/<uid> entry, so the site's database rules (which look for it) agree with this server
     if (admin && !OWNSYNC.has(uid) && (await isOwnerUid(sa, uid))) {
       OWNSYNC.add(uid);
@@ -1402,10 +1437,10 @@ export async function onRequestPost(context) {
         const rawIn = String(body.raw || "").trim(); if (rawIn && !okVideo(rawIn)) return json({ error: "bad request", message: "Enter a valid raw footage link." }, 400);
         const dev = body.dev === "Mobile" ? "Mobile" : "PC", mod = oneLine(body.mod, 40), cid = String(body.cid || "").replace(/\D/g, "").slice(0, 12), lk = !!body.lk;
         if (!mod) return json({ error: "bad request", message: "Select a mod menu." }, 400);
-        const was = { video: String(pd.video || ""), raw: String(pd.raw || ""), dev: String(pd.dev || ""), mod: String(pd.mod || ""), cid: String(pd.cid || ""), lk: !!pd.lk };
-        const now = { video: video.slice(0, 300), raw: rawIn.slice(0, 300), dev, mod, cid, lk };
+        const was = { video: String(pd.video || ""), raw: String(pd.raw || ""), dev: String(pd.dev || ""), mod: String(pd.mod || ""), cid: String(pd.cid || ""), lk: !!pd.lk, ct: okTime(pd.ct) };
+        const now = { video: video.slice(0, 300), raw: rawIn.slice(0, 300), dev, mod, cid, lk, ct: body.ct === undefined ? was.ct : okTime(body.ct) };
         if (Object.keys(now).every((k) => now[k] === was[k])) return json({ ok: true, same: true, d: now });
-        await fsSet(sa, "pending/" + body.id, Object.keys(now).map((k) => [[k], now[k]]));
+        await fsSet(sa, "pending/" + body.id, Object.keys(now).filter((k) => k !== "ct" || now.ct || was.ct).map((k) => [[k], now[k]]));
         const ents = [[["q", body.id, "h"], qHist(q, was.lk !== lk ? (lk ? "locked the submission" : "unlocked the submission") : "edited the submission", now)]];
         if (!(q && q.o)) ents.push([["q", body.id, "o"], was]);
         if (!q || !q.s) ents.push([["q", body.id, "s"], "pending"], [["q", body.id, "by"], ""], [["q", body.id, "bn"], ""]);
@@ -1474,7 +1509,7 @@ export async function onRequestPost(context) {
         const pend = (await fsList(sa, "pending", 300)).sort((x, y) => (x.ts || 0) - (y.ts || 0));
         const mineOpen = pend.find((p) => qq[p._id] && qq[p._id].by === uid);
         if (mineOpen) return json({ ok: true, id: mineOpen._id, already: true });
-        const next = pend.find((p) => !qq[p._id] || !qq[p._id].by);
+        const sup = await supporters(sa), free = pend.filter((p) => !qq[p._id] || !qq[p._id].by), next = free.find((p) => inPrio(sup, p)) || free[0]; // the priority queue first
         if (!next) return json({ ok: true, id: "" });
         await fsSet(sa, "staff/queue", [[["q", next._id, "s"], "claimed"], [["q", next._id, "by"], uid], [["q", next._id, "bn"], name], [["q", next._id, "at"], Date.now()], [["q", next._id, "h"], qHist(qq[next._id], "claimed it")]]);
         return json({ ok: true, id: next._id });
@@ -1487,7 +1522,7 @@ export async function onRequestPost(context) {
         const qd = (await fsGet(sa, "staff/queue")) || {}, q = (qd.q || {})[body.id] || null;
         if (!canTouch(q)) return json({ error: "claimed", message: "Someone else has claimed this submission." }, 409);
         const dec = body.decision === "accepted" ? "accepted" : "declined";
-        if (dec === "accepted") await fsSet(sa, "approved/" + "s" + sid(), [[["lvl"], Number(pend.lvl)], [["user"], oneLine(pend.user, 30)], [["video"], okVideo(pend.video)], [["ts"], Date.now()], [["by"], name]]);
+        if (dec === "accepted") await fsSet(sa, "approved/" + "s" + sid(), [[["lvl"], Number(pend.lvl)], [["user"], oneLine(pend.user, 30)], [["video"], okVideo(pend.video)], [["ts"], Date.now()], [["by"], name]].concat(pend.dev === "Mobile" ? [[["dev"], "Mobile"]] : [], okTime(pend.ct) ? [[["ct"], okTime(pend.ct)]] : []));
         const r = await recDecideCore(sa, Object.assign({}, body, { decision: dec, lvl: pend.lvl, user: pend.user, video: pend.video }), uid, name, defer, { token: env.DISCORD_BOT_TOKEN, env, origin: new URL(request.url).origin });
         await fsDelete(sa, "pending/" + body.id);
         return json(Object.assign({}, r, { decision: dec }));
@@ -2060,8 +2095,18 @@ export async function onRequestPost(context) {
     // v470: your own list settings, and asking the staff to delete your account
     if (a === "mySet") {
       const d = (await fsGet(sa, "profx/" + uid)) || {}, dr = await fsGet(sa, "delreq/" + uid);
-      const bn = ((await fsGet(sa, "approved/cfg_bans")) || {}).names || {}, b = bn[String(name).toLowerCase()];
-      return json({ ok: true, cn: Number(d.cn) || 0, delReq: dr && dr.t ? Number(dr.t) : 0, ban: b ? { t: Number(b.t) || 0, why: String(b.why || "") } : null });
+      const M = await loadModel(env, new URL(request.url).origin).catch(() => null), bl = await banLog(sa, String(name).toLowerCase());
+      return json({ ok: true, name, cn: Number(d.cn) || 0, delReq: dr && dr.t ? Number(dr.t) : 0, banned: !!(M && M.bans[String(name).toLowerCase()]),
+        // a ban also ends when the player is put on the list team
+        bans: bl.map((b) => ({ t: b.t, why: b.why, until: b.until, end: b.end || (M && M.teamTs > b.t && !M.bans[String(name).toLowerCase()] ? M.teamTs : 0) })) });
+    }
+    // AREDL's POST /auth/api-key: a key for the "@me" pages of the public API that lasts as long as you ask (up to a year)
+    if (a === "apiKey") {
+      const min = Math.floor(Number(body.min) || 0);
+      if (!(min >= 1 && min <= MAX_MINUTES)) return json({ error: "bad request", message: "Enter a lifetime between 1 and " + MAX_MINUTES + " minutes." }, 400);
+      if (!rate(uid, "apikey", 10, 3600000)) return json({ error: "slow", message: "Slow down a little." }, 429);
+      const k = await makeKey(sa, uid, min);
+      return json({ ok: true, key: k.key, exp: k.exp });
     }
     // v3: sign this account out everywhere (Firebase stops refreshing every session it has; each one ends within the hour)
     if (a === "revokeAll") {
@@ -2070,6 +2115,7 @@ export async function onRequestPost(context) {
         const t = await authToken(sa);
         const r = await fetch("https://identitytoolkit.googleapis.com/v1/projects/" + sa.project_id + "/accounts:update", { method: "POST", headers: { "content-type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ localId: uid, validSince: String(Math.floor(Date.now() / 1000)) }) });
         if (!r.ok) return json({ error: "revoke", message: "Couldn't log out your other sessions. Try again later." }, 502);
+        await fsSet(sa, "apikeys/" + uid, [[["cut"], Date.now()]]); // every API key made before now stops working
       } catch (e) { return json({ error: "revoke", message: "Couldn't log out your other sessions. Try again later." }, 502); }
       return json({ ok: true });
     }
@@ -2703,19 +2749,19 @@ export async function onRequestPost(context) {
       const video = okVideo(body.video);
       if (!video) return json({ error: "bad request", message: "Enter a valid completion link." }, 400);
       const dev = oneLine(body.dev, 30), mod = oneLine(body.mod, 40), cid = String(body.cid || "").replace(/\D/g, "").slice(0, 12);
-      const raw = /^https?:\/\//.test(String(body.raw || "")) ? String(body.raw).slice(0, 300) : "", notes = oneLine(body.notes, 300);
+      const raw = /^https?:\/\//.test(String(body.raw || "")) ? String(body.raw).slice(0, 300) : "", notes = oneLine(body.notes, 300), ct = okTime(body.ct);
       if (!dev || !mod) return json({ error: "bad request", message: !dev ? "Select a device." : "Select a mod menu." }, 400);
       const pend = await fsGet(sa, "pending/" + body.id);
       if (pend) {
         if (String(pend.uid || "") !== uid) return json({ error: "forbidden", message: "That isn't your submission." }, 403);
         if (pend.lk) return json({ error: "locked", message: "The list team locked this submission, so it can't be edited." }, 403);
-        await fsSet(sa, "pending/" + body.id, [[["video"], video], [["dev"], dev], [["mod"], mod], [["cid"], cid], [["raw"], raw], [["notes"], notes], [["ed"], Date.now()]]);
+        await fsSet(sa, "pending/" + body.id, [[["video"], video], [["dev"], dev], [["mod"], mod], [["cid"], cid], [["raw"], raw], [["notes"], notes], [["ed"], Date.now()]].concat(ct ? [[["ct"], ct]] : []));
         return json({ ok: true, id: body.id, s: "pending" });
       }
       const ru = (await fsGet(sa, "recuser/" + uid)) || {}, rec = ru.d && ru.d[body.id];
       if (!rec) return json({ error: "gone", message: "That submission can't be found any more." }, 404);
       const nid = "p" + Date.now().toString(36) + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join("");
-      await fsSet(sa, "pending/" + nid, [[["lvl"], Number(rec.lvl)], [["user"], String(rec.u || name).slice(0, 30)], [["video"], video], [["ts"], Date.now()], [["uid"], uid], [["by"], name], [["dev"], dev], [["mod"], mod], [["cid"], cid], [["raw"], raw], [["notes"], notes], [["prev"], body.id], [["prevS"], String(rec.s || "")], [["prevR"], String(rec.r || "")], [["prevT"], Number(rec.ts) || 0], [["prevSt"], Number(rec.sts) || 0], [["prevN"], oneLine(rec.n, 300)]]);
+      await fsSet(sa, "pending/" + nid, [[["lvl"], Number(rec.lvl)], [["user"], String(rec.u || name).slice(0, 30)], [["video"], video], [["ts"], Date.now()], [["uid"], uid], [["by"], name], [["dev"], dev], [["mod"], mod], [["cid"], cid], [["raw"], raw], [["notes"], notes], [["prev"], body.id], [["prevS"], String(rec.s || "")], [["prevR"], String(rec.r || "")], [["prevT"], Number(rec.ts) || 0], [["prevSt"], Number(rec.sts) || 0], [["prevN"], oneLine(rec.n, 300)]].concat(ct || okTime(rec.ct) ? [[["ct"], ct || okTime(rec.ct)]] : []));
       await fsSet(sa, "recuser/" + uid, [[["d", body.id, "sup"], nid]]);
       return json({ ok: true, id: nid, s: "pending" });
     }
@@ -2742,9 +2788,10 @@ export async function onRequestPost(context) {
       const allPend = body.lite ? [] : (await fsList(sa, "pending", 400)).sort((x, y) => (Number(x.ts) || 0) - (Number(y.ts) || 0) || String(x._id).localeCompare(String(y._id)));
       // AREDL's queue box: where each waiting submission is, how many are waiting, and how many have raw footage
       const hasRaw = (p) => /^https?:\/\//.test(String(p.raw || ""));
-      const queue = { total: allPend.length, raw: allPend.filter(hasRaw).length, priority: 0 };
-      const posOf = {}; allPend.forEach((p, i) => { posOf[p._id] = i + 1; });
-      const waiting = allPend.filter((p) => p.uid === uid && !(ru.d && ru.d[p._id])).map((p) => ({ id: p._id, lvl: Number(p.lvl), ln: "", u: String(p.user || "").slice(0, 30), v: okVideo(p.video), s: "pending", qs: ["claimed", "consider", "review"].includes((qq[p._id] || {}).s) ? qq[p._id].s : "", r: "", ts: Number(p.ts) || 0, dev: oneLine(p.dev, 30), mod: oneLine(p.mod, 40), cid: String(p.cid || "").replace(/\D/g, "").slice(0, 12), raw: /^https?:\/\//.test(String(p.raw || "")) ? String(p.raw).slice(0, 300) : "", n: oneLine(p.notes, 300), ps: String(p.prevS || ""), pr: oneLine(p.prevR, 200), pt: Number(p.prevT) || 0, pst: Number(p.prevSt) || 0, pn: oneLine(p.prevN, 300), ed: Number(p.ed) || 0, qp: posOf[p._id] || 0, lk: p.lk ? 1 : 0 }));
+      const sup = body.lite ? new Set() : await supporters(sa), pri = allPend.filter((p) => inPrio(sup, p)), reg = allPend.filter((p) => !inPrio(sup, p));
+      const queue = { total: reg.length, raw: reg.filter(hasRaw).length, priority: pri.length, praw: pri.filter(hasRaw).length };
+      const posOf = {}; for (const l of [pri, reg]) l.forEach((p, i) => { posOf[p._id] = i + 1; });
+      const waiting = allPend.filter((p) => p.uid === uid && !(ru.d && ru.d[p._id])).map((p) => ({ id: p._id, lvl: Number(p.lvl), ln: "", u: String(p.user || "").slice(0, 30), v: okVideo(p.video), s: "pending", qs: ["claimed", "consider", "review"].includes((qq[p._id] || {}).s) ? qq[p._id].s : "", r: "", ts: Number(p.ts) || 0, dev: oneLine(p.dev, 30), mod: oneLine(p.mod, 40), cid: String(p.cid || "").replace(/\D/g, "").slice(0, 12), raw: /^https?:\/\//.test(String(p.raw || "")) ? String(p.raw).slice(0, 300) : "", n: oneLine(p.notes, 300), ps: String(p.prevS || ""), pr: oneLine(p.prevR, 200), pt: Number(p.prevT) || 0, pst: Number(p.prevSt) || 0, pn: oneLine(p.prevN, 300), ed: Number(p.ed) || 0, qp: posOf[p._id] || 0, pq: inPrio(sup, p) ? 1 : 0, ct: okTime(p.ct), lk: p.lk ? 1 : 0 }));
       const unseen = done.filter((i) => (i.ts || 0) > seen).length;
       if (body.mark) await fsSet(sa, "recuser/" + uid, [[["seen"], Date.now()]]);
       const items = done.concat(waiting).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, REC_KEEP);
@@ -2839,7 +2886,7 @@ export async function onRequestPost(context) {
     if (a === "nameList") {
       if (!admin) return json({ error: "forbidden", message: "Admins only." }, 403);
       const M = await loadModel(env, new URL(request.url).origin), out = new Map(), put = (n, acc) => { n = String(n || "").trim(); const k = n.toLowerCase(); if (n && !(out.has(k) && !acc)) out.set(k, { n, acc }); };
-      for (const r of M.BASE) put(r.user, false);
+      for (const r of M.ALL || M.BASE) put(r.user, false);
       for (const l of M.LEVELS) { put(l.verifier, false); put(l.publisher, false); for (const c of Array.isArray(l.creators) ? l.creators : []) put(typeof c === "string" ? c : c && (c.name || c.user), false); }
       for (const u of await fsList(sa, "users", 1500)) put(u.username, true);
       return json({ ok: true, names: [...out.values()].sort((p, q) => p.n.toLowerCase().localeCompare(q.n.toLowerCase())) });
@@ -2857,7 +2904,7 @@ export async function onRequestPost(context) {
       if (t === String(OWNER_NAME).toLowerCase() && !(tid && (await isOwnerUid(sa, tid)))) return bad("That name belongs to the owner.", 403);
       const M = await loadModel(env, new URL(request.url).origin, true);
       if (!M.loaded) return bad("Couldn't read the records. Nothing was changed, try again.", 503);
-      const nmOf = (c) => (typeof c === "string" ? c : c && (c.name || c.user)) || "", onList = (k) => { for (const r of M.BASE) if (String(r.user).toLowerCase() === k) return r.user; for (const l of M.LEVELS) for (const n of [l.verifier, l.publisher, ...(Array.isArray(l.creators) ? l.creators.map(nmOf) : [])]) if (String(n || "").toLowerCase() === k) return n; return ""; };
+      const nmOf = (c) => (typeof c === "string" ? c : c && (c.name || c.user)) || "", onList = (k) => { for (const r of M.ALL || M.BASE) if (String(r.user).toLowerCase() === k) return r.user; for (const l of M.LEVELS) for (const n of [l.verifier, l.publisher, ...(Array.isArray(l.creators) ? l.creators.map(nmOf) : [])]) if (String(n || "").toLowerCase() === k) return n; return ""; };
       const from = tid ? String(fd.username) : onList(f);
       if (!from) return bad("There is no player called " + from0 + ".", 404);
       if (from === to) return bad("That is already their name.");
@@ -2885,6 +2932,7 @@ export async function onRequestPost(context) {
       if (t !== f) {
         const av = (avatars && avatars.avatars && avatars.avatars[f]) || (!tid && M.avatars[f]) || "";
         if (av) W.push(["approved/cfg_avatars", [[["cfg"], "avatars"], [["avatars", t], av], [["avatars", f], undefined], [["ts"], now]]]);
+        const bh = await fsGet(sa, "banlog/" + f); if (bh && bh.l) W.push(["banlog/" + t, [[["n"], to], [["l"], bh.l]]]);
         if (bans && bans.names && bans.names[f]) W.push(["approved/cfg_bans", [[["names", t], Object.assign({}, bans.names[f], { n: to })], [["names", f], undefined], [["ts"], now]]]);
       }
       for (const r of reqs) { const e = []; if (r._id === tid) e.push([["name"], to]); if (String(r.target || "").toLowerCase() === f && r.st !== "done") e.push([["target"], to]); if (e.length) W.push(["mergereq/" + r._id, e]); }
@@ -3238,16 +3286,22 @@ export async function onRequestPost(context) {
     }
     // ---------- v319: remove a player from the list (or bring them back). approved/cfg_bans: { cfg, names: { key: { n, t, by } }, ts } ----------
     if (a === "banSet") {
-      const nm = oneLine(body.name, 30), key = String(body.key || nm).trim().toLowerCase().slice(0, 40), on = !!body.on;
-      if (!nm || !key || /[.`]/.test(key)) return json({ error: "bad request", message: "Type a player name." }, 400);
+      const nm = oneLine(body.name, 30), key = String(body.key || nm).trim().toLowerCase().slice(0, 40), on = !!body.on, why = oneLine(body.why, 300), now = Date.now(), until = Number(body.until) > now ? Math.round(Number(body.until)) : 0;
+      if (!nm || !key || /[.`/]/.test(key)) return json({ error: "bad request", message: "Type a player name." }, 400);
+      if (on && Number(body.until) > 0 && !until) return json({ error: "bad request", message: "The expiration date must be in the future." }, 400);
       if (!rate(uid, "banset", 30, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
       if (on) {
         const tu = await uidOf(sa, nm);
         if (key === OWNER_NAME || nm.toLowerCase() === OWNER_NAME || (tu && (await isOwnerUid(sa, tu)))) return json({ error: "owner", message: "You can't remove the owner from the list." }, 403);
         if (tu && (await isAdmin(sa, tu)) && !(await isOwnerUid(sa, uid))) return json({ error: "admin", message: "Only the owner can remove an admin from the list." }, 403);
       }
-      await fsSet(sa, "approved/cfg_bans", [[["cfg"], "bans"], [["names", key], on ? { n: nm, t: Date.now(), by: name } : undefined], [["ts"], Date.now()]]);
-      await modLog(sa, name, on ? "banAdd" : "banRemove", nm, "");
+      // the history the player sees in their settings: a new ban ends the one before it, like on AREDL
+      const hist = (await banLog(sa, key)).map((b) => (b.end ? b : Object.assign({}, b, { end: now })));
+      if (on) hist.unshift({ t: now, why, until, by: name, end: 0 });
+      await fsSet(sa, "approved/cfg_bans", [[["cfg"], "bans"], [["names", key], on ? { n: nm, t: now, by: name, ...(why ? { why } : {}), ...(until ? { until } : {}) } : undefined], [["ts"], now]]);
+      await fsSet(sa, "banlog/" + key, [[["n"], nm], [["l"], JSON.stringify(hist.slice(0, 30))]]);
+      await modLog(sa, name, on ? "banAdd" : "banRemove", nm, why);
+      await loadModel(env, new URL(request.url).origin, true).catch(() => {}); // the site shows it right away
       return json({ ok: true, key, on });
     }
     if (a === "mute") {

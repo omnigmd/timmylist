@@ -59,7 +59,7 @@ async function loadPage(env, origin) {
 
 const fsBase = (p) => "https://firestore.googleapis.com/v1/projects/" + p.pid + "/databases/(default)/documents/";
 const keyQ = (p) => (p.key ? "key=" + encodeURIComponent(p.key) : "");
-const MASK = ["cfg", "lvl", "user", "video", "ts", "at", "rm", "dt", "nd", "order", "patch", "added", "removed", "idmap", "packs", "soon", "clans", "players", "k", "cl", "team", "avatars", "grants", "list"];
+const MASK = ["cfg", "lvl", "user", "video", "ts", "at", "rm", "dt", "nd", "order", "patch", "added", "removed", "idmap", "packs", "soon", "clans", "players", "k", "cl", "team", "avatars", "grants", "list", "dev", "ct", "names"];
 
 async function loadApproved(p) {
   const docs = [];
@@ -131,16 +131,18 @@ const DEFAULT_PACKS = [
 ];
 const DEFAULT_CLANS = [{ tag: "TML", name: "Timmylist Team", members: ["zZephyrGMD", "omni"] }];
 
+/** is this level on the platformer list? */
+export const isPlat = (l) => /plat/i.test(String((l && l.mode) || ""));
 let MODEL = { t: 0, v: null };
 export async function loadModel(env, origin, fresh) {
   if (!fresh && MODEL.v && MODEL.t > Date.now()) return MODEL.v;
   const pg = await loadPage(env, origin), st = JSON.parse(JSON.stringify(pg.state));
   let LEVELS = (st.levels || []).map((l) => Object.assign({ _k: l.id }, l));
-  let BASE = (Array.isArray(st.records) ? st.records : []).map((r) => Object.assign({}, r));
+  let ALL = null, BASE = (Array.isArray(st.records) ? st.records : []).map((r) => Object.assign({}, r));
   let changelog = Array.isArray(st.changelog) ? st.changelog.slice() : [], team = Array.isArray(st.team) ? st.team : [], avatars = Object.assign({}, st.avatars || {}), grants = {}, bounties = [];
   let soon = Array.isArray(st.soon) ? st.soon : [];
   let packs = Array.isArray(st.packs) ? st.packs : null, clans = Array.isArray(st.clans) ? st.clans : null, players = st.players || {};
-  let online = false, loaded = false; // loaded: the saved records were read, so BASE is complete
+  let online = false, loaded = false, teamTs = 0, bans = {}; // loaded: the saved records were read, so BASE is complete
   const decos = {};
   if (pg.pid) {
     try {
@@ -163,7 +165,12 @@ export async function loadModel(env, origin, fresh) {
         if (Array.isArray(c.cl)) changelog = changelog.concat(c.cl);
         online = true;
       }
-      if (cfg.team && Array.isArray(cfg.team.team)) team = cfg.team.team;
+      if (cfg.team && Array.isArray(cfg.team.team)) { team = cfg.team.team; teamTs = +cfg.team.ts || 0; }
+      if (cfg.bans && cfg.bans.names && typeof cfg.bans.names === "object") {
+        // Players staff banned (Staff > Players). Someone who was put on the list team after their ban is back, so that ban is over.
+        const back = new Set(team.flatMap((t) => (t && t.names) || []).map((n) => lower(n).trim()));
+        for (const k of Object.keys(cfg.bans.names)) { const b = cfg.bans.names[k] || {}; if (!(back.has(lower(k)) && +(cfg.team || {}).ts > +b.t) && !(+b.until > 0 && +b.until < Date.now())) bans[lower(k)] = { name: String(b.n || k), t: +b.t || 0 }; }
+      }
       if (cfg.avatars && cfg.avatars.avatars) Object.assign(avatars, cfg.avatars.avatars);
       if (cfg.badges && cfg.badges.grants && typeof cfg.badges.grants === "object") grants = cfg.badges.grants;
       if (cfg.bounties && Array.isArray(cfg.bounties.list)) bounties = cfg.bounties.list;
@@ -193,15 +200,22 @@ export async function loadModel(env, origin, fresh) {
         const u = lower(o.user), has = BASE.some((r) => r.lvl === o.lvl && lower(r.user) === u);
         if (o.dt) { if (has && +o.at > 0) for (const r of BASE) if (r.lvl === o.lvl && lower(r.user) === u) r.at = +o.at; continue; }
         if (o.rm) { if (has) BASE = BASE.filter((r) => !(r.lvl === o.lvl && lower(r.user) === u)); }
-        else if (!has) BASE.push({ lvl: o.lvl, user: String(o.user).slice(0, 30), video: /^https?:\/\//.test(o.video || "") ? o.video : "", at: o.nd ? 0 : +(o.at || o.ts) || 0 });
-        else if (/^https?:\/\//.test(o.video || "")) for (const r of BASE) if (r.lvl === o.lvl && lower(r.user) === u) r.video = o.video;
+        else if (!has) BASE.push({ lvl: o.lvl, user: String(o.user).slice(0, 30), video: /^https?:\/\//.test(o.video || "") ? o.video : "", at: o.nd ? 0 : +(o.at || o.ts) || 0, dev: o.dev === "Mobile" ? "Mobile" : "", ct: +o.ct > 0 ? Math.round(+o.ct) : 0 });
+        else for (const r of BASE) if (r.lvl === o.lvl && lower(r.user) === u) {
+          if (/^https?:\/\//.test(o.video || "")) r.video = o.video;
+          if (o.dev) r.dev = o.dev === "Mobile" ? "Mobile" : "";
+          if (+o.ct > 0) r.ct = Math.round(+o.ct); // a platformer time that was beaten
+        }
       }
       loaded = true;
+      // AREDL hides a banned player's records everywhere. A level they verified keeps its verification video. ALL still has them, for staff who rename or merge that player.
+      ALL = BASE;
+      if (Object.keys(bans).length) BASE = BASE.filter((r) => !bans[lower(r.user)] || lower((lv(r.lvl) || {}).verifier) === lower(r.user));
     } catch (e) { /* keep index.html's copy */ }
   }
-  // ranks: legacy and pending (unverified) levels are not ranked
-  let n = 0;
-  LEVELS.forEach((l, i) => { if (l.unverified || l.legacy) { l.rank = 0; } else { n++; l.rank = n; } });
+  // positions: the classic and the platformer list count on their own; legacy and pending (unverified) levels have none
+  let n = 0, np = 0;
+  LEVELS.forEach((l) => { l.rank = l.unverified || l.legacy ? 0 : isPlat(l) ? ++np : ++n; });
   const lvById = new Map(LEVELS.map((l) => [l.id, l]));
   // Pending levels staff add under "Soon" (not finished yet, so no level ID). They are only shown in the Pending list:
   // kept apart from LEVELS so they never count for badges, verifications or the leaderboard.
@@ -209,9 +223,9 @@ export async function loadModel(env, origin, fresh) {
   for (const x of soon) {
     const name = String((x && x.name) || "").trim().slice(0, 60), k = lower(name); if (!name || names.has(k)) continue; names.add(k);
     let h = 7; for (const ch of k) h = (h * 31 + ch.codePointAt(0)) % 900000000;
-    SOON.push({ id: -(100000000 + h), name, verifier: String(x.by || "").trim().slice(0, 40), publisher: "", creators: [], tags: [], desc: String(x.note || "").trim().slice(0, 300), unverified: true, upcoming: true, rank: 0 });
+    SOON.push({ id: -(100000000 + h), name, verifier: String(x.by || "").trim().slice(0, 40), publisher: "", creators: [], tags: [], desc: String(x.note || "").trim().slice(0, 300), nlwe: x.est || "", unverified: true, upcoming: true, rank: 0 });
   }
-  const m = { loaded, decos, SOON, LEVELS, BASE, packs: (packs || DEFAULT_PACKS).map((k) => ({ name: k.name, tier: k.tier || "iron", color: /^#[0-9a-f]{6}$/i.test(k.color || "") ? k.color : null, levels: (k.levels || []).filter((i) => lvById.has(i)) })).filter((k) => k.name && k.levels.length), clans: (clans || DEFAULT_CLANS), players, pg, online, lvById, changelog, team, avatars, grants, bounties };
+  const m = { loaded, bans, teamTs, decos, SOON, LEVELS, BASE, ALL: ALL || BASE, packs: (packs || DEFAULT_PACKS).map((k) => ({ name: k.name, tier: k.tier || "iron", color: /^#[0-9a-f]{6}$/i.test(k.color || "") ? k.color : null, desc: String(k.desc || "").slice(0, 300), levels: (k.levels || []).filter((i) => lvById.has(i)) })).filter((k) => k.name && k.levels.length), clans: (clans || DEFAULT_CLANS), players, pg, online, lvById, changelog, team, avatars, grants, bounties };
   MODEL = { t: Date.now() + 90000, v: m };
   return m;
 }
@@ -226,43 +240,6 @@ export async function loadPts(env, origin) {
   return PTS;
 }
 export const ptsOf = (tbl, rank) => (rank >= 1 && rank <= tbl.length ? tbl[rank - 1] : 0);
-const r1 = (x) => Math.round(x * 10) / 10;
-
-// Everything the profile card and link preview need for one player name.
-export async function profileOf(env, origin, rawName) {
-  const M = await loadModel(env, origin), tbl = await loadPts(env, origin);
-  const want = lower(rawName).trim();
-  const stats = new Map();
-  for (const r of M.BASE) {
-    const L = M.lvById.get(r.lvl); if (!L || !(L.rank > 0)) continue;
-    const k = lower(r.user); let s = stats.get(k);
-    if (!s) { s = { k, u: r.user, p: 0, done: new Set() }; stats.set(k, s); }
-    if (!s.done.has(L.id)) { s.done.add(L.id); s.p += ptsOf(tbl, L.rank); }
-  }
-  for (const s of stats.values()) {
-    s.p = Math.round(s.p * 100) / 100;
-    s.ver = M.LEVELS.filter((l) => lower(l.verifier) === s.k).length;
-    let b = 0;
-    for (const pk of M.packs) if (pk.levels.length && pk.levels.every((id) => s.done.has(id))) { let t = 0; for (const id of pk.levels) t += ptsOf(tbl, M.lvById.get(id).rank); b += t / 2; }
-    s.pb = r1(b);
-  }
-  const all = [...stats.values()].sort((a, b) => b.p - a.p || b.ver - a.ver || a.u.localeCompare(b.u)).sort((a, b) => (b.p + b.pb) - (a.p + a.pb));
-  const me = stats.get(want) || null;
-  const cc = (k) => { const pi = M.players[k] || {}; return pi.cc || "us"; };
-  const myCc = cc(want);
-  const rank = me ? all.findIndex((s) => s.k === want) + 1 : 0;
-  const crank = me ? all.filter((s) => cc(s.k) === myCc).findIndex((s) => s.k === want) + 1 : 0;
-  const done = me ? M.LEVELS.filter((l) => me.done.has(l.id)).sort((a, b) => a.rank - b.rank) : [];
-  const made = M.LEVELS.filter((l) => l.rank > 0 && (lower(l.verifier) === want || lower(l.publisher) === want || (l.creators || []).some((c) => lower(typeof c === "string" ? c : c && (c.name || c.user)) === want)));
-  const packsDone = me ? M.packs.filter((pk) => pk.levels.every((id) => me.done.has(id))).length : 0;
-  // the clan tag
-  let tag = "";
-  for (const c of M.clans) if ((c.members || []).some((x) => lower(x) === want) && c.tag) { tag = String(c.tag).slice(0, 5); break; }
-  const known = !!me || M.LEVELS.some((l) => lower(l.verifier) === want || lower(l.publisher) === want) || !!M.players[want];
-  const lvV = M.LEVELS.find((l) => lower(l.verifier) === want), lvP = M.LEVELS.find((l) => lower(l.publisher) === want);
-  const name = me ? me.u : lvV ? lvV.verifier : lvP ? lvP.publisher : String(rawName).trim().slice(0, 40) || "Player";
-  return { name, key: want, known, tag, cc: myCc, rank, crank, done: me ? done.length : null, doneLevels: done, packs: me ? packsDone : null, made: made.length, points: me ? r1(me.p + me.pb) : 0, countryName: countryName(M, myCc) };
-}
 
 export function countryName(M, cc) {
   if (cc === "us") return "United States of America";

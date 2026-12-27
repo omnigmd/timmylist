@@ -142,6 +142,12 @@
 
 
 /* tailwind-clamp utilities AREDL uses, written out */
+/* "tight": the browser window is too low for the whole login window (data-tall: the windows with more in them, data-card: the account you last used) */
+@custom-variant tight {
+  @media (max-height: 779px) { @slot; }
+  @media (min-height: 780px) and (max-height: 895px) { &:where(:has([data-tall]) *) { @slot; } }
+}
+@custom-variant tighter { @media (max-height: 779px) { &:where(:has([data-card]) *) { @slot; } } }
 @utility clamp-text-xs-base { font-size: clamp(0.75rem, 0.498rem + 0.63vw, 1rem); }
 @utility clamp-text-sm-2xl { font-size: clamp(0.875rem, -0.000999987rem + 2.19vw, 1.75rem); }
 @utility clamp-text-sm-base { font-size: clamp(0.875rem, 0.751rem + 0.31vw, 1rem); }

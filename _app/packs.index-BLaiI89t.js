@@ -1,0 +1,1 @@
+import{tr as e,yr as t}from"./index-CUJ6jF9j.js";var n=t(),r=()=>n.jsx(`div`,{className:`m-auto`,children:n.jsx(e,{text:`No packs found.`})});export{r as component};

@@ -4,7 +4,7 @@ import { PagePending } from "./components/Load";
 
 export function getRouter() {
   // AREDL shows its loader while a page loads (TanStack shows it after 1s, like AREDL)
-  return createRouter({ routeTree, scrollRestoration: true, defaultPreload: "intent", defaultPendingComponent: PagePending });
+  return createRouter({ routeTree, scrollRestoration: true, getScrollRestorationKey: (l) => l.pathname + l.hash, defaultPreload: "intent", defaultPendingComponent: PagePending });
 }
 
 declare module "@tanstack/react-router" {

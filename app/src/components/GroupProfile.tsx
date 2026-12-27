@@ -2,22 +2,25 @@
 // the levels its players beat and made on the right.
 import { ScrollView } from "./ui/scroll";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Tooltip } from "radix-ui";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, Crown } from "lucide-react";
+import { Crown, Smartphone } from "lucide-react";
 import { get, type Badge, type LeaderboardEntry, type Level, type Record as Rec } from "../lib/api";
-import { Flag, LevelRow, NO_ROWS, SearchBar, Tabs, UserChip, fmtDate, pointsText } from "./aredl";
+import { Flag, LevelRow, NO_ROWS, SearchBar, Tabs, UserChip, fmtDate, fmtTime, pointsText } from "./aredl";
+import { GroupPoints, PROFILE_TIP, Rankings } from "./ProfileParts";
 import { VideoIcon } from "./VideoIcon";
 import { Dialog } from "./SettingsDialog";
 import { Avatar } from "./Avatar";
 import { oneOf, useList, useUrl } from "../lib/url";
 import { SortMenus } from "./Menu";
-import { ThemedImg } from "./ThemedImg";
 import { usePageBackground } from "./Background";
 
+/** One country or clan on one list (classic or platformer), as /api/v2/countries/{cc} and /clans/{tag} give it */
 export type Group = {
-  total_points: number;
-  members: (LeaderboardEntry & { featured_badge?: Badge | null })[];
-  completed: { level: { id: number | string; position: number | null; name: string; points: number }; first_by: string; achieved_at: string | null; verifier: string | null; video_url: string | null }[];
+  level_points: number;
+  /** clans: role 2 leader, 1 vice-leader, 0 member, and the share of the clan's points they bring in */
+  members: (LeaderboardEntry & { featured_badge?: Badge | null; role?: number; contributed_points?: number })[];
+  completed: { level: { id: number | string; position: number | null; name: string; points: number }; first_by: string; achieved_at: string | null; verifier: string | null; video_url: string | null; mobile?: boolean; completion_time?: number | null }[];
   created: { id: number | string; position: number | null; name: string; points: number }[];
   ranks?: { points: number | null; count: number | null; hardest: number | null; level_points: number };
 };
@@ -29,14 +32,20 @@ function GroupRecords({ kind, group, members, level, onClose }: { kind: "country
   const n = recs.length;
   return (
     <Dialog width="w-2xl" title={(kind === "clan" ? "Clan" : "Country") + " Records for " + level.name} onClose={onClose}
-      sub={kind === "clan" ? n + " member" + (n !== 1 ? "s" : "") + " of " + group + " " + (n !== 1 ? "have" : "has") + " completed this level." : n + " player" + (n !== 1 ? "s" : "") + " from " + group + " " + (n !== 1 ? "have" : "has") + " completed this level."}>
+      sub={n + " member" + (n !== 1 ? "s" : "") + " of " + group + " " + (n !== 1 ? "have" : "has") + " completed this level."}>
       <div className="min-h-0 flex-1 mt-3">
         {recs.map((r) => (
           <div key={r.submitted_by.name} className="flex justify-between items-center">
             <div className="flex gap-x-1 items-center justify-start"><Flag cc={r.submitted_by.country} size="lg" /></div>
             <div className="flex flex-col flex-1"><UserChip name={r.submitted_by.name} className="py-0.5 px-1 ml-1 clamp-[text-xs-base-clamp] bg-transparent text-secondary-foreground" /></div>
             <div className="flex justify-end gap-2 items-center">
-              <p className="clamp-[text-xs-base-clamp] text-secondary-light leading-none mb-1 ml-2">{fmtDate(r.achieved_at)}</p>
+              {r.mobile && (
+                <Tooltip.Root>
+                  <Tooltip.Trigger asChild><Smartphone aria-label="Mobile" /></Tooltip.Trigger>
+                  <Tooltip.Portal><Tooltip.Content sideOffset={4} className={PROFILE_TIP}>Mobile</Tooltip.Content></Tooltip.Portal>
+                </Tooltip.Root>
+              )}
+              <p className="clamp-[text-xs-base-clamp] text-secondary-light leading-none mb-1 ml-2">{r.completion_time ? fmtTime(r.completion_time) : fmtDate(r.achieved_at)}</p>
               {r.video_url && <a href={r.video_url} target="_blank" rel="noopener noreferrer" aria-label="Open completion video"><VideoIcon url={r.video_url} className="w-13 h-11 hover:scale-105 transition-transform" /></a>}
             </div>
           </div>
@@ -46,25 +55,29 @@ function GroupRecords({ kind, group, members, level, onClose }: { kind: "country
   );
 }
 
-export function GroupProfile({ head, title, sub, group, levels, kind, leader, foot, groupName }: { groupName?: string; head: ReactNode; title: string; sub?: ReactNode; group: Group; levels: Level[]; kind: "country" | "clan"; leader?: string | null; foot?: ReactNode }) {
+export function GroupProfile({ head, title, sub, classic, platformer, levels, kind, foot, groupName }: { groupName?: string; head: ReactNode; title: string; sub?: ReactNode; classic: Group; platformer: Group; levels: Level[]; kind: "country" | "clan"; foot?: ReactNode }) {
   const [tab, setTab] = useUrl<"completed" | "created">("tab", "completed", oneOf<"completed" | "created">("completed", "created"));
   const [mode, setMode] = useList();
   const [q, setQ] = useState("");
   const [desc, setDesc] = useState(true);
   const [by, setBy] = useState<"rank" | "date">("rank");
+  const group = mode === "platformer" ? platformer : classic; // like AREDL, both lists are there and the page shows the chosen one
   const lv = (id: number | string) => levels.find((l) => String(l.id) === String(id));
-  const plat = (id: number | string) => !!lv(id)?.platformer;
-  const done = useMemo(() => group.completed.filter((c) => plat(c.level.id) === (mode === "platformer")), [group, mode, levels]);
-  const shown = done.filter((c) => !q.trim() || c.level.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => (by === "date" ? (Date.parse(b.achieved_at || "") || 0) - (Date.parse(a.achieved_at || "") || 0) : (a.level.position || 1e9) - (b.level.position || 1e9)) * (desc ? 1 : -1));
+  const legacy = (id: number | string) => !!lv(id)?.legacy;
+  const total = (g: Group) => g.completed.filter((c) => !legacy(c.level.id)).length; // legacy levels are listed but not counted
+  // main list first, then legacy, then pending levels; by date the newest first and levels without a date last
+  const when = (c: Group["completed"][number]) => Date.parse(c.achieved_at || "") || 0;
+  const done = group.completed, shown = done.filter((c) => !q.trim() || c.level.name.toLowerCase().includes(q.trim().toLowerCase()) || c.first_by.toLowerCase().includes(q.trim().toLowerCase()));
+  if (by === "date") shown.sort((a, b) => (when(a) && when(b) ? when(b) - when(a) : (when(b) ? 1 : 0) - (when(a) ? 1 : 0)));
+  if (!desc) shown.reverse();
   // AREDL shows the group's hardest level, faded, as the page background
-  const top = [...group.completed].filter((c) => !plat(c.level.id)).sort((a, b) => (a.level.position || 1e9) - (b.level.position || 1e9))[0];
-  usePageBackground(top ? lv(top.level.id)?.thumbnail || (top.level as { thumbnail?: string | null }).thumbnail : null);
+  usePageBackground(done[0] ? lv(done[0].level.id)?.thumbnail : null);
   const members = useMemo(() => new Set(group.members.map((m) => m.name.toLowerCase())), [group]);
   const [cq, setCq] = useState("");
   const [rec, setRec] = useState<{ id: number | string; name: string } | null>(null);
   const people = (id: number | string) => { const l = lv(id); return { publisher: l?.publisher ?? null, creators: l?.creators ?? [] }; };
   const madeShown = (list: Group["created"]) => list.filter((l) => { const x = cq.trim().toLowerCase(), p = people(l.id); return !x || [l.name, p.publisher || "", ...p.creators].some((t) => t.toLowerCase().includes(x)); });
-  const made = group.created.filter((c) => plat(c.id) === (mode === "platformer"));
+  const made = group.created;
   return (
     <main className="h-full flex justify-center">
       <div className="flex flex-col items-center gap-4 w-full h-full bg-background-dark rounded-2xl py-4">
@@ -80,41 +93,23 @@ export function GroupProfile({ head, title, sub, group, levels, kind, leader, fo
                 </div>
                 {sub}
                 <div className="w-10/12 mx-auto">
-                  <Tabs size="md" tabs={[{ value: "classic", label: "Classic (" + group.completed.filter((c) => !plat(c.level.id)).length + ")" }, { value: "platformer", label: "Platformer (" + group.completed.filter((c) => plat(c.level.id)).length + ")" }]} value={mode} onChange={setMode} />
+                  <Tabs size="md" tabs={[{ value: "classic", label: "Classic (" + total(classic) + ")" }, { value: "platformer", label: "Platformer (" + total(platformer) + ")" }]} value={mode} onChange={setMode} />
                 </div>
-                <div className="flex justify-evenly items-center mt-6">
-                  <div className="text-center text-secondary-foreground">
-                    <p className="clamp-[text-xl-4xl-clamp] lg:clamp-[text-lg-xl-clamp] leading-[1!important] uppercase">Level Points</p>
-                    <span className="clamp-[text-5xl-8xl-clamp] lg:clamp-[text-2xl-4xl-clamp] leading-[1.25!important] font-semibold text-secondary-foreground">{Math.round(group.ranks?.level_points ?? group.total_points)}</span>
-                  </div>
-                </div>
-                <div className="mt-8 text-center clamp-[px-3-6-clamp]">
-                  <h3 className="clamp-[text-2xl-4xl-clamp] lg:clamp-[text-lg-2xl-clamp] font-semibold uppercase">
-                    <ThemedImg name="globalRank" alt="global rank icon" className="inline h-6 mr-2" />
-                    {kind === "clan" ? "Clan Rankings" : "Rankings"}
-                  </h3>
-                  <div className="mt-2">
-                    {([["Points Rank", group.ranks?.points], ["Timmy Count Rank", group.ranks?.count], ["Hardest Level Rank", group.ranks?.hardest]] as const).map(([k, v]) => (
-                      <div key={k} className="flex justify-between border-b py-2">
-                        <span className="text-secondary-foreground">{k}</span>
-                        <span>{v ? "#" + v : "-"}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <div className="flex justify-evenly items-center mt-6"><GroupPoints label="Level Points" value={group.ranks?.level_points ?? group.level_points} /></div>
+                <Rankings title={kind === "clan" ? "Clan Rankings" : "Rankings"} icon="globalRank" rows={[["Points Rank", group.ranks?.points], ["Timmy Count Rank", group.ranks?.count], ["Hardest Level Rank", group.ranks?.hardest]]} />
                 {kind === "clan" && (
                   <>
                     <h2 className="clamp-[text-2xl-4xl-clamp] lg:clamp-[text-lg-2xl-clamp] font-semibold uppercase text-center my-4">Members ({group.members.length})</h2>
                     <div className="flex w-full flex-wrap justify-center gap-x-8 gap-y-4 pr-4">
-                      {[...group.members].sort((a, b) => Number(b.name.toLowerCase() === leader?.toLowerCase()) - Number(a.name.toLowerCase() === leader?.toLowerCase()) || b.total_points - a.total_points).map((m) => (
+                      {group.members.map((m) => (
                         <Link key={m.name} to="/profile/user/$name" params={{ name: m.name }} className="inline-flex items-center flex-none hover:scale-105 transition-transform cursor-pointer p-2 rounded-lg">
-                          <Avatar name={m.name} className="size-10" />
+                          <Avatar name={m.name} badge={m.featured_badge} className="size-10" />
                           <div className="ml-4">
                             <div className="flex items-center gap-2">
-                              {leader && leader.toLowerCase() === m.name.toLowerCase() && <Crown fill="hsl(var(--primary))" stroke="hsl(var(--primary))" aria-hidden="true" />}
+                              {m.role === 2 ? <Crown color="hsl(var(--primary))" fill="hsl(var(--primary))" aria-label="Leader" /> : m.role === 1 ? <Crown color="hsl(var(--primary))" aria-label="Vice-leader" /> : null}
                               <p className="truncate text-xl ">{m.name}</p>
                             </div>
-                            <p className="text-md text-gray-500">{m.total_points > 0 ? "+" + Math.round(m.total_points * 10) / 10 + " points" : ""}</p>
+                            <p className="text-md text-gray-500">{(m.contributed_points ?? 0) > 0 ? "+" + Math.round(m.contributed_points! * 10) / 10 + " points" : ""}</p>
                           </div>
                         </Link>
                       ))}
@@ -126,7 +121,7 @@ export function GroupProfile({ head, title, sub, group, levels, kind, leader, fo
             </div>
           </div>
           <section className="w-full p-2 lg:px-8 lg:w-4/6 text-justify">
-            <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + done.length + ")" }, { value: "created", label: "Created (" + made.length + ")" }]} value={tab} onChange={setTab} />
+            <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + total(group) + ")" }, { value: "created", label: "Created (" + made.length + ")" }]} value={tab} onChange={setTab} />
             <div role="tabpanel" className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"><div role="tabpanel" className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 w-full h-[calc(100vh-240px)]">
               <ScrollView root="relative flex flex-col overflow-hidden h-full min-h-0 w-full">
                 {tab === "completed" && (done.length ? (
@@ -135,7 +130,7 @@ export function GroupProfile({ head, title, sub, group, levels, kind, leader, fo
                     <div className="min-h-0 flex-1 w-full">
                       {!shown.length && <p className={NO_ROWS}>No results found.</p>}
                       {shown.map((c) => (
-                        <LevelRow key={String(c.level.id)} id={c.level.id} position={c.level.position} name={c.level.name} sub={pointsText(c.level.position, c.level.points) + (c.achieved_at ? " | " + fmtDate(c.achieved_at) : "")} thumb={lv(c.level.id)?.thumbnail} video={c.video_url} onClick={() => setRec(c.level)} by={c.verifier && members.has(c.verifier.toLowerCase()) ? { label: "Verified by:", name: c.verifier } : { label: "First completed by:", name: c.first_by }} />
+                        <LevelRow key={String(c.level.id)} id={c.level.id} position={c.level.position} name={c.level.name} sub={[pointsText(c.level.position, c.level.points, legacy(c.level.id)), c.completion_time ? "Time: " + fmtTime(c.completion_time) : fmtDate(c.achieved_at)].filter(Boolean).join(" | ")} thumb={lv(c.level.id)?.thumbnail} grey={legacy(c.level.id)} mobile={c.mobile} video={c.video_url} onClick={() => setRec(c.level)} by={c.verifier && members.has(c.verifier.toLowerCase()) ? { label: "Verified by:", name: c.verifier } : { label: "First completed by:", name: c.first_by }} />
                       ))}
                     </div>
                   </>
@@ -145,7 +140,7 @@ export function GroupProfile({ head, title, sub, group, levels, kind, leader, fo
                     <Filters q={cq} setQ={setCq} />
                     <div className="min-h-0 flex-1 w-full">
                       {!madeShown(made).length && <p className={NO_ROWS}>No results found.</p>}
-                      {madeShown(made).map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub="" thumb={lv(l.id)?.thumbnail} people={people(l.id)} />)}
+                      {madeShown(made).map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub="" thumb={lv(l.id)?.thumbnail} grey={legacy(l.id)} people={people(l.id)} />)}
                     </div>
                   </>
                 ) : <p className={NO_ROWS}>{kind === "clan" ? "No players in this clan have published or created any Timmy levels." : "No players in this country have created or published any Timmy levels."}</p>)}

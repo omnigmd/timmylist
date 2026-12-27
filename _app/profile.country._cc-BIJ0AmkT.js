@@ -1,0 +1,1 @@
+import{tr as e,yr as t}from"./index-CUJ6jF9j.js";var n=t(),r=()=>n.jsx(e,{text:`Country not found`});export{r as notFoundComponent};

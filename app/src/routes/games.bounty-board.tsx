@@ -7,7 +7,9 @@ import { ChevronDown, CircleCheckBig } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { get } from "../lib/api";
 import { slideToInfo } from "../lib/ui";
-import { Flag, YouTubeIcon, fmtDate } from "../components/aredl";
+import { fmtDate } from "../components/aredl";
+import { relative } from "../lib/time";
+import { keepList, useList } from "../lib/url";
 import { Avatar } from "../components/Avatar";
 import type { Badge, Level } from "../lib/api";
 
@@ -21,12 +23,7 @@ export const Route = createFileRoute("/games/bounty-board")({
 });
 
 const KIND = { bounty: "Bounty", weekly: "Weekly", monthly: "Monthly", event: "Event" } as const;
-function endsIn(iso: string) {
-  let s = Math.max(0, Math.round((new Date(iso).getTime() - Date.now()) / 1000)); if (!s) return "Ended";
-  const d = Math.floor(s / 86400), w = Math.floor(d / 7), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), p: string[] = [];
-  if (w) p.push(w + " week" + (w > 1 ? "s" : "")); if (d % 7) p.push((d % 7) + " day" + (d % 7 > 1 ? "s" : "")); if (h) p.push(h + " hour" + (h > 1 ? "s" : "")); p.push(m + " minute" + (m !== 1 ? "s" : ""));
-  return "Ends in " + (p.length > 1 ? p.slice(0, -1).join(" ") + " and " + p[p.length - 1] : p[0]);
-}
+const endsIn = (iso: string) => "Ends " + relative(new Date(iso).getTime());
 
 const live = (x: Bounty) => !x.ends_at || new Date(x.ends_at).getTime() > Date.now();
 // AREDL's bounty card: coloured by kind (completed by you = green, bounty = pending colour, weekly and monthly = yellow, ended = grey);
@@ -62,15 +59,17 @@ function Card({ x, on, pick }: { x: Bounty; on: boolean; pick: (id: string) => v
 
 export type { Bounty };
 // AREDL gives every bounty its own address (/games/bounty-board/<id>); opening the board moves to the default one
-export function BountyBoard({ list, initial }: { list: Bounty[]; initial?: string }) {
+export function BountyBoard({ list: all, initial }: { list: Bounty[]; initial?: string }) {
+  const [which] = useList(); // like AREDL, ?list=platformer has the bounties on platformer levels
+  const list = useMemo(() => all.filter((b) => !!b.level.platformer === (which === "platformer")), [all, which]);
   const nav = useNavigate();
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60000); return () => clearInterval(t); }, []);
   // AREDL's order: running ones first (event, weekly, monthly, bounty, then the newest), ended ones by when they ended
   const sorted = useMemo(() => { const order = { event: 0, weekly: 1, monthly: 2, bounty: 3 }; return [...list].sort((a, c) => Number(live(c)) - Number(live(a)) || (live(a) ? order[a.kind] - order[c.kind] || (c.added_at || "").localeCompare(a.added_at || "") : (c.ends_at || "").localeCompare(a.ends_at || ""))); }, [list]);
   const [sel, setSelState] = useState<string>(() => (initial && list.some((b) => b.id === initial) ? initial : sorted[0]?.id) || "");
-  const setSel = (id: string) => { setSelState(id); nav({ to: "/games/bounty-board/$bountyid", params: { bountyid: id }, replace: true } as never); };
-  useEffect(() => { if (sel && sel !== initial) nav({ to: "/games/bounty-board/$bountyid", params: { bountyid: sel }, replace: true } as never); }, []);
+  const setSel = (id: string) => { setSelState(id); nav({ to: "/games/bounty-board/$bountyid", params: { bountyid: id }, search: keepList, resetScroll: false } as never); };
+  useEffect(() => { if (sel && sel !== initial) nav({ to: "/games/bounty-board/$bountyid", params: { bountyid: sel }, search: keepList, replace: true } as never); }, []);
   const b = list.find((x) => x.id === sel) || null;
   const cols = useMemo(() => (["easy", "medium", "hard"] as const).map((d) => [d, sorted.filter((x) => x.difficulty === d)] as const), [sorted]);
   return (
@@ -86,8 +85,7 @@ export function BountyBoard({ list, initial }: { list: Bounty[]; initial?: strin
                   <div className="flex flex-col w-full gap-4">
                     {items.filter(live).map((x) => <Card key={x.id} x={x} on={sel === x.id} pick={setSel} />)}
                     {!items.some(live) && <div className="flex items-center justify-center text-center text-secondary-light w-full p-2 rounded-xl border-2 h-28 clamp-[text-xs-base-clamp]"><p>There are currently no bounties of this difficulty.</p></div>}
-                    {items.some((x) => !live(x)) && (
-                      // AREDL: ended bounties sit in a collapsible "Previous Bounties" section, greyed out
+                    {/* AREDL: ended bounties sit in a collapsible "Previous Bounties" section, greyed out */}
                       <Collapsible.Root className="w-full">
                         <Collapsible.Trigger className="flex w-fit items-center cursor-pointer! rounded-sm m-1 text-sm font-medium transition-all group">
                           <h3 className="clamp-[text-sm-xl-clamp] font-semibold uppercase">Previous Bounties</h3>
@@ -101,7 +99,6 @@ export function BountyBoard({ list, initial }: { list: Bounty[]; initial?: strin
                           </div>
                         </Collapsible.Content>
                       </Collapsible.Root>
-                    )}
                   </div>
                 </ScrollView>
               </div>
@@ -155,7 +152,7 @@ export function BountyBoard({ list, initial }: { list: Bounty[]; initial?: strin
                         <Avatar name={c.name} badge={c.featured_badge} className="clamp-[size-10-16-clamp]" />
                         <p className="clamp-[text-xs-base-clamp]">{c.name}</p>
                       </div>
-                      <p className="text-secondary-light text-right clamp-[text-xs-base-clamp]">{c.achieved_at ? new Date(c.achieved_at).toLocaleString("en-US") : ""}</p>
+                      <p className="text-secondary-light text-right clamp-[text-xs-base-clamp]">{c.achieved_at ? new Date(c.achieved_at).toLocaleString() : ""}</p>
                     </Link>
                   ))}
                   

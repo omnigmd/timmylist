@@ -1,5 +1,5 @@
-// Shared by /og/profile/<name> : AREDL-OG's renderer setup and nodes (src/routes/root.ts, src/routes/nodes.ts,
-// src/routes/profile/user/nodes.ts), ported 1:1.
+// Shared by /og/profile/<name> and /og/packs/<name>: AREDL-OG's renderer setup and nodes (src/routes/root.ts, src/routes/nodes.ts,
+// src/routes/profile/user/nodes.ts, src/routes/packs.$packid/nodes.ts), ported 1:1.
 import { initSync, Renderer } from "./takumi/takumi_wasm.js";
 import module from "./takumi/takumi_wasm_bg.wasm";
 import { container, image, percentage, rgba, text } from "./takumi/helpers.js";
@@ -19,11 +19,6 @@ export async function getRenderer(env, origin) {
 const b64 = (buf) => { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 export async function asset(env, origin, path) {
   try { const r = await env.ASSETS.fetch(new Request(origin + "/og-assets/" + path)); if (!r.ok) return undefined; const ct = (r.headers.get("content-type") || "").split(";")[0] || (/\.svg$/.test(path) ? "image/svg+xml" : "image/webp"); return "data:" + ct + ";base64," + b64(await r.arrayBuffer()); } catch (e) { return undefined; }
-}
-async function callApi(env, origin, path) {
-  const res = await api({ request: new Request(origin + "/api/v2/" + path), env, params: {}, waitUntil: () => {} });
-  if (!res.ok) return null;
-  return res.json();
 }
 export async function responseToDataUrl(res) {
   if (!res || !res.ok) return undefined;
@@ -136,3 +131,27 @@ export const userProfileNode = (p) => {
   });
 };
 
+// ---- AREDL src/routes/packs.$packid/nodes.ts ----
+export const packInfoNode = ({ pack, tier, thumbs }) =>
+  container({
+    style: { width: 1200, height: 630, backgroundImage: "linear-gradient(to bottom right, #141e30, #243b55)", borderRadius: 50, color: 0xffffff, padding: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 32 },
+    children: [
+      container({
+        style: { flexDirection: "column", gap: 4 },
+        children: [
+          text(pack.name, { fontSize: 56, fontWeight: 800 }),
+          text(tier.name, { textShadow: "2px 2px 4px rgba(0,0,0,0.6)", fontSize: 32, fontWeight: 600, backgroundImage: tier.color, padding: 8, borderRadius: 12 }),
+        ],
+      }),
+      ListOfLevelsNode(pack.levels, thumbs, "LEVELS IN THIS PACK"),
+    ],
+  });
+// AREDL's pack tiers (the same names and gradients as app/src/lib/packs.ts)
+export const TIERS = {
+  iron: { name: "Iron Tier", color: "linear-gradient(25deg, rgba(186,169,175,1) 0%, rgba(246,246,246,1) 50%, rgba(186,169,175,1) 100%)" },
+  silver: { name: "Gold Tier", color: "linear-gradient(25deg, rgba(255,155,92,1) 0%, rgba(255,239,128,1) 50%, rgba(255,155,92,1) 100%)" },
+  cobalt: { name: "Ruby Tier", color: "linear-gradient(25deg, rgba(219,46,79,1) 0%, rgba(248,132,103,1) 50%, rgba(219,46,79,1) 100%)" },
+  sapphire: { name: "Sapphire Tier", color: "linear-gradient(25deg, rgba(84,54,208,1) 0%, rgba(81,162,227,1) 50%, rgba(84,54,208,1) 100%)" },
+  pearl: { name: "Pearl Tier", color: "linear-gradient(25deg, rgba(211,142,103,1) 0%, rgba(252,222,182,1) 50%, rgba(211,142,103,1) 100%)" },
+  diamond: { name: "Diamond Tier", color: "linear-gradient(25deg, rgba(136,181,255,1) 0%, rgba(237,254,255,1) 45%, rgba(255,255,255,1) 50%, rgba(226,246,255,1) 55%, rgba(136,181,255,1) 100%)" },
+};

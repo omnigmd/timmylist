@@ -14,7 +14,7 @@ import { BTN_OUTLINE, BTN_PRIMARY } from "./SettingsDialog";
 // AREDL's Cancel button (secondary)
 const BTN_CANCEL = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-secondary text-secondary-foreground hover:text-primary-foreground h-10 px-4 py-2";
 
-const fmt = (d?: string | null) => (d ? new Date(d).toLocaleDateString("en-US") : "");
+const fmt = (d?: string | null) => (d ? new Date(d).toLocaleDateString() : "");
 const ICON = "absolute size-18 top-1/2 -translate-y-1/2 overflow-visible border-0 bg-transparent p-0 cursor-pointer";
 const POPOVER =
   "p-4 text-popover-foreground shadow-md outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 flex flex-col gap-2 px-0 py-2 bg-background-semilight rounded-xl z-60 border border-secondary-light";

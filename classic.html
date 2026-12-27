@@ -14178,7 +14178,13 @@ function pts(r){ return Math.round(ptsRaw(r)*100)/100; }
 function P2(n){ return String(Math.round(n*100)/100); }
 function P2c(n){ return P2(n).replace(/\B(?=(\d{3})+(?!\d))(?<!\.\d*)/g,','); } /* v367: thousands separators */
 function lv(id){ return LEVELS.filter(function(l){return l.id===id;})[0]; }
-function rk(id){ var l=lv(id), i=LEVELS.indexOf(l); if(i<0) return 0; if(l.unverified||l.legacy) return i+1; var n=0; for(var k=0;k<i;k++) if(LEVELS[k].unverified||LEVELS[k].legacy) n++; return i+1-n; } /* v393: pending levels are not ranked */
+function isPlat(l){ return /plat/i.test((l&&l.mode)||""); }
+/* the classic and the platformer list count on their own: a level's place among the levels of its list, and the levels of that list */
+function ownPos(l){ var i=LEVELS.indexOf(l), n=0; for(var k=0;k<=i;k++) if(isPlat(LEVELS[k])===isPlat(l)) n++; return n; }
+function ownList(l){ return LEVELS.filter(function(x){ return x!==l&&isPlat(x)===isPlat(l)&&(l.legacy||!x.legacy); }); }
+/* put a level (not in LEVELS at that moment) at a place of its own list; returns its new index */
+function putOwn(l,pos){ var own=ownList(l), at; pos=Math.max(1,Math.min(own.length+1,pos||own.length+1)); if(pos<=own.length) at=LEVELS.indexOf(own[pos-1]); else if(own.length) at=LEVELS.indexOf(own[own.length-1])+1; else { at=LEVELS.length; for(var i=0;i<LEVELS.length;i++) if(LEVELS[i].legacy&&!l.legacy){ at=i; break; } } LEVELS.splice(at,0,l); return at; }
+function rk(id){ var l=lv(id), i=LEVELS.indexOf(l); if(i<0) return 0; if(l.unverified||l.legacy) return i+1; var n=0; for(var k=0;k<i;k++) if(LEVELS[k].unverified||LEVELS[k].legacy||isPlat(LEVELS[k])!==isPlat(l)) n++; return i+1-n; } /* v393: pending levels are not ranked */
 function load(){ try{ return JSON.parse(localStorage.getItem("timmylist_v39")||"[]"); }catch(e){ return []; } }
 function save(a){ try{ localStorage.setItem("timmylist_v39",JSON.stringify(a)); }catch(e){} }
 function recs(){ return BASE; }
@@ -14790,8 +14796,13 @@ document.addEventListener("click",function(e){
 function todayStr(){ var d=new Date(); return (d.getMonth()+1)+"/"+d.getDate()+"/"+d.getFullYear(); }
 function logC(o){ STATE.changelog=STATE.changelog||[]; o.d=todayStr(); STATE.changelog.push(o); }
 function logPos(i,kind,from){
-  var l=LEVELS[i], a=LEVELS[i+1], b=LEVELS[i-1];
-  logC({k:kind,id:l.id,n:l.name,from:from,to:i+1,above:a?{id:a.id,n:a.name}:null,below:b?{id:b.id,n:b.name}:null});
+  var l=LEVELS[i], same=function(x){ return isPlat(x)===isPlat(l); }, a=null, b=null, k;
+  for(k=i+1;k<LEVELS.length;k++) if(same(LEVELS[k])){ a=LEVELS[k]; break; }
+  for(k=i-1;k>=0;k--) if(same(LEVELS[k])){ b=LEVELS[k]; break; }
+  /* from is the old place in the whole list: leave out the levels of the other list before it */
+  if(from) from-=LEVELS.filter(function(x){ return x!==l; }).slice(0,from-1).filter(function(x){ return !same(x); }).length;
+  var e={k:kind,id:l.id,n:l.name,from:from,to:ownPos(l),above:a?{id:a.id,n:a.name}:null,below:b?{id:b.id,n:b.name}:null}; if(isPlat(l)) e.plat=true;
+  logC(e);
 }
 function clName(id,n){ return id!=null&&lv(id)?'<a class="cl" data-lid="'+id+'">'+esc(n)+'</a>':'<b>'+esc(n)+'</b>'; }
 function clText(c){
@@ -15134,8 +15145,12 @@ setTimeout(function(){
   var N=window.TMLNET; if(!N) return;
   // ---- shared admin edits: saved to the "approved" collection as cfg docs, so every visitor sees them ----
   var LVF=["name","verifier","publisher","song","songUrl","face","unverified","legacy","desc","tagstr","ver","size"];
+  /* AREDL's level details: they were in the editor but never reached the online copy, so they were gone after a refresh */
+  var LVX=["nlw","nlwe","edel","edelp","gddl","mode","rawreq","copies"];
+  function xv(l,f){ var v=l[f]; if(f==="nlw"&&!Object.prototype.propertyIsEnumerable.call(l,"nlw")) return ""; /* a tier guessed from the position, not picked by staff */ return v==null||v===false?"":v; }
+  function putx(l,f,v){ if(v===""||v==null){ if(f==="nlw") Object.defineProperty(l,"nlw",{value:"",writable:true,configurable:true,enumerable:true}); else if(f==="mode") l.mode=""; else delete l[f]; return; } Object.defineProperty(l,f,{value:v,writable:true,configurable:true,enumerable:true}); }
   var LV0={}, IDMAP={}, CL0=(STATE.changelog||[]).length, CLBASE=CL0, CLDOC=[], CFGLAST={}, CFGREADY=false, cfgT=null;
-  LEVELS.forEach(function(l){ l._k=l.id; var o={}; LVF.forEach(function(f){ o[f]=l[f]; }); o.creators=JSON.stringify(l.creators||[]); LV0[l._k]=o; });
+  LEVELS.forEach(function(l){ l._k=l.id; var o={}; LVF.forEach(function(f){ o[f]=l[f]; }); LVX.forEach(function(f){ o["x_"+f]=JSON.stringify(xv(l,f)); }); o.creators=JSON.stringify(l.creators||[]); LV0[l._k]=o; });
   function mapId(x){ return Object.prototype.hasOwnProperty.call(IDMAP,x)?IDMAP[x]:x; }
   function byKey(k){ for(var i=0;i<LEVELS.length;i++) if(String(LEVELS[i]._k)===String(k)) return LEVELS[i]; return null; }
   function sig(d){ var o={}; Object.keys(d).forEach(function(k){ if(k!=="ts") o[k]=d[k]; }); return JSON.stringify(o); }
@@ -15149,8 +15164,9 @@ setTimeout(function(){
         var p={}, b=LV0[k], any=false;
         LVF.forEach(function(f){ var a=l[f], z=b[f], fl=(f==="unverified"||f==="legacy"), d=fl?(!!a!==!!z):((a||"")!==(z||"")); if(d){ p[f]=fl?!!a:(a||""); any=true; } });
         if(JSON.stringify(l.creators||[])!==b.creators){ p.creators=l.creators||[]; any=true; }
+        LVX.forEach(function(f){ var a=xv(l,f); if(JSON.stringify(a)!==b["x_"+f]){ p[f]=a; any=true; } });
         if(any) patch[k]=p;
-      } else added[k]={name:l.name,verifier:l.verifier,publisher:l.publisher||"",song:l.song||"",songUrl:l.songUrl||"",face:l.face||"",unverified:!!l.unverified,legacy:!!l.legacy,desc:l.desc||"",creators:l.creators||[],mode:l.mode||"",tagstr:l.tagstr||"",ver:l.ver||"",size:l.size||""};
+      } else { added[k]={name:l.name,verifier:l.verifier,publisher:l.publisher||"",song:l.song||"",songUrl:l.songUrl||"",face:l.face||"",unverified:!!l.unverified,legacy:!!l.legacy,desc:l.desc||"",creators:l.creators||[],mode:l.mode||"",tagstr:l.tagstr||"",ver:l.ver||"",size:l.size||""}; LVX.forEach(function(f){ var a=xv(l,f); if(a!=="") added[k][f]=a; }); }
     });
     var removed=Object.keys(LV0).filter(function(k){ return !seen[k]; });
     return {cfg:"levels",order:order,patch:patch,added:added,removed:removed,idmap:idmap,cl:CLDOC.concat((STATE.changelog||[]).slice(CLBASE))};
@@ -15159,7 +15175,7 @@ setTimeout(function(){
     var gone=[];
     (c.removed||[]).forEach(function(k){ var l=byKey(k); if(l){ gone.push(l.id); LEVELS.splice(LEVELS.indexOf(l),1); } });
     Object.keys(c.added||{}).forEach(function(k){ if(byKey(k)) return; var o=c.added[k]; o._k=+k; o.id=+k; o.tags=o.tags||[]; o.creators=o.creators||[]; o.mode=o.mode||""; o.ver=o.ver||""; o.size=o.size||""; LEVELS.push(o); });
-    Object.keys(c.patch||{}).forEach(function(k){ var l=byKey(k), p=c.patch[k]; if(!l) return; Object.keys(p).forEach(function(f){ if(LVF.indexOf(f)>-1||f==="creators") l[f]=p[f]; }); });
+    Object.keys(c.patch||{}).forEach(function(k){ var l=byKey(k), p=c.patch[k]; if(!l) return; Object.keys(p).forEach(function(f){ if(LVF.indexOf(f)>-1||f==="creators") l[f]=p[f]; else if(LVX.indexOf(f)>-1) putx(l,f,p[f]); }); });
     Object.keys(c.idmap||{}).forEach(function(k){ var l=byKey(k); if(!l) return; IDMAP[k]=c.idmap[k]; var old=l.id; if(old!==c.idmap[k]){ l.id=c.idmap[k]; BASE.forEach(function(r){ if(r.lvl===old) r.lvl=l.id; }); (STATE.changelog||[]).forEach(function(e){ if(e.id===old) e.id=l.id; }); } });
     if(gone.length) BASE=BASE.filter(function(r){ return gone.indexOf(r.lvl)<0; });
     var ord=c.order||[];
@@ -15385,7 +15401,8 @@ setTimeout(function(){
   // records the owner approved online
   window.netApprove=function(p){
     var rec={lvl:p.lvl,user:String(p.user||"").slice(0,30),video:okUrl(p.video)?p.video:"",ts:Date.now()};
-    N.db.collection("approved").add(rec).then(function(){ if(!BASE.some(function(r){ return r.lvl===rec.lvl&&r.user.toLowerCase()===rec.user.toLowerCase(); })) BASE.push({lvl:rec.lvl,user:rec.user,video:rec.video,at:rec.ts}); delPending(p.id); toast("Accepted and published"); if(cur&&cur.v==="admin") rAdmin(); }).catch(function(e){ toast(errText(e)); });
+    var full=Object.assign({},rec); if(p.dev==="Mobile") full.dev="Mobile"; if(+p.ct>0) full.ct=Math.round(+p.ct);
+    N.db.collection("approved").add(full).catch(function(){ return N.db.collection("approved").add(rec); }).then(function(){ if(!BASE.some(function(r){ return r.lvl===rec.lvl&&r.user.toLowerCase()===rec.user.toLowerCase(); })) BASE.push({lvl:rec.lvl,user:rec.user,video:rec.video,at:rec.ts}); delPending(p.id); toast("Accepted and published"); if(cur&&cur.v==="admin") rAdmin(); }).catch(function(e){ toast(errText(e)); });
   };
   window.netRemove=function(r){
     N.db.collection("approved").add({rm:true,lvl:r.lvl,user:String(r.user||"").slice(0,30),ts:Date.now()}).then(function(){ toast("Record removed"); }).catch(function(e){ BASE.push(r); toast(errText(e)); if(cur&&cur.v==="admin") rAdmin(); });
@@ -15446,8 +15463,8 @@ function setUnv(id,on){
 function setLeg(id,on){
   var l=lv(id); if(!l||!!l.legacy===!!on) return;
   var from=l.unverified?null:rk(id); LEVELS.splice(LEVELS.indexOf(l),1);
-  if(on){ l.legacy=true; l.unverified=false; LEVELS.push(l); logC({k:"legacy",id:l.id,n:l.name,from:from}); }
-  else { l.legacy=false; var at=0; LEVELS.forEach(function(x,i){ if(!x.unverified&&!x.legacy) at=i+1; }); LEVELS.splice(at,0,l); var b=LEVELS[at-1]; logC({k:"unlegacy",id:l.id,n:l.name,from:null,to:rk(l.id),above:null,below:b?{id:b.id,n:b.name}:null}); }
+  if(on){ l.legacy=true; l.unverified=false; LEVELS.push(l); logC(isPlat(l)?{k:"legacy",id:l.id,n:l.name,from:from,plat:true}:{k:"legacy",id:l.id,n:l.name,from:from}); }
+  else { l.legacy=false; var at=0; var b=null; LEVELS.forEach(function(x,i){ if(!x.unverified&&!x.legacy){ at=i+1; if(isPlat(x)===isPlat(l)) b=x; } }); LEVELS.splice(at,0,l); var ul={k:"unlegacy",id:l.id,n:l.name,from:null,to:rk(l.id),above:null,below:b?{id:b.id,n:b.name}:null}; if(isPlat(l)) ul.plat=true; logC(ul); }
   dirty(); toast(on?"Moved to the Legacy list":"Moved back to the main list");
 }
 function lvName(id){ var l=lv(id); return l?"#"+rk(id)+" "+l.name:"(removed level)"; }
@@ -15537,7 +15554,7 @@ function rAdminCore(){
   var levels=
     '<div class="adm-bar"><input id="adm-lq" type="search" placeholder="Search levels by name, verifier or rank..." value="'+esc(admLQ)+'" autocomplete="off"><button class="btn" data-act="newlvl">+ New level</button></div>'+
     '<div class="adm-list">'+lvRows+'<div class="adm-empty" id="adm-lempty" hidden><b>No levels match</b><span>Try a different search.</span></div></div>'+
-    '<div class="panel" id="lpanel"><h2>Level editor</h2><p class="note" style="margin:0 0 14px">Pick a level to edit it, or choose New level. Press Save level when you are done.</p><form id="lf" class="fgrid"><label>Edit which level?<select id="lsel"><option value="-1">New level</option>'+opts+'</select></label><label>Name<input id="ln" required maxlength="60"></label><label>Level ID<input id="lid" inputmode="numeric" placeholder="e.g. 148610891"></label><label>Verifier<input id="lvr" required maxlength="30"></label><label>Publisher (optional)<input id="lp" maxlength="30"></label><label>Newgrounds song ID (optional)<input id="lsi" inputmode="numeric"></label><label>Song name (optional)<input id="lsn" maxlength="60"></label><label>Verification video (optional)<input id="lvv" type="url" placeholder="https://..."></label><label>Position on the list<input id="lpos" type="number" min="1" value="'+(LEVELS.length+1)+'"></label><label>Thumbnail image<input id="lth" type="file" accept="image/*"></label><label>Difficulty face<select id="lface"><option value="">None</option><option value="f1">Face 1 (red demon)</option><option value="f2">Face 2 (pink)</option><option value="f3">Face 3 (dark red demon)</option></select></label><label>NLW tier<select id="lnlw"><option value="">None</option>'+NLW_TIERS.map(function(t){ return '<option value="'+t+'">'+t+'</option>'; }).join("")+'</select></label><label>EDEL enjoyment (0 to 10)<input id="ledel" type="number" step="0.1" min="0" max="100" placeholder="e.g. 85"></label><label>Custom copies (one per line: ID | type | notes)<textarea id="lcopies" rows="3" placeholder="150279368 | Start Pos | StartPos by Nayloren"></textarea></label><button class="btn" type="submit" style="align-self:end">Save level</button></form></div>';
+    '<div class="panel" id="lpanel"><h2>Level editor</h2><p class="note" style="margin:0 0 14px">Pick a level to edit it, or choose New level. Press Save level when you are done.</p><form id="lf" class="fgrid"><label>Edit which level?<select id="lsel"><option value="-1">New level</option>'+opts+'</select></label><label>Name<input id="ln" required maxlength="60"></label><label>Level ID<input id="lid" inputmode="numeric" placeholder="e.g. 148610891"></label><label>Verifier<input id="lvr" required maxlength="30"></label><label>Publisher (optional)<input id="lp" maxlength="30"></label><label>Newgrounds song ID (optional)<input id="lsi" inputmode="numeric"></label><label>Song name (optional)<input id="lsn" maxlength="60"></label><label>Verification video (optional)<input id="lvv" type="url" placeholder="https://..."></label><label>Position on the list<input id="lpos" type="number" min="1" value="'+(LEVELS.length+1)+'"></label><label>Thumbnail image<input id="lth" type="file" accept="image/*"></label><label>Difficulty face<select id="lface"><option value="">None</option><option value="f1">Face 1 (red demon)</option><option value="f2">Face 2 (pink)</option><option value="f3">Face 3 (dark red demon)</option></select></label><label>List<select id="lmode"><option value="">Classic</option><option value="plat">Platformer</option></select></label><label>NLW tier<select id="lnlw"><option value="">None</option>'+NLW_TIERS.map(function(t){ return '<option value="'+t+'">'+t+'</option>'; }).join("")+'</select></label><label>Estimated placement (pending levels)<select id="lnlwe"><option value="">None</option>'+["Top 75","Top 150"].concat(NLW_TIERS,["2P","Unknown"]).map(function(t){ return '<option value="'+t+'">'+t+'</option>'; }).join("")+'</select></label><label>EDEL enjoyment (0 to 100)<input id="ledel" type="number" step="0.01" min="0" max="100" placeholder="e.g. 85"></label><label>EDEL rating is<select id="ledelp"><option value="">Final</option><option value="1">Unreliable (few enjoyments yet)</option></select></label><label>GDDL tier<input id="lgddl" type="number" step="0.01" min="0" max="50" placeholder="e.g. 31"></label><label>Raw footage (pending levels)<select id="lraw"><option value="">Not required</option><option value="1">Required</option></select></label><label>Custom copies (one per line: ID | type | notes)<textarea id="lcopies" rows="3" placeholder="150279368 | StartPos | StartPos by Nayloren"></textarea></label><label>Banned copies (one per line: ID | type | notes)<textarea id="lcopban" rows="3" placeholder="150279369 | Other | Easier wave"></textarea></label><p class="note" style="grid-column:1/-1;margin:0">Copy types: LDM, BugFix, GlobedCopy, StartPos, Other. Put <b>| hidden</b> at the end of a line to leave that copy out of the Custom Copies window. Its ID can still be checked there.</p><button class="btn" type="submit" style="align-self:end">Save level</button></form></div>';
   var records=
     '<div class="panel"><h2>Add a record</h2><form id="rf" class="fgrid"><label>Player<input id="rp" required maxlength="30"></label><label>Level<select id="rl">'+opts+'</select></label><label>Video link (optional)<input id="rv" type="url" placeholder="https://..."></label><button class="btn" type="submit" style="align-self:end">Add record</button></form></div>'+
     '<div class="adm-bar"><input id="adm-rq" type="search" placeholder="Search records by player or level..." value="'+esc(admRQ)+'" autocomplete="off"><select id="adm-rl">'+lvlOpts+'</select></div>'+
@@ -15602,10 +15619,11 @@ function rAdminCore(){
 }
 function fillEditor(){
   var i=+document.getElementById("lsel").value, l=LEVELS[i], set=function(id,v){document.getElementById(id).value=v;};
-  if(!l){ ["ln","lid","lvr","lp","lsi","lsn","lvv"].forEach(function(k){set(k,"");}); set("lpos",LEVELS.length+1); set("lface",""); set("lnlw",""); set("ledel",""); set("lcopies",""); return; }
+  if(!l){ ["ln","lid","lvr","lp","lsi","lsn","lvv"].forEach(function(k){set(k,"");}); set("lpos",LEVELS.length+1); set("lface",""); ["lnlw","ledel","lcopies","lmode","lnlwe","ledelp","lgddl","lraw","lcopban"].forEach(function(k){ set(k,""); }); return; }
   var m=(l.songUrl||"").match(/listen\/(\d+)/), vr=BASE.filter(function(r){return r.lvl===l.id&&r.user===l.verifier;})[0];
   set("ln",l.name); set("lid",l.id>0?l.id:""); set("lvr",l.verifier); set("lp",l.publisher||"");
-  set("lsi",m?m[1]:""); set("lsn",/^Newgrounds \d+$/.test(l.song||"")?"":(l.song||"")); set("lvv",vr&&vr.video?vr.video:""); set("lpos",i+1); set("lface",l.face||""); set("lnlw",l.nlw||""); set("ledel",l.edel==null?"":l.edel); set("lcopies",(l.copies||[]).map(function(c){ return typeof c==="object"&&c?[c.id,c.t||"",c.n||""].join(" | ").replace(/( \| )+$/,""):String(c); }).join("\n"));
+  set("lsi",m?m[1]:""); set("lsn",/^Newgrounds \d+$/.test(l.song||"")?"":(l.song||"")); set("lvv",vr&&vr.video?vr.video:""); set("lpos",ownPos(l)); set("lface",l.face||""); set("lnlw",Object.prototype.propertyIsEnumerable.call(l,"nlw")?l.nlw||"":""); set("ledel",l.edel==null?"":l.edel); set("lmode",/plat/i.test(l.mode||"")?"plat":""); set("lnlwe",l.nlwe||""); set("ledelp",l.edelp?"1":""); set("lgddl",l.gddl==null?"":l.gddl); set("lraw",l.rawreq?"1":"");
+  var cl=function(ban){ return (l.copies||[]).filter(function(c){ return !!(c&&c.b)===ban; }).map(function(c){ return typeof c==="object"&&c?[c.id,c.t||"",c.n||""].join(" | ").replace(/( \| )+$/,"")+(c.h?" | hidden":""):String(c); }).join("\n"); }; set("lcopies",cl(false)); set("lcopban",cl(true));
 }
 function readThumb(file,cb){
   var fr=new FileReader();
@@ -15633,16 +15651,17 @@ function saveLevel(thumb){
   var sid=g("lsi"), sname=g("lsn"), vv=g("lvv");
   if(sid&&!/^\d+$/.test(sid)){ toast("Song ID must be a number"); return; }
   if(vv&&!okUrl(vv)){ toast("Video link must start with http"); return; }
-  var o=l||{mode:"",ver:"",size:"",tags:[],creators:[],desc:""};
-  o.id=id; o.name=name; o.verifier=ver; o.publisher=g("lp"); o.face=g("lface"); Object.defineProperty(o,"nlw",{value:g("lnlw")||"",writable:true,configurable:true,enumerable:true}); var ed=g("ledel"); if(ed!==""&&isFinite(+ed)) o.edel=Math.max(0,Math.min(100,+ed)); else delete o.edel; var seen={}, cc=String(g("lcopies")||"").split(/\n|,(?![^|]*\|)/).map(function(line){ var p=line.split("|").map(function(x){ return x.trim(); }), n=+(String(p[0]).match(/\d{3,12}/)||[])[0]; if(!(n>0)||n===id||seen[n]) return null; seen[n]=1; var c={id:n}; if(p[1]) c.t=p[1].slice(0,24); if(p[2]) c.n=p.slice(2).join(" | ").slice(0,140); return c; }).filter(Boolean).slice(0,20); if(cc.length) o.copies=cc; else delete o.copies;
+  var o=l||{mode:"",ver:"",size:"",tags:[],creators:[],desc:""}, wasPlat=isPlat(l);
+  o.id=id; o.name=name; o.verifier=ver; o.publisher=g("lp"); o.face=g("lface"); Object.defineProperty(o,"nlw",{value:g("lnlw")||"",writable:true,configurable:true,enumerable:true}); var ed=g("ledel"); if(ed!==""&&isFinite(+ed)) o.edel=Math.max(0,Math.min(100,+ed)); else delete o.edel; if(o.edel!=null&&g("ledelp")) o.edelp=true; else delete o.edelp; var gt=g("lgddl"); if(gt!==""&&isFinite(+gt)&&+gt>0) o.gddl=+gt; else delete o.gddl;
+  o.mode=g("lmode")==="plat"?"plat":(/plat/i.test(o.mode||"")?"":o.mode||""); if(g("lnlwe")) o.nlwe=g("lnlwe"); else delete o.nlwe; if(g("lraw")) o.rawreq=true; else delete o.rawreq;
+  var seen={}, rd=function(k,ban){ return String(g(k)||"").split(/\n|,(?![^|]*\|)/).map(function(line){ var p=line.split("|").map(function(x){ return x.trim(); }), h=p.length>1&&/^hidden$/i.test(p[p.length-1]); if(h) p.pop(); var n=+(String(p[0]).match(/\d{3,12}/)||[])[0]; if(!(n>0)||n===id||seen[n]) return null; seen[n]=1; var c={id:n}; if(p[1]) c.t=p[1].slice(0,24); if(p[2]) c.n=p.slice(2).join(" | ").slice(0,140); if(ban) c.b=true; if(h) c.h=true; return c; }).filter(Boolean).slice(0,20); }, cc=rd("lcopban",true); cc=rd("lcopies",false).concat(cc); if(cc.length) o.copies=cc; else delete o.copies;
   o.song=sname||(sid?"Newgrounds "+sid:""); o.songUrl=sid?"https://www.newgrounds.com/audio/listen/"+sid:"";
   if(!l&&o.publisher) o.creators=[o.publisher];
   if(thumb){ o.img=thumb; delete TINT[id]; delete TINT[oldId]; }
   if(!l){ o._k=o.id; LEVELS.push(o); }
   else if(oldId!==id) BASE.forEach(function(r){ if(r.lvl===oldId) r.lvl=id; });
-  var pmax=LEVELS.length-(o.legacy?0:LEVELS.filter(function(x){ return x.legacy; }).length); var pos=Math.max(1,Math.min(pmax,+g("lpos")||pmax));
-  var oldIdx=LEVELS.indexOf(o); LEVELS.splice(oldIdx,1); LEVELS.splice(pos-1,0,o);
-  if(!l) logPos(pos-1,"placed",null); else if(oldIdx!==pos-1) logPos(pos-1,pos-1<oldIdx?"raised":"lowered",oldIdx+1);
+  var oldIdx=LEVELS.indexOf(o), swap=!!l&&wasPlat!==isPlat(o); LEVELS.splice(oldIdx,1); var at=putOwn(o,swap?0:+g("lpos"));
+  if(!l||swap) logPos(at,"placed",null); else if(oldIdx!==at) logPos(at,at<oldIdx?"raised":"lowered",oldIdx+1);
   var vr=BASE.filter(function(r){return r.lvl===id&&r.user.toLowerCase()===ver.toLowerCase();})[0];
   var needNet=!vr||(vv&&vr.video!==vv);
   if(!vr) BASE.push({lvl:id,user:ver,video:vv}); else if(vv) vr.video=vv;
@@ -15670,8 +15689,7 @@ function adminAct(act,i,btn){
     if(window.TMLNET&&TMLNET.on){ if(window.TML234rs) TML234rs.decided(p,"accepted",""); netApprove(p); return; } delPending(p.id); dirty(); toast("Accepted"); return;
   }
   if(act==="decline"){ var q=PEND[i]; if(q){ if(window.TML234rs&&window.TMLNET&&TMLNET.on){ TML234rs.decline(q); } else { delPending(q.id); toast("Declined"); } } return; }
-  if(act==="up"&&i>0){ var a=LEVELS[i]; LEVELS[i]=LEVELS[i-1]; LEVELS[i-1]=a; logPos(i-1,"raised",i+1); dirty(); rAdmin(); return; }
-  if(act==="down"&&i<LEVELS.length-1){ var b=LEVELS[i]; LEVELS[i]=LEVELS[i+1]; LEVELS[i+1]=b; logPos(i+1,"lowered",i+1); dirty(); rAdmin(); return; }
+  if(act==="up"||act==="down"){ var mv=LEVELS[i], dn=act==="down", j=i; do { j+=dn?1:-1; } while(LEVELS[j]&&isPlat(LEVELS[j])!==isPlat(mv)); if(!mv||!LEVELS[j]) return; LEVELS.splice(i,1); LEVELS.splice(j,0,mv); logPos(j,dn?"lowered":"raised",i+1); dirty(); rAdmin(); return; }
   if(act==="rmrec"){ var rr=BASE.splice(i,1)[0]; if(window.TMLNET&&TMLNET.on&&rr){ netRemove(rr); rAdmin(); return; } dirty(); toast("Record removed"); rAdmin(); return; }
   if(act==="rmlvl"){
     var gone=LEVELS[i].id; logC({k:"removed",id:null,n:LEVELS[i].name}); LEVELS.splice(i,1);
@@ -17292,7 +17310,7 @@ var _sh=window.show;
 
   /* ============================== ADMIN: packs + pending editors ============================== */
   function packsText(){ return getPacks().map(function(k){ return k.name+" | "+TIERS[k.tier]+" | "+k.levels.map(function(id){ return lv(id).name; }).join(", ")+(k.desc||k.color?" | "+(k.desc||""):"")+(k.color?" | "+k.color:""); }).join("\n"); }
-  function soonText(){ return soonItems().map(function(s){ return s.name+" | "+(s.by||"")+" | "+(s.note||""); }).join("\n"); }
+  function soonText(){ return soonItems().map(function(s){ return s.name+" | "+(s.by||"")+" | "+(s.note||"")+(s.est?" | "+s.est:""); }).join("\n"); }
   function clansText(){ return getClans().map(function(k){ return k.tag+" | "+k.name+" | "+k.leader+" | "+k.members.join(", ")+(k.desc?" | "+k.desc:""); }).join("\n"); }
   window.TML203={
     adminClans:function(){
@@ -17302,7 +17320,7 @@ var _sh=window.show;
       return '<div class="panel"><h2>Packs</h2><p class="note" style="margin:0 0 12px">One pack per line, like <b>Name | Tier | Level one, Level two | optional description</b>. Tiers: Iron, Silver, Cobalt, Sapphire, Pearl, Diamond. Use the exact level names from the list.</p><form id="pkf"><textarea id="pkt" rows="8" class="adm-ta">'+esc(packsText())+'</textarea><button class="btn" type="submit">Save packs</button></form></div>';
     },
     adminSoon:function(){
-      return '<div class="panel"><h2>Pending levels</h2><p class="note" style="margin:0 0 12px">One level per line, like <b>Level name | Verifier | Note</b>. These show on the Pending tab of the list. Leave empty to show nothing.</p><form id="sof"><textarea id="sot" rows="6" class="adm-ta">'+esc(soonText())+'</textarea><button class="btn" type="submit">Save pending levels</button></form></div>';
+      return '<div class="panel"><h2>Pending levels</h2><p class="note" style="margin:0 0 12px">One level per line, like <b>Level name | Verifier | Note | Estimated placement</b>. These show on the Pending part of the list. The estimated placement is optional: Top 75, Top 150, an NLW tier (Merciless to Beginner), 2P or Unknown. Leave empty to show nothing.</p><form id="sof"><textarea id="sot" rows="6" class="adm-ta">'+esc(soonText())+'</textarea><button class="btn" type="submit">Save pending levels</button></form></div>';
     },
     wireAdmin:function(){
       var pf=$("pkf"), sf=$("sof"), cf=$("clf");
@@ -17332,8 +17350,8 @@ var _sh=window.show;
       };
       if(sf) sf.onsubmit=function(e){
         e.preventDefault();
-        STATE.soon=$("sot").value.split("\n").map(function(line){ var p=line.split("|").map(function(s){ return s.trim(); }); return p[0]?{name:p[0].slice(0,60),by:(p[1]||"").slice(0,30),note:(p[2]||"").slice(0,120)}:null; }).filter(Boolean);
-        dirty(); toast("Pending levels saved");
+        var bad=[]; STATE.soon=$("sot").value.split("\n").map(function(line){ var p=line.split("|").map(function(s){ return s.trim(); }); if(!p[0]) return null; var o={name:p[0].slice(0,60),by:(p[1]||"").slice(0,30),note:(p[2]||"").slice(0,120)}, e=["Top 75","Top 150"].concat(NLW_TIERS,["2P","Unknown"]).filter(function(t){ return t.toLowerCase()===(p[3]||"").toLowerCase(); })[0]; if(e) o.est=e; else if(p[3]) bad.push(p[3]); return o; }).filter(Boolean);
+        dirty(); toast(bad.length?"Saved. Not an estimated placement: "+bad.slice(0,3).join(", "):"Pending levels saved");
       };
     }
   };
@@ -18366,6 +18384,8 @@ var _sh=window.show;
       case 'recDecline': return by+' declined '+w+'’s record on '+nb;
       case 'mergeOk': return by+' accepted a merge request: '+w+' '+n;
       case 'rename': return by+' changed the name of '+w+' '+n;
+      case 'banAdd': return by+' banned '+w+(n?': '+n:'');
+      case 'banRemove': return by+' revoked the ban of '+w;
       case 'mergeNo': return by+' denied a merge request: '+w+' '+n;
       case 'recAdd': return by+' added a record for '+w+' on '+nb;
       case 'recRemove': return by+' removed '+w+'’s record on '+nb;
@@ -19520,16 +19540,18 @@ var _sh=window.show;
      and can't submit records: the submit form refuses, and anything they still send is declined automatically when an admin opens the queue.
      Saved for everyone in approved/cfg_bans: {cfg:"bans", names:{lowercase name:{n,t,by}}}. */
   'use strict';
-  var D=document, BAN={names:{}}, READY=false;
+  var D=document, BAN={names:{}}, READY=false, TEAM={ts:0,on:{}};
   function E(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function T(m){ try{ toast(m); }catch(e){} }
   function low(n){ return String(n||'').trim().toLowerCase(); }
   function keyOf(n){ var l=low(n); try{ if(typeof playerKeyFor==='function') return low(playerKeyFor(l)); }catch(e){} return l; }
-  function banned(n){ if(!n) return false; var l=low(n), k=keyOf(n); return !!(BAN.names[l]||BAN.names[k]); }
+  function live(k){ var b=BAN.names[k]; return !!b&&!(+b.until>0&&+b.until<Date.now())&&!(TEAM.on[k]&&TEAM.ts>+b.t); }
+  function banned(n){ if(!n) return false; return live(low(n))||live(keyOf(n)); }
+  function info(n){ var l=low(n), k=keyOf(n); return live(l)?BAN.names[l]:live(k)?BAN.names[k]:null; }
   function admin(){ try{ return !!IS_OWNER; }catch(e){ return false; } }
   function net(){ return window.TMLNET&&TMLNET.on&&TMLNET.db?TMLNET.db:null; }
   function count(){ return Object.keys(BAN.names).length; }
-  window.TML278={banned:banned,list:function(){ return BAN.names; }};
+  window.TML278={banned:banned,info:info,list:function(){ return BAN.names; }};
 
   /* ---- hide removed players everywhere the site reads records ---- */
   var _recs=window.recs;
@@ -19610,12 +19632,12 @@ var _sh=window.show;
     return window.TMLcfgSet(db.collection('approved').doc('cfg_bans'),{cfg:'bans',names:JSON.parse(JSON.stringify(BAN.names)),ts:Date.now()});
   }
   function audit(act,name){ try{ var c=window.TML221&&TML221._x; if(c) c.call('audit',{act:act,w:name,n:''}); }catch(e){} }
-  function setBan(name,on){
-    var k=keyOf(name), prev=JSON.stringify(BAN.names);
-    if(on){ var by=''; try{ by=(TMLNET.prof&&TMLNET.prof.username)||''; }catch(e){} BAN.names[k]={n:String(name).trim(),t:Date.now(),by:by}; }
+  function setBan(name,on,more){
+    more=more||{}; var k=keyOf(name), prev=JSON.stringify(BAN.names);
+    if(on){ var by=''; try{ by=(TMLNET.prof&&TMLNET.prof.username)||''; }catch(e){} BAN.names[k]={n:String(name).trim(),t:Date.now(),by:by,why:more.why||'',until:more.until||0}; }
     else { delete BAN.names[k]; delete BAN.names[low(name)]; }
-    (window.TML319ban?window.TML319ban(k,String(name).trim(),on):save()).then(function(){ T(on?name+' was removed from the list':name+' is back on the list'); refresh(); },function(e){ BAN.names=JSON.parse(prev); T("Couldn't save that: "+(e&&e.message||'error')); refresh(); });
-    refresh();
+    var p=(window.TML319ban?window.TML319ban(k,String(name).trim(),on,more):save()).then(function(){ T(on?name+' was banned':name+' is no longer banned','success'); refresh(); return true; },function(e){ BAN.names=JSON.parse(prev); T("Couldn't save that: "+(e&&e.message||'error')); refresh(); return false; });
+    refresh(); return p;
   }
   function confirmRemove(name){
     if(D.getElementById('h28modal')) return;
@@ -19642,9 +19664,10 @@ var _sh=window.show;
   /* ---- load ---- */
   function load(){
     var db=net(); if(!db) return;
-    db.collection('approved').doc('cfg_bans').get().then(function(d){
-      var o=d&&d.exists?(typeof d.data==='function'?d.data():d.data)||{}:{};
-      var sig=JSON.stringify(o.names||{}); if(READY&&sig===load.sig) return; load.sig=sig;
+    var val=function(d){ return d&&d.exists?(typeof d.data==='function'?d.data():d.data)||{}:{}; }, A=db.collection('approved');
+    Promise.all([A.doc('cfg_bans').get(),A.doc('cfg_team').get().catch(function(){ return null; })]).then(function(r){
+      var o=val(r[0]), t=val(r[1]), on={}; (Array.isArray(t.team)?t.team:[]).forEach(function(g){ (g&&g.names||[]).forEach(function(n){ on[low(n)]=1; }); }); TEAM={ts:+t.ts||0,on:on};
+      var sig=JSON.stringify([o.names||{},TEAM]); if(READY&&sig===load.sig) return; load.sig=sig;
       BAN.names=o.names&&typeof o.names==='object'?o.names:{}; READY=true;
       if(count()) refresh();
     }).catch(function(){});
@@ -20165,7 +20188,7 @@ var _sh=window.show;
     var CK='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
     var VERS=['2.2','2.1','2.0','1.9PS','1.9','1.8','1.7','1.6PS','1.6','1.5'], LEN=['Medium','Long','XL','XXL','XXL+'], q='';
     function en(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-    function plat(){ try{ var l=levels()[+($('lsel')||{}).value]; return !!(l&&(l.mode==='plat'||l.mode==='platformer'||l.platformer)); }catch(e){ return false; } }
+    function plat(){ var ms=$('lmode'); if(ms) return ms.value==='plat'; try{ var l=levels()[+($('lsel')||{}).value]; return !!(l&&(l.mode==='plat'||l.mode==='platformer'||l.platformer)); }catch(e){ return false; } }
     function catList(){ var T=window.TMLTAGCAT||{}; return (plat()?T.platformer:T.classic)||[]; }
     function std(){ return catList().map(function(x){ return x[1]; }); }
     function cur(){ var i=$('h85lt'); return i?String(i.value||'').split(/\s*,\s*/).filter(Boolean):[]; }
@@ -20215,6 +20238,8 @@ var _sh=window.show;
     }
     return {mount:mount,sync:function(){ q=''; paint(); }};
   })();
+  /* the pencil in the Levels table fills the form without a change event: these fields have to follow, or saving would empty the level's tags, description and creators */
+  var FILL=null; (function(){ var f0=window.fillEditor; if(typeof f0!=='function') return; window.fillEditor=function(){ var r=f0.apply(this,arguments); if(FILL&&$('h85ed')) try{ FILL(); }catch(e){} return r; }; })();
   function editor(){
     var f=$('lf'), sel=$('lsel'); if(!f||!sel||$('h85ed')) return;
     var w=D.createElement('div'); w.id='h85ed'; w.className='h85ed';
@@ -20225,13 +20250,13 @@ var _sh=window.show;
       '<label>Length<select id="h85ls">'+SIZES.map(function(s){ return '<option value="'+s+'">'+(s||'Not set')+'</option>'; }).join('')+'</select></label>';
     var btn=f.querySelector('button[type=submit]'); f.insertBefore(w,btn); TAGDD.mount();
     function fill(){ setTimeout(function(){ try{ TAGDD.sync(); }catch(e){} },0); var l=levels()[+sel.value]; $('h85ld').value=l?(l.desc||''):''; $('h85lc').value=l?(Array.isArray(l.creators)?l.creators:String(l.creators||'').split(',')).filter(Boolean).join(', '):''; $('h85lt').value=l?(l.tags||[]).join(', '):''; $('h85lv').value=l?(l.ver||''):''; $('h85ls').value=l?(l.size||''):''; }
-    sel.addEventListener('change',function(){ setTimeout(fill,0); }); fill();
+    FILL=fill; sel.addEventListener('change',function(){ setTimeout(fill,0); }); fill();
   }
   D.addEventListener('submit',function(e){
     if(!e.target||e.target.id!=='lf'||!$('h85ed')) return;
-    var id=+String(($('lid')||{}).value||'').trim(), x={desc:$('h85ld').value.trim(),creators:$('h85lc').value.split(/\s*,\s*/).filter(Boolean).slice(0,30),tagstr:$('h85lt').value.split(/\s*,\s*/).filter(Boolean).slice(0,12).join(', '),ver:$('h85lv').value.trim(),size:$('h85ls').value};
+    var id=+String(($('lid')||{}).value||'').trim(), was=levels()[+($('lsel')||{}).value]||null, nm=String(($('ln')||{}).value||'').trim(), x={desc:$('h85ld').value.trim(),creators:$('h85lc').value.split(/\s*,\s*/).filter(Boolean).slice(0,30),tagstr:$('h85lt').value.split(/\s*,\s*/).filter(Boolean).slice(0,12).join(', '),ver:$('h85lv').value.trim(),size:$('h85ls').value};
     setTimeout(function(){
-      var l=lvl(id); if(!l) return;
+      var l=was||(id>0?lvl(id):levels().filter(function(y){ return y.name===nm; })[0]); if(!l) return; /* levels without an ID too */
       var changed=(l.desc||'')!==x.desc||JSON.stringify(l.creators||[])!==JSON.stringify(x.creators)||(l.tagstr||(l.tags||[]).join(', '))!==x.tagstr||(l.ver||'')!==x.ver||(l.size||'')!==x.size;
       if(!changed) return;
       l.desc=x.desc; l.creators=x.creators; l.tagstr=x.tagstr; l.tags=x.tagstr?x.tagstr.split(/\s*,\s*/):[]; l.__tg=l.tagstr; l.ver=x.ver; l.size=x.size;
@@ -21200,14 +21225,14 @@ var _sh=window.show;
   /* ================= the badges (AREDL's names, tiers and rules) ================= */
   var VERSION=['2.2','2.0','1.9','1.9ps'], LENGTH=['tiny','short','medium','long','xl','xxl','xxl+'];
   var SINGLE=[
-    {k:'tagged',n:'Tagged Out',d:'Complete at least one level for every tag (excluding version and length tags).',ic:'tag',c:['#ff7a45','#a8320d']},
+    {k:'tagged',n:'Tagged Out',d:"Complete at least one level for every classic tag (excluding version and length tags).",ic:'tag',c:['#ff7a45','#a8320d']},
     {k:'alpha',n:'Alphabetical',d:'Complete at least one level starting with every letter of the alphabet.',ic:'az',c:['#3fd6c6','#0d6b73']},
     {k:'firstvic',n:'First Victor',d:'Be the first player to complete a level on the Timmylist.',ic:'trophy',c:['#ffd25a','#a86a00']},
     {k:'creator',n:'Creator',d:'Be credited as a creator or a publisher of a level on the Timmylist.',ic:'hammer',c:['#8fa0b5','#3a4656']},
     {k:'verifier',n:'Verifier',d:'Be credited as the verifier of a level on the Timmylist.',ic:'check',c:['#5ee36a','#137a2a']},
-    {k:'equil',n:'Equilibrium',d:'Complete one level of each list tier.',ic:'scale',c:['#ffb347','#9a4f00']},
-    {k:'fanfav',n:'Fan Favorite',d:'Complete 3 levels with an enjoyment rating of 90 or higher.',ic:'heart',c:['#ff6f91','#a3183f']},
-    {k:'never',n:'Never Again',d:'Complete 3 levels with an enjoyment rating of 40 or lower.',ic:'down',c:['#ff5252','#7d0a0a']},
+    {k:'equil',n:'Equilibrium',d:"Complete one level of each NLW tier.",ic:'scale',c:['#ffb347','#9a4f00']},
+    {k:'fanfav',n:'Fan Favorite',d:"Complete 3 levels with an EDEL rating of 90 or higher.",ic:'heart',c:['#ff6f91','#a3183f']},
+    {k:'never',n:'Never Again',d:"Complete 3 levels with an EDEL rating of 40 or lower.",ic:'down',c:['#ff5252','#7d0a0a']},
     {k:'ambi',n:'Ambidextrous',d:'Complete a two-player level on both the solo and 2P versions.',ic:'pad',c:['#4fc3ff','#0b5d91']},
     {k:'wr',n:'World Record',d:'Get the fastest time on a platformer level.',ic:'timer',c:['#5d9bff','#1a3f9e']}
   ];
@@ -22774,10 +22799,10 @@ var _sh=window.show;
   function X(){ return W.TML221&&W.TML221._x; }
 
   /* ---- remove / restore a player: the server checks the admin and saves it ---- */
-  W.TML319ban=function(key,name,on){
+  W.TML319ban=function(key,name,on,more){
     var x=X();
     if(!x||!x.call) return Promise.reject(new Error('Sign in first'));
-    return Promise.resolve(x.call('banSet',{key:key,name:name,on:!!on})).then(function(r){
+    return Promise.resolve(x.call('banSet',{key:key,name:name,on:!!on,why:more&&more.why||'',until:more&&more.until||0})).then(function(r){
       if(r&&r.ok) return r;
       throw new Error((r&&r.message)||'the server said no');
     });
@@ -25085,6 +25110,10 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
 
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body main#app#app#app #admwrap .v517 td.v513act,html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body main#app#app#app #admwrap #v513 td.v513act{display:table-cell!important;white-space:nowrap!important;text-align:right!important;height:auto!important}
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body main#app#app#app #admwrap .v517 td.v513act>*,html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body main#app#app#app #admwrap #v513 td.v513act>*{margin-left:4px!important;vertical-align:middle!important}
+/* the eight buttons of a level always fit: smaller buttons first, then without the Points and Records columns */
+@media (max-width:1600px){html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body main#app#app#app #admwrap [data-pane=levels] .v517 .v513act .v513ib{width:28px!important}html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body main#app#app#app #admwrap [data-pane=levels] .v517 td.v513act>*{margin-left:0!important}}
+@media (max-width:1420px){html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body main#app#app#app #admwrap [data-pane=levels] .v517 .v513t th:nth-child(5),html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body main#app#app#app #admwrap [data-pane=levels] .v517 .v513t td:nth-child(5){display:none}}
+@media (max-width:1340px){html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body main#app#app#app #admwrap [data-pane=levels] .v517 .v513t th:nth-child(4),html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body main#app#app#app #admwrap [data-pane=levels] .v517 .v513t td:nth-child(4){display:none}}
 
 /* v518: pack colour wheel, custom pack colours on the Packs page, AREDL-style Badges section */
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12):not(#z13):not(#z14):not(#z15):not(#z16):not(#z17):not(#z18):not(#z19):not(#z20):not(#z21):not(#z22):not(#z23):not(#z24):not(#z25):not(#z26):not(#z27):not(#z28):not(#z29):not(#z30) body main#app#app#app #admwrap .v518wheel .v518w{display:flex;flex-wrap:wrap;gap:20px;align-items:center}
@@ -27391,7 +27420,11 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
       '<div class="relative w-full rounded-full overflow-hidden bg-pending-transparent" style="height:24px"><div class="absolute inset-y-0 left-0 bg-pending" style="width:'+pc.toFixed(1)+'%"></div><p class="relative text-center text-base" style="line-height:24px">Current shift: ends '+rel(s.b)+'</p></div>'+
       (SHX?'<h2 class="text-lg font-semibold mt-2">Current Shift</h2><div class="flex justify-between gap-2"><div class="flex flex-col gap-2"><p>Started on: '+E(dt(s.a))+'</p><p>Ends on: '+E(dt(s.b))+'</p></div><div class="flex flex-col gap-2"><p>Ends '+rel(s.b)+'.</p></div></div>':'')+'</div>'+link+tog+'</div>';
   }
-  function snap(p){ return {video:p.video||'',raw:p.raw||'',dev:p.dev||'',mod:p.mod||'',cid:p.cid||'',lk:!!p.lk}; }
+  function snap(p){ return {video:p.video||'',raw:p.raw||'',dev:p.dev||'',mod:p.mod||'',cid:p.cid||'',lk:!!p.lk,ct:+p.ct||0}; }
+  /* AREDL's platformer completion time, hh:mm:ss.mmm */
+  function tf(ms){ ms=Math.max(0,Math.round(+ms||0)); var z=function(n,w){ n=String(n); while(n.length<w) n='0'+n; return n; }; return z(Math.floor(ms/3600000),2)+':'+z(Math.floor(ms/60000)%60,2)+':'+z(Math.floor(ms/1000)%60,2)+'.'+z(ms%1000,3); }
+  function tp(s){ var m=/^\s*(?:(\d{1,2}):)?(\d{1,2}):(\d{1,2})(?:[.,](\d{1,3}))?\s*$/.exec(String(s||'')); return m?((+m[1]||0)*3600+(+m[2])*60+(+m[3]))*1000+(m[4]?+((m[4]+'00').slice(0,3)):0):0; }
+  function isPl(p){ var l=p?L(p.lvl):null; return +(p&&p.ct)>0||/plat/i.test((l&&l.mode)||''); }
   function histRows(p){
     var q=qOf(p), sn=(q&&q.o)||snap(p), rows=[{s:'Pending',n:p.notes||'',pn:'',r:'',t:p.ts||p.at||0,d:sn}], st='Pending', lastNote=-1;
     ((q&&q.h)||[]).forEach(function(h){ var x=String(h.x||''), s=st;
@@ -27462,8 +27495,8 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
           '<h2 class="text-3xl font-semibold leading-tight"><p class="inline text-secondary-light">'+(l?'#'+R(l.id):'#?')+'</p> '+(l?'<a href="#/level/'+E(l.id)+'" target="_blank">'+E(l.name)+'</a>':'<p class="inline">Removed level</p>')+(p.lk?ic(PT.key,'lucide lucide-lock-keyhole inline size-10 text-destructive'):'')+'</h2>'+
           '<div class="flex flex-col"><h3 class="font-bold">Submitted by:</h3><div class="flex items-center gap-2">'+chip(u,p.by&&p.by!==u?u+' ('+p.by+')':u+(p.by?' ('+p.by+')':''))+dcLink(p)+'<p>'+(mine.length?mine.length+' records':'No accepted records yet')+'</p></div></div>'+
           '<div role="none" class="shrink-0 bg-border h-0.5 w-full my-2"></div>'+
-          '<div class="flex flex-col xl:flex-row xl:justify-between"><div>'+
-            '<div class="flex gap-8">'+field('Device:','<p>'+E(p.dev||'PC')+'</p>')+field('Mod menu:','<p>'+E(p.mod||'N/A')+'</p>')+field('Custom Copy ID:','<div>'+E(p.cid||'N/A')+'</div>')+'</div>'+
+          '<div class="flex flex-col xl:flex-row xl:justify-between"><div style="min-width:0">'+
+            '<div class="flex gap-8" style="flex-wrap:wrap;row-gap:0">'+field('Device:','<p>'+E(p.dev||'PC')+'</p>')+field('Mod menu:','<p>'+E(p.mod||'N/A')+'</p>')+field('Custom Copy ID:','<div>'+E(p.cid||'N/A')+'</div>')+(isPl(p)?field('Completion Time:','<p>'+tf(p.ct)+'</p>'):'')+'</div>'+
             field('Completion link:',lk(p.video))+field('Raw footage link:',lk(p.raw))+'</div>'+
             '<div class="flex items-center gap-2 self-end xl:self-auto"><button type="button" data-rv="edit" aria-label="Edit full submission data" data-tip="Edit full submission data">'+ic(PT.pencil,'lucide lucide-pencil size-8 cursor-pointer hover:text-secondary-light')+'</button><button type="button" data-rv="tools" aria-label="Open tools" data-tip="Open tools">'+ic(PT.ruler,'lucide lucide-pencil-ruler h-8 w-8 cursor-pointer hover:text-secondary-light')+'</button></div></div>'+
           '<div role="none" class="shrink-0 bg-border h-0.5 w-full my-2"></div>'+
@@ -27501,6 +27534,7 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
         '<div class="flex flex-col">'+lab('ev','Completion Link',1)+'<input id="ev" type="url" maxlength="300" class="'+INP+'" placeholder="Video link to the completion" value="'+E(f.video)+'"></div>'+
         dd('dev','ed','Device',f.dev,'Device used',['PC','Mobile'])+dd('mod','em','Mod Menu',f.mod,'Mod menu used',MODS.indexOf(f.mod)<0&&f.mod?MODS.concat([f.mod]):MODS)+
         '<div class="flex flex-col">'+lab('ec','Custom ID')+'<input id="ec" inputmode="numeric" maxlength="12" class="'+INP+'" placeholder="ID of the level copy" value="'+E(f.cid)+'"></div>'+
+        (f.ct!=null?'<div class="flex flex-col">'+lab('et','Completion Time',1)+'<input id="et" maxlength="12" class="'+INP+'" placeholder="00:00:00.000" value="'+E(f.ct)+'"></div>':'')+
         '<div class="flex flex-col">'+lab('er','Raw Footage')+'<input id="er" type="url" maxlength="300" class="'+INP+'" placeholder="Raw footage link" value="'+E(f.raw)+'"></div>'+
         dd('st','es','Status',f.st,'Select status',STATUSES,true)+
         '<div class="flex flex-col">'+lab('en','Reviewer Notes')+'<textarea id="en" maxlength="200" class="'+TA+'" placeholder="Reviewer Notes">'+E(f.notes)+'</textarea></div>'+
@@ -27526,7 +27560,7 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
   function histH(){ var p=cur(), rows=histRows(p), x=rows[HIX=Math.max(0,Math.min(HIX,rows.length-1))], l=L(p.lvl), d=x.d||{}, u=String(p.user||'?').slice(0,30), c=function(t,v){ return '<div class="flex flex-col items-center"><h3 class="font-bold">'+t+'</h3>'+lk(v)+'</div>'; }, off=' opacity-25 cursor-not-allowed';
     return dlg('<div class="flex flex-col gap-4 items-center"><h2 class="mb-1 text-secondary-foreground leading-none tracking-tight text-3xl font-semibold"><p class="inline text-secondary-light">'+(l?'#'+R(l.id):'#?')+'</p> '+(l?'<a href="#/level/'+E(l.id)+'" target="_blank">'+E(l.name)+'</a>':'Removed level')+'</h2>'+
       '<h3 class="flex items-center gap-2 font-bold">Submitted by: '+chip(u,u+(p.by?' ('+p.by+')':''))+'</h3><div role="none" class="shrink-0 bg-border h-0.5 w-full my-2"></div>'+
-      '<div class="flex flex-col gap-4 items-center min-h-[40vh]"><div class="flex gap-8">'+field('Device:','<p>'+E(d.dev||'PC')+'</p>')+field('Mod menu:','<p>'+E(d.mod||'N/A')+'</p>')+field('Custom Copy ID:','<p>'+E(d.cid||'N/A')+'</p>')+'</div>'+c('Completion link:',d.video)+c('Raw footage link:',d.raw)+
+      '<div class="flex flex-col gap-4 items-center min-h-[40vh]"><div class="flex gap-8">'+field('Device:','<p>'+E(d.dev||'PC')+'</p>')+field('Mod menu:','<p>'+E(d.mod||'N/A')+'</p>')+field('Custom Copy ID:','<p>'+E(d.cid||'N/A')+'</p>')+(isPl(p)?field('Completion Time:','<p>'+tf(d.ct)+'</p>'):'')+'</div>'+c('Completion link:',d.video)+c('Raw footage link:',d.raw)+
       '<div class="flex"><div class="flex flex-col"><h3 class="font-bold">Status:</h3>'+ctag(x.s)+'</div><div class="ml-8 flex flex-col"><h3 class="font-bold">Reviewer:</h3>'+(x.r?chip(x.r,x.r):'')+'</div></div>'+
       '<div class="flex flex-col max-w-lg"><h3 class="font-bold">'+(x.s==='Pending'?'User notes:':'Reviewer notes:')+'</h3><p>'+E((x.s==='Pending'?p.notes:x.n)||'None')+'</p></div>'+(x.s!=='Pending'?'<div class="flex flex-col max-w-lg"><h3 class="font-bold">Private notes:</h3><p>'+E(x.pn||'None')+'</p></div>':'')+'</div>'+
       '<div role="none" class="shrink-0 bg-border h-0.5 w-full my-2"></div><div class="flex gap-4 items-center"><button type="button" data-m="hn" data-tip="Next Entry" aria-label="Next Entry">'+ic(PT.left,'h-10 w-10 hover:text-secondary-light cursor-pointer'+(HIX===0?off:''))+'</button><div class="flex flex-col items-center xl:w-lg"><h2>'+E(dt(x.t))+'</h2><h3>Entry '+(rows.length-HIX)+' of '+rows.length+'</h3></div><button type="button" data-m="hp" data-tip="Previous Entry" aria-label="Previous Entry">'+ic(PT.right,'h-10 w-10 hover:text-secondary-light cursor-pointer'+(HIX===rows.length-1?off:''))+'</button></div></div>','max-w-3xl'); }
@@ -27537,7 +27571,7 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     return dlg('<h2 class="mb-1 text-secondary-foreground text-2xl font-semibold leading-none tracking-tight">My previous shifts</h2><p class="text-sm text-muted-foreground mb-4">Your shifts from the last 14 days.</p>'+(my.length?tableH(['Started on','Ended on'],my.map(function(x,i){ return '<tr class="'+TR+(i===my.length-1?' border-b-0':'')+'"><td class="'+TD+'">'+E(dt(x.a))+'</td><td class="'+TD+'">'+E(dt(x.b))+'</td></tr>'; })):'<p>You have no shifts yet.</p>'),'max-w-3xl'); }
   function mdraw(){ if(!MODAL) return; var r=mroot(), box=r.getElementById('rvdlg'), sc=box.querySelector('[role=dialog] .overflow-y-auto')||box.querySelector('[role=dialog]'), y=sc?sc.scrollTop:0, p=cur(); if(!p&&/edit|tools|hist/.test(MODAL)){ hideM(); return; }
     box.innerHTML=MODAL==='edit'?editH():MODAL==='tools'?toolsH():MODAL==='hist'?histH():MODAL==='lock'?lockH():MODAL==='mgask'?mgAskH():shiftsH(); sc=box.querySelector('[role=dialog] .overflow-y-auto')||box.querySelector('[role=dialog]'); if(sc) sc.scrollTop=y; }
-  function onModalIn(e){ var t=e.target, k={ev:'video',er:'raw',ec:'cid',en:'notes',ep:'pn',pu:'url'}[t.id]; if(!k||!EF) return; if(k==='cid'&&/\D/.test(t.value)) t.value=t.value.replace(/\D/g,''); EF[k]=t.value; }
+  function onModalIn(e){ var t=e.target, k={ev:'video',er:'raw',ec:'cid',et:'ct',en:'notes',ep:'pn',pu:'url'}[t.id]; if(!k||!EF) return; if(k==='cid'&&/\D/.test(t.value)) t.value=t.value.replace(/\D/g,''); EF[k]=t.value; }
   function onModal(e){
     var cb=e.target.closest&&e.target.closest('[data-rv-cb]'); if(cb&&EF){ EF.lk=!EF.lk; mdraw(); return; }
     var t=e.target.closest&&e.target.closest('[data-m]'); if(!t){ if(EOPEN&&EOPEN!=='confirm'){ EOPEN=''; mdraw(); } return; }
@@ -27552,8 +27586,8 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     else if(a==='lback'){ EOPEN=''; mdraw(); }
     else if(a==='lyes'){ if(!v||PBUSY) return; PBUSY=true; mdraw(); var to=!(!SD.sw||SD.sw.open!==false); v.call('subSet',{open:to}).then(function(r){ PBUSY=false; if(r&&r.ok){ SD.sw=Object.assign({},SD.sw,{open:to}); T(to?'Submissions are open':'Submissions are closed'); hideM(); sload(true); } else { T((r&&r.message)||'Couldn\'t change it'); EOPEN=''; mdraw(); } },function(){ PBUSY=false; T('Couldn\'t change it'); mdraw(); }); }
     else if(a==='probe'){ if(PBUSY) return; if(!okU(EF.url)){ PR={err:'Enter a link to the file.'}; mdraw(); return; } if(!v){ T('Sign in again'); return; } PBUSY=true; PR=null; mdraw(); var f=EF; v.call('sqProbe',{url:EF.url.trim()}).then(function(r){ if(EF!==f) return; PBUSY=false; PR=r&&r.ok?r:{err:(r&&r.message)||'Couldn\'t read that file.'}; mdraw(); },function(){ if(EF!==f) return; PBUSY=false; PR={err:'Couldn\'t read that file.'}; mdraw(); }); }
-    else if(a==='esave'){ if(PBUSY||!p) return; if(!okU(EF.video)){ T('Enter a valid completion link.'); return; } if(EF.raw&&!okU(EF.raw)){ T('Enter a valid raw footage link.'); return; } if(!v){ T('Sign in again to save'); return; }
-      PBUSY=true; mdraw(); var g=EF, key=p.id||IX; v.call('sqEdit',{id:p.id,video:g.video.trim(),raw:g.raw.trim(),dev:g.dev,mod:g.mod,cid:g.cid,lk:g.lk}).then(function(r){ PBUSY=false; if(!r||!r.ok){ T((r&&r.message)||'Couldn\'t save'); mdraw(); return; }
+    else if(a==='esave'){ if(PBUSY||!p) return; if(!okU(EF.video)){ T('Enter a valid completion link.'); return; } if(EF.raw&&!okU(EF.raw)){ T('Enter a valid raw footage link.'); return; } if(EF.ct!=null&&!(tp(EF.ct)>0)){ T('Enter the completion time like 00:01:23.456'); return; } if(!v){ T('Sign in again to save'); return; }
+      PBUSY=true; mdraw(); var g=EF, key=p.id||IX, eb={id:p.id,video:g.video.trim(),raw:g.raw.trim(),dev:g.dev,mod:g.mod,cid:g.cid,lk:g.lk}; if(g.ct!=null) eb.ct=tp(g.ct); v.call('sqEdit',eb).then(function(r){ PBUSY=false; if(!r||!r.ok){ T((r&&r.message)||'Couldn\'t save'); mdraw(); return; }
         Object.assign(p,r.d||{}); STS[key]=g.st; NOTES[key]=g.notes; PN[key]=g.pn; hideM(); if(g.st==='Accepted') accept(); else if(g.st==='Denied') deny(); else saveRest(!r.same); },function(){ PBUSY=false; T('Couldn\'t save'); mdraw(); }); }
   }
 
@@ -27579,7 +27613,7 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     else if(a==='shifts'||a==='lock'){ keep(); show(a); }
     else if(!p) return;
     else if(a==='hist'){ keep(); HIX=0; show('hist'); }
-    else if(a==='edit'){ keep(); var qe=qOf(p); EF={video:p.video||'',raw:p.raw||'',dev:p.dev||'PC',mod:p.mod||'',cid:String(p.cid||''),lk:!!p.lk,st:STS[key]||srvSt(p),notes:NOTES[key]||'',pn:PN[key]!=null?PN[key]:((qe&&qe.pn)||'')}; show('edit'); }
+    else if(a==='edit'){ keep(); var qe=qOf(p); EF={video:p.video||'',raw:p.raw||'',dev:p.dev||'PC',mod:p.mod||'',cid:String(p.cid||''),lk:!!p.lk,ct:isPl(p)?tf(p.ct):null,st:STS[key]||srvSt(p),notes:NOTES[key]||'',pn:PN[key]!=null?PN[key]:((qe&&qe.pn)||'')}; show('edit'); }
     else if(a==='tools'){ keep(); EF={url:p.raw||''}; PR=null; show('tools'); }
     else if(a==='save'){ keep(); var sv=p?(STS[key]||srvSt(p)):'Pending'; if(sv==='Accepted') accept(); else if(sv==='Denied') deny(); else saveRest(); }
   }
@@ -27934,6 +27968,7 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     clock:svg('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'),
     name:svg('<path d="M11.5 15H7a4 4 0 0 0-4 4v2"/><path d="M21.378 16.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/><circle cx="10" cy="7" r="4"/>'),
     image:svg('<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>'),
+    gavel:svg('<path d="m14 13-8.381 8.38a1 1 0 0 1-3.001-3l8.384-8.381"/><path d="m16 16 6-6"/><path d="m21.5 10.5-8-8"/><path d="m8 8 6-6"/><path d="m8.5 7.5 8 8"/>'), undo:svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>'),
     yes:svg('<path d="M20 6 9 17l-5-5"/>'), no:svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
     x:svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',16)
   };
@@ -27958,7 +27993,7 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     DLG={m:m,ok:onOk,back:null}; D.documentElement.classList.add('v513lock');
     setTimeout(function(){ var f=m.querySelector('.v517db input,.v517db textarea,.v517db select,[data-v517ok]'); if(f) try{ f.focus(); }catch(e){} },30); return m; }
   function close(){ if(!DLG) return; var d=DLG; DLG=null; if(d.back) try{ d.back(); }catch(e){} d.m.remove(); D.documentElement.classList.remove('v513lock'); }
-  function confirmBox(title,text,fn){ dialog(title,text,'',fn,'Confirm',true); }
+  function confirmBox(title,text,fn,ok){ dialog(title,text,'',fn,ok||'Confirm',true); }
   function fld(label,id,val,ph,area,kind){
     if(kind==='tier'){ var tn=['Iron','Gold','Ruby','Sapphire','Pearl','Diamond'], cur=String(val||'Iron').toLowerCase(), m={silver:'gold',cobalt:'ruby'}; cur=m[cur]||cur; return '<label class="v517l"><span>'+E(label)+'</span><select id="'+id+'">'+tn.map(function(t){ return '<option'+(t.toLowerCase()===cur?' selected':'')+'>'+t+'</option>'; }).join('')+'</select></label>'; }
     if(kind==='color') return '<div class="v517l"><span>'+E(label)+'</span><div class="v518wheel" data-for="'+id+'"></div><input type="hidden" id="'+id+'" value="'+E(val||'')+'"></div>';
@@ -27996,15 +28031,15 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
   function drawLevels(){
     var h=host('levels'); if(!h) return; var s=st('levels'), L=[]; try{ L=LEVELS; }catch(e){}
     var counts={}; try{ BASE.forEach(function(r){ if(!r.rm) counts[r.lvl]=(counts[r.lvl]||0)+1; }); }catch(e){}
-    var rows=L.map(function(l,i){ return {l:l,i:i}; }).filter(function(x){ return match('levels',x.l.name+' '+(x.l.verifier||'')+' '+(x.l.id||'')) && (!s.f||s.f===(x.l.legacy?'legacy':x.l.unverified?'pending':'main')); });
+    var rows=L.map(function(l,i){ return {l:l,i:i}; }).filter(function(x){ return match('levels',x.l.name+' '+(x.l.verifier||'')+' '+(x.l.id||'')) && (!s.f||s.f===(x.l.legacy?'legacy':x.l.unverified?'pending':'main')||(s.f==='plat'&&isPlat(x.l))); });
     var pg=paged('levels',rows,25);
-    h.innerHTML=bar('levels',filt('levels','Name','Filter by name')+sel('levels','Status',[['','All'],['main','Main list'],['legacy','Legacy'],['pending','Pending']]),'Add level')+
+    h.innerHTML=bar('levels',filt('levels','Name','Filter by name')+sel('levels','Status',[['','All'],['main','Main list'],['legacy','Legacy'],['pending','Pending'],['plat','Platformer']]),'Add level')+
       table([{t:'Position'},{t:'Level'},{t:'Verifier'},{t:'Records',c:'v513c'},{t:'Points',c:'v513c'},{t:'Status'},{t:'',c:'v513c'}],pg.rows.map(function(x){
         var l=x.l, pv=''; try{ if(!l.unverified&&!l.legacy) pv=P2(window.pts(rank(l.id))); }catch(e){}
         return '<tr><td><b class="v516rk">'+(l.legacy||l.unverified?'-':'#'+(rank(l.id)||x.i+1))+'</b></td><td><span class="v517lv">'+(l.img?'<i class="v517th" style="background-image:url('+String(l.img).replace(/[()"'\s]/g,'')+')"></i>':'<i class="v517th"></i>')+'<span><b>'+E(l.name)+'</b><small>'+(l.id>0?'ID '+E(l.id):'No level ID')+'</small></span></span></td>'+
           '<td>'+(l.verifier?E(l.verifier):'<span class="v513na">None</span>')+'</td><td class="v513c">'+(counts[l.id]||0)+'</td><td class="v513c">'+(pv||'<span class="v513na">-</span>')+'</td>'+
-          '<td><span class="v517pill'+(l.unverified?' pend':'')+'"'+(l.legacy?' style="color:#99a1af;border-color:#6a7282;background:rgba(106,114,130,.2)"':'')+'>'+(l.legacy?'Legacy':l.unverified?'Pending':'Main list')+'</span></td>'+
-          '<td class="v513act">'+ib('data-v517up="'+x.i+'"',IC.up,'Move up',x.i&&!l.legacy?'':'v513off')+ib('data-v517dn="'+x.i+'"',IC.down,'Move down',!l.legacy&&x.i<L.length-1&&!(L[x.i+1]||{}).legacy?'':'v513off')+ib('data-v517mv="'+x.i+'"',IC.move,'Move level',l.legacy?'v513off':'')+ib('data-v517pd="'+x.i+'"',IC.clock,l.unverified?'Move to main list':'Move to Pending',l.legacy?'v513off':'')+ib('data-v552lg="'+x.i+'"','<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>',l.legacy?'Move to main list':'Move to Legacy')+ib('data-v517le="'+x.i+'"',IC.edit,'Edit level')+'<a class="v513ib" href="#/level/'+E(l.id)+'" data-tip="Open in new tab" aria-label="Open level">'+IC.ext+'</a>'+ib('data-v517ld="'+x.i+'"',IC.trash,'Delete level','v513del')+'</td></tr>'; }),'No levels found.')+pg.html;
+          '<td><span class="v517pill'+(l.unverified?' pend':'')+'"'+(l.legacy?' style="color:#99a1af;border-color:#6a7282;background:rgba(106,114,130,.2)"':'')+'>'+(l.legacy?'Legacy':l.unverified?'Pending':'Main list')+'</span>'+(isPlat(l)?' <span class="v517pill">Platformer</span>':'')+'</td>'+
+          '<td class="v513act">'+ib('data-v517up="'+x.i+'"',IC.up,'Move up',ownPos(l)>1&&!l.legacy?'':'v513off')+ib('data-v517dn="'+x.i+'"',IC.down,'Move down',!l.legacy&&ownPos(l)<=ownList(l).length?'':'v513off')+ib('data-v517mv="'+x.i+'"',IC.move,'Move level',l.legacy?'v513off':'')+ib('data-v517pd="'+x.i+'"',IC.clock,l.unverified?'Move to main list':'Move to Pending',l.legacy?'v513off':'')+ib('data-v552lg="'+x.i+'"','<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>',l.legacy?'Move to main list':'Move to Legacy')+ib('data-v517le="'+x.i+'"',IC.edit,'Edit level')+'<a class="v513ib" href="#/level/'+E(l.id)+'" data-tip="Open in new tab" aria-label="Open level">'+IC.ext+'</a>'+ib('data-v517ld="'+x.i+'"',IC.trash,'Delete level','v513del')+'</td></tr>'; }),'No levels found.')+pg.html;
   }
   function levelDialog(i){
     var lp=$('lpanel'), ls=$('lsel'); if(!lp||!ls) return; ls.value=String(i); try{ fillEditor(); }catch(e){}
@@ -28012,22 +28047,22 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     var m=dialog(i>=0?'Edit level':'Add level',i>=0?'Update level information, creators list, tags, etc.':'This will add a new level to the list. The verification is added as a record for the verifier.',lp,null);
     m.classList.add('v517wide'); DLG.back=function(){ try{ if(next&&next.parentNode===parent) parent.insertBefore(lp,next); else parent.appendChild(lp); }catch(e){} };
   }
-  function moveLevel(i,to){ var L=LEVELS; to=Math.max(1,Math.min(L.length,to|0)); if(!L[i]||to-1===i) return; var l=L.splice(i,1)[0]; L.splice(to-1,0,l); try{ logPos(to-1,to-1<i?'raised':'lowered',i+1); }catch(e){} try{ dirty(); }catch(e){} T('Level moved'); try{ rAdmin(); }catch(e){} }
+  function moveLevel(i,to){ var L=LEVELS, l=L[i]; if(!l||to===ownPos(l)) return; L.splice(i,1); var at=putOwn(l,to|0); if(at===i) return; try{ logPos(at,at<i?'raised':'lowered',i+1); }catch(e){} try{ dirty(); }catch(e){} T('Level moved'); try{ rAdmin(); }catch(e){} }
   /* ---------- Players = Users ---------- */
   function drawUsers(){
     var h=host('players'); if(!h||!$('locp')) return; var s=st('players'), names=[]; try{ names=players(); }catch(e){}
     var P={}; try{ P=STATE.players||{}; }catch(e){} var A={}; try{ A=STATE.avatars||{}; }catch(e){}
     var seen={}; names.concat(Object.keys(P)).forEach(function(n){ var k=String(n).toLowerCase(); if(k&&!seen[k]) seen[k]=names.filter(function(x){ return String(x).toLowerCase()===k; })[0]||n; });
     var cnt={}; try{ BASE.forEach(function(r){ if(!r.rm){ var k=String(r.user).toLowerCase(); cnt[k]=(cnt[k]||0)+1; } }); }catch(e){}
-    var rows=Object.keys(seen).sort().map(function(k){ return {k:k,n:seen[k]}; }).filter(function(x){ return match('players',x.n)&&(!s.f||(s.f==='pic')===!!A[x.k]); });
+    var rows=Object.keys(seen).sort().map(function(k){ return {k:k,n:seen[k]}; }).filter(function(x){ return match('players',x.n)&&(!s.f||(s.f==='ban'?!!(W.TML278&&TML278.banned(x.n)):(s.f==='pic')===!!A[x.k])); });
     var pg=paged('players',rows,25);
-    h.innerHTML=bar('players',filt('players','Name','Filter by name')+sel('players','Picture',[['','All'],['pic','Has a picture'],['nopic','No picture']]),'Set picture').replace(/<\/div>$/,'<button type="button" class="v513btn v513new" data-v517nm="">'+IC.name.replace(/(width|height)="20"/g,'$1="16"')+'<span>Change name</span></button></div>')+
+    h.innerHTML=bar('players',filt('players','Name','Filter by name')+sel('players','Show',[['','All'],['pic','Has a picture'],['nopic','No picture'],['ban','Banned']]),'Set picture').replace(/<\/div>$/,'<button type="button" class="v513btn v513new" data-v517nm="">'+IC.name.replace(/(width|height)="20"/g,'$1="16"')+'<span>Change name</span></button></div>')+
       table([{t:'User'},{t:'Country'},{t:'Records',c:'v513c'},{t:'Picture',c:'v513c'},{t:'',c:'v513c'}],pg.rows.map(function(x){
         var p=P[x.k]||{}, where=''; try{ where=(p.cc&&p.cc!=='us')?cname(p.cc):(p.state&&STATES[p.state]?STATES[p.state]+', United States':'United States'); }catch(e){ where='United States'; }
         var pic=''; try{ pic=av(x.n,'sm','margin:0'); }catch(e){} var fl=''; try{ fl=flagPre(x.n); }catch(e){}
-        var custom=!!(p.cc||p.state||p.flag);
-        return '<tr><td><a class="v513u" href="#/player/'+encodeURIComponent(x.n)+'">'+pic+'<span>'+E(x.n)+'</span></a></td><td><span class="v517fl">'+fl+'<span>'+E(where)+'</span></span></td><td class="v513c">'+(cnt[x.k]||0)+'</td>'+
-          '<td class="v513c '+(A[x.k]?'v513y':'v513n')+'">'+(A[x.k]?IC.yes:IC.no)+'</td><td class="v513act">'+ib('data-v517nm="'+E(x.n)+'"',IC.name,'Change name')+ib('data-v517ue="'+E(x.n)+'"',IC.edit,'Edit country')+ib('data-v517up2="'+E(x.n)+'"',IC.image,'Change picture')+
+        var custom=!!(p.cc||p.state||p.flag), bn=W.TML278&&TML278.info?TML278.info(x.n):null;
+        return '<tr><td><a class="v513u" href="#/player/'+encodeURIComponent(x.n)+'">'+pic+'<span>'+E(x.n)+'</span></a>'+(bn?' <span class="v517pill" style="color:hsl(355,68%,47%);border-color:hsl(0,100%,50%);background:hsla(344,58%,17%,.85)">Banned</span>':'')+'</td><td><span class="v517fl">'+fl+'<span>'+E(where)+'</span></span></td><td class="v513c">'+(cnt[x.k]||0)+'</td>'+
+          '<td class="v513c '+(A[x.k]?'v513y':'v513n')+'">'+(A[x.k]?IC.yes:IC.no)+'</td><td class="v513act">'+ib('data-v517nm="'+E(x.n)+'"',IC.name,'Change name')+ib('data-v517ue="'+E(x.n)+'"',IC.edit,'Edit country')+ib('data-v517up2="'+E(x.n)+'"',IC.image,'Change picture')+(bn?ib('data-v553un="'+E(x.n)+'"',IC.undo,'Revoke ban'):ib('data-v553bn="'+E(x.n)+'"',IC.gavel,'Ban user'))+
           '<a class="v513ib" href="#/player/'+encodeURIComponent(x.n)+'" data-tip="Open in new tab" aria-label="Open profile">'+IC.ext+'</a>'+ib('data-v517ur="'+E(x.k)+'"',IC.trash,custom?'Reset country':'Already the default country','v513del'+(custom?'':' v513off'))+'</td></tr>'; }),'No users found.')+pg.html;
   }
   /* change a player's name: works for accounts and placeholder players; the server moves everything saved under the old name */
@@ -28050,10 +28085,20 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     var i=$('v517nw'), n=$('v517nn'); i.setAttribute('list','v517nl'); n.maxLength=30; if(who){ i.readOnly=true; setTimeout(function(){ n.focus(); },60); }
     if(call) call('nameList',{}).then(function(r){ if(!r||!r.ok) return; L=r.names||[]; var d=$('v517nl'); if(d) d.innerHTML=L.map(function(x){ return '<option value="'+E(x.n)+'">'+(x.acc?'':'Placeholder')+'</option>'; }).join(''); },function(){});
   }
+  /* ban a player with a reason and an end date, like AREDL's "Ban user" (the server keeps the history they see in their settings) */
+  function banDialog(who){
+    var m=dialog('Ban user','They disappear from the leaderboard, their records are hidden and they can\'t submit new ones. Nothing is deleted: revoking the ban brings everything back.',
+      '<label class="v517l"><span>Reason</span><textarea id="v553why" maxlength="300" rows="3" placeholder="Enter a ban reason"></textarea></label><p style="margin:-6px 0 12px;font-size:14px;line-height:1.35;color:hsl(var(--secondary-light,0 0% 64%));opacity:.85">Public reason for the ban, that will be publicly shown to the user.</p>'+
+      '<label class="v517l"><span>Expires at</span><input id="v553end" type="datetime-local"></label><p style="margin:-6px 0 12px;font-size:14px;line-height:1.35;color:hsl(var(--secondary-light,0 0% 64%));opacity:.85">Leave empty for permanent.</p>',function(){
+      var why=$('v553why').value.trim(), e=$('v553end').value, until=e?new Date(e).getTime():0;
+      if(!why){ T('Enter a ban reason'); $('v553why').focus(); return false; } if(e&&!(until>Date.now())){ T('Pick an end date in the future'); return false; }
+      TML278.setBan(who,true,{why:why,until:until}).then(function(){ redraw('players'); }); redraw('players'); },'Ban User',true);
+    m.querySelector('h2').textContent='Ban '+who;
+  }
   function borrow(el,title,desc){ if(!el) return; var parent=el.parentNode, next=el.nextSibling; dialog(title,desc,el,null); DLG.back=function(){ try{ if(next&&next.parentNode===parent) parent.insertBefore(el,next); else parent.appendChild(el); }catch(e){} }; }
   /* ---------- Activity = Audit Logs ---------- */
   var LOG=null, LBUSY=false;
-  var ACTN={rename:'Name changed',mergeOk:'Merge accepted',mergeNo:'Merge denied',recAccept:'Record accepted',recDecline:'Record denied',recAdd:'Record added',recRemove:'Record removed',recDate:'Record date changed',lvlAdd:'Level added',lvlMove:'Level moved',lvlRemove:'Level removed',lvlEdit:'Level edited',listEdit:'List edited',sugPromote:'Suggestion moved',adminAdd:'Admin added',adminRemove:'Admin removed'};
+  var ACTN={banAdd:'Player banned',banRemove:'Ban revoked',rename:'Name changed',mergeOk:'Merge accepted',mergeNo:'Merge denied',recAccept:'Record accepted',recDecline:'Record denied',recAdd:'Record added',recRemove:'Record removed',recDate:'Record date changed',lvlAdd:'Level added',lvlMove:'Level moved',lvlRemove:'Level removed',lvlEdit:'Level edited',listEdit:'List edited',sugPromote:'Suggestion moved',adminAdd:'Admin added',adminRemove:'Admin removed'};
   function drawLog(){
     var h=host('activity'); if(!h) return; var s=st('activity');
     if(LOG===null&&!LBUSY){ var c=W.TML221&&TML221._x; if(c&&c.call){ LBUSY=true; c.call('auditList',{n:200}).then(function(r){ LBUSY=false; LOG=(r&&r.ok)?(r.log||[]):[]; drawLog(); },function(){ LBUSY=false; LOG=[]; drawLog(); }); } else LOG=[]; }
@@ -28084,9 +28129,11 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     if(a=t.closest('[data-v552lg]')){ try{ adminAct('leg',a.getAttribute('data-v552lg'),a); }catch(x){} return; }
     if(a=t.closest('[data-v517pd]')){ if(a.classList.contains('v513off')) return; try{ adminAct('unv',a.getAttribute('data-v517pd'),a); }catch(x){} return; }
     if(a=t.closest('[data-v517le]')){ levelDialog(+a.getAttribute('data-v517le')); return; }
-    if(a=t.closest('[data-v517mv]')){ if(a.classList.contains('v513off')) return; var mi=+a.getAttribute('data-v517mv'), ml=LEVELS[mi]; dialog('Move level','Pick the new position for '+(ml?ml.name:'this level')+'.','<label class="v517l"><span>New Position</span><input id="v517np" type="number" min="1" max="'+LEVELS.length+'" value="'+(mi+1)+'"></label><p class="v517pv" id="v517pv"></p>',function(){ var n=+val('v517np'); if(!(n>=1)){ T('Pick a position'); return false; } moveLevel(mi,n); },'Move level');
-      var np=$('v517np'), pv=$('v517pv'); var upd=function(){ var n=Math.max(1,Math.min(LEVELS.length,+np.value||1)); pv.innerHTML='Move preview: <b>#'+(mi+1)+'</b> → <b>#'+n+'</b>'+(LEVELS[n-1]&&n-1!==mi?' ('+(n-1<mi?'above':'below')+' '+E(LEVELS[n-1].name)+')':''); }; np.oninput=upd; upd(); return; }
+    if(a=t.closest('[data-v517mv]')){ if(a.classList.contains('v513off')) return; var mi=+a.getAttribute('data-v517mv'), ml=LEVELS[mi]; dialog('Move level','Pick the new position for '+(ml?ml.name:'this level')+'.','<label class="v517l"><span>New Position</span><input id="v517np" type="number" min="1" max="'+(ml?ownList(ml).length+1:LEVELS.length)+'" value="'+(ml?ownPos(ml):mi+1)+'"></label><p class="v517pv" id="v517pv"></p>',function(){ var n=+val('v517np'); if(!(n>=1)){ T('Pick a position'); return false; } moveLevel(mi,n); },'Move level');
+      var np=$('v517np'), pv=$('v517pv'); var own=ml?ownList(ml):[], cp=ml?ownPos(ml):mi+1, upd=function(){ var n=Math.max(1,Math.min(own.length+1,+np.value||1)), nx=n<cp?own[n-1]:n>cp?own[n-2]:null; pv.innerHTML='Move preview: <b>#'+cp+'</b> → <b>#'+n+'</b>'+(nx?' ('+(n<cp?'above':'below')+' '+E(nx.name)+')':''); }; np.oninput=upd; upd(); return; }
     if(a=t.closest('[data-v517ld]')){ var di=+a.getAttribute('data-v517ld'), dl=LEVELS[di]; confirmBox('Delete level','Are you sure you want to delete '+(dl?dl.name:'this level')+' from the list? Its records are removed too. This action cannot be undone.',function(){ var f=D.createElement('button'); f.setAttribute('data-armed','1'); try{ adminAct('rmlvl',di,f); }catch(x){} }); return; }
+    if(a=t.closest('[data-v553bn]')){ banDialog(a.getAttribute('data-v553bn')); return; }
+    if(a=t.closest('[data-v553un]')){ var bw=a.getAttribute('data-v553un'); confirmBox('Revoke ban','Are you sure you want to manually revoke this ban? This will restore the user\'s account status from before the ban.',function(){ TML278.setBan(bw,false).then(function(){ redraw('players'); }); redraw('players'); },'Revoke ban'); return; }
     if(a=t.closest('[data-v517nm]')){ nameDialog(a.getAttribute('data-v517nm')); return; }
     if(a=t.closest('[data-v517ue]')){ var un=a.getAttribute('data-v517ue'); try{ locFill(un); }catch(x){} var lp=$('locf'); borrow(lp,'Edit user','Pick the country (and state) whose flag shows next to '+un+'.'); return; }
     if(a=t.closest('[data-v517up2]')){ var pn=a.getAttribute('data-v517up2'), pf2=$('af'); borrow(pf2&&pf2.closest('.panel'),'Change picture','Pick a picture for '+pn+'. It shows next to their name everywhere.'); var ip=$('apn'); if(ip) ip.value=pn; return; }

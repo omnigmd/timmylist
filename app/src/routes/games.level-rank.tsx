@@ -100,7 +100,7 @@ function LevelRank() {
   const lv = (id: string | number | null) => levels.find((l) => String(l.id) === String(id));
   const signedIn = !!(A.user && A.profile);
   // "Only Completed Levels" needs the player's records
-  useEffect(() => { if (!signedIn || !A.profile?.username) { setDone(null); return; } get<Profile>("/users/" + encodeURIComponent(A.profile.username)).then((p) => setDone(new Set(p.records.map((r) => String(r.level?.id)).concat(p.created?.map((c) => String(c.id)) ?? []))), () => setDone(new Set())); }, [signedIn, A.profile?.username]);
+  useEffect(() => { if (!signedIn || !A.profile?.username) { setDone(null); return; } get<Profile>("/users/" + encodeURIComponent(A.profile.username) + "?list=all").then((p) => setDone(new Set(p.records.map((r) => String(r.level?.id)).concat(p.created?.map((c) => String(c.id)) ?? []))), () => setDone(new Set())); }, [signedIn, A.profile?.username]);
   const maxPos = levels.reduce((m, l) => Math.max(m, l.position || 0), 0);
   const pool = (c: Settings) => { const a = c.start.trim() ? Number(c.start) : 0, b = c.end.trim() ? Number(c.end) : Infinity; const [lo, hi] = [a, b].sort((x, y) => x - y); return levels.filter((l) => (!c.only || !signedIn || (done?.has(String(l.id)) ?? false)) && l.position! >= lo && l.position! <= hi); };
   const deal = (c: Settings) => { const p = pool(c); const n = Math.min(Number(c.count) || p.length, p.length); const pick2 = shuffle(p).slice(0, n); return { pool: pick2.map((l) => l.id), slots: pick2.map(() => null), checked: false, elapsed: 0 }; };

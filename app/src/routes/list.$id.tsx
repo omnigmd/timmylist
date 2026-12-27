@@ -3,34 +3,35 @@ import { ScrollView } from "../components/ui/scroll";
 import { VideoPlayer, getVideoIdFromURL } from "../components/VideoPlayer";
 import { PartnerDialog } from "../components/PartnerDialog";
 import { tagDescription } from "../lib/tags";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { pageNo, text, useUrl } from "../lib/url";
-import { Link, createFileRoute, notFound } from "@tanstack/react-router";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { keepList, pageNo, text, useUrl } from "../lib/url";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { Collapsible } from "radix-ui";
-import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, Info, MessageCircleWarning } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, Info, MessageCircleWarning, Smartphone } from "lucide-react";
 import { Box, Dialog, Tip } from "../components/SettingsDialog";
 import { toast } from "../components/Toaster";
 import clsx from "clsx";
-import { get, type Change, type Level, type LevelDetails, type LevelUpdate, type Record as Rec } from "../lib/api";
+import { get, orNotFound, type Change, type Level, type LevelDetails, type LevelUpdate, type Record as Rec } from "../lib/api";
 import { VideoIcon } from "../components/VideoIcon";
 import { Pager } from "../components/Picker";
 import { TEXT_SHADOW, tierOf } from "../lib/packs";
 import { useAuth } from "../lib/auth";
 import { timeline } from "../lib/timeMachine";
 import { usePageBackground } from "../components/Background";
-import { Flag, SearchBar, UserChip, fmtDate } from "../components/aredl";
+import { Flag, SearchBar, UserChip, fmtDate, fmtTime } from "../components/aredl";
+import { useIdl } from "../lib/idl";
 
 export const Route = createFileRoute("/list/$id")({
   loader: async ({ params }) => {
     const [level, changes, all] = await Promise.all([
-      get<LevelDetails>("/levels/" + encodeURIComponent(params.id)).catch(() => { throw notFound(); }),
+      get<LevelDetails>("/levels/" + encodeURIComponent(params.id)).catch(orNotFound),
       get<Change[]>("/changelog").catch(() => [] as Change[]),
       get<Level[]>("/levels").catch(() => [] as Level[]),
     ]);
     return { level, changes, all };
   },
   head: ({ loaderData }) => ({
-    meta: loaderData ? [{ title: (loaderData.level.position ? "#" + loaderData.level.position + " - " : loaderData.level.legacy ? "Legacy - " : "Pending - ") + loaderData.level.name }] : [{ title: "Unknown Level" }],
+    meta: loaderData ? [{ title: (loaderData.level.position ? "#" + loaderData.level.position + " - " : "") + loaderData.level.name }] : [{ title: "Unknown Level" }],
   }),
   component: LevelPage,
   notFoundComponent: () => <NotFound text="Level not found" />,
@@ -69,11 +70,11 @@ function Stat({ label, children, info, partner }: { label: string; children: Rea
 }
 const VAL = "flex justify-center items-center text-secondary-foreground clamp-[text-xl-3xl-clamp]";
 
-const COPY_TAG: { [k: string]: string } = { ldm: "bg-cyan-transparent text-cyan-light border-cyan", bugfix: "bg-confirm-transparent text-confirm-light border-confirm", globedcopy: "bg-claimed-transparent text-claimed-light border-claimed" };
+const COPY_TAG: { [k: string]: string } = { startpos: "bg-purple-transparent text-purple-light border-purple", ldm: "bg-cyan-transparent text-cyan-light border-cyan", bugfix: "bg-confirm-transparent text-confirm-light border-confirm", globedcopy: "bg-claimed-transparent text-claimed-light border-claimed" };
 // AREDL's "Custom Copies" window: the approved copy IDs of a level, a "Check ID status" box, and cards that copy their ID
 function Copies({ copies, onClose }: { copies: NonNullable<LevelDetails["custom_copies"]>; onClose: () => void }) {
   const [q, setQ] = useState("");
-  const ok = q && copies.some((c) => String(c.id) === q);
+  const found = q ? copies.find((c) => String(c.id) === q) : undefined, listed = copies.filter((c) => c.published !== false);
   const copy = (id: string) => navigator.clipboard.writeText(id).then(() => toast("Copied ID " + id + " to clipboard!", "info"), () => toast("Could not copy to clipboard.", true));
   return (
     <Dialog width="w-3xl" title="Custom Copies" sub="These are custom copies for this level that have already been reviewed by our staff. Some copies are not shown here, so you can also try using the field below to check if a specific ID was previously allowed or not. If you want to use a copy that has not been reviewed yet for a submission, please contact our support on Discord to get it approved." onClose={onClose}>
@@ -81,17 +82,20 @@ function Copies({ copies, onClose }: { copies: NonNullable<LevelDetails["custom_
         <label htmlFor="copy_check">Check ID status</label>
         <input id="copy_check" inputMode="numeric" autoComplete="off" placeholder="Search for a specific custom copy ID..." value={q} onChange={(e) => setQ(e.target.value.replace(/\D/g, ""))}
           className="rounded-md bg-background-darker p-4 text-lg ring-offset-background transition-colors placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring w-fit field-sizing-content max-w-full" />
-        {q && <p aria-live="polite" className={ok ? "text-confirm" : "text-claimed"}>{ok ? "This copy was previously allowed." : "This copy has not been reviewed yet."}</p>}
-        <h3 className="text-lg font-semibold mt-2">Allowed copies</h3>
+        {q && <p aria-live="polite" className={!found ? "text-claimed" : found.status === "Banned" ? "text-destructive" : "text-confirm"}>{!found ? "This copy has not been reviewed yet." : found.status === "Banned" ? <>This copy was previously banned. (Notes: {found.notes})</> : "This copy was previously allowed."}</p>}
+        {([["Allowed copies", "mt-2", listed.filter((c) => c.status !== "Banned")], ["Banned copies", "mt-4", listed.filter((c) => c.status === "Banned")]] as const).filter(([, , l]) => l.length).map(([title, gap, l]) => (
+        <Fragment key={title}>
+        <h3 className={"text-lg font-semibold " + gap}>{title}</h3>
         <div className="flex flex-wrap items-center gap-4 py-2">
-          {copies.map((c) => (
+          {l.map((c) => (
             <div key={String(c.id)} role="button" tabIndex={0} onClick={() => copy(String(c.id))} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); copy(String(c.id)); } }} className="max-w-xs w-full rounded-xl border p-2 transition-colors bg-background-light hover:bg-background-darker cursor-pointer">
-              {c.type && <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className={clsx("group rounded-sm px-2 py-1 font-medium uppercase", COPY_TAG[c.type.replace(/\W/g, "").toLowerCase()] ?? "bg-gray-500/20 text-gray-500 border-gray-500")}><p>{c.type}</p></div></div>}
+              {c.type && <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className={clsx("group rounded-sm px-2 py-1 font-medium uppercase", COPY_TAG[c.type.replace(/\W/g, "").toLowerCase()] ?? "bg-gray-500/20 text-gray-500 border-gray-500")}><p>{c.type.replace(/([a-z])([A-Z])/g, "$1 $2")}</p></div></div>}
               <h4 className="font-semibold text-2xl">ID: {c.id}</h4>
               <p className="text-secondary-light break-words">Notes: {c.notes || "No description provided."}</p>
             </div>
           ))}
         </div>
+        </Fragment>))}
       </div>
     </Dialog>
   );
@@ -205,7 +209,7 @@ type Item = { rec: Rec } | { upd: LevelUpdate };
 const at = (s: string | null | undefined) => { const t = Date.parse(s || ""); return Number.isNaN(t) ? 0 : t; };
 function Records({ level }: { level: LevelDetails }) {
   const A = useAuth();
-  const [{ search: q, page }, setRec] = useUrl("records", { search: "", page: 1 }, (v) => { const o = v as { search?: unknown; page?: unknown } | undefined; return o && typeof o === "object" ? { search: text()(o.search) ?? "", page: pageNo(o.page) ?? 1 } : undefined; });
+  const [{ search: q, page }, setRec] = useUrl("records", { search: "", page: 1 }, (v) => { const o = v as { search?: unknown; page?: unknown } | undefined; return o && typeof o === "object" ? { search: text()(o.search) ?? "", page: pageNo(o.page) ?? 1 } : undefined; }, true);
   const setPage = (n: number) => setRec((o) => ({ ...o, page: n }));
   const [upds, setUpds] = useState<LevelUpdate[]>([]);
   useEffect(() => { setUpds([]); A.call<{ updates?: LevelUpdate[] }>("lvlInfo", { lv: String(level.id) }).then((r) => setUpds(r.updates || []), () => {}); }, [level.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -234,7 +238,7 @@ function Records({ level }: { level: LevelDetails }) {
                 <ScrollView className="min-h-0 flex-1 px-3 w-full">
                   {items.map((x) => "upd" in x ? (
                     <div key={"u" + x.upd.id} className="py-2">
-                      <div className="flex items-center gap-3"><Sep c="flex-1" /><span className="text-xs font-semibold uppercase text-secondary-light">{at(x.upd.d) ? new Date(at(x.upd.d)).toLocaleDateString("en-US", /^\d{4}-\d\d-\d\d$/.test(x.upd.d) ? { timeZone: "UTC" } : undefined) : x.upd.d}</span><Sep c="flex-1" /></div>
+                      <div className="flex items-center gap-3"><Sep c="flex-1" /><span className="text-xs font-semibold uppercase text-secondary-light">{at(x.upd.d) ? new Date(at(x.upd.d)).toLocaleDateString(undefined, /^\d{4}-\d\d-\d\d$/.test(x.upd.d) ? { timeZone: "UTC" } : undefined) : x.upd.d}</span><Sep c="flex-1" /></div>
                       <div className="py-2 text-center">
                         <p className="font-semibold uppercase text-secondary-foreground">{x.upd.t} Update</p>
                         <p className="mt-1 text-secondary-light italic">{x.upd.x}</p>
@@ -248,9 +252,10 @@ function Records({ level }: { level: LevelDetails }) {
                       </div>
                       <div className="flex flex-col flex-1">
                         <UserChip name={x.rec.submitted_by.name} className="py-0.5 px-1 ml-1 clamp-[text-xs-base-clamp] bg-transparent text-secondary-foreground" />
-                        <p className="clamp-[text-xs-base-clamp] text-secondary-light leading-none mb-1 ml-2">{fmtDate(x.rec.achieved_at)}</p>
+                        <p className="clamp-[text-xs-base-clamp] text-secondary-light leading-none mb-1 ml-2">{x.rec.completion_time ? fmtTime(x.rec.completion_time) : fmtDate(x.rec.achieved_at)}</p>
                       </div>
                       <div className="flex justify-end gap-2 items-center">
+                        {x.rec.mobile && <Tip text="Mobile"><Smartphone aria-label="Mobile" /></Tip>}
                         {x.rec.video_url && (
                           <a href={x.rec.video_url} target="_blank" rel="noopener" aria-label={"Watch " + x.rec.submitted_by.name + "'s completion"}>
                             <VideoIcon url={x.rec.video_url} className="w-13 h-11 hover:scale-105 transition-transform" />
@@ -273,7 +278,10 @@ function Records({ level }: { level: LevelDetails }) {
 function LevelPage() {
   const { level, changes, all } = Route.useLoaderData();
   usePageBackground(level.thumbnail);
-  const copies = level.custom_copies || [];
+  const copies = level.custom_copies || [], listed = copies.filter((c) => c.published !== false), allowed = listed.filter((c) => c.status !== "Banned").length;
+  const idl = useIdl(!!level.legacy && !level.platformer).find((l) => l.name === level.name), idlPos = idl ? (level.legacy ? idl.position : idl.formerRank) ?? -1 : -1;
+  // AREDL: a level without an NLW tier shows its estimated placement while it is pending, and no box at all once it is placed
+  const estimate = !level.nlw_tier && level.nlw_tier_estimate ? level.nlw_tier_estimate : null;
   const [showCopies, setShowCopies] = useState(false);
   // AREDL: clicking a tag filters the level list by it and says so
   const go = Route.useNavigate();
@@ -284,15 +292,15 @@ function LevelPage() {
   const vid = level.verification?.youtube_id || level.records.find((r) => r.youtube_id)?.youtube_id || null;
   // AREDL plays the verification link itself (YouTube, Twitch or Medal) when there is one
   const vurl = (() => { const u = level.verification?.video_url || null; return u && getVideoIdFromURL(u).provider !== "Unknown" && getVideoIdFromURL(u).provider !== "Bilibili" ? u : null; })();
-  // AREDL: with no creators listed, the publisher's label says "Publisher + Creator" and the box is shorter
+  // AREDL: with no creators listed, the publisher's label says "Publisher & Creator" and the box is shorter
   const solo = !level.creators.length;
   const people: [string, ReactNode, string[]][] = [
-    ["p", solo ? <>Publisher +<br />Creator</> : "Publisher", level.publisher ? [level.publisher] : []],
+    ["p", solo ? "Publisher & Creator" : "Publisher", level.publisher ? [level.publisher] : []],
     ["v", "Verifier", level.verifier ? [level.verifier] : []],
     ["c", level.creators.length === 1 ? "Creator" : "Creators", level.creators],
   ];
   return (
-    <section className="flex shrink-0 lg:snap-none h-full lg:shrink lg:basis-3/4 lg:min-w-0 lg:flex-3 gap-x-2">
+    <>
       <div className="flex shrink-0 snap-start w-screen lg:shrink lg:basis-2/4 lg:min-w-0 lg:w-max lg:snap-none lg:flex-col lg:flex-2">
         <div className="flex flex-col items-center w-full h-full bg-background-dark rounded-2xl clamp-[p-3-5-clamp]">
           <div className="flex flex-col items-start w-full">
@@ -309,7 +317,7 @@ function LevelPage() {
                     <div className="flex flex-wrap">
                       <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
                         {level.packs.map((p) => (
-                          <Link key={p.name} to="/packs/$id" params={{ id: p.name }}>
+                          <Link key={p.name} to="/packs/$id" params={{ id: p.name }} search={keepList}>
                             <div className="group rounded-sm px-2 py-1 text-secondary-foreground hover:opacity-90 cursor-pointer transition-colors" style={{ background: tierOf(p.tier).bg, textShadow: TEXT_SHADOW }}><p>{p.name}</p></div>
                           </Link>
                         ))}
@@ -344,26 +352,27 @@ function LevelPage() {
                 <div className="flex mr-4 mb-2">
                   <Stat label="LEVEL ID">
                     <div className="flex flex-col items-center">
-                      <span className={VAL + " leading-none"}>{level.level_id ?? "-"}</span>
-                      {!!copies.length && <button type="button" onClick={() => setShowCopies(true)} className="w-fit clamp-[text-2xs-lg-clamp] font-medium leading-tight border-b-2 text-secondary-light hover:text-secondary-foreground transition-colors cursor-pointer">+ {copies.length} custom cop{copies.length === 1 ? "y" : "ies"}</button>}
+                      <span className={clsx(VAL, listed.length > 0 && "leading-none")}>{level.level_id ?? "-"}</span>
+                      {!!listed.length && <button type="button" onClick={() => setShowCopies(true)} className="w-fit clamp-[text-2xs-lg-clamp] font-medium leading-tight border-b-2 text-secondary-light hover:text-secondary-foreground transition-colors cursor-pointer">{allowed ? "+ " + allowed + " custom cop" + (allowed > 1 ? "ies" : "y") : "Show banned copies"}</button>}
                     </div>
                   </Stat>
                   {/* AREDL: a legacy level has no list points, its place on the Insane Demon List stands there instead */}
-                  {level.legacy && !level.platformer ? <Stat label="idl rank" info="What is IDL?" partner="IDL"><span className={VAL}>-</span></Stat> : <Stat label="list points"><span className={VAL}>{level.position ? level.points : "Pending"}</span></Stat>}
+                  {level.legacy && !level.platformer ? <Stat label="idl rank" info="What is IDL?" partner="IDL"><span className={VAL}>{idlPos !== -1 && idl ? <a className="flex items-center" href={"https://insanedemonlist.com/level/" + idl.id} target="_blank" rel="noopener">#{idlPos}<ExternalLink className="ml-1 clamp-[text-xs-sm-clamp]" /></a> : "-"}</span></Stat> : <Stat label="list points"><span className={VAL}>{level.pending ? "Pending" : level.points}</span></Stat>}
                   <Stat label="edel enjoyment" info="What is EDEL?" partner="EDEL"><span className={VAL}>{level.edel_enjoyment ? String(Math.round(level.edel_enjoyment * 100) / 100) : "-"}{level.is_edel_pending && <EdelPending />}</span></Stat>
                 </div>
                 <div className="flex mr-4 mb-2">
                   {(() => {
                     // AREDL's LevelInfo: a level tagged NONG labels its song box "nong download" (with the SFH info);
-                    // a Newgrounds song still shows its ID, and with no song the box links to Song File Hub
+                    // a Newgrounds song still shows its ID, and with no song the box links to Song File Hub. One of the game's own songs is "DEFAULT"
                     const nong = (level.tags ?? []).includes("NONG");
                     const ng = level.song.newgrounds_id;
                     const href = ng ? "https://www.newgrounds.com/audio/listen/" + ng : level.song.url ? level.song.url : nong ? "https://songfilehub.com/songs?name=" + level.name : undefined;
-                    const data = ng ? String(ng) : level.song.url ? "LINK" : nong ? "SFH" : "-";
+                    const data = ng ? String(ng) : level.song.url ? "LINK" : nong ? "SFH" : level.song.name ? "DEFAULT" : "-";
                     const body = <span className={VAL}>{href ? <a className="flex items-center" href={href} target="_blank" rel="noopener">{data}<ExternalLink className="ml-1 clamp-[text-xs-sm-clamp]" /></a> : data}</span>;
                     return nong ? <Stat label="nong download" info="What is SFH?" partner="SFH">{body}</Stat> : <Stat label="song">{body}</Stat>;
                   })()}
-                  <Stat label="NLW Tier" info="What is NLW?" partner="NLW"><span className={VAL}>{level.nlw_tier || "-"}</span></Stat>
+                  {!estimate ? <Stat label="NLW Tier" info="What is NLW?" partner="NLW"><span className={VAL}>{level.nlw_tier || "-"}</span></Stat>
+                    : level.pending && <Stat label="Estimated Placement" info="This is an estimate of where this level will place, usually in the form of an NLW Tier."><span className={VAL}>{estimate}</span></Stat>}
                   {!level.platformer && <Stat label="gddl tier" info="What is GDDL?" partner="GDDL"><span className={VAL}>{level.gddl_tier ? <a className="flex items-center" href={"https://gdladder.com/level/" + level.level_id} target="_blank" rel="noopener">{Math.round(level.gddl_tier)}<ExternalLink className="ml-1 clamp-[text-xs-sm-clamp]" /></a> : "-"}</span></Stat>}
                 </div>
                 {showCopies && <Copies copies={copies} onClose={() => setShowCopies(false)} />}
@@ -388,6 +397,6 @@ function LevelPage() {
         </div>
       </div>
       <Records level={level} />
-    </section>
+    </>
   );
 }
