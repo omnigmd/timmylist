@@ -1,5 +1,5 @@
 import { probe as mediaProbe } from "../_lib/mediaprobe.js";
-import { sendDm, recordMessage, dmStatus } from "../_lib/discorddm.js";
+import { sendDm, recordMessage, dmStatus, setBotAvatar } from "../_lib/discorddm.js";
 // Likes/dislikes, chat and voice-call signalling for The Timmylist (Cloudflare Pages Function, /api/social).
 // Writes to Firestore with the same service account the Discord link and live wheel use, so the
 // Firestore security rules do not need to change.
@@ -1349,6 +1349,13 @@ export async function onRequestPost(context) {
       if (a === "sqDmCheck") {
         if (!st.owner) return json({ error: "forbidden" }, 403);
         return json(Object.assign({ ok: true }, await dmStatus(env.DISCORD_BOT_TOKEN, await discordIdOf(sa, uid))));
+      }
+      // owner: give the Discord bot the site's round T icon as its picture
+      if (a === "sqBotAvatar") {
+        if (!st.owner) return json({ error: "forbidden" }, 403);
+        if (!env.DISCORD_BOT_TOKEN) return json({ error: "no-bot", message: "The bot's token isn't set." }, 400);
+        const img = await env.ASSETS.fetch(new URL("/icon-512.png", request.url)); if (!img.ok || !/image\/png/.test(img.headers.get("content-type") || "")) return json({ error: "no image" }, 500);
+        return json(await setBotAvatar(env.DISCORD_BOT_TOKEN, await img.arrayBuffer()));
       }
       // AREDL's pencil and ruler ("Open tools"): the Exif Checker
       if (a === "sqProbe") {

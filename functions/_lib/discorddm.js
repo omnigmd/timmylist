@@ -40,3 +40,9 @@ export async function dmStatus(token, discordId) {
   for (const x of (g.ok ? g.j : []).slice(0, 10)) { const r = discordId ? await call(token, "/guilds/" + x.id + "/members/" + discordId) : { ok: false }; servers.push({ name: x.name, member: r.ok }); }
   return { token: true, works: me.ok, bot: me.ok ? me.j.username : "", botId: me.ok ? me.j.id : "", servers };
 }
+// set the bot's profile picture (png bytes)
+export async function setBotAvatar(token, bytes) {
+  let s = ""; const b = new Uint8Array(bytes); for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+  const r = await call(token, "/users/@me", "PATCH", { avatar: "data:image/png;base64," + btoa(s) });
+  return r.ok ? { ok: true, bot: r.j.username, avatar: r.j.avatar ? "https://cdn.discordapp.com/avatars/" + r.j.id + "/" + r.j.avatar + ".png?size=512" : "" } : { ok: false, status: r.status, message: String(r.j.message || "").slice(0, 200), errors: JSON.stringify(r.j.errors || {}).slice(0, 300) };
+}
