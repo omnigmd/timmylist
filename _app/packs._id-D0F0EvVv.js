@@ -1,0 +1,1 @@
+import{Jn as e,fr as t,pr as n,ur as r}from"./index-DmE8cTWW.js";var i=n(t()),a=r();function o(){return i.useEffect(()=>{document.title=`Unknown Pack`},[]),a.jsx(e,{text:`Pack not found.`})}export{o as notFoundComponent};

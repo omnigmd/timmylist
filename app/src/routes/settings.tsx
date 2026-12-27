@@ -394,15 +394,15 @@ function PasswordSection() {
       <p className={TEXT}>{has ? (mail ? "Your email is " + mail + ". It is only used to log in and to reset your password." : "Your account has no email yet. Add one to be able to reset your password if you ever forget it.") : "Set a password to also log in with your username or email. The email is only used to log in and to reset your password."}</p>
       <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (ready) run({ loading: "Updating password...", error: "Failed to update password: ", success: "Password updated" }, () => A.setPassword(cur, next, email.trim()), () => { setCur(""); setNext(""); setAgain(""); }); }}>
         <div className="flex flex-col lg:flex-row gap-4">
-          {has ? <TextBox id="cur-pass" label="Current password" type="password" placeholder="Your current password" auto="current-password" value={cur} onChange={setCur} /> : <TextBox id="set-email" label="Email" type="email" placeholder="you@example.com" auto="email" value={email} onChange={setEmail} errors={eMail} />}
-          <TextBox id="new-pass" label="New password" type="password" placeholder="At least 8 characters" auto="new-password" value={next} onChange={setNext} errors={eNext} />
-          <TextBox id="new-pass2" label="Confirm new password" type="password" placeholder="Repeat it" auto="new-password" value={again} onChange={setAgain} errors={eAgain} />
+          {has ? <TextBox id="cur-pass" label="Current password:" type="password" placeholder="Your current password" auto="current-password" value={cur} onChange={setCur} /> : <TextBox id="set-email" label="Email:" type="email" placeholder="Your email address" auto="email" value={email} onChange={setEmail} errors={eMail} />}
+          <TextBox id="new-pass" label="New password:" type="password" placeholder="At least 8 characters" auto="new-password" value={next} onChange={setNext} errors={eNext} />
+          <TextBox id="new-pass2" label="Confirm new password:" type="password" placeholder="Repeat the new password" auto="new-password" value={again} onChange={setAgain} errors={eAgain} />
         </div>
         <SubmitButton label={has ? "Change password" : "Set password"} busy={busy} disabled={!ready} className="w-fit" />
       </form>
       {has && !mail && (
         <form className="flex flex-col lg:flex-row gap-4 lg:items-end" onSubmit={(e) => { e.preventDefault(); if (cur && email && !eMail) run({ loading: "Sending email...", error: "Failed to add email: ", success: "Open the link we sent to " + email.trim() + " to finish" }, () => A.setEmail(cur, email.trim()), () => { setCur(""); setEmail(""); }); }}>
-          <TextBox id="add-email" label="Add an email" type="email" placeholder="you@example.com" auto="email" help={cur ? undefined : "Type your current password above first."} value={email} onChange={setEmail} errors={eMail} />
+          <TextBox id="add-email" label="Add an email:" type="email" placeholder="Your email address" auto="email" help={cur ? undefined : "Type your current password above first."} value={email} onChange={setEmail} errors={eMail} />
           <SubmitButton label="Add email" busy={busy} disabled={!cur || !email || !!eMail} className="" />
         </form>
       )}

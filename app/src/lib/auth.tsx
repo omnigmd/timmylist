@@ -196,8 +196,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!fb) return; setError("");
         const A = await import("firebase/auth");
         await keepFor(A, fb.auth);
-        await A.signInWithPopup(fb.auth, new A.GoogleAuthProvider()).catch((e) => { setError(errText(e)); throw e; });
-        hello();
+        const c = await A.signInWithPopup(fb.auth, new A.GoogleAuthProvider()).catch((e) => { setError(errText(e)); throw e; });
+        // a first login still has to pick a username; that window says when the account is made
+        const F = await import("firebase/firestore");
+        if (await F.getDoc(F.doc(fb.db, "users/" + c.user.uid)).then((d) => d.exists(), () => true)) hello();
       },
       login: () => { location.href = "/api/discord-auth"; },
       completeLogin: async (tok, name) => {
@@ -218,17 +220,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const A = await import("firebase/auth");
         await keepFor(A, fb.auth);
         const mailLogin = (m: string) => A.signInWithEmailAndPassword(fb.auth, m, pass).then(() => "", (e) => errText(e));
-        if (name.includes("@")) { const r = await mailLogin(name); if (!r) hello(); return r; }
+        if (name.includes("@")) return mailLogin(name);
         if (!validName(name)) return WRONG;
         // accounts from the old site have a made-up email from the name they were created with; the others are looked up by the server
         const F = await import("firebase/firestore");
         const un = await F.getDoc(F.doc(fb.db, "usernames/" + name.toLowerCase())).catch(() => null);
         const first = await mailLogin(mail(un?.exists() ? String((un.data() as { login?: string }).login || name) : name));
-        if (!first) { hello(); return ""; }
+        if (!first) return "";
         if (first !== WRONG) return first;
         const r = await fetch("/api/social", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ a: "pwLogin", name, pass }) }).then((x) => x.json()).catch(() => ({ message: "Couldn't reach the site. Try again" }));
         if (!r.ok) return r.message || WRONG;
-        const e = await A.signInWithCustomToken(fb.auth, r.token).then(() => "", errText); if (!e) hello(); return e;
+        return A.signInWithCustomToken(fb.auth, r.token).then(() => "", errText);
       },
       signUp: async (name, email, pass) => {
         if (!fb) return "Something went wrong. Try again";
@@ -239,7 +241,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
           const cr = await A.createUserWithEmailAndPassword(fb.auth, email, pass);
           try { await claimName(cr.user.uid, name); } catch (e) { await cr.user.delete().catch(() => {}); throw e; }
-          toast2("Account created successfully"); return "";
+          return "";
         } catch (e) { return errText(e); } finally { creating.current = false; }
       },
       resetPassword: async (email) => {
