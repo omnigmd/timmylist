@@ -1336,7 +1336,7 @@ export async function onRequestPost(context) {
         needPerm(st, "submission_review");
         if (!rate(uid, "probe", 12, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
         try { return json(Object.assign({ ok: true }, await mediaProbe(String(body.url || "").slice(0, 600)))); }
-        catch (e) { return json({ error: "probe", message: e && e.probe ? e.message : "Couldn't read that file." }, 400); }
+        catch (e) { return json({ error: "probe", message: e && e.probe ? e.message : "Couldn't read that file.", detail: String((e && e.message) || e).slice(0, 200) }, 400); }
       }
       if (a === "sqNext") {
         needPerm(st, "submission_review");
