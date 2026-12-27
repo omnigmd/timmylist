@@ -91,6 +91,8 @@ function noteText(n: Note, name: (id: number, ln: string) => string) {
     case "clan": return (n.who || "Someone") + "'s submission for " + lv + " has been accepted!";
     case "inv": return (n.who || "Someone") + " invited you to join " + (n.clan || "a clan");
     case "invacc": return (n.who || "Someone") + " accepted your invite to join " + (n.clan || "your clan");
+    case "mergeok": return "Your merge request with " + q(n.who || "") + " has been accepted!";
+    case "mergeno": return "Your merge request with " + q(n.who || "") + " has been denied.";
     default: return "";
   }
 }

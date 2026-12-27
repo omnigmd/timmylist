@@ -1,7 +1,8 @@
 import { probe as mediaProbe } from "../_lib/mediaprobe.js";
 import { sendDm, recordMessage, dmStatus, setBotProfile, call as dcCall } from "../_lib/discorddm.js";
 import { recordPosts } from "../_lib/botposts.js";
-import { loadModel } from "../_lib/data.js";
+import { loadModel, loadPts } from "../_lib/data.js";
+import { mergeSummary, planMerge } from "../_lib/merge.js";
 import { COMMAND_DEFS as BOT_COMMANDS } from "../_lib/botcommands.js";
 // shared with the Discord bot (/api/discord)
 export { fsGet, fsSet, fsList, isAdmin, isOwnerUid, playerOf };
@@ -180,6 +181,21 @@ async function fsSet(sa, path, entries) {
   const qs = mask.map((m) => "updateMask.fieldPaths=" + encodeURIComponent(m)).join("&");
   const r = await fetch(base(sa) + enp(path) + "?" + qs, { method: "PATCH", headers: await authz(sa), body: JSON.stringify({ fields: f }) });
   if (!r.ok) throw new Error("firestore " + r.status);
+}
+// Several documents at once: either all of it is saved or none. writes: [[path, entries], ...] with fsSet's entries
+async function fsSaveAll(sa, writes) {
+  const out = writes.map(([path, entries]) => {
+    const f = {}, mask = [];
+    for (const [parts, val] of entries) {
+      mask.push(parts.map(q1).join(".")); if (val === undefined) continue;
+      let cur = f;
+      for (const k of parts.slice(0, -1)) { if (!cur[k]) cur[k] = { mapValue: { fields: {} } }; cur = cur[k].mapValue.fields; }
+      cur[parts[parts.length - 1]] = toFS(val);
+    }
+    return { update: { name: root(sa) + "/" + path, fields: f }, updateMask: { fieldPaths: mask } };
+  });
+  const r = await fetch(base(sa).replace(/\/+$/, "") + ":commit", { method: "POST", headers: await authz(sa), body: JSON.stringify({ writes: out }) });
+  if (!r.ok) throw await fsFail(r);
 }
 async function fsDelete(sa, path) {
   await fetch(base(sa) + enp(path), { method: "DELETE", headers: await authz(sa) });
@@ -2679,7 +2695,7 @@ export async function onRequestPost(context) {
       const ce = (cd || {}).e || {};
       for (const id of Object.keys(ce)) out.push({ id: "c" + id, type: "Success", kind: "clan", lvl: Number(ce[id].lvl) || 0, ln: String(ce[id].ln || ""), who: String(ce[id].u || ""), at: Number(ce[id].ts) || 0 });
       const be = (bd || {}).e || {};
-      for (const id of Object.keys(be)) { const n = be[id]; out.push({ id: "b" + id, type: n.k === "invacc" ? "Success" : "Info", kind: n.k, lvl: Number(n.lvl) || 0, ln: "", who: String(n.w || ""), clan: String(n.cl || ""), at: Number(n.ts) || 0 }); }
+      for (const id of Object.keys(be)) { const n = be[id]; out.push({ id: "b" + id, type: n.k === "invacc" || n.k === "mergeok" ? "Success" : n.k === "mergeno" ? "Failure" : "Info", kind: n.k, lvl: Number(n.lvl) || 0, ln: "", who: String(n.w || ""), clan: String(n.cl || ""), at: Number(n.ts) || 0 }); }
       return json({ ok: true, items: out.filter((n) => n.at > cut).sort((x, y) => y.at - x.at).slice(0, 100) });
     }
     if (a === "myRecords") {
@@ -2764,26 +2780,60 @@ export async function onRequestPost(context) {
       if (!target) return json({ error: "bad request", message: "Pick the player to merge with." }, 400);
       if (target.toLowerCase() === String(name).toLowerCase()) return json({ error: "self", message: "That is already your name." }, 400);
       const prev = await fsGet(sa, "mergereq/" + uid);
-      await fsSet(sa, "mergereq/" + uid, [[["uid"], uid], [["name"], name], [["target"], target], [["ts"], Date.now()], [["st"], "pending"]]);
-      if (!prev || prev.target !== target) await defer(notifyAdmins(sa, { kind: "merge", title: "New merge request", body: name + " wants to be merged with " + target, url: "#/settings", tag: "merge" }, uid));
+      await fsSet(sa, "mergereq/" + uid, [[["uid"], uid], [["name"], name], [["target"], target], [["ts"], Date.now()], [["up"], Date.now()], [["st"], "pending"], [["by"], undefined], [["bn"], undefined]]);
+      if (!prev || prev.target !== target) await defer(notifyAdmins(sa, { kind: "rep", title: "New merge request", body: name + " wants to be merged with " + target, url: "#/staff", tag: "merge" }, uid));
       return json({ ok: true, target });
     }
     if (a === "mergeMine") {
       const d = await fsGet(sa, "mergereq/" + uid);
       return json({ ok: true, req: d ? { target: d.target || "", ts: d.ts || 0, st: d.st || "pending" } : null });
     }
-    if (a === "mergeList") {
-      if (!admin) return json({ error: "forbidden" }, 403);
-      const list = (await fsList(sa, "mergereq", 200)).map((x) => ({ uid: x._id, name: x.name || "", target: x.target || "", ts: x.ts || 0, st: x.st || "pending" })).sort((p, q) => q.ts - p.ts);
-      return json({ ok: true, list });
-    }
-    if (a === "mergeSet") {
-      if (!admin) return json({ error: "forbidden" }, 403);
-      if (!/^[A-Za-z0-9_-]{4,64}$/.test(String(body.id || ""))) return json({ error: "bad request" }, 400);
-      const st = body.st === "done" ? "done" : body.st === "declined" ? "declined" : "";
-      if (!st) { await fsDelete(sa, "mergereq/" + body.id); return json({ ok: true }); }
-      await fsSet(sa, "mergereq/" + body.id, [[["st"], st]]);
-      return json({ ok: true });
+    // ---------- merge requests, like AREDL's staff page: the list, claiming, the two players side by side, accept and deny ----------
+    if (/^merge(List|Get|Claim|Unclaim|Set|Accept)$/.test(a)) {
+      if (!admin) return json({ error: "forbidden", message: "Admins only." }, 403);
+      const row = (x) => ({ uid: x._id || x.uid, name: x.name || "", target: x.target || "", ts: x.ts || 0, up: x.up || x.ts || 0, st: x.st || "pending", by: x.by || "", bn: x.bn || "", mine: x.by === uid });
+      if (a === "mergeList") return json({ ok: true, list: (await fsList(sa, "mergereq", 200)).map(row).sort((p, q) => q.ts - p.ts) });
+      if (a === "mergeClaim") { // the oldest one nobody has yet
+        const all = (await fsList(sa, "mergereq", 200)).filter((x) => (x.st || "pending") === "pending").sort((p, q) => (p.ts || 0) - (q.ts || 0));
+        const got = all.find((x) => x.by === uid) || all.find((x) => !x.by);
+        if (!got) return json({ error: "none", message: "There are no merge requests to claim." }, 404);
+        if (got.by !== uid) await fsSet(sa, "mergereq/" + got._id, [[["by"], uid], [["bn"], name], [["up"], Date.now()]]);
+        return json({ ok: true, id: got._id });
+      }
+      const id = String(body.id || "");
+      if (!/^[A-Za-z0-9_-]{4,64}$/.test(id)) return json({ error: "bad request" }, 400);
+      const q = await fsGet(sa, "mergereq/" + id);
+      if (!q) return json({ error: "gone", message: "That merge request no longer exists." }, 404);
+      const acc = await fsGet(sa, "users/" + id), to = String((acc && acc.username) || ""), from = String(q.target || "");
+      if (a === "mergeGet") {
+        const o = new URL(request.url).origin, [M, tbl, tu, did] = await Promise.all([loadModel(env, o), loadPts(env, o), uidOf(sa, from), discordIdOf(sa, id).catch(() => "")]);
+        const P = mergeSummary(M, tbl, to || q.name || ""), S = mergeSummary(M, tbl, from);
+        P.account = !!to; P.discord = did || ""; S.account = !!tu; S.discord = tu ? await discordIdOf(sa, tu).catch(() => "") : "";
+        return json({ ok: true, req: row(Object.assign({ _id: id }, q)), primary: P, secondary: S });
+      }
+      if (a === "mergeUnclaim") { await fsSet(sa, "mergereq/" + id, [[["by"], undefined], [["bn"], undefined], [["up"], Date.now()]]); return json({ ok: true }); }
+      if (q.st === "done") return json({ error: "done", message: "This merge request was already accepted." }, 409);
+      if (a === "mergeSet") { // deny
+        if (body.st !== "declined") return json({ error: "bad request" }, 400);
+        if (q.st !== "declined") {
+          await fsSet(sa, "mergereq/" + id, [[["st"], "declined"], [["by"], undefined], [["bn"], undefined], [["dn"], name], [["up"], Date.now()]]);
+          defer(Promise.all([bellAdd(sa, id, { k: "mergeno", w: from }), modLog(sa, name, "mergeNo", from, "into " + (to || q.name))]));
+        }
+        return json({ ok: true });
+      }
+      // accept: move everything, then mark it done, in one go
+      if (!to) return json({ error: "no-account", message: "The account that asked for this no longer exists." }, 409);
+      if (to.toLowerCase() === from.toLowerCase()) return json({ error: "self", message: "Both names are the same." }, 409);
+      const M = await loadModel(env, new URL(request.url).origin, true);
+      if (!M.loaded) return json({ error: "busy", message: "Couldn't read the records. Nothing was changed, try again." }, 503);
+      const [levels, soon, players, badges, clans, team, pending] = await Promise.all([...["levels", "soon", "players", "badges", "clans", "team"].map((k) => fsGet(sa, "approved/cfg_" + k)), fsList(sa, "pending", 400)]);
+      const now = Date.now(), plan = planMerge({ M, docs: { levels, soon, players, badges, clans, team, pending }, from, to, by: name, now, newId: () => "m" + mkId().replace(/[^A-Za-z0-9]/g, "") });
+      if (plan.writes.length > 480) return json({ error: "big", message: "That player has too many records to merge at once." }, 413);
+      await fsSaveAll(sa, [...plan.writes, ["mergereq/" + id, [[["st"], "done"], [["by"], undefined], [["bn"], undefined], [["dn"], name], [["up"], now], [["mv"], plan.moved]]]]);
+      CL.t = 0; CL.v = null;
+      await loadModel(env, new URL(request.url).origin, true).catch(() => {});
+      defer(Promise.all([bellAdd(sa, id, { k: "mergeok", w: from }), modLog(sa, name, "mergeOk", from, "into " + to)]));
+      return json({ ok: true, from, to, moved: plan.moved });
     }
     // ---------- v315: a clan's leader manages the clan (save details, invite, remove a member, delete); invited players accept or decline ----------
     if (a === "clanLead") {

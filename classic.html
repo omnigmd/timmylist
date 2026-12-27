@@ -15409,7 +15409,7 @@ setTimeout(function(){
         var u=String(o.user).toLowerCase(), has=BASE.some(function(r){ return r.lvl===o.lvl&&r.user.toLowerCase()===u; });
         if(o.dt){ if(has&&+o.at>0){ BASE.forEach(function(r){ if(r.lvl===o.lvl&&r.user.toLowerCase()===u) r.at=+o.at; }); add=true; } return; }
         if(o.rm){ if(has){ BASE=BASE.filter(function(r){ return !(r.lvl===o.lvl&&r.user.toLowerCase()===u); }); add=true; } }
-        else if(!has){ BASE.push({lvl:o.lvl,user:String(o.user).slice(0,30),video:okUrl(o.video)?o.video:"",at:+(o.at||o.ts)||0}); add=true; }
+        else if(!has){ BASE.push({lvl:o.lvl,user:String(o.user).slice(0,30),video:okUrl(o.video)?o.video:"",at:o.nd?0:+(o.at||o.ts)||0}); add=true; }
         else if(okUrl(o.video)){ BASE.forEach(function(r){ if(r.lvl===o.lvl&&r.user.toLowerCase()===u&&r.video!==o.video){ r.video=o.video; add=true; } }); }
       });
       if(add&&cur&&cur.v!=="admin") show(cur.v,cur.a,true);
@@ -18364,6 +18364,8 @@ var _sh=window.show;
     switch(x.act){
       case 'recAccept': return by+' accepted '+w+'’s record on '+nb;
       case 'recDecline': return by+' declined '+w+'’s record on '+nb;
+      case 'mergeOk': return by+' accepted a merge request: '+w+' '+n;
+      case 'mergeNo': return by+' denied a merge request: '+w+' '+n;
       case 'recAdd': return by+' added a record for '+w+' on '+nb;
       case 'recRemove': return by+' removed '+w+'’s record on '+nb;
       case 'recDate': return by+' changed the date of '+w+'’s record on '+nb;
@@ -27252,7 +27254,7 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
   function lvload(id){ var v=V6(), k=String(id); if(!v||SD.lv[k]) return; SD.lv[k]={updates:[],notes:[]};
     try{ v.call('lvlInfo',{lv:k}).then(function(r){ if(r&&r.ok){ SD.lv[k]={updates:r.updates||[],notes:r.notes||[]}; if((r.updates||[]).length+(r.notes||[]).length&&!typing()) draw(); } },function(){}); }catch(e){} }
   function isPlat(x){ var l=L(x.lvl); return !!(l&&(l.mode==='plat'||l.mode==='platformer'||l.platformer)); }
-  function Qv(){ return P().filter(function(x){ return MODE==='plat'?isPlat(x):!isPlat(x); }); }
+  function Qv(){ return MODE==='merge'?[]:P().filter(function(x){ return MODE==='plat'?isPlat(x):!isPlat(x); }); }
   function cur(){ return Qv()[IX]; }
   function qOf(p){ return (p&&p.id&&SD.q[p.id])||null; }
   function srvSt(p){ var q=qOf(p); return (q&&S2K[q.s])||'Pending'; }
@@ -27266,6 +27268,7 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     SR=h.shadowRoot||h.attachShadow({mode:'open'});
     SR.innerHTML='<style id="rvcss"></style><style>:host{display:block;color:hsl(var(--foreground));font-family:Poppins,sans-serif;text-align:left}'+
       '.rv-vid{position:relative;width:100%;aspect-ratio:16/9;border-radius:1rem;overflow:hidden}.rv-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}'+
+      '.bg-primary-light{background-color:hsl(var(--primary-light,var(--primary)))}.translate-x-5{transform:translateX(1.25rem)}.h-max{height:max-content}.py-16{padding-top:4rem;padding-bottom:4rem}tr[data-rv]:focus-visible{outline:2px solid hsl(var(--ring))}'+
       '[hidden]{display:none!important}#pendbox{color:hsl(var(--foreground));font-family:Poppins,sans-serif}</style><div id="pendbox"></div>';
     css(SR); tips(SR);
     SR.addEventListener('click',onClick);
@@ -27290,6 +27293,90 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     MR=h.attachShadow({mode:'open'});
     MR.innerHTML='<style id="rvcss"></style><style>:host{color:hsl(var(--foreground));font-family:Poppins,sans-serif;text-align:left}#pendbox{color:hsl(var(--foreground));font-family:Poppins,sans-serif;font-size:16px;line-height:1.5}[hidden]{display:none!important}@keyframes rvs{from{transform:translateX(100%)}}@keyframes rvf{from{opacity:0}}@keyframes rvz{from{opacity:0;transform:translate(-50%,-50%) scale(.95)}}.rvs{animation:rvs .5s ease-in-out}.rvf{animation:rvf .15s}.rvz{animation:rvz .2s}.still .rvs,.still .rvf,.still .rvz{animation:none}.jt details>summary{cursor:pointer;list-style:none}.jt details>summary::-webkit-details-marker{display:none}.jt summary::before{content:"\\25B6";display:inline-block;font-size:.6em;margin-right:.6em;transition:transform .15s;color:hsl(var(--primary))}.jt details[open]>summary::before{transform:rotate(90deg)}@media(prefers-reduced-motion:reduce){.rvs,.rvf,.rvz{animation:none}}</style><div id="pendbox"><div id="rvdlg"></div><div id="rvtip"></div></div>';
     css(MR); tips(MR); MR.addEventListener('click',onModal); MR.addEventListener('input',onModalIn); return MR;
+  }
+
+  /* ---------- the MERGE tab: AREDL's "Merge Requests Review" page (list, filters, claiming, and both players side by side) ---------- */
+  var MG={l:null,t:0,busy:false,st:'',pg:1,id:'',d:null,err:'',auto:false,ask:null,act:false}, MGP=20;
+  PT.minus='<path d="M5 12h14"></path>'; PT.trash='<path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path><line x1="10" x2="10" y1="11" y2="17"></line><line x1="14" x2="14" y1="11" y2="17"></line>';
+  function mgOpen(){ return (MG.l||[]).filter(function(x){ return x.st==='pending'; }).length; }
+  function mgStat(x){ return x.st==='declined'?'Denied':x.by?'Claimed':'Pending'; }
+  function mgBadge(){ var e=D.getElementById('adm-bd-review'), n=P().length+mgOpen(); if(e){ if(e.textContent!==String(n)) e.textContent=n; e.hidden=!n; } }
+  function mload(force){
+    var v=V6(); if(!v||MG.busy||(!force&&MG.t&&Date.now()-MG.t<60000)) return; MG.busy=true;
+    v.call('mergeList',{}).then(function(r){ return r; },function(){ return null; }).then(function(r){ MG.busy=false; MG.t=Date.now();
+      if(r&&r.ok){ MG.l=(r.list||[]).filter(function(x){ return x.st!=='done'; }); MG.err=''; } else MG.err=(r&&r.message)||'Couldn\'t load the merge requests.';
+      mgBadge(); if(!typing()){ keep(); draw(); } });
+  }
+  function mgShow(id){ MG.id=id; MG.d=null; MG.err=''; OPEN=''; draw(); var v=V6(); if(!v) return;
+    v.call('mergeGet',{id:id}).then(function(r){ if(MG.id!==id) return; if(r&&r.ok) MG.d=r; else { MG.id=''; T((r&&r.message)||'Couldn\'t open that merge request'); mload(true); } draw(); },function(){ if(MG.id===id){ MG.id=''; T('Couldn\'t open that merge request'); draw(); } }); }
+  function mgClaim(){ var v=V6(); if(!v){ T('Sign in again to claim'); return; } if(MG.act) return; MG.act=true; draw();
+    v.call('mergeClaim',{}).then(function(r){ MG.act=false; if(!r||!r.ok){ MG.id=''; MG.d=null; T('Failed to claim merge request: '+((r&&r.message)||'try again')); mload(true); draw(); return; } mload(true); mgShow(r.id); },function(){ MG.act=false; T('Failed to claim merge request'); draw(); }); }
+  function mgNext(){ if(MG.auto&&MG.id&&(MG.l||[]).some(function(x){ return x.st==='pending'&&(!x.by||x.mine); })) mgClaim(); else { MG.id=''; MG.d=null; mload(true); draw(); } }
+  function mgUnclaim(id){ var v=V6(); if(!v||MG.act) return; MG.act=true; draw();
+    v.call('mergeUnclaim',{id:id}).then(function(r){ MG.act=false; if(!r||!r.ok){ T('Failed to unclaim merge request: '+((r&&r.message)||'try again')); draw(); return; } T('Merge request unclaimed successfully'); (MG.l||[]).forEach(function(x){ if(x.uid===id){ x.by=''; x.bn=''; x.mine=false; } }); if(MG.d&&MG.id===id) MG.d.req.by=''; mload(true); draw(); },function(){ MG.act=false; T('Failed to unclaim merge request'); draw(); }); }
+  function mgDo(){ var k=MG.ask, v=V6(); if(!k||!v||MG.act) return; MG.ask=null; MG.act=true; hideM(); var yes=k.a==='accept';
+    v.call(yes?'mergeAccept':'mergeSet',yes?{id:k.id}:{id:k.id,st:'declined'}).then(function(r){ MG.act=false;
+      if(!r||!r.ok){ T('Failed to '+(yes?'accept':'reject')+' merge request: '+((r&&r.message)||'try again')); mload(true); draw(); return; }
+      if(yes) mgLocal(r.from,r.to);
+      MG.l=(MG.l||[]).filter(function(x){ return !(yes&&x.uid===k.id); }); if(!yes) MG.l.forEach(function(x){ if(x.uid===k.id){ x.st='declined'; x.by=''; } });
+      T(yes?'Merge request accepted successfully':'Merge request rejected successfully'); mgBadge(); mgNext();
+    },function(){ MG.act=false; T('Couldn\'t reach the site. Check the list before trying again.'); mload(true); draw(); }); }
+  /* the server has moved everything; this makes the open panel match, so its next save doesn't bring the old name back */
+  function mgLocal(from,to){
+    var f=String(from).toLowerCase(), t=String(to).toLowerCase(), lo=function(x){ return String(x==null?'':x).toLowerCase(); }, nm=function(c){ return typeof c==='string'?c:(c&&(c.name||c.user))||''; };
+    try{ var hv={}; BASE.forEach(function(r){ if(lo(r.user)===t) hv[r.lvl]=r; }); BASE=BASE.filter(function(r){ if(lo(r.user)!==f) return true; var h=hv[r.lvl]; if(h){ if(!okU(h.video)&&okU(r.video)) h.video=r.video; return false; } r.user=to; hv[r.lvl]=r; return true; }); }catch(e){}
+    var ren=function(a){ var has=(a||[]).some(function(c){ return lo(nm(c))===t; }); return (a||[]).filter(function(c){ return !(has&&lo(nm(c))===f); }).map(function(c){ return lo(nm(c))!==f?c:typeof c==='string'?to:Object.assign({},c,c.name!=null?{name:to}:{user:to}); }); };
+    try{ LEVELS.forEach(function(l){ if(lo(l.verifier)===f) l.verifier=to; if(lo(l.publisher)===f) l.publisher=to; if((l.creators||[]).some(function(c){ return lo(nm(c))===f; })) l.creators=ren(l.creators); }); }catch(e){}
+    try{ (STATE.soon||[]).forEach(function(x){ if(x&&lo(x.by)===f) x.by=to; }); (STATE.team||[]).forEach(function(x){ x.names=ren(x.names); }); }catch(e){}
+    try{ var pl=STATE.players||{}; if(pl[f]){ if(!pl[t]) pl[t]=pl[f]; delete pl[f]; } }catch(e){}
+    try{ var cs=STATE.clans||[], inC=function(c,n){ return lo(c.leader)===n||(c.members||[]).concat(c.vice||[]).some(function(m){ return lo(nm(m))===n; }); }, tk=cs.some(function(c){ return inC(c,t); });
+      cs.forEach(function(c){ if(!inC(c,f)) return; var sw=function(a){ return (a||[]).filter(function(m){ return !(tk&&lo(nm(m))===f); }).map(function(m){ return lo(nm(m))!==f?m:typeof m==='string'?to:Object.assign({},m,{name:to}); }); }, here=inC(c,t);
+        c.members=sw(c.members); if(c.vice) c.vice=sw(c.vice); if(lo(c.leader)===f){ c.leader=!tk||here?to:nm((c.vice||[])[0])||nm(c.members[0])||c.leader; c.vice=(c.vice||[]).filter(function(m){ return lo(nm(m))!==lo(c.leader); }); }
+        if(c.joined&&c.joined[f]){ if(!tk) c.joined[t]=c.joined[f]; delete c.joined[f]; } }); }catch(e){}
+    try{ P().forEach(function(p){ if(lo(p.user)===f) p.user=to; }); }catch(e){}
+  }
+  function mgChip(n){ return '<a class="group inline-block rounded-sm px-1 bg-background-light text-white border-secondary-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors" href="/profile/user/'+encodeURIComponent(n)+'" target="_blank" rel="noopener"><p>'+E(n)+'</p></a>'; }
+  function mgBt(a,id,cls,tip,p){ return '<button type="button" data-rv="'+a+'" data-id="'+E(id)+'" aria-label="'+tip+'" data-tip="'+tip+'"'+(MG.act?' disabled':'')+' class="cursor-pointer disabled:pointer-events-none disabled:opacity-50">'+ic(p,'size-7 p-1 '+cls+' rounded-md hover:scale-110 transition-transform')+'</button>'; }
+  function mgPager(pages){ if(pages<2) return ''; var b=function(n,p,t,off){ return '<button type="button" data-rv="mg-pg" data-id="'+n+'" aria-label="'+t+'"'+(off?' disabled':'')+' class="'+BTN_OUT+' px-2 disabled:opacity-50">'+ic(p,'h-5 w-5')+'</button>'; }; return '<div class="flex items-center gap-2 py-2">'+b(MG.pg-1,PT.left,'Previous page',MG.pg<2)+'<p>Page '+MG.pg+' of '+pages+'</p>'+b(MG.pg+1,PT.right,'Next page',MG.pg>=pages)+'</div>'; }
+  function mgList(){
+    if(!MG.l) return '<div class="flex flex-col items-center justify-center gap-2 py-16 text-secondary-light">'+(MG.err?'<p>'+E(MG.err)+'</p>':'<div class="h-12 w-12 rounded-full border-4 border-white border-t-transparent animate-spin" aria-label="Loading"></div>')+'</div>';
+    var rows=MG.l.filter(function(x){ return !MG.st||mgStat(x)===MG.st; }), pages=Math.max(1,Math.ceil(rows.length/MGP)); MG.pg=Math.max(1,Math.min(MG.pg,pages)); var sh=rows.slice((MG.pg-1)*MGP,MG.pg*MGP);
+    var menu=OPEN==='mgst'?'<div role="menu" class="'+MENU+'" style="min-width:12rem"><div role="group">'+['','Pending','Claimed','Denied'].map(function(s){ var on=s===MG.st; return '<button type="button" role="menuitemradio" aria-checked="'+on+'" data-rv="mg-st" data-id="'+s+'" class="'+ITEM+' '+(on?'text-foreground':'text-secondary-light')+'">'+radio(on)+'<p>'+(s||'All')+'</p></button>'; }).join('')+'</div></div>':'';
+    var h='<div class="w-full justify-center md:justify-start py-2"><div class="flex flex-col gap-4 md:flex-row md:justify-between"><div class="flex flex-col"><label for="mgst">Status</label><div class="relative"><button type="button" class="focus:outline-none" data-rv="open-mgst" aria-haspopup="menu" aria-expanded="'+(OPEN==='mgst')+'"><div id="mgst" class="'+TRIG+' '+(MG.st?'text-secondary-foreground':'text-secondary-light')+'"><p>'+(MG.st||'All')+'</p>'+ic(PT.chev,CHEV_CLS+(OPEN==='mgst'?' rotate-180':''))+'</div></button>'+menu+'</div></div></div>'+
+      '<button type="button" data-rv="mg-reset" class="'+BTN.replace('bg-primary text-primary-foreground hover:bg-accent','bg-destructive text-destructive-foreground hover:bg-destructive/90')+' inline-flex mt-2">'+ic(PT.trash,'w-4 h-4 mr-2')+'<p>Reset filters</p></button></div>'+mgPager(pages);
+    if(!sh.length) return h+'<div class="w-full rounded-lg border p-6 text-center">No results.</div>';
+    var acts=function(x){ return '<div class="flex items-center gap-1">'+mgBt('mg-yes',x.uid,'bg-confirm','Accept merge request',PT.check)+(x.st!=='declined'?mgBt('mg-no',x.uid,'bg-destructive','Reject merge request',PT.x):'')+(x.by&&x.st!=='declined'?mgBt('mg-un',x.uid,'bg-pending','Unclaim merge request',PT.minus):'')+'</div>'; };
+    return h+'<div class="hidden lg:block">'+tableH(['Last updated','Status','Primary User','Secondary User',''],sh.map(function(x,i){ var td='<td class="'+TD+'">';
+        return '<tr data-rv="mg-open" data-id="'+E(x.uid)+'" tabindex="0" class="'+TR+' cursor-pointer'+(i===sh.length-1?' border-b-0':'')+'">'+td+E(dt(x.up))+'</td>'+td+(x.by&&x.st!=='declined'?'<span class="block w-fit" data-tip="Claimed by '+E(x.bn||'another admin')+'">'+ctag(mgStat(x))+'</span>':ctag(mgStat(x)))+'</td>'+td+mgChip(x.name)+'</td>'+td+mgChip(x.target)+'</td>'+td+acts(x)+'</td></tr>'; }))+'</div>'+
+      '<div class="flex flex-col gap-2 lg:hidden">'+sh.map(function(x){ return '<div data-rv="mg-open" data-id="'+E(x.uid)+'" class="bg-background-darker p-2 space-y-1 rounded-lg cursor-pointer"><h3>'+ctag(mgStat(x))+'</h3><div class="flex items-center gap-2"><div class="flex flex-col"><p class="text-xs">Primary user:</p>'+mgChip(x.name)+'</div><div class="flex flex-col"><p class="text-xs">Secondary user:</p>'+mgChip(x.target)+'</div></div>'+acts(x)+'<p class="text-right text-secondary-light text-xs">Created on '+E(dt(x.ts))+'</p></div>'; }).join('')+'</div>'+mgPager(pages);
+  }
+  function mgSide(s){
+    var lv=function(t,a){ return '<div>'+t+': '+(a.length?'<span class="inline-flex flex-wrap gap-2 align-middle">'+a.map(function(l){ return '<a class="group rounded-sm px-1 bg-background-light text-white border-secondary-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors" href="/list/'+encodeURIComponent(l.id)+'" target="_blank" rel="noopener"><p>'+E(l.name)+'</p></a>'; }).join('')+'</span>':'None')+'</div>'; };
+    var rk=function(n){ return ' (<span>#'+(n||'-')+'</span>)'; };
+    var part=function(t,x){ return '<div><h3 class="border-b pb-1 font-semibold text-2xl">'+t+'</h3><div class="flex flex-col gap-2 py-2"><ul class="list-disc list-inside"><li>Total Points: '+x.points+rk(x.rank)+'</li><li>Level Points: '+x.levelPoints+rk(x.levelRank)+'</li><li>Extremes Count: '+x.count+rk(x.countRank)+'</li></ul>'+lv('Verified',x.verified)+lv('Published',x.published)+lv('Created',x.created)+'</div></div>'; };
+    var made=[s.classic,s.platformer].some(function(x){ return x.verified.length||x.published.length||x.created.length; }), top=s.classic.rank&&s.classic.rank<=10;
+    return '<div class="flex flex-col gap-2"><div class="flex flex-col lg:flex-row gap-2"><div class="flex gap-2"><img class="size-12 mr-1 rounded-full object-cover" alt="" onerror="this.onerror=null;this.src=\'/assets/avatar_default.svg\'" src="/api/v2/avatars/'+encodeURIComponent(s.name)+'">'+(/^[a-z]{2}$/.test(s.cc)?'<img class="inline mr-1 object-contain min-w-8 min-h-8 max-w-8 max-h-8" alt="'+E(s.cc.toUpperCase())+'" src="/assets/flags/'+s.cc+'.svg">':'')+
+      '<div class="flex flex-col gap-1"><p class="text-2xl">'+(s.clan?'['+E(s.clan)+'] ':'')+E(s.name)+'</p><p class="text-xl text-muted-foreground">'+E(s.name)+'<span>'+(s.account?'':' (Placeholder)')+'</span></p></div></div>'+
+      '<div class="flex gap-2"><a href="/profile/user/'+encodeURIComponent(s.name)+'" target="_blank" rel="noopener" aria-label="Open profile" class="h-max">'+ic(PT.ext,'hover:text-secondary-light transition-colors')+'</a>'+(s.discord?'<a href="discord://-/users/'+E(s.discord)+'" class="h-max" aria-label="Open Discord profile" data-tip="Open discord profile (might not work depending on your OS or their privacy settings). Discord ID: '+E(s.discord)+'">'+DISCORD+'</a><button type="button" data-rv="mg-copy" data-id="'+E(s.discord)+'" aria-label="Copy discord ID" data-tip="Copy discord ID" class="cursor-pointer h-max">'+ic(PT.copy,'h-5 w-5 m-auto')+'</button>':'')+'</div></div>'+
+      part('Classic',s.classic)+part('Platformer',s.platformer)+
+      (made||top?'<div class="p-2 rounded-xl bg-destructive-transparent border-destructive border">This profile is either in the top 10, or verified, published, or created a level on the list; Make sure that the account requesting this merge is the right owner.</div>':'')+'</div>';
+  }
+  function mgView(){
+    var d=MG.d, box='w-full border rounded-lg p-4 bg-background-darker'; if(!d) return '<div class="flex items-center justify-center py-16"><div class="h-12 w-12 rounded-full border-4 border-white border-t-transparent animate-spin" aria-label="Loading"></div></div>';
+    var b=function(a,t,c){ return '<button type="button" data-rv="'+a+'" data-id="'+E(d.req.uid)+'"'+(MG.act?' disabled':'')+' class="'+BTN.replace('bg-primary text-primary-foreground hover:bg-accent','text-primary-foreground bg-'+c+' hover:bg-'+c)+' inline-flex justify-center w-lg">'+t+'</button>'; };
+    return '<div class="flex mr-auto ml-auto lg:mr-0 gap-2 my-2 w-fit border p-2 rounded-lg"><button type="button" role="switch" aria-checked="'+MG.auto+'" aria-label="Auto-claim" data-rv="mg-auto" data-state="'+(MG.auto?'checked':'unchecked')+'" class="peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-background-light transition-colors focus-visible:outline-none '+(MG.auto?'bg-primary-light':'')+'"><span class="pointer-events-none block h-5 w-5 rounded-full bg-primary shadow-lg ring-0 transition-transform '+(MG.auto?'translate-x-5':'translate-x-0')+'"></span></button>Auto-claim</div>'+
+      (d.secondary.account?'<div class="'+BANNER+'bg-destructive/30 border-destructive mb-4"><p>'+ic(PT.info,'lucide lucide-info inline size-6 mr-2')+E(d.secondary.name)+' is not a placeholder, someone logs in with that name. Only accept this if you are sure both accounts belong to the same person.</p></div>':'')+
+      '<div class="flex flex-col lg:flex-row gap-4 w-full"><div class="'+box+'"><h2>Primary User</h2><p class="mb-2">This user will be kept after the merge</p>'+mgSide(d.primary)+'</div><div class="'+box+'"><h2>Secondary User</h2><p class="mb-2">This user will have all its data merged into the primary user'+(d.secondary.account?'. The account itself stays, with nothing on it.':', and will then be deleted.')+'</p>'+mgSide(d.secondary)+'</div></div>'+
+      '<div class="p-4 flex flex-col lg:flex-row gap-4 justify-center">'+b('mg-yes','Accept','confirm')+(d.req.st!=='declined'?b('mg-no','Deny','destructive'):'')+(d.req.by?b('mg-un','Unclaim','pending'):'')+'</div>';
+  }
+  function mgAskH(){ var y=MG.ask&&MG.ask.a==='accept'; return dlg('<h2 class="mb-1 text-secondary-foreground text-2xl font-semibold leading-none tracking-tight">'+(y?'Accept':'Reject')+' Merge Request</h2><p class="py-2 text-sm text-muted-foreground">Are you sure you want to '+(y?'accept':'reject')+' this merge request? '+(y?'This action cannot be undone.':'')+'</p><div class="flex flex-col-reverse py-2 gap-2 lg:flex-row lg:justify-end"><button type="button" data-m="close" aria-label="Cancel" class="'+BTN_OUT+'"><p>Cancel</p></button><button type="button" data-m="mgyes" class="'+BTN+' inline-flex justify-center"><p>Confirm</p></button></div>','max-w-lg'); }
+  function mgClick(a,id,t){
+    if(a==='mg-open') mgShow(id); else if(a==='mg-back'){ MG.id=''; MG.d=null; mload(true); draw(); }
+    else if(a==='open-mgst'){ OPEN=OPEN==='mgst'?'':'mgst'; draw(); }
+    else if(a==='mg-st'){ MG.st=id; MG.pg=1; OPEN=''; draw(); } else if(a==='mg-reset'){ MG.st=''; MG.pg=1; OPEN=''; draw(); } else if(a==='mg-pg'){ MG.pg=+id||1; draw(); }
+    else if(a==='mg-claim') mgClaim(); else if(a==='mg-un') mgUnclaim(id); else if(a==='mg-auto'){ MG.auto=!MG.auto; draw(); }
+    else if(a==='mg-copy'){ try{ navigator.clipboard.writeText(id).then(function(){ T('Discord ID copied to clipboard!'); },function(){ T('Couldn\'t copy'); }); }catch(e){ T('Couldn\'t copy'); } }
+    else if(a==='mg-yes'||a==='mg-no'){ MG.ask={a:a==='mg-yes'?'accept':'reject',id:id}; show('mgask'); }
   }
 
   function shiftBox(){
@@ -27334,12 +27421,18 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     var r=root(); if(!r) return; var box=r.getElementById('pendbox'); sload(false);
     var all=P(), Qq=Qv(); if(IX>=Qq.length) IX=Math.max(0,Qq.length-1);
     var open=!SD.sw||SD.sw.open!==false, ln=MODE==='plat'?'Platformer':'Classic';
+    mload(false); mgBadge();
     var tab=function(m,t){ var on=MODE===m; return '<button type="button" role="tab" aria-selected="'+on+'" data-rv-mode="'+m+'" class="inline-flex min-w-25 cursor-pointer items-center justify-center whitespace-nowrap border-b-4 transition-all '+(on?'border-primary text-secondary-foreground':'border-transparent text-secondary-light hover:text-secondary-foreground')+' clamp-[text-sm-3xl-clamp] font-semibold text-center px-4 py-2"><p>'+t+'</p></button>'; };
-    var head='<div class="flex flex-col xl:flex-row xl:justify-between items-center my-2 gap-2"><div class="flex flex-col xl:flex-row items-center gap-2"><div class="flex items-center gap-2">'+
+    var tabs='<div role="tablist" class="shrink-0 flex flex-wrap justify-center gap-4 mb-2">'+tab('classic','CLASSIC')+tab('plat','PLATFORMER')+tab('merge','MERGE'+(mgOpen()?' ('+mgOpen()+')':''))+'</div>';
+    var head='<div class="flex flex-col xl:flex-row xl:justify-between items-center my-2 gap-2"><div class="flex items-center gap-2">'+
       '<a><h1 class="text-secondary-foreground hover:text-secondary-light transition-colors">Submissions Review</h1></a>'+
       '<button type="button" data-rv="lock" data-side="bottom" aria-label="Open or close submissions" data-tip="'+ln+' submissions are currently '+(open?'opened':'closed')+'.">'+ic(open?PT.lockOpen:PT.lock,'lucide w-10 h-10 p-1 cursor-pointer hover:scale-125 transition-transform',open?'color:green':'color:red')+'</button></div>'+
-      '<div role="tablist" class="shrink-0 flex justify-center gap-4">'+tab('classic','CLASSIC')+tab('plat','PLATFORMER')+'</div></div>'+
-      '<button type="button" class="'+BTN+' inline-flex gap-2" data-rv="claim">'+ic(PT.logOut,'lucide lucide-log-out size-4')+'<p>Claim a submission</p></button></div>'+shiftBox();
+      '<button type="button" class="'+BTN+' inline-flex gap-2" data-rv="claim">'+ic(PT.logOut,'lucide lucide-log-out size-4')+'<p>Claim a submission</p></button></div>'+tabs+shiftBox();
+    if(MODE==='merge'){
+      box.innerHTML='<div class="flex flex-col items-center gap-4 w-full h-full bg-background-dark rounded-2xl py-4"><div class="w-full p-4"><div class="flex flex-col xl:flex-row xl:justify-between  items-center my-2 gap-2"><button type="button" data-rv="mg-back" class="cursor-pointer"><h1 class="text-secondary-foreground hover:text-secondary-light transition-colors">Merge Requests Review</h1></button>'+
+        '<button type="button" class="'+BTN+' inline-flex gap-2" data-rv="mg-claim"'+(MG.act?' disabled':'')+'>'+ic(PT.logOut,'lucide lucide-log-out size-4')+'<p>Claim a merge request</p></button></div>'+tabs+(MG.id?mgView():mgList())+'</div></div>';
+      return;
+    }
     if(!Qq.length){
       box.innerHTML='<div class="flex flex-col items-center gap-4 w-full h-full bg-background-dark rounded-2xl py-4"><div class="w-full p-4">'+head+'<div class="flex flex-col items-center justify-center gap-2 py-16 text-secondary-light"><p>There are no '+ln.toLowerCase()+' submissions in the queue.</p></div></div></div>';
       return;
@@ -27441,13 +27534,14 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
   function shiftsH(){ var my=(SD.sh||[]).filter(function(x){ return x.u===SD.me; }).sort(function(a,b){ return b.a-a.a; });
     return dlg('<h2 class="mb-1 text-secondary-foreground text-2xl font-semibold leading-none tracking-tight">My previous shifts</h2><p class="text-sm text-muted-foreground mb-4">Your shifts from the last 14 days.</p>'+(my.length?tableH(['Started on','Ended on'],my.map(function(x,i){ return '<tr class="'+TR+(i===my.length-1?' border-b-0':'')+'"><td class="'+TD+'">'+E(dt(x.a))+'</td><td class="'+TD+'">'+E(dt(x.b))+'</td></tr>'; })):'<p>You have no shifts yet.</p>'),'max-w-3xl'); }
   function mdraw(){ if(!MODAL) return; var r=mroot(), box=r.getElementById('rvdlg'), sc=box.querySelector('[role=dialog] .overflow-y-auto')||box.querySelector('[role=dialog]'), y=sc?sc.scrollTop:0, p=cur(); if(!p&&/edit|tools|hist/.test(MODAL)){ hideM(); return; }
-    box.innerHTML=MODAL==='edit'?editH():MODAL==='tools'?toolsH():MODAL==='hist'?histH():MODAL==='lock'?lockH():shiftsH(); sc=box.querySelector('[role=dialog] .overflow-y-auto')||box.querySelector('[role=dialog]'); if(sc) sc.scrollTop=y; }
+    box.innerHTML=MODAL==='edit'?editH():MODAL==='tools'?toolsH():MODAL==='hist'?histH():MODAL==='lock'?lockH():MODAL==='mgask'?mgAskH():shiftsH(); sc=box.querySelector('[role=dialog] .overflow-y-auto')||box.querySelector('[role=dialog]'); if(sc) sc.scrollTop=y; }
   function onModalIn(e){ var t=e.target, k={ev:'video',er:'raw',ec:'cid',en:'notes',ep:'pn',pu:'url'}[t.id]; if(!k||!EF) return; if(k==='cid'&&/\D/.test(t.value)) t.value=t.value.replace(/\D/g,''); EF[k]=t.value; }
   function onModal(e){
     var cb=e.target.closest&&e.target.closest('[data-rv-cb]'); if(cb&&EF){ EF.lk=!EF.lk; mdraw(); return; }
     var t=e.target.closest&&e.target.closest('[data-m]'); if(!t){ if(EOPEN&&EOPEN!=='confirm'){ EOPEN=''; mdraw(); } return; }
     var a=t.getAttribute('data-m'), k=t.getAttribute('data-k'), v=V6(), p=cur();
     if(a==='close'){ if(EOPEN&&EOPEN!=='confirm'&&!t.hasAttribute('aria-label')){ EOPEN=''; mdraw(); } else hideM(); }
+    else if(a==='mgyes') mgDo();
     else if(a==='dd'){ EOPEN=EOPEN===k?'':k; mdraw(); }
     else if(a==='pick'){ EF[k]=t.getAttribute('data-v'); EOPEN=''; mdraw(); }
     else if(a==='hn'&&HIX>0){ HIX--; mdraw(); }
@@ -27468,7 +27562,9 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     var t=e.target.closest&&e.target.closest('[data-rv],[data-rv-mode],[data-rv-st],[data-rv-rs],[data-rv-cb]');
     if(!t){ if(OPEN){ OPEN=''; keep(); draw(); } return; }
     var p=cur(), key=p?(p.id||IX):IX;
-    if(t.hasAttribute('data-rv-mode')){ MODE=t.getAttribute('data-rv-mode'); IX=0; OPEN=''; draw(); return; }
+    if(e.target.closest('a[href]')&&t.getAttribute('data-rv')==='mg-open') return;
+    if(/mg/.test(t.getAttribute('data-rv')||'')){ mgClick(t.getAttribute('data-rv'),t.getAttribute('data-id')||'',t); return; }
+    if(t.hasAttribute('data-rv-mode')){ keep(); MODE=t.getAttribute('data-rv-mode'); IX=0; MG.id=''; MG.d=null; if(MODE==='merge') MG.t=0; OPEN=''; draw(); return; }
     if(t.hasAttribute('data-rv-st')){ keep(); STS[key]=t.getAttribute('data-rv-st'); OPEN=''; draw(); return; }
     if(t.hasAttribute('data-rv-rs')){ keep(); var old=RSN[key]||'', name=t.getAttribute('data-rv-rs'); if(name) RSN[key]=name; else delete RSN[key];
       var n=String(NOTES[key]||'').trim(); if(!n||n===drText(old)) NOTES[key]=drText(name); OPEN=''; draw(); return; }

@@ -59,7 +59,7 @@ async function loadPage(env, origin) {
 
 const fsBase = (p) => "https://firestore.googleapis.com/v1/projects/" + p.pid + "/databases/(default)/documents/";
 const keyQ = (p) => (p.key ? "key=" + encodeURIComponent(p.key) : "");
-const MASK = ["cfg", "lvl", "user", "video", "ts", "at", "rm", "dt", "order", "patch", "added", "removed", "idmap", "packs", "soon", "clans", "players", "k", "cl", "team", "avatars", "grants", "list"];
+const MASK = ["cfg", "lvl", "user", "video", "ts", "at", "rm", "dt", "nd", "order", "patch", "added", "removed", "idmap", "packs", "soon", "clans", "players", "k", "cl", "team", "avatars", "grants", "list"];
 
 async function loadApproved(p) {
   const docs = [];
@@ -132,15 +132,15 @@ const DEFAULT_PACKS = [
 const DEFAULT_CLANS = [{ tag: "TML", name: "Timmylist Team", members: ["zZephyrGMD", "omni"] }];
 
 let MODEL = { t: 0, v: null };
-export async function loadModel(env, origin) {
-  if (MODEL.v && MODEL.t > Date.now()) return MODEL.v;
+export async function loadModel(env, origin, fresh) {
+  if (!fresh && MODEL.v && MODEL.t > Date.now()) return MODEL.v;
   const pg = await loadPage(env, origin), st = JSON.parse(JSON.stringify(pg.state));
   let LEVELS = (st.levels || []).map((l) => Object.assign({ _k: l.id }, l));
   let BASE = (Array.isArray(st.records) ? st.records : []).map((r) => Object.assign({}, r));
   let changelog = Array.isArray(st.changelog) ? st.changelog.slice() : [], team = Array.isArray(st.team) ? st.team : [], avatars = Object.assign({}, st.avatars || {}), grants = {}, bounties = [];
   let soon = Array.isArray(st.soon) ? st.soon : [];
   let packs = Array.isArray(st.packs) ? st.packs : null, clans = Array.isArray(st.clans) ? st.clans : null, players = st.players || {};
-  let online = false;
+  let online = false, loaded = false; // loaded: the saved records were read, so BASE is complete
   const decos = {};
   if (pg.pid) {
     try {
@@ -193,9 +193,10 @@ export async function loadModel(env, origin) {
         const u = lower(o.user), has = BASE.some((r) => r.lvl === o.lvl && lower(r.user) === u);
         if (o.dt) { if (has && +o.at > 0) for (const r of BASE) if (r.lvl === o.lvl && lower(r.user) === u) r.at = +o.at; continue; }
         if (o.rm) { if (has) BASE = BASE.filter((r) => !(r.lvl === o.lvl && lower(r.user) === u)); }
-        else if (!has) BASE.push({ lvl: o.lvl, user: String(o.user).slice(0, 30), video: /^https?:\/\//.test(o.video || "") ? o.video : "", at: +(o.at || o.ts) || 0 });
+        else if (!has) BASE.push({ lvl: o.lvl, user: String(o.user).slice(0, 30), video: /^https?:\/\//.test(o.video || "") ? o.video : "", at: o.nd ? 0 : +(o.at || o.ts) || 0 });
         else if (/^https?:\/\//.test(o.video || "")) for (const r of BASE) if (r.lvl === o.lvl && lower(r.user) === u) r.video = o.video;
       }
+      loaded = true;
     } catch (e) { /* keep index.html's copy */ }
   }
   // ranks: legacy and pending (unverified) levels are not ranked
@@ -210,7 +211,7 @@ export async function loadModel(env, origin) {
     let h = 7; for (const ch of k) h = (h * 31 + ch.codePointAt(0)) % 900000000;
     SOON.push({ id: -(100000000 + h), name, verifier: String(x.by || "").trim().slice(0, 40), publisher: "", creators: [], tags: [], desc: String(x.note || "").trim().slice(0, 300), unverified: true, upcoming: true, rank: 0 });
   }
-  const m = { decos, SOON, LEVELS, BASE, packs: (packs || DEFAULT_PACKS).map((k) => ({ name: k.name, tier: k.tier || "iron", color: /^#[0-9a-f]{6}$/i.test(k.color || "") ? k.color : null, levels: (k.levels || []).filter((i) => lvById.has(i)) })).filter((k) => k.name && k.levels.length), clans: (clans || DEFAULT_CLANS), players, pg, online, lvById, changelog, team, avatars, grants, bounties };
+  const m = { loaded, decos, SOON, LEVELS, BASE, packs: (packs || DEFAULT_PACKS).map((k) => ({ name: k.name, tier: k.tier || "iron", color: /^#[0-9a-f]{6}$/i.test(k.color || "") ? k.color : null, levels: (k.levels || []).filter((i) => lvById.has(i)) })).filter((k) => k.name && k.levels.length), clans: (clans || DEFAULT_CLANS), players, pg, online, lvById, changelog, team, avatars, grants, bounties };
   MODEL = { t: Date.now() + 90000, v: m };
   return m;
 }
