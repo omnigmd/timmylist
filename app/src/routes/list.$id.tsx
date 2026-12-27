@@ -15,6 +15,7 @@ import { VideoIcon } from "../components/VideoIcon";
 import { Pager } from "../components/Picker";
 import { TEXT_SHADOW, tierOf } from "../lib/packs";
 import { useAuth } from "../lib/auth";
+import { timeline } from "../lib/timeMachine";
 import { usePageBackground } from "../components/Background";
 import { Flag, SearchBar, UserChip, fmtDate } from "../components/aredl";
 
@@ -95,35 +96,27 @@ function Copies({ copies, onClose }: { copies: NonNullable<LevelDetails["custom_
   );
 }
 
-// AREDL's Position History. Replaying the changelog newest-first (as the time machine does) gives this level's
+// AREDL's Position History. Replaying the changelog (as the time machine does) gives this level's
 // position before and after every list change, so it lists its own moves and the moves other levels caused.
 type HRow = { pos: number | null; delta: number; own: "placed" | "up" | "down" | "removed" | null; other?: { id: number | null; name: string | null }; verb: string; date: string | null; iso: string; n: number };
 function historyRows(level: Level, all: Level[], changes: Change[]): HRow[] {
-  const plat = !!level.platformer, me = String(level.id);
-  const arr = all.filter((l) => !!l.platformer === plat && l.position).sort((a, b) => (a.position || 0) - (b.position || 0)).map((l) => String(l.id));
-  const at = () => { const i = arr.indexOf(me); return i < 0 ? null : i + 1; };
-  const iso = (d: string | null) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(d || ""); return m ? new Date(Date.UTC(+m[3], +m[1] - 1, +m[2], 23, 59, 59)).toISOString() : ""; };
+  const { steps } = timeline(all, changes, !!level.platformer), me = level.name.trim().toLowerCase();
+  const iso = (t: number) => new Date(t + 12 * 3600000).toISOString();
   const rows: HRow[] = [];
-  for (const c of changes) {
-    if (!!c.platformer !== plat) continue;
-    const id = String(c.level.id), after = at(), i = arr.indexOf(id);
-    // undo the change
-    if (c.kind === "placed" || c.kind === "unlegacy") { if (i >= 0) arr.splice(i, 1); }
-    else if (c.kind === "removed" || c.kind === "legacy") { if (i < 0) arr.splice(Math.max(0, Math.min(arr.length, (c.from || arr.length + 1) - 1)), 0, id); }
-    else if (i >= 0) { arr.splice(i, 1); arr.splice(Math.max(0, Math.min(arr.length, (c.from || arr.length + 1) - 1)), 0, id); }
-    const before = at();
-    if (id === me) {
-      if (c.kind === "placed") rows.push({ pos: c.to, delta: 0, own: "placed", verb: "Placed at #" + c.to, date: c.date, iso: iso(c.date), n: 1 });
-      else if (c.kind === "removed") rows.push({ pos: null, delta: 0, own: "removed", verb: "Removed from the list", date: c.date, iso: iso(c.date), n: 1 });
-      else if (c.kind === "legacy") rows.push({ pos: null, delta: 0, own: "down", verb: "Moved to legacy list", date: c.date, iso: iso(c.date), n: 1 });
-      else if (c.kind === "unlegacy") rows.push({ pos: c.to, delta: 0, own: "up", verb: "Moved up to #" + c.to, date: c.date, iso: iso(c.date), n: 1 });
-      else if (c.from && c.to) rows.push({ pos: c.to, delta: c.from - c.to, own: c.to < c.from ? "up" : "down", verb: (c.to < c.from ? "Moved up to #" : "Moved down to #") + c.to, date: c.date, iso: iso(c.date), n: 1 });
+  for (const { c, key, t, before: was, after: now } of steps) {
+    const before = was.indexOf(me) + 1 || null, after = now.indexOf(me) + 1 || null, base = { date: c.date, iso: iso(t), n: 1 };
+    if (key === me) {
+      if (c.kind === "placed") rows.push({ ...base, pos: c.to, delta: 0, own: "placed", verb: "Placed at #" + c.to });
+      else if (c.kind === "removed") rows.push({ ...base, pos: null, delta: 0, own: "removed", verb: "Removed from the list" });
+      else if (c.kind === "legacy") rows.push({ ...base, pos: null, delta: 0, own: "down", verb: "Moved to legacy list" });
+      else if (c.kind === "unlegacy") rows.push({ ...base, pos: c.to, delta: 0, own: "up", verb: "Moved up to #" + c.to });
+      else if (before && after && before !== after) rows.push({ ...base, pos: after, delta: before - after, own: after < before ? "up" : "down", verb: (after < before ? "Moved up to #" : "Moved down to #") + after });
     } else if (after && before && after !== before) {
-      const verb = c.kind === "placed" ? "placed above" : c.kind === "removed" ? "removed from the list" : c.kind === "raised" || c.kind === "unlegacy" ? "moved above" : "moved below";
-      rows.push({ pos: after, delta: before - after, own: null, other: c.level, verb, date: c.date, iso: iso(c.date), n: 1 });
+      const verb = c.kind === "placed" ? "placed above" : c.kind === "removed" || c.kind === "legacy" ? "removed from the list" : after > before ? "moved above" : "moved below";
+      rows.push({ ...base, pos: after, delta: before - after, own: null, other: c.level, verb });
     }
   }
-  return rows;
+  return rows.reverse();
 }
 const H_TD = "p-4 align-middle has-[[role=checkbox]]:pr-0 px-0.5 py-2 lg:px-2";
 const H_TH = "h-12 text-left align-middle font-medium text-muted-foreground has-[[role=checkbox]]:pr-0 clamp-[text-xs-sm-clamp] px-0.5 lg:p-2 bg-transparent hover:!bg-transparent";

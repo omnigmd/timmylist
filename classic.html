@@ -22065,10 +22065,13 @@ var _sh=window.show;
   function dayOf(d){ var m=/^(\d+)\/(\d+)\/(\d+)$/.exec(d||''); return m?new Date(+m[3],+m[1]-1,+m[2]):null; }
 
   /* ---- the applied date lives in ?time_machine=ISO, like AREDL ---- */
+  var TMV; /* kept in the page too, for places where the address can't be changed */
   function getTM(){
+    if(TMV!==undefined) return TMV;
     try{ var v=new URLSearchParams(location.search).get('time_machine'); if(!v) return null; var t=new Date(v); return isNaN(t)?null:t; }catch(e){ return null; }
   }
   function setTM(t){
+    TMV=t||null;
     try{
       var u=new URL(location.href);
       if(t) u.searchParams.set('time_machine',t.toISOString()); else u.searchParams.delete('time_machine');
@@ -22083,22 +22086,24 @@ var _sh=window.show;
 
   /* ---- rebuild the list as it stood at time t by undoing later changes ---- */
   function listAt(t){
-    var cur=levels().filter(function(l){ return !l.legacy; }).map(function(l){ return {id:l.id,n:l.name}; });
-    var a=cl().map(function(c,i){ return {c:c,i:i,t:(c.t>0?new Date(c.t):dayOf(c.d))}; });
-    a.sort(function(x,y){ return (x.t&&y.t?x.t-y.t:0)||x.i-y.i; });
-    for(var k=a.length-1;k>=0;k--){
-      var e=a[k], c=e.c; if(!e.t||e.t<=t) continue;
-      var at=-1; for(var j=0;j<cur.length;j++) if(cur[j].id===c.id){ at=j; break; }
-      if(c.k==='placed'||c.k==='unlegacy'){ if(at>=0) cur.splice(at,1); }
-      else if(c.k==='raised'||c.k==='lowered'||c.k==='moved'){
-        var it=at>=0?cur.splice(at,1)[0]:{id:c.id,n:c.n};
-        var to=Math.max(0,Math.min(cur.length,(+c.from||1)-1)); cur.splice(to,0,it);
-      }
-      else if(c.k==='removed'||c.k==='legacy'){
-        if(at<0){ var p=Math.max(0,Math.min(cur.length,(+c.from||cur.length+1)-1)); cur.splice(p,0,{id:c.id,n:c.n}); }
-      }
-    }
-    return cur;
+    /* v553: replay the changelog from its first day. Entries go in date order, a level is found by ID or name (IDs changed), and entries logged twice are skipped. */
+    var L=levels().filter(function(l){ return !l.legacy&&!l.unverified; }), lo=function(s){ return String(s||'').trim().toLowerCase(); }, by={}, nm={}, ren={};
+    L.forEach(function(l){ by[l.id]=lo(l.name); if(!nm[lo(l.name)]) nm[lo(l.name)]=l; });
+    var a=cl().map(function(c,i){ return {c:c,i:i,t:dayOf(c.d)}; }).filter(function(x){ return x.t; });
+    a.forEach(function(x){ if(by[x.c.id]) ren[lo(x.c.n)]=by[x.c.id]; });
+    a.forEach(function(x){ var n=lo(x.c.n); x.k=by[x.c.id]||(nm[n]?n:ren[n]||n); x.up=x.c.k==='placed'||x.c.k==='unlegacy'; x.out=x.c.k==='removed'||x.c.k==='legacy'; });
+    a.sort(function(x,y){ return (x.t-y.t)||x.i-y.i; });
+    if(!a.length||t<a[0].t) return a.length?[]:L.map(function(l){ return {id:l.id,n:l.name}; });
+    var on={}, seq=a.filter(function(x,i){
+      if(x.out&&nm[x.k]&&!a.slice(i+1).some(function(y){ return y.k===x.k&&y.up; })) return false;
+      if(x.up){ if(on[x.k]) return false; on[x.k]=1; } if(x.out) on[x.k]=0; return true; });
+    var t0=+seq[0].t, open=seq.filter(function(x){ return +x.t===t0&&x.up; }).sort(function(x,y){ return (x.c.to||1e9)-(y.c.to||1e9); });
+    seq=open.concat(seq.filter(function(x){ return open.indexOf(x)<0; }));
+    var cur=L.map(function(l){ return lo(l.name); }).filter(function(k){ return !a.some(function(x){ return x.k===k&&x.up; }); }), seen={}, end=true;
+    seq.forEach(function(x){ if(x.t>t){ end=false; return; } seen[x.k]=x.c; var at=cur.indexOf(x.k); if(at>=0) cur.splice(at,1);
+      if(!x.out&&(at>=0||x.up)) cur.splice(Math.max(0,Math.min(cur.length,(+x.c.to||cur.length+1)-1)),0,x.k); });
+    if(end) return L.map(function(l){ return {id:l.id,n:l.name}; });
+    return cur.map(function(k){ return nm[k]?{id:nm[k].id,n:nm[k].name}:{id:seen[k]&&seen[k].id,n:(seen[k]&&seen[k].n)||k}; });
   }
 
   /* ---- list rows while the time machine is on ---- */

@@ -145,8 +145,8 @@ export const Route = createFileRoute("/list")({
 
 function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
   const sp = Route.useSearch();
-  const nav = useNavigate({ from: "/list" });
-  const setSearch = (p: Partial<Search>) => nav({ search: (old: Search) => ({ ...old, ...p }), replace: true });
+  const nav = useNavigate();
+  const setSearch = (p: Partial<Search>) => nav({ to: ".", search: (old: Search) => ({ ...old, ...p }), replace: true } as never);
   const filters = sp.filters || DEFAULT_FILTERS;
   const [mode, setMode] = useState<"classic" | "platformer">("classic");
   const [open, setOpen] = useState<"" | "filters" | "time">("");
