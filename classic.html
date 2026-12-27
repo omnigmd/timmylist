@@ -27236,8 +27236,8 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     SR=h.shadowRoot||h.attachShadow({mode:'open'});
     SR.innerHTML='<style id="rvcss"></style><style>:host{display:block;color:hsl(var(--foreground));font-family:Poppins,sans-serif;text-align:left}'+
       '.rv-vid{position:relative;width:100%;aspect-ratio:16/9;border-radius:1rem;overflow:hidden}.rv-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}'+
-      '[hidden]{display:none!important}textarea{resize:vertical;color:inherit;font:inherit}button{font:inherit;color:inherit;background:none;border:0;padding:0}</style><div id="pendbox"></div>';
-    if(!CSSP) CSSP=fetch('/aredl.css',{cache:'force-cache'}).then(function(r){ return r.text(); }).then(function(t){ return t.replace(/:root\{/g,':root,:host{'); },function(){ return ''; });
+      '[hidden]{display:none!important}#pendbox{color:hsl(var(--foreground));font-family:Poppins,sans-serif}</style><div id="pendbox"></div>';
+    if(!CSSP) CSSP=fetch('/aredl.css',{cache:'force-cache'}).then(function(r){ return r.text(); }).then(function(t){ return t.replace(/:root,:host\{/g,':root,:host,#pendbox{').replace(/:root\{/g,':root,:host,#pendbox{').replace(/html,:host\{/g,'html,:host,#pendbox{').replace('@supports (((-webkit-hyphens:none)) and (not (margin-trim:inline))) or ((-moz-orient:inline) and (not (color:rgb(from red r g b))))','@supports (display:block)'); },function(){ return ''; });
     CSSP.then(function(t){ var s=SR&&SR.getElementById('rvcss'); if(s&&!s.textContent) s.textContent=t; });
     SR.addEventListener('click',onClick);
     SR.addEventListener('input',onInput);
