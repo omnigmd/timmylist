@@ -27266,7 +27266,7 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
     sr.addEventListener('pointerout',function(e){ var b=e.target.closest&&e.target.closest('[data-tip]'); if(b&&!b.contains(e.relatedTarget)) hide(); }); sr.addEventListener('click',hide); W.addEventListener('scroll',hide,true); }
   /* dialogs and tooltips sit in their own shadow root on the page, above everything */
   function mroot(){
-    if(MR) return MR; var h=D.createElement('div'); h.id='rvmodal'; h.style.cssText='position:relative;z-index:99990'; D.body.appendChild(h);
+    if(MR) return MR; var h=D.createElement('div'); h.id='rvmodal'; h.style.cssText='position:fixed;top:0;left:0;width:0;height:0;z-index:99990'; D.body.appendChild(h);
     MR=h.attachShadow({mode:'open'});
     MR.innerHTML='<style id="rvcss"></style><style>:host{color:hsl(var(--foreground));font-family:Poppins,sans-serif;text-align:left}#pendbox{color:hsl(var(--foreground));font-family:Poppins,sans-serif;font-size:16px;line-height:1.5}[hidden]{display:none!important}@keyframes rvs{from{transform:translateX(100%)}}@keyframes rvf{from{opacity:0}}@keyframes rvz{from{opacity:0;transform:translate(-50%,-50%) scale(.95)}}.rvs{animation:rvs .5s ease-in-out}.rvf{animation:rvf .15s}.rvz{animation:rvz .2s}.still .rvs,.still .rvf,.still .rvz{animation:none}.jt details>summary{cursor:pointer;list-style:none}.jt details>summary::-webkit-details-marker{display:none}.jt summary::before{content:"\\25B6";display:inline-block;font-size:.6em;margin-right:.6em;transition:transform .15s;color:hsl(var(--primary))}.jt details[open]>summary::before{transform:rotate(90deg)}@media(prefers-reduced-motion:reduce){.rvs,.rvf,.rvz{animation:none}}</style><div id="pendbox"><div id="rvdlg"></div><div id="rvtip"></div></div>';
     css(MR); tips(MR); MR.addEventListener('click',onModal); MR.addEventListener('input',onModalIn); return MR;
@@ -27374,7 +27374,7 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
   /* ---------- dialogs: Edit submission (sheet), Tools, full history, open / close submissions, previous shifts ---------- */
   var INP='rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semilight transition-colors placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content max-w-md';
   var MTRIG='flex items-center w-full max-w-full rounded-md bg-background-light p-4 text-lg ring-offset-background cursor-pointer hover:bg-background-semilight transition-colors focus-visible:outline-none';
-  function show(k){ MODAL=k; EOPEN=''; var r=mroot(); r.getElementById('pendbox').classList.remove('still'); LASTF=SR&&SR.activeElement; mdraw(); var f=r.querySelector('[role=dialog]'); if(f) f.focus(); r.getElementById('pendbox').classList.add('still'); }
+  function show(k){ MODAL=k; EOPEN=''; var r=mroot(); r.getElementById('pendbox').classList.remove('still'); LASTF=SR&&SR.activeElement; mdraw(); var f=r.querySelector('[role=dialog]'); if(f) f.focus({preventScroll:true}); r.getElementById('pendbox').classList.add('still'); }
   var LASTF=null;
   function hideM(){ MODAL=''; EOPEN=''; EF=null; PR=null; PBUSY=false; if(MR) MR.getElementById('rvdlg').innerHTML=''; draw(); }
   function dlg(body,cls){ return '<div class="fixed inset-0 z-50 bg-black/80 rvf" data-m="close"></div><div role="dialog" aria-modal="true" tabindex="-1" class="fixed left-[50%] top-[50%] z-50 flex min-h-0 flex-col w-[90vw] '+(cls||'max-w-[90vw] lg:max-w-[80vw]')+' translate-x-[-50%] translate-y-[-50%] gap-4 overflow-hidden bg-background-semilight py-6 px-2-6-clamp shadow-lg sm:rounded-lg max-h-[90vh] outline-none rvz"><div class="mx-4 pr-2 flex min-h-0 flex-1 flex-col overflow-hidden"><div class="min-h-0 flex-1 overflow-y-auto">'+body+'</div></div><button type="button" data-m="close" aria-label="Close" class="cursor-pointer absolute right-3 top-3 rounded-sm opacity-70 transition-opacity hover:opacity-100">'+ic(PT.x,'h-6 w-6')+'</button></div>'; }
@@ -27517,7 +27517,7 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not
   if(W.TMLadmHook) TMLadmHook(function(){ try{ draw(); }catch(e){} });
   /* keyboard: A accepts, D denies, S skips, arrows move between entries (not while typing) */
   D.addEventListener('keydown',function(e){
-    if(MODAL){ if(e.key==='Escape'){ e.preventDefault(); e.stopImmediatePropagation(); if(EOPEN){ EOPEN=''; mdraw(); } else { hideM(); if(LASTF&&LASTF.isConnected) LASTF.focus(); } } return; }
+    if(MODAL){ if(e.key==='Escape'){ e.preventDefault(); e.stopImmediatePropagation(); if(EOPEN){ EOPEN=''; mdraw(); } else { hideM(); if(LASTF&&LASTF.isConnected) LASTF.focus({preventScroll:true}); } } return; }
     if(e.ctrlKey||e.metaKey||e.altKey) return; var t=(e.composedPath&&e.composedPath()[0])||e.target;
     if(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable)) return;
     var h=host(); if(!h||!h.offsetParent||!SR||!SR.getElementById('edit-submission-staff')) return;
