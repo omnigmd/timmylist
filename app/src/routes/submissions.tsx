@@ -153,6 +153,17 @@ const STATUS_TEXT: Record<string, string> = {
   CopyReview: "This submission has been reviewed but the copy you used to play the level needs to be checked, and has been forwarded to our copy review staff.",
 };
 const camel = (x: string) => x.replace(/([a-z])([A-Z])/g, "$1 $2");
+// A reviewer note that starts with "[Reason]" (a ready-made denial reason picked in the staff panel) shows the reason as a red label
+function NoteText({ n }: { n: string }) {
+  const m = /^(Reviewer: )\[([^\]]{1,60})\]\s*([\s\S]*)$/.exec(n);
+  if (!m) return <p className="clamp-[text-xs-sm-clamp] text-secondary-foreground">{n}</p>;
+  return (
+    <p className="clamp-[text-xs-sm-clamp] text-secondary-foreground">
+      {m[1]}<span className="inline-block rounded-sm px-1.5 mr-1 font-medium bg-destructive-transparent text-destructive-light">{m[2]}</span>{m[3]}
+    </p>
+  );
+}
+
 function history(it: Item) {
   // AREDL: a pending entry shows "You: <your notes>" when you wrote some; a reviewed one "Reviewer: <their notes>" when there are any
   const you = (n?: string) => (n ? "You: " + n : ""), rev = (n?: string) => (n ? "Reviewer: " + n : "");
@@ -247,7 +258,7 @@ function EditSubmission({ it, queue, name, onClose, onSaved }: { it: Item; queue
                       {history(it).map((h, i) => (
                         <tr key={i} className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group">
                           <td className="p-4 align-middle has-[[role=checkbox]]:pr-0 px-0.5 py-2 lg:px-2"><div className="relative z-1"><div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className={"group rounded-sm px-2 py-1 font-medium " + TAG[h.s]}><p>{camel(h.s)}</p></div></div></div></td>
-                          <td className="p-4 align-middle has-[[role=checkbox]]:pr-0 px-0.5 py-2 lg:px-2"><div className="relative z-1">{h.n ? <p className="clamp-[text-xs-sm-clamp] text-secondary-foreground">{h.n}</p> : null}</div></td>
+                          <td className="p-4 align-middle has-[[role=checkbox]]:pr-0 px-0.5 py-2 lg:px-2"><div className="relative z-1">{h.n ? <NoteText n={h.n} /> : null}</div></td>
                           <td className="p-4 align-middle has-[[role=checkbox]]:pr-0 px-0.5 py-2 lg:px-2"><div className="relative z-1">{h.t ? new Date(h.t).toLocaleString("en-US") : ""}</div></td>
                         </tr>
                       ))}
