@@ -159,3 +159,12 @@
 /* Settings > Display: level thumbnails off */
 .no-thumbs .lvl-thumb { display: none; }
 .no-recdetails .rec-details { display: none; }
+
+/* a browser that fills in a saved login paints the box white; keep AREDL's dark box */
+.login-box:autofill,
+.login-box:autofill:hover,
+.login-box:autofill:focus {
+  -webkit-text-fill-color: hsl(var(--secondary-foreground));
+  caret-color: hsl(var(--secondary-foreground));
+  transition: background-color 100000s; /* the browser's white never gets to show */
+}

@@ -14,7 +14,7 @@ import { FieldLabel } from "./ui/form";
 import { BTN_PRIMARY, BTN_SECONDARY, Box, CloseButton, Dialog, Toggle } from "./SettingsDialog";
 import { act, toast } from "./Toaster";
 
-const FIELD = "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 w-full";
+const FIELD = "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 w-full login-box";
 const FORM = "w-full flex flex-col gap-4 p-1";
 const ROW = "flex flex-col sm:flex-row w-full gap-2";
 const LINK = "text-primary font-semibold hover:underline cursor-pointer";
@@ -73,7 +73,7 @@ export function LoginDialog({ onClose, initial = "in" }: { onClose: () => void; 
   if (view === "reset") return <Reset onClose={() => setView("in")} />;
   const up = view === "up";
   return (
-    <Dialog title={up ? "Create an account" : "Login"} width="w-xl" onClose={onClose}
+    <Dialog title={up ? "Create an account" : "Login"} width="w-xl" focusSelf onClose={onClose}
       sub={up ? "Create an account to submit records, join a clan and customize your profile. If you already have a placeholder account on the list, you can submit a merge request from your settings afterwards." : "Login to your account to submit records, join a clan and customize your profile."}>
       <div className="flex flex-col gap-4 mt-4">
         <Tabs size="md" tabs={[{ value: "in", label: "LOGIN" }, { value: "up", label: "SIGN UP" }]} value={up ? "up" : "in"} onChange={(v) => setView(v as View)} />

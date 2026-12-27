@@ -1,0 +1,1 @@
+import{Jn as e,ur as t}from"./index-Dun5ElUH.js";var n=t(),r=()=>n.jsx(e,{text:`Level not found`});export{r as notFoundComponent};
