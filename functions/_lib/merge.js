@@ -33,12 +33,14 @@ export function mergeSummary(M, tbl, name) {
 }
 
 // Everything that has to be written to fold `from` into `to`: a list of [document, [[field path, value], ...]].
+// rename: the same move for changing a player's name; `to` is then a name nobody has (or the same name in other capitals).
 // (undefined as a value removes the field.) Nothing is read or written here, so it can be tested on its own.
-export function planMerge({ M, docs, from, to, by, now, newId }) {
+export function planMerge({ M, docs, from, to, by, now, newId, rename }) {
   const f = low(from), t = low(to), W = [], moved = { records: 0, levels: 0 };
-  if (!f || !t || f === t) return { writes: W, moved };
+  const same = f === t; // only the capitals change
+  if (!f || !t || (same && !(rename && from !== to))) return { writes: W, moved };
   // records: the same add / remove entries the staff panel saves
-  const mine = new Map(M.BASE.filter((r) => low(r.user) === t).map((r) => [r.lvl, r]));
+  const mine = new Map((same ? [] : M.BASE).filter((r) => low(r.user) === t).map((r) => [r.lvl, r]));
   for (const r of M.BASE.filter((x) => low(x.user) === f)) {
     const have = mine.get(r.lvl);
     if (!have || (!okV(have.video) && okV(r.video))) {
@@ -56,7 +58,7 @@ export function planMerge({ M, docs, from, to, by, now, newId }) {
     if (low(l.verifier) === f) p.verifier = to;
     if (low(l.publisher) === f) p.publisher = to;
     if (arr(l.creators).some((c) => low(nm(c)) === f)) {
-      const has = l.creators.some((c) => low(nm(c)) === t);
+      const has = !same && l.creators.some((c) => low(nm(c)) === t);
       p.creators = l.creators.filter((c) => !(has && low(nm(c)) === f)).map((c) => (low(nm(c)) !== f ? c : typeof c === "string" ? to : Object.assign({}, c, c.name != null ? { name: to } : { user: to })));
     }
     if (!Object.keys(p).length) continue; moved.levels++;
@@ -69,10 +71,10 @@ export function planMerge({ M, docs, from, to, by, now, newId }) {
   if (soon.some((x) => x && low(x.by) === f)) W.push(["approved/cfg_soon", [[["soon"], soon.map((x) => (x && low(x.by) === f ? Object.assign({}, x, { by: to }) : x))], [["ts"], now]]]);
   // country and flag, unless the account has its own
   const pl = (docs.players && docs.players.players) || {};
-  if (pl[f]) W.push(["approved/cfg_players", [...(pl[t] ? [] : [[["players", t], pl[f]]]), [["players", f], undefined], [["ts"], now]]]);
+  if (pl[f] && !same) W.push(["approved/cfg_players", [...(pl[t] ? [] : [[["players", t], pl[f]]]), [["players", f], undefined], [["ts"], now]]]);
   // badges given by the staff: the higher one stays
   const g = (docs.badges && docs.badges.grants) || {};
-  if (g[f]) {
+  if (g[f] && !same) {
     const e = [];
     for (const k of Object.keys(g[f])) { const o = (g[t] || {})[k]; if (!o || (+g[f][k].i || 0) > (+o.i || 0)) e.push([["grants", t, k], g[f][k]]); }
     W.push(["approved/cfg_badges", [...e, [["grants", f], undefined], [["ts"], now]]]);
@@ -80,14 +82,20 @@ export function planMerge({ M, docs, from, to, by, now, newId }) {
   // clans: the account takes the place, unless it is already in a clan
   const cl = arr(docs.clans && docs.clans.clans).filter((c) => c && typeof c === "object");
   const has = (c, n) => arr(c.members).some((m) => low(nm(m)) === n) || low(c.leader) === n || arr(c.vice).some((m) => low(nm(m)) === n);
-  if (cl.some((c) => has(c, f))) {
-    const taken = cl.some((c) => has(c, t));
-    const out = cl.map((c) => {
+  const asked = (c) => !!rename && arr(c.inv).some((m) => low(nm(m)) === f); // invitations follow a rename
+  if (cl.some((c) => has(c, f) || asked(c))) {
+    const taken = !same && cl.some((c) => has(c, t));
+    const out = cl.map((x) => {
+      let c = x;
+      if (asked(c)) {
+        c = Object.assign({}, c, { inv: c.inv.map((m) => (low(nm(m)) === f ? to : m)) });
+        if (!same) for (const k of ["invt", "invb"]) if (c[k] && c[k][f] != null) { c[k] = Object.assign({}, c[k], { [t]: c[k][f] }); delete c[k][f]; }
+      }
       if (!has(c, f)) return c;
       const n = Object.assign({}, c), sw = (list) => arr(list).filter((m) => !(taken && low(nm(m)) === f)).map((m) => (low(nm(m)) !== f ? m : typeof m === "string" ? to : Object.assign({}, m, { name: to })));
       n.members = sw(c.members); if (c.vice) n.vice = sw(c.vice);
       if (low(c.leader) === f) { n.leader = !taken || has(c, t) ? to : nm(arr(n.vice)[0]) || nm(n.members[0]) || c.leader; n.vice = arr(n.vice).filter((m) => low(nm(m)) !== low(n.leader)); }
-      if (c.joined && c.joined[f]) { n.joined = Object.assign({}, c.joined); if (!taken) n.joined[t] = c.joined[f]; delete n.joined[f]; }
+      if (!same && c.joined && c.joined[f]) { n.joined = Object.assign({}, c.joined); if (!taken) n.joined[t] = c.joined[f]; delete n.joined[f]; }
       return n;
     });
     W.push(["approved/cfg_clans", [[["clans"], out], [["ts"], now]]]);

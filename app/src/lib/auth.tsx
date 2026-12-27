@@ -198,7 +198,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const cr = await A.createUserWithEmailAndPassword(fb.auth, mail(name), pass).catch((e) => { setError(errText(e)); throw e; });
           await claimName(cr.user.uid, name).catch(async (e) => { await cr.user.delete().catch(() => {}); setError(errText(e)); throw e; });
         } else {
-          await A.signInWithEmailAndPassword(fb.auth, mail(name), pass).catch((e) => { setError(errText(e)); throw e; });
+          // after a name change the password still belongs to the name the account was made with
+          const F = await import("firebase/firestore");
+          const un = await F.getDoc(F.doc(fb.db, "usernames/" + name.toLowerCase())).catch(() => null);
+          const key = un?.exists() ? String((un.data() as { login?: string }).login || name) : name;
+          await A.signInWithEmailAndPassword(fb.auth, mail(key), pass).catch((e) => { setError(errText(e)); throw e; });
         }
         hello();
       },
@@ -215,6 +219,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (t) h.Authorization = "Bearer " + t;
         const r = await fetch("/api/social", { method: "POST", headers: h, body: JSON.stringify(Object.assign({ a }, body)) });
         const j = await r.json().catch(() => ({ ok: false, message: "Something went wrong." }));
+        if (!r.ok && j) j.ok = false; // refusals come as { error, message }: never mistake one for a success
         // only something that was saved makes the cached pages out of date; plain reads must not touch them
         const o = body as Record<string, unknown>;
         const reads = /^(profGet|myRecords|mine|unranked|mergeMine|mySet|lvlInfo|notifs?|queueCount|subOpen)$/.test(a) || (a === "bell" && !o.clear) || (a === "clanLead" && o.op === "mine");

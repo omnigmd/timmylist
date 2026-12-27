@@ -307,6 +307,8 @@ function SignedIn() {
         <ThemeSection />
       </div>
 
+      {A.isAdmin && <RenameSection />}
+
       <Section title="Connected Accounts" className="">
         <div className="flex flex-col gap-4">
           <div className="flex flex-col lg:flex-row gap-4">
@@ -371,6 +373,45 @@ function SignedIn() {
       {ask === "delete" && <Confirm title="Delete account" text="Are you sure you want to delete your account? The list staff will be asked to delete it. This action cannot be undone." destructive onClose={() => setAsk("")} onConfirm={async () => { const r = await A.call<{ t: number }>("delReq"); if (r.ok) { setDelAt(r.t || Date.now()); toast("Your request was sent. The staff will delete your account soon."); } else toast("Failed to delete user: " + (r.message || "Unknown error"), true); }} />}
       {ask === "revoke" && <Confirm title="Log out all sessions" text="Are you sure you want to log out of every device and revoke all your API keys? You will need to log in again." destructive onClose={() => setAsk("")} onConfirm={async () => { const r = await act({ loading: "Logging out all sessions...", error: "Failed to logout all sessions: ", success: "Logged out all sessions successfully" }, () => A.call("revokeAll")); if (r.ok) A.signOut(); }} />}
     </>
+  );
+}
+
+// Staff only: change a player's name. Works for accounts and for placeholder players; their records and everything else move along.
+const nameSchema = z.string().trim().regex(/^[A-Za-z0-9_-]{3,20}$/, "Names are 3-20 characters: letters, numbers, _ or -");
+const placeholderSchema = z.string().trim().min(1, "Enter the new name.").max(30, "The name must be at most 30 characters.").regex(/^[^<>"`\\/]*$/, "The name can't use < > \" ` / or \\");
+function RenameSection() {
+  const A = useAuth();
+  const [names, setNames] = useState<{ n: string; acc: boolean }[]>([]);
+  const [open, setOpen] = useState(false), [ask, setAsk] = useState(false), [busy, setBusy] = useState(false);
+  const [who, setWho] = useState(""), [to, setTo] = useState("");
+  const load = () => A.call<{ names: { n: string; acc: boolean }[] }>("nameList").then((r) => { if (r.ok) setNames(r.names); else toast("Failed to load the players: " + (r.message || "Unknown error"), true); });
+  const acc = names.find((x) => x.n === who)?.acc ?? true;
+  const chk = (acc ? nameSchema : placeholderSchema).safeParse(to);
+  const err = !to ? "" : !chk.success ? chk.error.issues[0].message : to.trim() === who ? "That is already their name." : "";
+  const save = async () => {
+    setBusy(true);
+    const r = await act({ loading: "Changing name...", error: "Failed to change name: ", success: () => "Changed " + who + " to " + to.trim() + " (Changes may take a few minutes to reflect)" }, () => A.call<{ me: boolean; to: string }>("nameSet", { from: who, to: to.trim() }));
+    setBusy(false);
+    if (!r.ok) return;
+    if (r.me) { setTimeout(() => location.reload(), 1500); return; }
+    setWho(""); setTo(""); load();
+  };
+  return (
+    <Section title="Change a Player's Name" className="">
+      <form className="flex flex-col w-full gap-2" onSubmit={(e) => { e.preventDefault(); if (who && to && !err) setAsk(true); }}>
+        <p className="text-secondary-light wrap-break-word leading-relaxed">Only the list staff can see this. Their records, levels, clan and everything else on their profile move to the new name. If they log in with a username and password, both the old and the new name work.</p>
+        <div className="flex flex-col lg:flex-row w-full max-w-full gap-2 lg:items-end">
+          <button type="button" className={clsx(BTN_OUTLINE, "w-fit max-w-full gap-1 text-secondary-foreground")} onClick={() => { if (!names.length) load(); setOpen(true); }}>Selected User:<span className="text-secondary-light truncate min-w-0">{who || "None"}</span></button>
+          <div className="flex flex-col w-full">
+            <FieldLabel htmlFor="new_name" label="New name:" errors={err ? [err] : []} />
+            <input id="new_name" type="text" className={clsx(FIELD, "max-w-none")} placeholder="Enter the new name" maxLength={30} autoComplete="off" value={to} onChange={(e) => setTo(e.target.value)} />
+          </div>
+        </div>
+        <button type="submit" disabled={busy || !who || !to || !!err} className={clsx(BTN_PRIMARY, "w-full")}>Change name</button>
+      </form>
+      {open && <Picker title="Select User" head="User" value={who} items={names.map((x) => ({ key: x.n, label: x.n + (x.acc ? "" : " (Placeholder)") }))} onClose={() => setOpen(false)} onSave={(v) => { setWho(v); setOpen(false); }} />}
+      {ask && <Confirm title="Change name" text={"Are you sure you want to change " + who + "'s name to " + to.trim() + "?"} onClose={() => setAsk(false)} onConfirm={save} />}
+    </Section>
   );
 }
 

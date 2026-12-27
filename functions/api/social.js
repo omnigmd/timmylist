@@ -185,6 +185,7 @@ async function fsSet(sa, path, entries) {
 // Several documents at once: either all of it is saved or none. writes: [[path, entries], ...] with fsSet's entries
 async function fsSaveAll(sa, writes) {
   const out = writes.map(([path, entries]) => {
+    if (entries === null) return { delete: root(sa) + "/" + path }; // null: remove the document
     const f = {}, mask = [];
     for (const [parts, val] of entries) {
       mask.push(parts.map(q1).join(".")); if (val === undefined) continue;
@@ -2787,6 +2788,66 @@ export async function onRequestPost(context) {
     if (a === "mergeMine") {
       const d = await fsGet(sa, "mergereq/" + uid);
       return json({ ok: true, req: d ? { target: d.target || "", ts: d.ts || 0, st: d.st || "pending" } : null });
+    }
+    // ---------- admins change a player's name (Settings). Accounts and placeholder players; everything saved under the old name moves along ----------
+    if (a === "nameList") {
+      if (!admin) return json({ error: "forbidden", message: "Admins only." }, 403);
+      const M = await loadModel(env, new URL(request.url).origin), out = new Map(), put = (n, acc) => { n = String(n || "").trim(); const k = n.toLowerCase(); if (n && !(out.has(k) && !acc)) out.set(k, { n, acc }); };
+      for (const r of M.BASE) put(r.user, false);
+      for (const l of M.LEVELS) { put(l.verifier, false); put(l.publisher, false); for (const c of Array.isArray(l.creators) ? l.creators : []) put(typeof c === "string" ? c : c && (c.name || c.user), false); }
+      for (const u of await fsList(sa, "users", 1500)) put(u.username, true);
+      return json({ ok: true, names: [...out.values()].sort((p, q) => p.n.toLowerCase().localeCompare(q.n.toLowerCase())) });
+    }
+    if (a === "nameSet") {
+      if (!admin) return json({ error: "forbidden", message: "Admins only." }, 403);
+      if (!rate(uid, "nameset", 10, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
+      const from0 = oneLine(body.from, 40).trim(), to = String(body.to || "").trim(), f = from0.toLowerCase(), t = to.toLowerCase(), bad = (message, code = 400) => json({ error: "name", message }, code);
+      if (!from0 || !to) return bad("Pick a player and enter a new name.");
+      // the account behind the name, if there is one (an old name still points at its account, that isn't a match)
+      const fu = await uidOf(sa, from0), fd = fu ? await fsGet(sa, "users/" + fu) : null, tid = fd && String(fd.username || "").toLowerCase() === f ? fu : "";
+      if (tid ? !/^[A-Za-z0-9_-]{3,20}$/.test(to) : !/^[^<>"`\\/\u0000-\u001f]{1,30}$/.test(to)) return bad(tid ? "Names are 3-20 characters: letters, numbers, _ or -" : "Names are 1-30 characters, without < > \" ` / or \\");
+      if (["omnicost", "__unverified", "timmylist", "the timmylist"].includes(t)) return bad("That name can't be used.");
+      if (tid && (await isOwnerUid(sa, tid)) && !(await isOwnerUid(sa, uid))) return bad("Only the owner can change the owner's name.", 403);
+      if (t === String(OWNER_NAME).toLowerCase() && !(tid && (await isOwnerUid(sa, tid)))) return bad("That name belongs to the owner.", 403);
+      const M = await loadModel(env, new URL(request.url).origin, true);
+      if (!M.loaded) return bad("Couldn't read the records. Nothing was changed, try again.", 503);
+      const nmOf = (c) => (typeof c === "string" ? c : c && (c.name || c.user)) || "", onList = (k) => { for (const r of M.BASE) if (String(r.user).toLowerCase() === k) return r.user; for (const l of M.LEVELS) for (const n of [l.verifier, l.publisher, ...(Array.isArray(l.creators) ? l.creators.map(nmOf) : [])]) if (String(n || "").toLowerCase() === k) return n; return ""; };
+      const from = tid ? String(fd.username) : onList(f);
+      if (!from) return bad("There is no player called " + from0 + ".", 404);
+      if (from === to) return bad("That is already their name.");
+      if (t !== f) {
+        const d = /^[a-z0-9_-]{3,20}$/.test(t) ? await fsGet(sa, "usernames/" + t) : null, o = d && d.uid && d.uid !== tid ? await fsGet(sa, "users/" + d.uid) : null;
+        if (o && String(o.username || "").toLowerCase() === t) return bad("Someone already uses the name " + o.username + ".", 409);
+        if (onList(t)) return bad(onList(t) + " is already a player on the list. To put two players together, use a merge request.", 409);
+        const lk = LINKS[f] && String(LINKS[f]).toLowerCase() !== f ? String(LINKS[f]) : "";
+        if (tid && lk && onList(lk.toLowerCase())) return bad(from + " is linked to the player " + lk + ". Accept their merge request first, then change the name.", 409);
+      }
+      const [levels, soon, players, badges, clans, team, pending, avatars, bans, reqs, prof, sel, unr, adm, un] = await Promise.all([...["levels", "soon", "players", "badges", "clans", "team"].map((k) => fsGet(sa, "approved/cfg_" + k)), fsList(sa, "pending", 400), fsGet(sa, "approved/cfg_avatars"), fsGet(sa, "approved/cfg_bans"), fsList(sa, "mergereq", 200),
+        tid ? fsGet(sa, "profiles/" + f) : null, tid ? fsGet(sa, "badgesel/main") : null, tid ? fsGet(sa, "chatcfg/unranked") : null, tid ? fsGet(sa, "admins/" + tid) : null, tid ? fsGet(sa, "usernames/" + f) : null]);
+      const now = Date.now(), plan = planMerge({ M, docs: { levels, soon, players, badges, clans, team, pending }, from, to, by: name, now, rename: true, newId: () => "m" + mkId().replace(/[^A-Za-z0-9]/g, "") }), W = plan.writes;
+      if (tid) {
+        W.push(["users/" + tid, [[["username"], to], [["lower"], t]]]);
+        if (t !== f) {
+          // `login`: the name this account's password login was made with. The old name keeps pointing here, so nobody else can sign up with it
+          W.push(["usernames/" + t, [[["uid"], tid], [["lower"], t], [["login"], String((un && un.login) || f)], [["was"], undefined]]], ["usernames/" + f, [[["was"], true]]]);
+          if (prof) W.push(["profiles/" + t, Object.keys(prof).map((k) => [[k], prof[k]])], ["profiles/" + f, null]);
+        }
+        if (sel && sel.e && sel.e[tid]) W.push(["badgesel/main", [[["e", tid, "n"], to]]]);
+        const ue = ["u", "p"].filter((k) => unr && unr[k] && unr[k][tid]).map((k) => [[k, tid], to]); if (ue.length) W.push(["chatcfg/unranked", ue]);
+        if (adm && adm.n) W.push(["admins/" + tid, [[["n"], to]]]);
+      }
+      if (t !== f) {
+        const av = (avatars && avatars.avatars && avatars.avatars[f]) || (!tid && M.avatars[f]) || "";
+        if (av) W.push(["approved/cfg_avatars", [[["cfg"], "avatars"], [["avatars", t], av], [["avatars", f], undefined], [["ts"], now]]]);
+        if (bans && bans.names && bans.names[f]) W.push(["approved/cfg_bans", [[["names", t], Object.assign({}, bans.names[f], { n: to })], [["names", f], undefined], [["ts"], now]]]);
+      }
+      for (const r of reqs) { const e = []; if (r._id === tid) e.push([["name"], to]); if (String(r.target || "").toLowerCase() === f && r.st !== "done") e.push([["target"], to]); if (e.length) W.push(["mergereq/" + r._id, e]); }
+      if (W.length > 480) return bad("That player has too many records to change at once.", 413);
+      await fsSaveAll(sa, W);
+      if (tid) NAMES.delete(tid); CL.t = 0; CL.v = null; UNR.t = 0;
+      await loadModel(env, new URL(request.url).origin, true).catch(() => {});
+      defer(Promise.all([modLog(sa, name, "rename", from, "to " + to), tid && tid !== uid ? bellAdd(sa, tid, { k: "renamed", w: to }) : null]));
+      return json({ ok: true, from, to, account: !!tid, me: tid === uid, moved: plan.moved });
     }
     // ---------- merge requests, like AREDL's staff page: the list, claiming, the two players side by side, accept and deny ----------
     if (/^merge(List|Get|Claim|Unclaim|Set|Accept)$/.test(a)) {
