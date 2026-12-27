@@ -330,7 +330,7 @@ function SignedIn() {
                 </div>
               </div>
             </div>
-            <p className="text-secondary-light block flex-1">You can also log in with Google, at timmylist.org/login?method=other. The Google account you log in with stays attached to your Timmylist account; to use a different one, ask the list staff.</p>
+            <p className="text-secondary-light block flex-1">You can also log in with Google. The Google account you log in with stays attached to your Timmylist account; to use a different one, ask the list staff.</p>
           </div>
         </div>
       </Section>

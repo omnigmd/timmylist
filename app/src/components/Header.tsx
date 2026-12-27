@@ -155,7 +155,7 @@ export function Header() {
   const me = A.user ? A.profile : A.ready ? null : A.remembered;
   const out = A.ready && (!A.user || A.needsName);
   const [login, setLogin] = useState(false);
-  // LOGIN goes straight to Discord (AREDL). The window is only for an account that still has to pick its username.
+  // LOGIN opens the login screen (Discord, Google, username); it also opens for an account that still has to pick its username.
   useEffect(() => { if (A.needsName) setLogin(true); }, [A.needsName]);
   const [mobile, setMobile] = useState(false);
   const [games, setGames] = useState(false);
@@ -222,7 +222,7 @@ export function Header() {
                   <Link to="/logout" search={{ redirectTo: loc } as never} className={mobileLink}>LOGOUT</Link>
                 </>
               ) : out && (
-                <Link to="/login" className={mobileLink}>LOGIN</Link>
+                <button type="button" className={mobileLink} onClick={() => setLogin(true)}>LOGIN</button>
               )}
             </div>
           </div>
@@ -240,7 +240,7 @@ export function Header() {
             <button type="button" onClick={A.login} aria-label="Log in with Discord" title="Log in with Discord" className="w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110 flex items-center justify-center">
               <DiscordIcon size={28} />
             </button>
-            <button type="button" onClick={A.login} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-semibold ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2">
+            <button type="button" onClick={() => setLogin(true)} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-semibold ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2">
               LOGIN
             </button>
           </>

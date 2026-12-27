@@ -1,0 +1,1 @@
+import{Bn as e,ar as t}from"./index-6DHhluT8.js";var n=t(),r=()=>n.jsx(e,{text:`Clan not found.`});export{r as notFoundComponent};
