@@ -349,7 +349,7 @@ function LevelPage() {
                     </div>
                   </Stat>
                   {/* AREDL: a legacy level has no list points, its place on the Insane Demon List stands there instead */}
-                  {level.legacy ? <Stat label="idl rank" info="What is IDL?" partner="IDL"><span className={VAL}>-</span></Stat> : <Stat label="list points"><span className={VAL}>{level.position ? level.points : "Pending"}</span></Stat>}
+                  {level.legacy && !level.platformer ? <Stat label="idl rank" info="What is IDL?" partner="IDL"><span className={VAL}>-</span></Stat> : <Stat label="list points"><span className={VAL}>{level.position ? level.points : "Pending"}</span></Stat>}
                   <Stat label="edel enjoyment" info="What is EDEL?" partner="EDEL"><span className={VAL}>{level.edel_enjoyment ? String(Math.round(level.edel_enjoyment * 100) / 100) : "-"}{level.is_edel_pending && <EdelPending />}</span></Stat>
                 </div>
                 <div className="flex mr-4 mb-2">
@@ -364,7 +364,7 @@ function LevelPage() {
                     return nong ? <Stat label="nong download" info="What is SFH?" partner="SFH">{body}</Stat> : <Stat label="song">{body}</Stat>;
                   })()}
                   <Stat label="NLW Tier" info="What is NLW?" partner="NLW"><span className={VAL}>{level.nlw_tier || "-"}</span></Stat>
-                  <Stat label="gddl tier" info="What is GDDL?" partner="GDDL"><span className={VAL}>{level.gddl_tier ? <a className="flex items-center" href={"https://gdladder.com/level/" + level.level_id} target="_blank" rel="noopener">{Math.round(level.gddl_tier)}<ExternalLink className="ml-1 clamp-[text-xs-sm-clamp]" /></a> : "-"}</span></Stat>
+                  {!level.platformer && <Stat label="gddl tier" info="What is GDDL?" partner="GDDL"><span className={VAL}>{level.gddl_tier ? <a className="flex items-center" href={"https://gdladder.com/level/" + level.level_id} target="_blank" rel="noopener">{Math.round(level.gddl_tier)}<ExternalLink className="ml-1 clamp-[text-xs-sm-clamp]" /></a> : "-"}</span></Stat>}
                 </div>
                 {showCopies && <Copies copies={copies} onClose={() => setShowCopies(false)} />}
                 <div className={"relative flex min-h-0 flex-col overflow-hidden " + (solo ? "h-[10vh]" : "h-[20vh]")}>

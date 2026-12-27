@@ -237,7 +237,7 @@ function ProfilePage() {
   const same = (a: string | null | undefined) => !!a && a.toLowerCase() === user.name.toLowerCase();
   const madeAs = (id: number | string) => { const l = lv(id), p = same(l?.publisher), c = !!l?.creators.some(same); return p && c ? "Creator + Publisher" : p ? "Publisher" : "Creator"; };
   const made = user.created.filter((l) => !!lv(l.id)?.platformer === (mode === "platformer"));
-  const ck = cq.trim().toLowerCase(), madeShown = made.filter((l) => !ck || l.name.toLowerCase().includes(ck));
+  const ck = cq.trim().toLowerCase(), madeShown = made.filter((l) => { const f = lv(l.id); return !ck || [l.name, f?.publisher, ...(f?.creators ?? [])].some((x) => (x || "").toLowerCase().includes(ck)); }); // AREDL: names of the people count too
   const myPacks = mode === "classic" ? [...user.packs].sort((a, b) => b.points - a.points) : [];
   const packThumb = (name: string) => { const top = packs.find((p) => p.name === name)?.levels.slice().sort((a, b) => (a.position || 1e9) - (b.position || 1e9))[0]; return top ? lv(top.id)?.thumbnail : null; };
   // AREDL counts main list and pending levels here; legacy ones are left out

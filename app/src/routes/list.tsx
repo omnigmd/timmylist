@@ -8,6 +8,7 @@ import clsx from "clsx";
 import { get, type Change, type Level } from "../lib/api";
 import { SearchBar, Tabs } from "../components/aredl";
 import { useList } from "../lib/url";
+import { centerIn, slideToInfo } from "../lib/ui";
 import { useAuth } from "../lib/auth";
 import { Box, BTN_DESTRUCTIVE, BTN_PRIMARY, BTN_SECONDARY, Dialog, Radios, SortArrow, SwitchRow } from "../components/SettingsDialog";
 import { NLW_BORDER, NLW_TEXT, NLW_TIERS } from "../lib/nlw";
@@ -194,12 +195,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
   // NLW View: one section per tier, hardest first; levels with no tier are left out, like AREDL
   const sections = useMemo(() => (view.nlw_view_enabled ? NLW_TIERS.map((t) => ({ tier: t as string, label: "", rows: shown.filter((l) => l.nlw_tier === t) })).filter((s) => s.rows.length) : (filters.sort || "rank") !== "rank" ? [{ tier: "", label: "", rows: shown }] : [{ tier: "", label: "", rows: shown.filter((l) => l.position) }, { tier: "", label: "Legacy", rows: shown.filter((l) => !l.position && l.legacy) }, { tier: "", label: "Pending", rows: shown.filter((l) => !l.position && !l.legacy) }].filter((s) => s.rows.length)), [shown, view.nlw_view_enabled, filters.sort]);
   // bring the open level into view inside the list only (scrollIntoView would also nudge the phone layout sideways)
-  useEffect(() => {
-    const el = active.current, sc = el?.closest("[data-radix-scroll-area-viewport]") as HTMLElement | null;
-    if (!el || !sc) return;
-    const r = el.getBoundingClientRect(), b = sc.getBoundingClientRect();
-    if (r.top < b.top) sc.scrollTop -= b.top - r.top; else if (r.bottom > b.bottom) sc.scrollTop += r.bottom - b.bottom;
-  }, [params.id]);
+  useEffect(() => centerIn(active.current), [params.id, sp.search]);
   const row = (l: Level) => {
     const on = String(l.id) === params.id, tier = l.nlw_tier && (view.nlw_view_enabled || view.always_show_nlw_color_enabled) ? l.nlw_tier : "";
     const fav = favs.includes(String(l.id)), beaten = !!done?.has(String(l.id)), clan = view.show_clan_completions && clanDone?.has(String(l.id)) && !done?.has(String(l.id));
@@ -211,6 +207,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
         params={{ id: String(l.id) }}
         search={((old: Record<string, unknown>) => ({ ...old, records: undefined })) as never}
         activeProps={{}}
+        onClick={slideToInfo}
         className={clsx(
           "p-1.5 rounded-md my-0.5 group flex w-full items-center transition cursor-pointer focus-visible:bg-primary focus-visible:text-primary-foreground outline-none",
           tier ? "border-l-8 " + NLW_BORDER[tier] : "pl-3.5",
@@ -231,7 +228,8 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
     <section className="flex shrink-0 w-screen snap-center overflow-y-hidden lg:snap-none lg:shrink lg:basis-1/4 lg:min-w-0 lg:flex-col lg:w-max lg:flex-1 h-full lg:overflow-x-hidden bg-background-dark rounded-2xl">
       <div className="flex flex-col items-center gap-4 w-full">
         <div className="pt-4 pb-2 w-5/6">
-          <Tabs size="md" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={(m) => { const first = base.filter((l) => !!l.platformer === (m === "platformer")).sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9))[0]; if (first) nav({ to: "/list/$id", params: { id: String(first.id) }, search: (old: Record<string, unknown>) => ({ ...old, records: undefined, list: m === "platformer" ? m : undefined }) } as never); else setMode(m); }} />
+          {/* AREDL: the other list opens clean, without the search, filters or time machine date */}
+          <Tabs size="md" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={(m) => { const first = levels.filter((l) => !!l.platformer === (m === "platformer")).sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9))[0]; if (first) nav({ to: "/list/$id", params: { id: String(first.id) }, search: m === "platformer" ? { list: m } : {} } as never); else setMode(m, { search: undefined, filters: undefined, time_machine: undefined, records: undefined }); }} />
         </div>
         <div className="flex justify-between items-center mb-2 w-11/12">
           <SearchBar value={sp.search || ""} onChange={(q) => setSearch({ search: q || undefined })} />

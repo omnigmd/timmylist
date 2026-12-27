@@ -17,3 +17,17 @@ export const PAGER_BASE = "inline-flex cursor-pointer items-center justify-cente
 export const PAGER_SIZE = "clamp-[rounded-sm-md-clamp] clamp-[h-8-9-clamp] clamp-[px-2.5-3-clamp] clamp-[text-xs-sm-clamp]";
 export const PAGER_OUTLINE = "border border-input bg-background hover:bg-accent hover:text-primary-foreground";
 export const PAGER_ON = "bg-primary text-primary-foreground hover:bg-accent";
+
+/** AREDL: on a phone, opening a level or pack slides the page over to its info. Only for a plain click, not "open in new tab". */
+export function slideToInfo(e: { defaultPrevented: boolean; button: number; metaKey: boolean; altKey: boolean; ctrlKey: boolean; shiftKey: boolean; currentTarget: Element }) {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.altKey || e.ctrlKey || e.shiftKey || !window.matchMedia("(max-width: 1023px)").matches) return;
+  e.currentTarget.closest(".snap-mandatory")?.lastElementChild?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" });
+}
+/** AREDL: when the open level or pack is out of sight in its list, that list jumps so it sits in the middle. */
+export function centerIn(target: HTMLElement | null | undefined) {
+  for (let sc = target?.closest("[data-radix-scroll-area-viewport]") as HTMLElement | null; sc && target; sc = sc.parentElement?.closest("[data-radix-scroll-area-viewport]") as HTMLElement | null) {
+    const r = target.getBoundingClientRect(), b = sc.getBoundingClientRect();
+    if (r.bottom >= b.top && r.top <= b.bottom) continue;
+    sc.scrollTop = Math.min(Math.max(sc.scrollTop + r.top - b.top - (sc.clientHeight - r.height) / 2, 0), Math.max(sc.scrollHeight - sc.clientHeight, 0));
+  }
+}

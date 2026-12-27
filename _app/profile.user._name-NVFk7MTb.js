@@ -1,0 +1,1 @@
+import{Bn as e,ar as t}from"./index-DstDEM01.js";var n=t(),r=()=>n.jsx(e,{text:`User not found.`});export{r as notFoundComponent};

@@ -1,1 +1,0 @@
-import{Zn as e,ar as t,gt as n,n as r,or as i,rr as a}from"./index-BZOIVdnS.js";var o=i(t()),s=a();function c(){let t=n(),i=e();return o.useEffect(()=>{t.ready&&i({to:`/`,replace:!0})},[t.ready]),s.jsx(r,{})}export{c as component};

@@ -1,1 +1,0 @@
-import{Rn as e,rr as t}from"./index-BZOIVdnS.js";var n=t(),r=()=>n.jsx(e,{text:`User not found.`});export{r as notFoundComponent};

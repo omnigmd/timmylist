@@ -11,6 +11,7 @@ import { Funnel, SquarePlus, X } from "lucide-react";
 import { get, type Pack } from "../lib/api";
 import { SearchBar, Tabs } from "../components/aredl";
 import { text, useList, useUrl } from "../lib/url";
+import { centerIn, slideToInfo } from "../lib/ui";
 import { NotFoundInline } from "../components/NotFound";
 import { Picker } from "../components/Picker";
 import { TIERS, packSlug } from "../lib/packs";
@@ -108,18 +109,13 @@ function Packs() {
   const done = useDone();
   // AREDL scrolls its lists to the open pack
   const active = useRef<HTMLAnchorElement>(null);
-  useEffect(() => {
-    for (let sc = active.current?.closest("[data-radix-scroll-area-viewport]") as HTMLElement | null; sc && active.current; sc = sc.parentElement?.closest("[data-radix-scroll-area-viewport]") as HTMLElement | null) {
-      const r = active.current.getBoundingClientRect(), b = sc.getBoundingClientRect();
-      if (r.top < b.top || r.bottom > b.bottom) sc.scrollTop += r.top - b.top - (b.height - r.height) / 2;
-    }
-  }, [params.id]);
+  useEffect(() => centerIn(active.current), [params.id, q]);
   const k = q.trim().toLowerCase();
   const groups = useMemo(() => {
     const ok = (p: Pack) => (!k || p.name.toLowerCase().includes(k))
       && (!opt.progress || p.levels.some((l) => done?.has(String(l.id))))
       && opt.include.every((id) => p.levels.some((l) => String(l.id) === id)) && !opt.exclude.some((id) => p.levels.some((l) => String(l.id) === id));
-    const sort = (a: Pack, b: Pack) => (opt.sort === "points" ? a.points - b.points : a.name.localeCompare(b.name)) * (opt.desc ? -1 : 1);
+    const sort = (a: Pack, b: Pack) => (opt.sort === "points" ? b.points - a.points : a.name.localeCompare(b.name)) * (opt.desc ? -1 : 1);
     return TIERS.map((t) => ({ t, packs: (mode === "classic" ? packs : []).filter((p) => (p.tier || "iron") === t.key && ok(p)).sort(sort) })).filter((g) => g.packs.length);
   }, [packs, mode, k, opt, done],
   );
@@ -163,6 +159,7 @@ function Packs() {
                               <Tooltip.Trigger asChild>
                               <Link
                                 ref={on ? active : undefined}
+                                onClick={slideToInfo}
                                 to="/packs/$id"
                                 params={{ id: p.name }}
                                 search={((old: unknown) => old) as never}
