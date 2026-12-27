@@ -59,7 +59,7 @@ async function loadPage(env, origin) {
 
 const fsBase = (p) => "https://firestore.googleapis.com/v1/projects/" + p.pid + "/databases/(default)/documents/";
 const keyQ = (p) => (p.key ? "key=" + encodeURIComponent(p.key) : "");
-const MASK = ["cfg", "lvl", "user", "video", "ts", "at", "rm", "dt", "order", "patch", "added", "removed", "idmap", "packs", "clans", "players", "k", "cl", "team", "avatars", "grants", "list"];
+const MASK = ["cfg", "lvl", "user", "video", "ts", "at", "rm", "dt", "order", "patch", "added", "removed", "idmap", "packs", "soon", "clans", "players", "k", "cl", "team", "avatars", "grants", "list"];
 
 async function loadApproved(p) {
   const docs = [];
