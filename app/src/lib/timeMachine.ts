@@ -7,6 +7,8 @@ const day = (d: string | null) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.
 export function earliest(changes: Change[]) { const t = changes.map((c) => day(c.date)).filter((x) => !Number.isNaN(x)); return t.length ? new Date(Math.min(...t)) : null; }
 export function listAt(levels: Level[], changes: Change[], at: Date): Level[] {
   const target = Date.UTC(at.getFullYear(), at.getMonth(), at.getDate());
+  const first = earliest(changes);
+  if (first && target < first.getTime()) return []; // before the list existed there were no levels
   const out: Level[] = [];
   for (const plat of [false, true]) {
     const arr: Level[] = levels.filter((l) => !!l.platformer === plat && l.position).sort((a, b) => (a.position || 0) - (b.position || 0));

@@ -1,1 +1,0 @@
-import{Qn as e,Un as t,Yn as n,Zn as r,ct as i,n as a}from"./index-K7sVSaR4.js";var o=e(r()),s=n();function c(){let e=i(),n=t();return o.useEffect(()=>{e.ready&&n({to:`/`,replace:!0})},[e.ready]),s.jsx(a,{})}export{c as component};
