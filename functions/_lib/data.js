@@ -1,29 +1,12 @@
-// Shared data for the link-preview pages (profile + level). It rebuilds the same list the site shows:
-// the starting list that ships inside index.html, plus everything the admins saved online (the "approved"
-// collection in Firestore: edited/added/removed levels, packs, clans, players, accepted records).
-// Everything is best effort: if the online copy can't be read, the list from index.html is used on its own.
+// The list everything on the server works with. It is rebuilt from the starting list that ships inside classic.html, plus
+// everything staff saved online (the "approved" collection in Firestore: edited/added/removed levels, packs, clans, players,
+// accepted records), read through store.js. When there is nothing to read at all, the copy in snapshot.js is shown.
+import { readDb, shared, docObj, timed } from "./store.js";
+import { SNAPSHOT } from "./snapshot.js";
 export const SITE = "https://www.timmylist.org";
 export const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const lower = (s) => String(s == null ? "" : s).toLowerCase();
 export const ytId = (u) => { const m = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/.exec(String(u || "")); return m ? m[1] : ""; };
-
-function fromFs(v) {
-  if (!v || typeof v !== "object") return null;
-  if ("stringValue" in v) return v.stringValue;
-  if ("integerValue" in v) return Number(v.integerValue);
-  if ("doubleValue" in v) return v.doubleValue;
-  if ("booleanValue" in v) return v.booleanValue;
-  if ("nullValue" in v) return null;
-  if ("arrayValue" in v) return (v.arrayValue.values || []).map(fromFs);
-  if ("mapValue" in v) { const o = {}, f = v.mapValue.fields || {}; for (const k of Object.keys(f)) o[k] = fromFs(f[k]); return o; }
-  return null;
-}
-const docObj = (d) => fromFs({ mapValue: { fields: (d && d.fields) || {} } }) || {};
-
-async function timed(url, ms) {
-  const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms);
-  try { return await fetch(url, { signal: ac.signal }); } finally { clearTimeout(to); }
-}
 
 // ---- the page that ships with the site (index.html) ----
 // The React site (v3) keeps the old single page at /classic and the list data inside it, so try that first.
@@ -53,73 +36,36 @@ export async function loadPage(env, origin) {
   let pid = "", key = "";
   try { const c = await (await env.ASSETS.fetch(new Request(origin + "/firebase-config.js"))).text(); pid = (/projectId["']?\s*:\s*["']([^"']+)/.exec(c) || [])[1] || ""; key = (/apiKey["']?\s*:\s*["']([^"']+)/.exec(c) || [])[1] || ""; } catch (e) { /* offline copy only */ }
   const v = { state, us, links, names, pid, key };
-  PAGE = { t: Date.now() + 120000, v };
+  PAGE = { t: Date.now() + (pid ? 6 * 3600e3 : 30e3), v }; // the file only changes with an update of the site, and that starts new workers
   return v;
 }
 
 const fsBase = (p) => "https://firestore.googleapis.com/v1/projects/" + p.pid + "/databases/(default)/documents/";
 const keyQ = (p) => (p.key ? "key=" + encodeURIComponent(p.key) : "");
-const MASK = ["cfg", "lvl", "user", "video", "ts", "at", "rm", "dt", "nd", "order", "patch", "added", "removed", "idmap", "packs", "soon", "clans", "players", "k", "cl", "team", "avatars", "grants", "list", "dev", "ct", "names"];
-
-async function loadApproved(p) {
-  const docs = [];
-  let token = "";
-  for (let i = 0; i < 6; i++) {
-    const url = fsBase(p) + "approved?pageSize=300&" + MASK.map((f) => "mask.fieldPaths=" + f).join("&") + (token ? "&pageToken=" + encodeURIComponent(token) : "") + "&" + keyQ(p);
-    const r = await timed(url, 3500);
-    if (!r.ok) throw new Error("approved " + r.status);
-    const j = await r.json();
-    for (const d of j.documents || []) docs.push(docObj(d));
-    token = j.nextPageToken || "";
-    if (!token) break;
-  }
-  return docs;
-}
-
-async function loadProfiles(p) {
-  const out = {};
-  let token = "";
-  for (let i = 0; i < 4; i++) {
-    const url = fsBase(p) + "profiles?pageSize=300&mask.fieldPaths=avatar&mask.fieldPaths=cc&mask.fieldPaths=ts&mask.fieldPaths=uid" + (token ? "&pageToken=" + encodeURIComponent(token) : "") + "&" + keyQ(p);
-    const r = await timed(url, 3500);
-    if (!r.ok) break;
-    const j = await r.json();
-    for (const d of j.documents || []) { const id = decodeURIComponent(String(d.name || "").split("/").pop()); out[id] = docObj(d); }
-    token = j.nextPageToken || "";
-    if (!token) break;
-  }
-  return out;
-}
-
 // Linked Discord accounts: account id -> decoration picture (AREDL shows Discord's avatar decoration over the profile picture).
 // The decoration is looked up on AREDL's public API by Discord ID (AREDL updates it on every login there);
 // the copy saved when the player linked Discord on Timmylist is used when AREDL has none.
 const DECO_URL = (asset) => "https://cdn.discordapp.com/avatar-decoration-presets/" + asset + ".png";
-const AREDL_DECO = new Map(); // discord id -> { v: asset or "", t: expiry }
-async function aredlDeco(did) {
-  const hit = AREDL_DECO.get(did);
-  if (hit && hit.t > Date.now()) return hit.v;
-  let v = hit ? hit.v : "";
-  try {
-    const r = await timed("https://api.aredl.net/v2/api/users/" + did, 2500);
-    if (r.ok) { const j = await r.json(); v = /^[A-Za-z0-9_-]{1,64}$/.test(String(j.discord_avatar_decoration || "")) ? String(j.discord_avatar_decoration) : ""; }
-    else if (r.status === 404) v = "";
-  } catch (e) { /* keep the last answer */ }
-  AREDL_DECO.set(did, { v, t: Date.now() + 30 * 60 * 1000 });
-  return v;
-}
-async function loadDecos(p) {
+/** what AREDL has: Discord ID -> asset or "". Asked for once every half an hour, for everyone. */
+const aredlDecos = (ids) => shared("decos", 30 * 60e3, async (old) => {
   const out = {};
-  const r = await timed(fsBase(p) + "discord?pageSize=300&mask.fieldPaths=deco&mask.fieldPaths=id&" + keyQ(p), 3500);
-  if (!r.ok) return out;
-  const j = await r.json();
-  await Promise.all((j.documents || []).map(async (d) => {
-    const id = decodeURIComponent(String(d.name || "").split("/").pop()), o = docObj(d), did = String(o.id || "");
-    const own = /^(https:\/\/cdn\.discordapp\.com\/avatar-decoration-presets\/[A-Za-z0-9_-]+\.png)/.exec(String(o.deco || ""));
-    const fromAredl = /^\d{5,25}$/.test(did) ? await aredlDeco(did) : "";
-    if (fromAredl) out[id] = DECO_URL(fromAredl);
-    else if (own) out[id] = own[1];
+  await Promise.all(ids.slice(0, 30).map(async (did) => {
+    out[did] = (old && old[did]) || ""; // the last answer, when asking fails
+    try {
+      const r = await timed("https://api.aredl.net/v2/api/users/" + did, 2500);
+      if (r.ok) { const j = await r.json(); out[did] = /^[A-Za-z0-9_-]{1,64}$/.test(String(j.discord_avatar_decoration || "")) ? String(j.discord_avatar_decoration) : ""; }
+      else if (r.status === 404) out[did] = "";
+    } catch (e) { /* the last answer */ }
   }));
+  return out;
+}).catch(() => ({}));
+function decosOf(accounts, aredl) {
+  const out = {};
+  for (const id of Object.keys(accounts)) {
+    const o = accounts[id], own = /^(https:\/\/cdn\.discordapp\.com\/avatar-decoration-presets\/[A-Za-z0-9_-]+\.png)/.exec(String(o.deco || ""));
+    const theirs = aredl[String(o.id || "")];
+    if (theirs) out[id] = DECO_URL(theirs); else if (own) out[id] = own[1];
+  }
   return out;
 }
 
@@ -133,87 +79,94 @@ const DEFAULT_CLANS = [{ tag: "TML", name: "Timmylist Team", members: ["zZephyrG
 
 /** is this level on the platformer list? */
 export const isPlat = (l) => /plat/i.test(String((l && l.mode) || ""));
-let MODEL = { t: 0, v: null };
+let MODEL = { t: 0, v: null, id: "", until: 0 };
 export async function loadModel(env, origin, fresh) {
   if (!fresh && MODEL.v && MODEL.t > Date.now()) return MODEL.v;
-  const pg = await loadPage(env, origin), st = JSON.parse(JSON.stringify(pg.state));
+  const pg = await loadPage(env, origin), db = pg.pid ? await readDb(pg, fresh) : null;
+  const aredl = db ? await aredlDecos([...new Set(Object.values(db.docs.discord).map((o) => String(o.id || "")).filter((x) => /^\d{5,25}$/.test(x)))]) : {};
+  const id = (db ? db.ver : "snapshot") + JSON.stringify(aredl), t = db ? Math.max(db.next, Date.now() + 1000) : Date.now() + 20e3;
+  // the same saved things as the last time give the same list
+  if (!(MODEL.v && MODEL.id === id && MODEL.until > Date.now())) {
+    try { MODEL = Object.assign(build(pg, db && db.docs, aredl), { id }); }
+    catch (e) { if (!MODEL.v) MODEL = Object.assign(build(pg, null, {}), { id }); } // something saved can't be read: keep the last list
+  }
+  MODEL.t = t;
+  // loaded: the saved records were read just now, so BASE is complete and up to date (merging and renaming players needs that)
+  Object.assign(MODEL.v, { loaded: !!db && db.good, seen: db ? db.seen : 0 });
+  return MODEL.v;
+}
+/** the list out of the documents in the database (by collection and ID), or the snapshot without them */
+function build(pg, docs, aredl) {
+  const st = JSON.parse(JSON.stringify(docs ? pg.state : Object.assign({}, SNAPSHOT, { avatars: pg.state.avatars })));
   let LEVELS = (st.levels || []).map((l) => Object.assign({ _k: l.id }, l));
   let ALL = null, BASE = (Array.isArray(st.records) ? st.records : []).map((r) => Object.assign({}, r));
   let changelog = Array.isArray(st.changelog) ? st.changelog.slice() : [], team = Array.isArray(st.team) ? st.team : [], avatars = Object.assign({}, st.avatars || {}), grants = {}, bounties = [];
   let soon = Array.isArray(st.soon) ? st.soon : [];
   let packs = Array.isArray(st.packs) ? st.packs : null, clans = Array.isArray(st.clans) ? st.clans : null, players = st.players || {};
-  let online = false, loaded = false, teamTs = 0, bans = {}; // loaded: the saved records were read, so BASE is complete
+  let online = false, teamTs = 0, bans = {}, until = Date.now() + 3600e3;
   const decos = {};
-  if (pg.pid) {
-    try {
-      const ds = (await loadApproved(pg)).sort((a, b) => (a.ts || 0) - (b.ts || 0));
-      const cfg = {}; for (const o of ds) if (o.cfg && o.cfg !== "img") cfg[o.cfg] = JSON.parse(JSON.stringify(o).replace(/"Omnicost"/g, '"omni"')); // v482: Omnicost is now omni
-      const IDMAP = {}, mapId = (x) => (Object.prototype.hasOwnProperty.call(IDMAP, x) ? IDMAP[x] : x);
-      const byKey = (k) => LEVELS.find((l) => String(l._k) === String(k)) || null;
-      const lv = (id) => LEVELS.find((l) => l.id === id) || null;
-      if (cfg.levels) {
-        const c = cfg.levels, gone = [];
-        for (const k of c.removed || []) { const l = byKey(k); if (l) { gone.push(l.id); LEVELS.splice(LEVELS.indexOf(l), 1); } }
-        for (const k of Object.keys(c.added || {})) { if (byKey(k)) continue; const o = Object.assign({}, c.added[k]); o._k = +k; o.id = +k; o.creators = o.creators || []; LEVELS.push(o); }
-        for (const k of Object.keys(c.patch || {})) { const l = byKey(k); if (l) for (const f of Object.keys(c.patch[k])) l[f] = c.patch[k][f]; }
-        for (const k of Object.keys(c.idmap || {})) { const l = byKey(k); if (!l) continue; IDMAP[k] = c.idmap[k]; const old = l.id; if (old !== c.idmap[k]) { l.id = c.idmap[k]; for (const r of BASE) if (r.lvl === old) r.lvl = l.id; } }
-        if (gone.length) BASE = BASE.filter((r) => gone.indexOf(r.lvl) < 0);
-        // tags staff saved in the level editor (a comma string, like the classic site)
-        for (const l of LEVELS) if (typeof l.tagstr === "string") l.tags = l.tagstr.split(/\s*,\s*/).filter(Boolean).slice(0, 12);
-        const ord = c.order || [];
-        if (ord.length) { const pos = {}; ord.forEach((k, i) => { pos[String(k)] = i; }); LEVELS = LEVELS.map((l, i) => ({ l, i, p: pos[String(l._k)] !== undefined ? pos[String(l._k)] : 1e6 + i })).sort((a, b) => a.p - b.p || a.i - b.i).map((x) => x.l); }
-        if (Array.isArray(c.cl)) changelog = changelog.concat(c.cl);
-        online = true;
+  if (docs) {
+    const ds = Object.values(docs.approved).map((o) => Object.assign({}, o)).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    const cfg = {}; for (const o of ds) if (o.cfg && o.cfg !== "img") cfg[o.cfg] = JSON.parse(JSON.stringify(o).replace(/"Omnicost"/g, '"omni"')); // v482: Omnicost is now omni
+    const IDMAP = {}, mapId = (x) => (Object.prototype.hasOwnProperty.call(IDMAP, x) ? IDMAP[x] : x);
+    const byKey = (k) => LEVELS.find((l) => String(l._k) === String(k)) || null;
+    const lv = (id) => LEVELS.find((l) => l.id === id) || null;
+    if (cfg.levels) {
+      const c = cfg.levels, gone = [];
+      for (const k of c.removed || []) { const l = byKey(k); if (l) { gone.push(l.id); LEVELS.splice(LEVELS.indexOf(l), 1); } }
+      for (const k of Object.keys(c.added || {})) { if (byKey(k)) continue; const o = Object.assign({}, c.added[k]); o._k = +k; o.id = +k; o.creators = o.creators || []; LEVELS.push(o); }
+      for (const k of Object.keys(c.patch || {})) { const l = byKey(k); if (l) for (const f of Object.keys(c.patch[k])) l[f] = c.patch[k][f]; }
+      for (const k of Object.keys(c.idmap || {})) { const l = byKey(k); if (!l) continue; IDMAP[k] = c.idmap[k]; const old = l.id; if (old !== c.idmap[k]) { l.id = c.idmap[k]; for (const r of BASE) if (r.lvl === old) r.lvl = l.id; } }
+      if (gone.length) BASE = BASE.filter((r) => gone.indexOf(r.lvl) < 0);
+      // tags staff saved in the level editor (a comma string, like the classic site)
+      for (const l of LEVELS) if (typeof l.tagstr === "string") l.tags = l.tagstr.split(/\s*,\s*/).filter(Boolean).slice(0, 12);
+      const ord = c.order || [];
+      if (ord.length) { const pos = {}; ord.forEach((k, i) => { pos[String(k)] = i; }); LEVELS = LEVELS.map((l, i) => ({ l, i, p: pos[String(l._k)] !== undefined ? pos[String(l._k)] : 1e6 + i })).sort((a, b) => a.p - b.p || a.i - b.i).map((x) => x.l); }
+      if (Array.isArray(c.cl)) changelog = changelog.concat(c.cl);
+      online = true;
+    }
+    // a picture staff uploaded in the level editor is saved online instead of in /a/: /thumbs/<level>.jpg hands it out
+    for (const o of ds) if (o.cfg === "img" && o.k !== undefined) { const l = byKey(o.k); if (l) l.img = "/thumbs/" + encodeURIComponent(o.k) + ".jpg?v=" + (+o.ts || 0).toString(36); }
+    if (cfg.team && Array.isArray(cfg.team.team)) { team = cfg.team.team; teamTs = +cfg.team.ts || 0; }
+    if (cfg.bans && cfg.bans.names && typeof cfg.bans.names === "object") {
+      // Players staff banned (Staff > Players). Someone who was put on the list team after their ban is back, so that ban is over.
+      const back = new Set(team.flatMap((t) => (t && t.names) || []).map((n) => lower(n).trim()));
+      for (const k of Object.keys(cfg.bans.names)) { const b = cfg.bans.names[k] || {}; if (+b.until > Date.now()) until = Math.min(until, +b.until); if (!(back.has(lower(k)) && +(cfg.team || {}).ts > +b.t) && !(+b.until > 0 && +b.until < Date.now())) bans[lower(k)] = { name: String(b.n || k), t: +b.t || 0 }; }
+    }
+    if (cfg.avatars && cfg.avatars.avatars) Object.assign(avatars, cfg.avatars.avatars);
+    if (cfg.badges && cfg.badges.grants && typeof cfg.badges.grants === "object") grants = cfg.badges.grants;
+    if (cfg.bounties && Array.isArray(cfg.bounties.list)) bounties = cfg.bounties.list;
+    if (cfg.soon && Array.isArray(cfg.soon.soon)) soon = cfg.soon.soon;
+    if (cfg.packs && cfg.packs.packs) packs = cfg.packs.packs;
+    if (cfg.clans && cfg.clans.clans) clans = cfg.clans.clans;
+    if (cfg.players && cfg.players.players) players = cfg.players.players;
+    const pf = docs.profiles || {}, dd = decosOf(docs.discord || {}, aredl);
+    for (const k of Object.keys(pf)) {
+      const a = String(pf[k].avatar || ""); if (/^data:image\//.test(a) || /^https:\/\//.test(a)) avatars[k] = a;
+      // a player's own country, unless an admin set their flag after it (same rule as the classic site, v514)
+      const cc = String(pf[k].cc || "").toLowerCase(), pt = +pf[k].ts || 0, cur = (players && players[k]) || null;
+      if (/^[a-z]{2}$/.test(cc) && !(cur && +cur.t > pt)) players = Object.assign({}, players, { [k]: Object.assign({}, cur || {}, { cc }) });
+    }
+    for (const k of Object.keys(pf)) { const u = String(pf[k].uid || ""); if (u && dd[u]) { decos[k] = dd[u]; if (k === "omnicost") decos.omni = dd[u]; } }
+    for (const o of ds) {
+      if (o.cfg) continue;
+      if (o.user && String(o.user).toLowerCase() === "omnicost") o.user = "omni"; // v482: Omnicost is now omni
+      if (typeof o.lvl === "number") o.lvl = mapId(o.lvl);
+      if (o.user === "__unverified") { const L = lv(o.lvl); if (L && !cfg.levels) L.unverified = !o.rm; continue; }
+      if (!lv(o.lvl) || !o.user) continue;
+      const u = lower(o.user), has = BASE.some((r) => r.lvl === o.lvl && lower(r.user) === u);
+      if (o.dt) { if (has && +o.at > 0) for (const r of BASE) if (r.lvl === o.lvl && lower(r.user) === u) r.at = +o.at; continue; }
+      if (o.rm) { if (has) BASE = BASE.filter((r) => !(r.lvl === o.lvl && lower(r.user) === u)); }
+      else if (!has) BASE.push({ lvl: o.lvl, user: String(o.user).slice(0, 30), video: /^https?:\/\//.test(o.video || "") ? o.video : "", at: o.nd ? 0 : +(o.at || o.ts) || 0, dev: o.dev === "Mobile" ? "Mobile" : "", ct: +o.ct > 0 ? Math.round(+o.ct) : 0 });
+      else for (const r of BASE) if (r.lvl === o.lvl && lower(r.user) === u) {
+        if (/^https?:\/\//.test(o.video || "")) r.video = o.video;
+        if (o.dev) r.dev = o.dev === "Mobile" ? "Mobile" : "";
+        if (+o.ct > 0) r.ct = Math.round(+o.ct); // a platformer time that was beaten
       }
-      // a picture staff uploaded in the level editor is saved online instead of in /a/: /thumbs/<level>.jpg hands it out
-      for (const o of ds) if (o.cfg === "img" && o.k !== undefined) { const l = byKey(o.k); if (l) l.img = "/thumbs/" + encodeURIComponent(o.k) + ".jpg?v=" + (+o.ts || 0).toString(36); }
-      if (cfg.team && Array.isArray(cfg.team.team)) { team = cfg.team.team; teamTs = +cfg.team.ts || 0; }
-      if (cfg.bans && cfg.bans.names && typeof cfg.bans.names === "object") {
-        // Players staff banned (Staff > Players). Someone who was put on the list team after their ban is back, so that ban is over.
-        const back = new Set(team.flatMap((t) => (t && t.names) || []).map((n) => lower(n).trim()));
-        for (const k of Object.keys(cfg.bans.names)) { const b = cfg.bans.names[k] || {}; if (!(back.has(lower(k)) && +(cfg.team || {}).ts > +b.t) && !(+b.until > 0 && +b.until < Date.now())) bans[lower(k)] = { name: String(b.n || k), t: +b.t || 0 }; }
-      }
-      if (cfg.avatars && cfg.avatars.avatars) Object.assign(avatars, cfg.avatars.avatars);
-      if (cfg.badges && cfg.badges.grants && typeof cfg.badges.grants === "object") grants = cfg.badges.grants;
-      if (cfg.bounties && Array.isArray(cfg.bounties.list)) bounties = cfg.bounties.list;
-      if (cfg.soon && Array.isArray(cfg.soon.soon)) soon = cfg.soon.soon;
-      if (cfg.packs && cfg.packs.packs) packs = cfg.packs.packs;
-      if (cfg.clans && cfg.clans.clans) clans = cfg.clans.clans;
-      if (cfg.players && cfg.players.players) players = cfg.players.players;
-      try {
-        const pf = await loadProfiles(pg);
-        for (const k of Object.keys(pf)) {
-          const a = String(pf[k].avatar || ""); if (/^data:image\//.test(a) || /^https:\/\//.test(a)) avatars[k] = a;
-          // a player's own country, unless an admin set their flag after it (same rule as the classic site, v514)
-          const cc = String(pf[k].cc || "").toLowerCase(), pt = +pf[k].ts || 0, cur = (players && players[k]) || null;
-          if (/^[a-z]{2}$/.test(cc) && !(cur && +cur.t > pt)) players = Object.assign({}, players, { [k]: Object.assign({}, cur || {}, { cc }) });
-        }
-        try {
-          const dd = await loadDecos(pg);
-          for (const k of Object.keys(pf)) { const u = String(pf[k].uid || ""); if (u && dd[u]) { decos[k] = dd[u]; if (k === "omnicost") decos.omni = dd[u]; } }
-        } catch (e) { /* no decorations */ }
-      } catch (e) { /* pictures from index.html only */ }
-      for (const o of ds) {
-        if (o.cfg) continue;
-        if (o.user && String(o.user).toLowerCase() === "omnicost") o.user = "omni"; // v482: Omnicost is now omni
-        if (typeof o.lvl === "number") o.lvl = mapId(o.lvl);
-        if (o.user === "__unverified") { const L = lv(o.lvl); if (L && !cfg.levels) L.unverified = !o.rm; continue; }
-        if (!lv(o.lvl) || !o.user) continue;
-        const u = lower(o.user), has = BASE.some((r) => r.lvl === o.lvl && lower(r.user) === u);
-        if (o.dt) { if (has && +o.at > 0) for (const r of BASE) if (r.lvl === o.lvl && lower(r.user) === u) r.at = +o.at; continue; }
-        if (o.rm) { if (has) BASE = BASE.filter((r) => !(r.lvl === o.lvl && lower(r.user) === u)); }
-        else if (!has) BASE.push({ lvl: o.lvl, user: String(o.user).slice(0, 30), video: /^https?:\/\//.test(o.video || "") ? o.video : "", at: o.nd ? 0 : +(o.at || o.ts) || 0, dev: o.dev === "Mobile" ? "Mobile" : "", ct: +o.ct > 0 ? Math.round(+o.ct) : 0 });
-        else for (const r of BASE) if (r.lvl === o.lvl && lower(r.user) === u) {
-          if (/^https?:\/\//.test(o.video || "")) r.video = o.video;
-          if (o.dev) r.dev = o.dev === "Mobile" ? "Mobile" : "";
-          if (+o.ct > 0) r.ct = Math.round(+o.ct); // a platformer time that was beaten
-        }
-      }
-      loaded = true;
-      // AREDL hides a banned player's records everywhere. A level they verified keeps its verification video. ALL still has them, for staff who rename or merge that player.
-      ALL = BASE;
-      if (Object.keys(bans).length) BASE = BASE.filter((r) => !bans[lower(r.user)] || lower((lv(r.lvl) || {}).verifier) === lower(r.user));
-    } catch (e) { /* keep index.html's copy */ }
+    }
+    // AREDL hides a banned player's records everywhere. A level they verified keeps its verification video. ALL still has them, for staff who rename or merge that player.
+    ALL = BASE;
+    if (Object.keys(bans).length) BASE = BASE.filter((r) => !bans[lower(r.user)] || lower((lv(r.lvl) || {}).verifier) === lower(r.user));
   }
   // positions: the classic and the platformer list count on their own; legacy and pending (unverified) levels have none
   let n = 0, np = 0;
@@ -227,9 +180,8 @@ export async function loadModel(env, origin, fresh) {
     let h = 7; for (const ch of k) h = (h * 31 + ch.codePointAt(0)) % 900000000;
     SOON.push({ id: -(100000000 + h), name, verifier: String(x.by || "").trim().slice(0, 40), publisher: "", creators: [], tags: [], desc: String(x.note || "").trim().slice(0, 300), nlwe: x.est || "", unverified: true, upcoming: true, rank: 0 });
   }
-  const m = { loaded, bans, teamTs, decos, SOON, LEVELS, BASE, ALL: ALL || BASE, packs: (packs || DEFAULT_PACKS).map((k) => ({ name: k.name, tier: k.tier || "iron", color: /^#[0-9a-f]{6}$/i.test(k.color || "") ? k.color : null, desc: String(k.desc || "").slice(0, 300), levels: (k.levels || []).filter((i) => lvById.has(i)) })).filter((k) => k.name && k.levels.length), clans: (clans || DEFAULT_CLANS), players, pg, online, lvById, changelog, team, avatars, grants, bounties };
-  MODEL = { t: Date.now() + 90000, v: m };
-  return m;
+  const m = { bans, teamTs, decos, SOON, LEVELS, BASE, ALL: ALL || BASE, packs: (packs || DEFAULT_PACKS).map((k) => ({ name: k.name, tier: k.tier || "iron", color: /^#[0-9a-f]{6}$/i.test(k.color || "") ? k.color : null, desc: String(k.desc || "").slice(0, 300), levels: (k.levels || []).filter((i) => lvById.has(i)) })).filter((k) => k.name && k.levels.length), clans: (clans || DEFAULT_CLANS), players, pg, online, lvById, changelog, team, avatars, grants, bounties };
+  return { v: m, until };
 }
 
 // ---- points (same table the site uses: #1 = 5000) ----

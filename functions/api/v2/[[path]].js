@@ -1,6 +1,6 @@
 // The Timmylist public API (v2), modeled on AREDL's public API (api.aredl.net/v2/api).
 // Read-only, no key needed, CORS open. Everything comes from the same list the site shows
-// (index.html's list plus what the admins saved online), cached for 90 seconds by loadModel.
+// (the list the site ships with plus what staff saved online), looked at again once a minute (_lib/store.js).
 //   GET /api/v2                      -> index of endpoints
 //   GET /api/v2/health               -> { status, online, levels, records }
 //   GET /api/v2/levels               -> every level (main list, then legacy, then pending)
@@ -19,7 +19,7 @@ import { common as badgeCommon, compute as badgeCompute, featured as badgeFeatur
 import { onRequestPost as social } from "../social.js";
 import { TAGS } from "../../_lib/tags.js";
 
-// The badge each player picked lives behind /api/social; ask it directly (cached for 5 minutes).
+// The badge each player picked lives behind /api/social; ask it directly (it reads the database once every 5 minutes).
 let SOC = { t: 0, picked: {} };
 async function socialData(env, origin) {
   if (SOC.t > Date.now()) return SOC;
@@ -30,7 +30,7 @@ async function socialData(env, origin) {
     } catch (e) { return {}; }
   };
   const b = await ask("badgeAll");
-  SOC = { t: Date.now() + 300000, picked: (b && b.map) || {} };
+  SOC = { t: Date.now() + 30000, picked: (b && b.map) || SOC.picked }; // the last answer when it can't be read right now
   return SOC;
 }
 // Settings > Leaderboard status. AREDL's account_status: 0 normal, 1 unranked but still counting for the country and clan
@@ -249,7 +249,7 @@ function openapi() {
   const nul = (x) => Object.assign({}, x, { type: [x.type, "null"] }), b = (d) => ({ type: "boolean", description: d }), ref = (k) => ({ $ref: "#/components/schemas/" + k }), arr = (x) => ({ type: "array", items: x });
   const schemas = {
     Error: S({ status: i("HTTP status code"), message: t("What went wrong") }),
-    Health: S({ status: t("ok when the API works"), version: t("API version"), online_data: b("true when the list saved by the admins was read"), levels: i("Number of levels"), records: i("Number of records"), players: i("Players on the leaderboard"), time: t("Server time (ISO 8601)") }),
+    Health: S({ status: t("ok when the API works"), version: t("API version"), online_data: b("true when the list saved by the staff was read"), up_to_date: b("false while the database can't be read and the last saved copy is shown"), checked_at: nul(t("When the list was last checked for changes (ISO 8601)")), levels: i("Number of levels"), records: i("Number of records"), players: i("Players on the leaderboard"), time: t("Server time (ISO 8601)") }),
     LevelRef: S({ id: { type: ["integer", "string"], description: "Level ID" }, position: nul(i("Position on the list, null for pending levels")), name: t("Level name") }),
     Song: S({ name: nul(t("Song as written on the site")), newgrounds_id: nul(i("Newgrounds song ID")), url: nul(t("Link to the song")) }),
     Level: S({ id: { type: ["integer", "string"], description: "Level ID" }, position: nul(i("Position on the list, null for pending levels")), name: t("Level name"), points: n("List points (#1 = 500.0)"), pending: b("true for levels in the Pending list"), legacy: b("true for levels in the Legacy list"), upcoming: b("true for pending levels that are still being made and have no level ID"), platformer: b("true for platformer levels"), level_id: nul(i("In-game level ID")), verifier: nul(t("Verifier")), publisher: nul(t("Publisher")), creators: arr(t("Creator")), tags: arr(t("Tag")), song: ref("Song"), thumbnail: nul(t("Thumbnail image URL")), url: t("Link to the level on the site"), nlw_tier: nul(t("NLW tier")), nlw_tier_estimate: nul(t("Estimated placement of a pending level: Top 75, Top 150, an NLW tier, 2P or Unknown")), edel_enjoyment: nul(n("EDEL enjoyment rating")), gddl_tier: nul(n("GDDL tier")), requires_raw_footage: b("true when records on this pending level need raw footage"), custom_copies: arr(S({ id: i("Level ID of the copy"), type: nul(t("LDM, BugFix, GlobedCopy, StartPos or Other")), notes: nul(t("Notes")), status: t("Allowed or Banned"), published: b("false when the copy is left out of the Custom Copies window") })) }),
@@ -307,7 +307,7 @@ function openapi() {
     "## Authentication",
     "Most of the API needs no account. The **Authenticated** endpoints need your API key in the header, as a bearer token: `Authorization: Bearer <your key>`. You can create one on the [settings page](" + SITE + "/settings), under Developer Settings. A key can only read your own data, and \"Log out all sessions and revoke all API Keys\" on the same page makes every key stop working.", "",
     "## Usage",
-    "The API is read-only and can be called from any website. Data refreshes about every 90 seconds, so please cache what you can and link back to " + SITE + " when you show it. Points use the same table as the site (#1 = 500.0), and a player's total adds half of the points of every pack they finished, like the leaderboard.", ""
+    "The API is read-only and can be called from any website. Data refreshes about once a minute, so please cache what you can and link back to " + SITE + " when you show it. Points use the same table as the site (#1 = 500.0), and a player's total adds half of the points of every pack they finished, like the leaderboard.", ""
   ].join("\n");
   return { openapi: "3.1.0", info: { title: "Timmylist API", version: VERSION, description, license: { name: "MIT", identifier: "MIT" } }, servers: [{ url: SITE + "/api/v2", description: "Timmylist" }],
     tags: [{ name: "Overview", description: "The API index and a health check" }, { name: "List", description: "Leaderboards and player profiles. For levels data, refer to [List - Levels.](#get-/levels)" }, { name: "List - Levels", description: "Endpoints for fetching levels on the Timmylist" }, { name: "List - Records", description: "Endpoints for fetching records" }, { name: "List - Pack Tiers", description: "Endpoints to fetch the Timmylist packs" }, { name: "Authenticated", description: "Your own profile, submissions and notifications. These need an API key." }],
@@ -348,7 +348,7 @@ export async function onRequest(ctx) {
   if (mine) parts[1] = encodeURIComponent(own.name);
   const extra = mine ? { settings: { clan_notifications: own.cn }, bans: own.bans.map((b) => ({ banned_at: iso(b.t), reason: b.why || null, expires_at: iso(b.until), ended_at: iso(b.end) })) } : null;
   switch (parts[0]) {
-    case "health": return json({ status: "ok", version: VERSION, online_data: !!M.online, levels: M.LEVELS.length, records: M.BASE.length, players: X.board.length, time: new Date().toISOString() });
+    case "health": return json({ status: "ok", version: VERSION, online_data: !!M.online, up_to_date: !!M.loaded, checked_at: iso(M.seen), levels: M.LEVELS.length, records: M.BASE.length, players: X.board.length, time: new Date().toISOString() }, 200, { "Cache-Control": "no-store" });
     case "levels": {
       if (!parts[1]) { const main = M.LEVELS.filter((l) => l.rank > 0), leg = M.LEVELS.filter((l) => l.legacy), pend = M.LEVELS.filter((l) => !(l.rank > 0) && !l.legacy).concat(M.SOON); let ls = main; if (q.get("legacy") !== "false") ls = ls.concat(leg); if (q.get("pending") !== "false") ls = ls.concat(pend); return json(ls.map((l) => levelBrief(X, l))); }
       const L = findLevel(X, parts[1]); if (!L) return err(404, "Level not found.");

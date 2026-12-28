@@ -14123,7 +14123,7 @@ STATE.faces={}; /* v357: no demon faces anywhere on the list */
   window.TML_WAIT=true; setTimeout(function(){ window.TML_WAIT=false; },3000);
   var _rel=function(){ window.TML_WAIT=false; try{ document.documentElement.classList.remove('tmlhold'); }catch(e){} };
   window.TML_RELEASE=_rel; setTimeout(_rel,3200);
-  window.TMLcfgSet=function(ref,d){ /* shared settings can't be overwritten in place (the rules only allow create and delete), so replace the document */ return ref.delete().catch(function(){}).then(function(){ return ref.set(d); }); };
+  window.TMLcfgSet=function(ref,d){ if(window.TMLREADFAIL) return Promise.reject(new Error("The saved list can't be loaded right now, so nothing can be saved. Reload the page and try again later.")); /* shared settings can't be overwritten in place (the rules only allow create and delete), so replace the document */ return ref.delete().catch(function(){}).then(function(){ return ref.set(d); }); };
   var N=window.TMLNET={on:false,configured:false,user:null,prof:null,isAdmin:false,auth:null,db:null};
   var V="10.12.5", CDN="https://www.gstatic.com/firebasejs/"+V+"/";
   function loadJS(src){ return new Promise(function(res,rej){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=function(){ rej(new Error("load "+src)); }; document.head.appendChild(s); }); }
@@ -15411,9 +15411,17 @@ setTimeout(function(){
     N.db.collection("approved").add({rm:!on,lvl:lvl,user:"__unverified",video:"",ts:Date.now()}).then(function(){ toast(on?"Moved to the Pending list":"Moved back to the main list"); }).catch(function(e){ if(undo) undo(); toast(errText(e)); });
   };
   window.netPend=function(o){ if(N.user) o.uid=N.user.uid; if(N.prof) o.by=N.prof.username; return o; };
+  function readFail(){
+    window.TMLREADFAIL=true; window.TML_RELEASE();
+    if(document.getElementById("readfail")) return;
+    var b=document.createElement("div"); b.id="readfail"; b.setAttribute("role","alert"); b.textContent="The saved list can't be loaded right now, so nothing can be saved. Reload the page and try again later.";
+    b.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;width:max-content;max-width:min(92vw,640px);box-sizing:border-box;padding:12px 18px;border-radius:12px;border:1px solid hsl(355,68%,47%);background:hsla(344,58%,17%,.95);color:#fff;font:500 15px/1.4 Poppins,sans-serif;text-align:center";
+    document.body.appendChild(b);
+  }
   N.ready.then(function(){
     if(!N.on){ window.TML_RELEASE(); return; }
     N.db.collection("approved").get().then(function(s){
+      if(s.metadata&&s.metadata.fromCache) return readFail(); // Firebase couldn't reach the database and hands out an empty answer
       var add=false, ds=s.docs.map(function(d){ var o=d.data()||{}; try{ var j=JSON.stringify(o); if(/"omnicost"/i.test(j)) o=JSON.parse(j.replace(/"Omnicost"/g,'"omni"').replace(/"omnicost"/g,'"omni"')); }catch(e){} return o; }) /* v482: Omnicost is now omni */.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
       var cfg={}, cimgs=[]; ds.forEach(function(o){ if(o.cfg==="img") cimgs.push(o); else if(o.cfg) cfg[o.cfg]=o; });
       if(cfgApply(cfg,cimgs)) add=true;
@@ -15431,7 +15439,7 @@ setTimeout(function(){
       if(add&&cur&&cur.v!=="admin") show(cur.v,cur.a,true);
       else if(add&&cur&&cur.v==="admin"&&IS_OWNER) rAdmin();
       window.TML_RELEASE();
-    },function(){ window.TML_RELEASE(); });
+    },readFail);
   },function(){ window.TML_RELEASE(); });
 })();
 
@@ -19629,6 +19637,7 @@ var _sh=window.show;
   /* ---- saving ---- */
   function save(){
     var db=net(); if(!db) return Promise.reject(new Error('offline'));
+    if(!READY) return Promise.reject(new Error("the players couldn't be loaded. Reload the page and try again later"));
     return window.TMLcfgSet(db.collection('approved').doc('cfg_bans'),{cfg:'bans',names:JSON.parse(JSON.stringify(BAN.names)),ts:Date.now()});
   }
   function audit(act,name){ try{ var c=window.TML221&&TML221._x; if(c) c.call('audit',{act:act,w:name,n:''}); }catch(e){} }
@@ -19839,9 +19848,9 @@ var _sh=window.show;
   var KINDS={bounty:'Bounty',weekly:'Weekly',monthly:'Monthly',event:'Event'}, DIFFS=[['easy','Easy'],['medium','Medium'],['hard','Hard']];
   function bountyLoad(){
     var db=net(); if(!db){ BNT.loaded=true; return Promise.resolve(); }
-    return db.collection('approved').doc('cfg_bounties').get().then(function(d){ var o=d&&d.exists?(typeof d.data==='function'?d.data():d.data)||{}:{}; BNT.list=Array.isArray(o.list)?o.list:[]; BNT.loaded=true; },function(){ BNT.loaded=true; });
+    return db.collection('approved').doc('cfg_bounties').get().then(function(d){ var o=d&&d.exists?(typeof d.data==='function'?d.data():d.data)||{}:{}; BNT.list=Array.isArray(o.list)?o.list:[]; BNT.loaded=true; BNT.bad=false; },function(){ BNT.loaded=true; BNT.bad=true; });
   }
-  function bountySave(){ var db=net(); if(!db) return Promise.reject(new Error('Sign in on the live site')); return window.TMLcfgSet(db.collection('approved').doc('cfg_bounties'),{cfg:'bounties',list:JSON.parse(JSON.stringify(BNT.list)),ts:Date.now()}); }
+  function bountySave(){ var db=net(); if(!db) return Promise.reject(new Error('Sign in on the live site')); if(BNT.bad) return Promise.reject(new Error("the bounties couldn't be loaded. Reload the page and try again later")); return window.TMLcfgSet(db.collection('approved').doc('cfg_bounties'),{cfg:'bounties',list:JSON.parse(JSON.stringify(BNT.list)),ts:Date.now()}); }
   function endsIn(t){ var s=Math.max(0,Math.round((t-Date.now())/1000)), d=Math.floor(s/86400), w=Math.floor(d/7), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60), p=[];
     if(w) p.push(w+' week'+(w>1?'s':'')); if(d%7) p.push(d%7+' day'+(d%7>1?'s':'')); if(h) p.push(h+' hour'+(h>1?'s':'')); p.push(m+' minute'+(m!==1?'s':''));
     return s?'Ends in '+(p.length>1?p.slice(0,-1).join(' ')+' and '+p[p.length-1]:p[0]):'Ended'; }
@@ -21317,10 +21326,11 @@ var _sh=window.show;
   function loadGrants(){
     var db=window.TMLNET&&TMLNET.on&&TMLNET.db;
     if(!db){ GR={map:grantsLocal(),t:Date.now(),ok:true}; MEMO.k=''; return; }
-    db.collection('approved').doc('cfg_badges').get().then(function(d){ var o=d&&d.exists?(typeof d.data==='function'?d.data():d.data)||{}:{}; GR={map:o.grants&&typeof o.grants==='object'?o.grants:{},t:Date.now(),ok:true}; MEMO.k=''; repaint(); },function(){ GR.ok=true; });
+    db.collection('approved').doc('cfg_badges').get().then(function(d){ var o=d&&d.exists?(typeof d.data==='function'?d.data():d.data)||{}:{}; GR={map:o.grants&&typeof o.grants==='object'?o.grants:{},t:Date.now(),ok:true}; MEMO.k=''; repaint(); },function(){ GR.ok=true; GR.bad=true; });
   }
   window.TMLgrantsReload=loadGrants;
   function saveGrants(){
+    if(GR.bad) return Promise.reject(new Error("the badges couldn't be loaded. Reload the page and try again later"));
     var db=window.TMLNET&&TMLNET.on&&TMLNET.db, data=JSON.parse(JSON.stringify(GR.map));
     GR.t=Date.now(); MEMO.k='';
     if(!db){ try{ localStorage.setItem('tml_badge_grants',JSON.stringify(data)); }catch(e){} return Promise.resolve(); }

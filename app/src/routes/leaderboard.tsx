@@ -174,7 +174,7 @@ function Leaderboard() {
                   </div>
                 </div>
                 {tab === "users" ? (
-                  <DataTable {...TABLE} rows={slice(users)} id={(u) => u.name} rowClass={() => "h-5"} link={(u) => ({ to: "/profile/user/$name", params: { name: u.name }, search: keepList })}
+                  <DataTable {...TABLE} rows={slice(users)} id={(u) => u.name} rowClass={() => "h-5 last:h-14"} link={(u) => ({ to: "/profile/user/$name", params: { name: u.name }, search: keepList })}
                     columns={[
                       { head: "Rank", cell: (u) => <Rank n={userRank(u)} /> },
                       { head: "Player", cell: (u) => (

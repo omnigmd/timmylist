@@ -1,0 +1,1 @@
+import{Or as e,lr as t}from"./index-Dh_qY_dE.js";var n=e(),r=()=>n.jsx(`div`,{className:`m-auto`,children:n.jsx(t,{text:`No packs found.`})});export{r as component};

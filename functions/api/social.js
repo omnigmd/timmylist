@@ -2,6 +2,7 @@ import { probe as mediaProbe } from "../_lib/mediaprobe.js";
 import { sendDm, recordMessage, dmStatus, setBotProfile, call as dcCall } from "../_lib/discorddm.js";
 import { recordPosts } from "../_lib/botposts.js";
 import { loadModel, loadPts, isPlat } from "../_lib/data.js";
+import { shared, share } from "../_lib/store.js";
 import { mergeSummary, planMerge } from "../_lib/merge.js";
 import { makeKey, readKey, MAX_MINUTES } from "../_lib/apikey.js";
 import { COMMAND_DEFS as BOT_COMMANDS } from "../_lib/botcommands.js";
@@ -398,7 +399,10 @@ async function bumpStreak(sa, uid, name, ts) {
     STC.delete(uid);
   } catch (e) {}
 }
-let UNR = { t: 0, v: null };
+// who chose Unranked. Shared by every worker (store.js): `share` puts a change there right away
+const readUnranked = async (sa) => { const d = (await fsGet(sa, "chatcfg/unranked")) || {}, names = (o) => Object.values(o || {}).map(String).filter(Boolean); return { v: names(d.u), p: names(d.p) }; };
+const readBadges = async (sa) => ((await fsGet(sa, "badgesel/main")) || {}).e || {}, badgesChanged = (sa) => readBadges(sa).then((v) => share("badgesel", 300e3, v), () => {}); // the badge each player picked
+const unrankedChanged = (sa) => readUnranked(sa).then((v) => share("unranked", 60e3, v), () => {});
 const DCCHAT = [];
 async function dcChat(env, name, text) {
   try {
@@ -785,7 +789,6 @@ function clipPub(c, id, uid) {
 const CLIPIDX = "clipidx/main", CL_PAGE = 12;
 const idxEnt = (c) => ({ t: c.ts || 0, lv: String(c.lv || ""), by: String(c.on || ""), d: c.dur || 0, k: clipLikes(c), cn: c.cn || 0 });
 let CLC = { t: 0, e: null }, PRC = { t: 0, v: null };
-const SEED319 = { done: false, t: 0 };
 const ICW = new Map(), GCI = new Map();   // v318b: fewer database reads/writes for calls
 async function clipIdx(sa) {
   if (CLC.e && CLC.t > Date.now()) return CLC.e;
@@ -1058,8 +1061,6 @@ export async function onRequestPost(context) {
   const { FIREBASE_SERVICE_ACCOUNT, FIREBASE_API_KEY } = env;
   if (!FIREBASE_SERVICE_ACCOUNT) return json({ error: "setup", message: "Chat and likes aren't set up on this site yet." }, 500);
   let sa; try { sa = JSON.parse(FIREBASE_SERVICE_ACCOUNT); } catch (e) { return json({ error: "setup", message: "Chat and likes are misconfigured." }, 500); }
-  // v319: one-time change asked for by the owner: 0orange0 is removed from the list (an admin can restore them later)
-  if (!SEED319.done && SEED319.t < Date.now()) { SEED319.t = Date.now() + 120000; defer((async () => { const d = await fsGet(sa, "approved/cfg_bans"); if (d && d.seed319) { SEED319.done = true; return; } await fsSet(sa, "approved/cfg_bans", [[["cfg"], "bans"], [["names", "0orange0"], { n: "0orange0", t: Date.now(), by: "Omnicost" }], [["seed319"], true], [["ts"], Date.now()]]); SEED319.done = true; })()); }
   let body; try { body = await request.json(); } catch (e) { return json({ error: "bad request" }, 400); }
   if (!body || typeof body !== "object") return json({ error: "bad request" }, 400);
   const a = body.a, bearer = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
@@ -1090,9 +1091,9 @@ export async function onRequestPost(context) {
 
     // ---------- v286: leaderboard status (public list of accounts that chose Unranked) ----------
     if (a === "unranked") {
-      if (!UNR.v || UNR.t < Date.now()) { const d = (await fsGet(sa, "chatcfg/unranked")) || {}; UNR = { t: Date.now() + 20000, v: Object.values(d.u || {}).map(String).filter(Boolean), p: Object.values(d.p || {}).map(String).filter(Boolean) }; }
+      const u = await shared("unranked", 60e3, () => readUnranked(sa));
       // v467: "part" = unranked players whose completions still count for their country and clan (AREDL "Unranked status: User profile only")
-      return json({ ok: true, names: UNR.v, part: UNR.p || [] });
+      return json({ ok: true, names: u.v, part: u.p });
     }
     // ---------- v279: online status (public, like Discord) ----------
     if (a === "presence") {
@@ -1183,7 +1184,7 @@ export async function onRequestPost(context) {
     if (a === "badgeAll") {
       const ip = request.headers.get("cf-connecting-ip") || "local";
       if (!rate(ip, "badgeall", 60, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
-      const e = ((await fsGet(sa, "badgesel/main")) || {}).e || {}, map = {};
+      const e = await shared("badgesel", 300e3, () => readBadges(sa)), map = {};
       for (const k of Object.keys(e)) { const x = e[k] || {}; if (x.n && x.b) { const b = String(x.b), ln = String(x.n).toLowerCase(), pn = playerOf(x.n); map[ln] = b; if (pn && (!map[pn] || pn !== ln)) map[pn] = b; } }
       return json({ ok: true, map });
     }
@@ -2088,7 +2089,7 @@ export async function onRequestPost(context) {
       }
       if (!ents.length) return json({ error: "bad request" }, 400);
       await fsSet(sa, "profx/" + uid, ents.concat([[["ts"], Date.now()]]));
-      if (badge !== null) { try { await fsSet(sa, "badgesel/main", [[["e", uid], badge ? { n: name, b: badge, t: Date.now() } : undefined]]); } catch (e) {} }
+      if (badge !== null) { try { await fsSet(sa, "badgesel/main", [[["e", uid], badge ? { n: name, b: badge, t: Date.now() } : undefined]]); await badgesChanged(sa); } catch (e) {} }
       const d = (await fsGet(sa, "profx/" + uid)) || {};
       return json({ ok: true, bio: String(d.bio || ""), pin: String(d.pin || ""), badge: String(d.badge || ""), cn: Number(d.cn) || 0, bglv: String(d.bglv || "") });
     }
@@ -2923,7 +2924,7 @@ export async function onRequestPost(context) {
         if (t !== f) {
           // `login`: the name this account's password login was made with. The old name keeps pointing here, so nobody else can sign up with it
           W.push(["usernames/" + t, [[["uid"], tid], [["lower"], t], [["login"], String((un && un.login) || f)], [["was"], undefined]]], ["usernames/" + f, [[["was"], true]]]);
-          if (prof) W.push(["profiles/" + t, Object.keys(prof).map((k) => [[k], prof[k]])], ["profiles/" + f, null]);
+          if (prof) W.push(["profiles/" + t, Object.entries({ ...prof, ts: (+prof.ts || 0) + 1 }).map(([k, v]) => [[k], v])], ["profiles/" + f, null]); // + 1: the other data centers notice the move by the save time (store.js)
         }
         if (sel && sel.e && sel.e[tid]) W.push(["badgesel/main", [[["e", tid, "n"], to]]]);
         const ue = ["u", "p"].filter((k) => unr && unr[k] && unr[k][tid]).map((k) => [[k, tid], to]); if (ue.length) W.push(["chatcfg/unranked", ue]);
@@ -2938,8 +2939,8 @@ export async function onRequestPost(context) {
       for (const r of reqs) { const e = []; if (r._id === tid) e.push([["name"], to]); if (String(r.target || "").toLowerCase() === f && r.st !== "done") e.push([["target"], to]); if (e.length) W.push(["mergereq/" + r._id, e]); }
       if (W.length > 480) return bad("That player has too many records to change at once.", 413);
       await fsSaveAll(sa, W);
-      if (tid) NAMES.delete(tid); CL.t = 0; CL.v = null; UNR.t = 0;
-      await loadModel(env, new URL(request.url).origin, true).catch(() => {});
+      if (tid) NAMES.delete(tid); CL.t = 0; CL.v = null;
+      await Promise.all([tid && unr && ["u", "p"].some((k) => unr[k] && unr[k][tid]) ? unrankedChanged(sa) : null, tid && sel && sel.e && sel.e[tid] ? badgesChanged(sa) : null, loadModel(env, new URL(request.url).origin, true).catch(() => {})]);
       defer(Promise.all([modLog(sa, name, "rename", from, "to " + to), tid && tid !== uid ? bellAdd(sa, tid, { k: "renamed", w: to }) : null]));
       return json({ ok: true, from, to, account: !!tid, me: tid === uid, moved: plan.moved });
     }
@@ -3122,7 +3123,7 @@ export async function onRequestPost(context) {
     if (a === "setUnranked") {
       if (!rate(uid, "unr", 6, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
       const part = !!body.on && body.full === false;
-      await fsSet(sa, "chatcfg/unranked", [[["u", uid], body.on ? name : undefined], [["p", uid], part ? name : undefined]]); UNR.t = 0;
+      await fsSet(sa, "chatcfg/unranked", [[["u", uid], body.on ? name : undefined], [["p", uid], part ? name : undefined]]); await unrankedChanged(sa);
       return json({ ok: true, on: !!body.on, full: !!body.on && !part, name });
     }
     if (a === "hist") {

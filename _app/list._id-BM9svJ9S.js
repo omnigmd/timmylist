@@ -1,1 +1,0 @@
-import{Jn as e,ur as t}from"./index-Bv5dmqds.js";var n=t(),r=()=>n.jsx(e,{text:`Level not found`});export{r as notFoundComponent};

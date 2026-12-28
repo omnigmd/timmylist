@@ -95,6 +95,8 @@ function SignedIn() {
   const [prof, setProf] = useState<{ avatar: string; banner: string; cc: string; st: string }>({ avatar: "", banner: "", cc: "", st: "" });
   const saved = useRef<{ avatar: string; cc: string }>({ avatar: "", cc: "" }); // cc "": no country picked yet
   const savedU = useRef<{ on: boolean; full: boolean } | null>(null);
+  const profRead = useRef(false); // the saved profile was read, so saving can't wipe what it couldn't see
+  const needProfile = () => { if (!profRead.current) throw new Error("Your profile couldn't be loaded. Reload the page and try again."); };
   const [bglv0, setBglv0] = useState("");
   const [unranked, setUnranked] = useState(false); const [full, setFull] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -117,6 +119,7 @@ function SignedIn() {
     (async () => {
       const F = await import("firebase/firestore");
       const d = await F.getDoc(F.doc(A.db!, "profiles/" + lower)).catch(() => null);
+      profRead.current = !!d;
       if (d?.exists()) { const o = d.data() as Record<string, string>; setProf({ avatar: o.avatar || "", banner: o.banner || "", cc: o.cc || "", st: o.st || "" }); saved.current = { avatar: o.avatar || "", cc: o.cc || "" }; setCcLocked(!!o.cc); form.setFieldValue("country", o.cc || "", { dontUpdateMeta: true }); }
       const x = await F.getDoc(F.doc(A.db!, "discord/" + A.user!.uid)).catch(() => null);
       if (x?.exists()) { const o = x.data() as Record<string, unknown>; setDc({ name: String(o.name || o.username || o.n || ""), at: Number(o.at || o.ts || 0) }); }
@@ -132,6 +135,7 @@ function SignedIn() {
       setBusy(true);
       // AREDL's profile save (PATCH /users/@me): "Updating user..." then its result
       await act({ loading: "Updating user...", error: "Failed to update user: ", success: "User updated (Changes may take a few minutes to reflect)" }, async () => {
+        needProfile();
         const bio = value.description, bglv = value.background_level, cc = value.country;
         const bioCh = bio0 !== null && bio !== bio0, bgCh = bglv !== bglv0;
         const uCh = !!savedU.current && (unranked !== savedU.current.on || (unranked && full !== savedU.current.full));
@@ -168,6 +172,7 @@ function SignedIn() {
   const whole = (avatar: string) => ({ uid: A.user!.uid, avatar, banner: prof.banner, cc: saved.current.cc, st: prof.st, ts: Date.now() });
   const refreshAvatar = async () => {
     await act({ loading: "Refreshing avatar...", error: "Failed to refresh avatar: ", success: "Avatar refreshed successfully, changes might take a few minutes to appear" }, async () => {
+      needProfile();
       if (!dc) {
         const g = A.user!.providerData.find((p) => p.providerId === "google.com")?.photoURL;
         if (!g || !/^https:\/\//.test(g)) return { ok: false, message: "Connect your Discord account first." };
