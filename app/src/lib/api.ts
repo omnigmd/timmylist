@@ -36,7 +36,7 @@ export type LevelUpdate = { id: string; t: string; d: string; x: string };
 export type Ranks = { [k in "rank" | "raw_rank" | "extremes_rank" | "hardest_rank" | "country_rank" | "country_raw_rank" | "country_extremes_rank" | "country_hardest_rank"]: number };
 export type Profile = LeaderboardEntry & { ranks: Ranks | null; records: Record[]; packs: { name: string; tier: string; points: number }[]; created: LevelRef[] };
 export type Pack = { name: string; tier: string; points: number; platformer?: boolean; levels: (LevelRef & { points: number })[] };
-export type Change = { date: string | null; kind: "placed" | "raised" | "lowered" | "removed" | "legacy" | "unlegacy" | null; level: { id: number | null; name: string | null }; from: number | null; to: number | null; above: { id: number; name: string } | null; below: { id: number; name: string } | null; platformer?: boolean };
+export type Change = { date: string | null; kind: "placed" | "pending" | "raised" | "lowered" | "swapped" | "removed" | "legacy" | "unlegacy" | null; level: { id: number | null; name: string | null }; from: number | null; to: number | null; above: { id: number; name: string } | null; below: { id: number; name: string } | null; other: { id: number; name: string } | null; platformer?: boolean };
 export type TeamGroup = { role: string; members: string[] };
 export type LeaderboardPage = { data: LeaderboardEntry[]; page: number; per_page: number; pages: number; total: number };
 

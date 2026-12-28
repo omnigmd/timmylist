@@ -12,6 +12,7 @@ import { sendDm, call } from "../_lib/discorddm.js";
 import { COLORS, md } from "../_lib/botposts.js";
 import { COMMAND_DEFS } from "../_lib/botcommands.js";
 import { countryName } from "../_lib/data.js";
+import { COUNTRIES as NAMES } from "../_lib/countries.js";
 
 const SITE = "https://www.timmylist.org";
 const PUBLIC_KEY = "0e3441596f511a1c8c841af0fe17cf453750dea5c02173cd42588564a58eade4"; // public by design: Discord shows it for every app
@@ -144,7 +145,7 @@ async function cmdLevel(c, o) {
 // ---- /tml leaderboard ----
 async function cmdBoard(c, o) {
   const x = await X(c), nf = low(o.name).trim(), cc = low(o.country).trim();
-  if (cc && !COUNTRIES.includes(cc)) stop(":x: I don't know that country. Pick one from the suggestions.");
+  if (cc && !NAMES[cc]) stop(":x: I don't know that country. Pick one from the suggestions.");
   let rows = x.board.filter((s) => (!nf || s.key.includes(nf)) && (!cc || x.cc(s.key) === cc));
   if (o.sort === "RawPoints") rows = rows.slice().sort((a, b) => b.level_points - a.level_points);
   if (o.sort === "ExtremeCount") rows = rows.slice().sort((a, b) => b.main - a.main || b.total_points - a.total_points);
@@ -371,10 +372,9 @@ async function doSetup(c) {
 }
 
 // ---- suggestions while typing ----
-const COUNTRIES = "ad ae af ag ai al am ao aq ar as at au aw ax az ba bb bd be bf bg bh bi bj bl bm bn bo bq br bs bt bv bw by bz ca cc cd cf cg ch ci ck cl cm cn co cr cu cv cw cx cy cz de dj dk dm do dz ec ee eg eh er es et fi fj fk fm fo fr ga gb gd ge gf gg gh gi gl gm gn gp gq gr gs gt gu gw gy hk hm hn hr ht hu id ie il im in io iq ir is it je jm jo jp ke kg kh ki km kn kp kr kw ky kz la lb lc li lk lr ls lt lu lv ly ma mc md me mf mg mh mk ml mm mn mo mp mq mr ms mt mu mv mw mx my mz na nc ne nf ng ni nl no np nr nu nz om pa pe pf pg ph pk pl pm pn pr ps pt pw py qa re ro rs ru rw sa sb sc sd se sg sh si sj sk sl sm sn so sr ss st sv sx sy sz tc td tf tg th tj tk tl tm tn to tr tt tv tw tz ua ug um us uy uz va vc ve vg vi vn vu wf ws ye yt za zm zw".split(" ");
 async function suggest(c, name, foc) {
   const q = low(foc.value).trim(), pick = (a) => a.slice(0, 25).map(([n, v]) => ({ name: clip(n, 100), value: clip(v, 100) }));
-  if (foc.name === "country") { const M = { pg: {} }; return pick(COUNTRIES.map((k) => [countryName(M, k), k]).filter(([n]) => low(n).includes(q)).sort((a, b) => a[0].localeCompare(b[0]))); }
+  if (foc.name === "country") return pick(Object.entries(NAMES).map(([k, n]) => [n, k]).filter(([n]) => low(n).includes(q)));
   if (name === "embed" || name === "message") { const s = await conf(c); return s.home !== c.guild ? [] : pick(Object.keys(s[name === "embed" ? "emb" : "msg"] || {}).filter((n) => low(n).includes(q)).map((n) => [n, n])); }
   const all = (await X(c)).M.LEVELS.filter((l) => low(l.name).includes(q) || String(l.rank) === q || String(l.id) === q);
   return pick(all.sort((a, b) => (low(b.name) === q) - (low(a.name) === q) || (a.rank > 0 ? a.rank : 1e9) - (b.rank > 0 ? b.rank : 1e9)).map((l) => [posOf(l) + " - " + l.name, String(l.id)]));

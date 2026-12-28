@@ -2,11 +2,11 @@ import { PagePending } from "../components/Load";
 import { ScrollArea } from "../components/ui/scroll";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ChevronDown, Pencil, Plus, RefreshCcw } from "lucide-react";
+import { ChevronDown, KeyRound, Pencil, Plus, RefreshCcw } from "lucide-react";
 import { cn } from "../lib/cn";
 import { useForm, useStore } from "@tanstack/react-form";
 import { z } from "zod";
-import { FieldLabel, SubscribeButton } from "../components/ui/form";
+import { FieldLabel, SubscribeButton, TextField } from "../components/ui/form";
 import { clearReads } from "../lib/query";
 import { get, levelPrefix, type Level, type Profile } from "../lib/api";
 import { useAuth, madeUpMail } from "../lib/auth";
@@ -14,9 +14,9 @@ import { useRequireAuth } from "../lib/authToast";
 import { AVATAR_DEFAULT } from "../lib/avatar";
 import { Dropdown, MenuRadios } from "../components/Menu";
 import { Picker } from "../components/Picker";
-import { TextBox, SubmitButton, emailRule, passwordRule } from "../components/Login";
-import { GoogleIcon } from "../components/icons";
-import { BTN_DESTRUCTIVE, BTN_OUTLINE, BTN_PRIMARY, Confirm, Toggle } from "../components/SettingsDialog";
+import { FORM_WINDOW, FormWindow, emailRule, passwordRule } from "../components/Login";
+import { DiscordIcon, GoogleIcon } from "../components/icons";
+import { BTN_DESTRUCTIVE, BTN_OUTLINE, BTN_PRIMARY, Confirm, Dialog, Toggle } from "../components/SettingsDialog";
 import { act, toast } from "../components/Toaster";
 import { Avatar } from "../components/Avatar";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -43,6 +43,24 @@ function Section({ title, children, className, danger }: { title: string; childr
       <div role="none" className={cn("shrink-0 h-0.5 w-12 sm:w-16", danger ? "bg-destructive" : "bg-secondary-foreground")} />
       {children}
     </section>
+  );
+}
+// one of AREDL's Connected Accounts: its icon, who you are there (or a Connect button), a pencil to change it, and what it is for
+function Account({ icon, name, who, onConnect, onEdit, children }: { icon: ReactNode; name: string; who?: ReactNode; onConnect: () => void; onEdit?: () => void; children: ReactNode }) {
+  return (
+    <div className="flex gap-4 flex-col lg:flex-row">
+      <div className="flex gap-4">
+        {icon}
+        <div className="flex gap-2 ml-4 w-2xs items-center">
+          <div className="flex flex-col justify-center min-w-0">
+            <h3 className="text-lg font-semibold">{name}</h3>
+            {who || <button type="button" className={cn(BTN_PRIMARY, "w-fit")} onClick={onConnect}><Plus />Connect</button>}
+          </div>
+          {who && onEdit && <button type="button" aria-label={"Change " + name} className="ml-2 size-8 cursor-pointer hover:text-secondary-light" onClick={onEdit}><Pencil /></button>}
+        </div>
+      </div>
+      <p className="text-secondary-light block flex-1">{children}</p>
+    </div>
   );
 }
 // AREDL's switch with its label (and the hidden checkbox Radix puts next to it)
@@ -107,7 +125,7 @@ function SignedIn() {
   const [players, setPlayers] = useState<string[]>([]);
   const [merge, setMerge] = useState("");
   const [banned, setBanned] = useState(false), [bans, setBans] = useState<Ban[]>([]);
-  const [delAt, setDelAt] = useState(0), [ask, setAsk] = useState<"" | "delete" | "revoke">("");
+  const [delAt, setDelAt] = useState(0), [ask, setAsk] = useState(false), [pw, setPw] = useState(false);
   const [life, setLife] = useState("");
 
   useEffect(() => {
@@ -207,7 +225,9 @@ function SignedIn() {
   const bgShown = levels.find((l) => String(l.id) === bglv) || bgDefault;
   const cnv = useStore(listForm.store, (st) => st.values.clan_notifications);
   const own = A.user!.uid.startsWith("discord_"); // the account was made with Discord
-  const google = A.user!.providerData.find((p) => p.providerId === "google.com");
+  const google = A.user!.providerData.find((p) => p.providerId === "google.com"), hasPw = A.user!.providerData.some((p) => p.providerId === "password"), mail = madeUpMail(A.user!.email) ? "" : A.user!.email || "";
+  const linkGoogle = () => act({ loading: "Connecting account...", error: "Failed to connect account: ", success: "Google account connected" }, async () => { const e = await A.linkGoogle(); return { ok: !e, message: e }; });
+  const revoke = async () => { const r = await act({ loading: "Logging out all sessions...", error: "Failed to logout all sessions: ", success: "Logged out all sessions successfully" }, () => A.call("revokeAll")); if (r.ok) A.signOut(); };
 
   return (
     <>
@@ -324,34 +344,31 @@ function SignedIn() {
 
       <Section title="Connected Accounts" className="">
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col lg:flex-row gap-4">
-            <div className="flex gap-4">
-              <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" fill="#7289da" viewBox="0 0 24 24"><title>Discord</title><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" /></svg>
-              <div className="flex flex-col justify-center ml-4 w-2xs">
-                <h3 className="text-lg font-semibold">Discord</h3>
-                {dc ? <><p>{dc.name}</p>{dc.at ? <p className="text-secondary-light">Added on {new Date(dc.at).toLocaleDateString()}</p> : null}</>
-                  : <button type="button" className={cn(BTN_PRIMARY, "w-fit")} onClick={linkDiscord}><Plus />Connect</button>}
-              </div>
-              {dc && !own && <button type="button" aria-label="Change the connected Discord account" className="ml-2 size-8 cursor-pointer hover:text-secondary-light self-center" onClick={linkDiscord}><Pencil /></button>}
-            </div>
-            <p className="text-secondary-light block flex-1 text-justify">{own ? "This is the main account you use to log in. If you ever want to move your Timmylist account to another discord account, please contact the list staff." : "You can link your Discord account here to log in with it as well. Your avatar and its decoration are taken from it."}</p>
-          </div>
-          <div className="flex gap-4 flex-col lg:flex-row">
-            <div className="flex gap-4">
-              <GoogleIcon size={64} />
-              <div className="flex gap-2 ml-4 w-2xs items-center">
-                <div className="flex flex-col justify-center">
-                  <h3 className="text-lg font-semibold">Google</h3>
-                  {google ? <p>{google.email || google.displayName}</p> : <button type="button" className={cn(BTN_PRIMARY, "w-fit")} onClick={() => act({ loading: "Connecting account...", error: "Failed to connect account: ", success: "Google account connected" }, async () => { const e = await A.linkGoogle(); return { ok: !e, message: e }; })}><Plus />Connect</button>}
+          {own ? (
+            <div className="flex flex-col lg:flex-row gap-4">
+              <div className="flex gap-4">
+                <DiscordIcon size={64} className="text-[#7289da]" />
+                <div className="flex flex-col justify-center ml-4 w-2xs">
+                  <h3 className="text-lg font-semibold">Discord</h3>
+                  <p>{dc?.name || name}</p>
+                  {!!dc?.at && <p className="text-secondary-light">Added on {day(dc.at)}</p>}
                 </div>
               </div>
+              <p className="text-secondary-light block flex-1 text-justify">This is the main account you use to log in. If you ever want to move your Timmylist account to another discord account, please contact a staff member.</p>
             </div>
-            <p className="text-secondary-light block flex-1">You can link a Google account here to log in with it as well. This is useful if you ever lose access to your Discord account.</p>
-          </div>
+          ) : (
+            <Account icon={<DiscordIcon size={64} className="text-[#7289da]" />} name="Discord" onConnect={linkDiscord} onEdit={linkDiscord} who={dc && <><p>{dc.name}</p>{!!dc.at && <p className="text-secondary-light">Added on {day(dc.at)}</p>}</>}>
+              You can link your Discord account to your Timmylist account here. This is used to log in with it as well, and to show its avatar and decoration.
+            </Account>
+          )}
+          <Account icon={<GoogleIcon size={64} />} name="Google" onConnect={linkGoogle} who={google && <p className="truncate">{google.email || google.displayName}</p>}>
+            You can link your Google account to your Timmylist account here. This is used to log in with it as well, for example if you ever lose access to your Discord account.
+          </Account>
+          <Account icon={<KeyRound size={64} className="shrink-0 text-secondary-light" />} name="Password" onConnect={() => setPw(true)} onEdit={() => setPw(true)} who={hasPw && <><p>{name}</p><p className="text-secondary-light truncate">{mail || "No email added"}</p></>}>
+            You can set a password here to log in with your username or email as well. Your email is only used to log in and to reset your password.
+          </Account>
         </div>
       </Section>
-
-      <PasswordSection />
 
       <Section title="Developer Settings" className="">
         <div>
@@ -370,7 +387,7 @@ function SignedIn() {
                 return { ok: true };
               });
             }}>Create and copy API Key to clipboard</button>
-            <button type="button" className={cn(WRAP_BTN, "bg-destructive text-destructive-foreground")} onClick={() => setAsk("revoke")}>Log out all sessions and revoke all API Keys</button>
+            <button type="button" className={cn(WRAP_BTN, "bg-destructive text-destructive-foreground")} onClick={revoke}>Log out all sessions and revoke all API Keys</button>
           </div>
         </div>
       </Section>
@@ -378,47 +395,48 @@ function SignedIn() {
       <Section title="Account Deletion" danger className="">
         <div>
           <p className={TEXT}>You can choose to delete your account here. The list staff will remove your account and your profile, and clear your Discord data. Some logs may still be retained for abuse prevention. Do note that your records and any levels you verified stay on the Timmylist, and your name will be converted back to a placeholder player instead.{delAt ? " You asked for your account to be deleted on " + new Date(delAt).toLocaleDateString() + "." : ""}</p>
-          <button type="button" className={cn(WRAP_BTN, "bg-destructive text-destructive-foreground self-end")} onClick={() => setAsk("delete")}>Delete Account</button>
+          <button type="button" className={cn(WRAP_BTN, "bg-destructive text-destructive-foreground self-end")} onClick={() => setAsk(true)}>Delete Account</button>
         </div>
       </Section>
 
       {pick === "country" && <Picker kind="country" value={cc} items={COUNTRIES.map(([c, n]) => ({ key: c, label: n, img: "/assets/flags/" + c + ".svg" }))} onClose={() => setPick("")} onSave={(v) => { if (v) { form.setFieldValue("country", v); form.setFieldMeta("country", (m) => ({ ...m, isTouched: true })); } }} />}
       {pick === "background" && <Picker kind="level" value={bglv} items={levels.filter((l) => beaten.includes(String(l.id))).map((l) => ({ key: String(l.id), label: l.name, prefix: levelPrefix(l) }))} onClose={() => setPick("")} onSave={(v) => { form.setFieldValue("background_level", v); form.setFieldMeta("background_level", (m) => ({ ...m, isTouched: true })); }} />}
       {pick === "merge" && <Picker kind="user" sub="Merge requests can only be used for accounts that haven't previously been linked to another discord account. If you cannot find your account here, ask the list staff." value={merge} items={players.filter((p) => p.toLowerCase() !== name.toLowerCase()).map((p) => ({ key: p, label: p }))} onClose={() => setPick("")} onSave={setMerge} />}
-      {ask === "delete" && <Confirm title="Confirm Account Deletion" button="Delete" text="Are you sure you want to delete your account? This action cannot be undone." destructive onClose={() => setAsk("")} onConfirm={async () => { const r = await A.call<{ t: number }>("delReq"); if (r.ok) { setDelAt(r.t || Date.now()); toast("Your request was sent. The staff will delete your account soon."); } else toast("Failed to delete user: " + (r.message || "Unknown error"), true); }} />}
-      {ask === "revoke" && <Confirm title="Log out all sessions" text="Are you sure you want to log out of every device and revoke all your API keys? You will need to log in again." destructive onClose={() => setAsk("")} onConfirm={async () => { const r = await act({ loading: "Logging out all sessions...", error: "Failed to logout all sessions: ", success: "Logged out all sessions successfully" }, () => A.call("revokeAll")); if (r.ok) A.signOut(); }} />}
+      {ask && <Confirm title="Confirm Account Deletion" button="Delete" text="Are you sure you want to delete your account? This action cannot be undone." destructive onClose={() => setAsk(false)} onConfirm={async () => { const r = await A.call<{ t: number }>("delReq"); if (r.ok) { setDelAt(r.t || Date.now()); toast("Your request was sent. The staff will delete your account soon."); } else toast("Failed to delete user: " + (r.message || "Unknown error"), true); }} />}
+      {pw && <PasswordDialog has={hasPw} mail={mail} onClose={() => setPw(false)} />}
     </>
   );
 }
 
-// Login & Password: change the password (and give an email, so a forgotten password can be reset), or set one for an
-// account made with Discord or Google.
-function PasswordSection() {
-  const A = useAuth();
-  const has = A.user!.providerData.some((p) => p.providerId === "password"), mail = madeUpMail(A.user!.email) ? "" : A.user!.email || "";
-  const [cur, setCur] = useState(""), [next, setNext] = useState(""), [again, setAgain] = useState(""), [email, setEmail] = useState(has ? "" : mail), [busy, setBusy] = useState(false);
-  const bad = (rule: z.ZodType, v: string) => { if (!v) return null; const r = rule.safeParse(v); return r.success ? null : [{ message: r.error.issues[0].message }]; };
-  const eMail = bad(emailRule, email), eNext = bad(passwordRule, next), eAgain = again && again !== next ? [{ message: "The passwords do not match." }] : null;
-  const ready = !!next && next === again && !eNext && (has ? !!cur : !!email && !eMail);
-  const run = async (m: Parameters<typeof act>[0], f: () => Promise<string>, done: () => void) => { setBusy(true); const r = await act(m, async () => { const e = await f(); return { ok: !e, message: e }; }); setBusy(false); if (r.ok) done(); };
+// the window behind "Password": a new password, and an email for an account that has none yet
+function PasswordDialog({ has, mail, onClose }: { has: boolean; mail: string; onClose: () => void }) {
+  const A = useAuth(), empty = z.literal("");
+  const [first] = useState({ has, mail }); // what the account had when the window opened
+  // changing it takes the current password; an account without an email can add one here, with or without a new password
+  const rules = z.object({
+    current: first.has ? z.string().min(1, "No password provided.") : z.string(),
+    next: first.has && !first.mail ? z.union([empty, passwordRule]) : passwordRule,
+    email: first.has ? z.union([empty, emailRule]) : emailRule,
+  }).refine((v) => v.next || v.email, { path: ["next"], message: "No changes have been made." });
+  const form = useForm({
+    defaultValues: { current: "", next: "", email: first.has ? "" : first.mail },
+    validators: { onChange: rules },
+    onSubmit: async ({ value: v }) => {
+      const email = v.email.trim(), run = async (m: Parameters<typeof act>[0], f: () => Promise<string>) => (await act(m, async () => { const e = await f(); return { ok: !e, message: e }; })).ok;
+      if (first.has && email && !(await run({ loading: "Sending email...", error: "Failed to add email: ", success: "Open the link we sent to " + email + " to finish" }, () => A.setEmail(v.current, email)))) return;
+      if (v.next && !(await run({ loading: "Updating password...", error: "Failed to update password: ", success: "Password updated" }, () => A.setPassword(v.current, v.next, email)))) return;
+      onClose();
+    },
+  });
+  const wide = { className: "max-w-none", wrapper: "w-full" };
   return (
-    <Section title="Login & Password" className="">
-      <p className={TEXT}>{has ? (mail ? "Your email is " + mail + ". It is only used to log in and to reset your password." : "Your account has no email yet. Add one to be able to reset your password if you ever forget it.") : "Set a password to also log in with your username or email. The email is only used to log in and to reset your password."}</p>
-      <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (ready) run({ loading: "Updating password...", error: "Failed to update password: ", success: "Password updated" }, () => A.setPassword(cur, next, email.trim()), () => { setCur(""); setNext(""); setAgain(""); }); }}>
-        <div className="flex flex-col lg:flex-row gap-4">
-          {has ? <TextBox id="cur-pass" label="Current password:" type="password" placeholder="Your current password" auto="current-password" value={cur} onChange={setCur} /> : <TextBox id="set-email" label="Email:" type="email" placeholder="Your email address" auto="email" value={email} onChange={setEmail} errors={eMail} />}
-          <TextBox id="new-pass" label="New password:" type="password" placeholder="At least 8 characters" auto="new-password" value={next} onChange={setNext} errors={eNext} />
-          <TextBox id="new-pass2" label="Confirm new password:" type="password" placeholder="Repeat the new password" auto="new-password" value={again} onChange={setAgain} errors={eAgain} />
-        </div>
-        <SubmitButton label={has ? "Change password" : "Set password"} busy={busy} disabled={!ready} className="w-fit" />
-      </form>
-      {has && !mail && (
-        <form className="flex flex-col lg:flex-row gap-4 lg:items-end" onSubmit={(e) => { e.preventDefault(); if (cur && email && !eMail) run({ loading: "Sending email...", error: "Failed to add email: ", success: "Open the link we sent to " + email.trim() + " to finish" }, () => A.setEmail(cur, email.trim()), () => { setCur(""); setEmail(""); }); }}>
-          <TextBox id="add-email" label="Add an email:" type="email" placeholder="Your email address" auto="email" help={cur ? undefined : "Type your current password above first."} value={email} onChange={setEmail} errors={eMail} />
-          <SubmitButton label="Add email" busy={busy} disabled={!cur || !email || !!eMail} className="" />
-        </form>
-      )}
-    </Section>
+    <Dialog className={FORM_WINDOW} title={first.has ? "Edit password" : "Set password"} sub={first.has && !first.mail ? "Change your password, or add an email to be able to reset it if you ever forget it." : first.has ? "Choose a new password for your account." : "Set a password to log in with your username or email as well."} onClose={onClose}>
+      <FormWindow id="edit-password" form={form} label={first.has ? "Save Changes" : "Set password"}>
+        {first.has && <form.Field name="current">{(f) => <TextField f={f} type="password" label="Current password:" required placeholder="Your current password" autoComplete="current-password" {...wide} />}</form.Field>}
+        <form.Field name="next">{(f) => <TextField f={f} type="password" label="New password:" required={!first.has || !!first.mail} placeholder="At least 8 characters" autoComplete="new-password" {...wide} />}</form.Field>
+        {(!first.has || !first.mail) && <form.Field name="email">{(f) => <TextField f={f} type="email" label="Email:" required={!first.has} placeholder="Your email address" autoComplete="email" {...wide} />}</form.Field>}
+      </FormWindow>
+    </Dialog>
   );
 }
 
@@ -431,7 +449,7 @@ function DisplaySection() {
   const put = (k: string, v: boolean, cls?: string) => { try { localStorage.setItem(k, v ? "1" : "0"); } catch { /* not saved */ } if (cls) document.documentElement.classList.toggle(cls, !v); };
   const row = (id: string, on: boolean, set: (v: boolean) => void, label: string, text: string) => (
     <>
-      <Sw id={id} checked={on} onChange={set} wrap="flex items-center gap-2" label={label + " are  " + (on ? "enabled" : "disabled")} />
+      <Sw id={id} checked={on} onChange={set} wrap="flex items-center gap-2" label={label + " are " + (on ? "enabled" : "disabled")} />
       <p className={TEXT}>{text}</p>
     </>
   );
@@ -439,7 +457,7 @@ function DisplaySection() {
     <Section title="Display Settings" className="">
       {row("thumbnailsEnabled", thumbs, (v) => { setThumbs(v); put("tml-thumbs", v, "no-thumbs"); }, "Level thumbnails", "You can disable the level thumbnails shown on the profile pages if they are causing lag or performance issues on your device.")}
       {row("recordDetailsEnabled", details, (v) => { setDetails(v); put("tml-recdetails", v, "no-recdetails"); }, "Record details", "Displays additional records information on profile pages. This includes, for each record, the awarded points and either the date the record was achieved for classic mode or the completion time for platformer mode.")}
-      <Sw id="pointsCompactEnabled" checked={compact} onChange={(v) => { setCompact(v); put("tml-compact", v); }} wrap="flex items-center gap-2" label={"Compact points display is  " + (compact ? "enabled" : "disabled")} />
+      <Sw id="pointsCompactEnabled" checked={compact} onChange={(v) => { setCompact(v); put("tml-compact", v); }} wrap="flex items-center gap-2" label={"Compact points display is " + (compact ? "enabled" : "disabled")} />
       <p className={TEXT}>Uses a more compact display for points on profile pages. Used to properly display points on smaller screens for high-ranked profiles.</p>
     </Section>
   );

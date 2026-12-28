@@ -48,12 +48,11 @@ const keepMe = (m: Me | null) => { try { if (m) localStorage.setItem(ME, JSON.st
 const toast2 = (t: string) => { import("../components/Toaster").then(({ toast }) => toast(t)); };
 const hello = () => toast2("Logged in successfully");
 // The account this browser last logged in with, for "Sign back in with" on the login screen. Only what is needed to show it
-// and to ask Discord/Google for the same account: never a password or a token. Not kept when "Stay logged in" is off.
+// and to ask Discord/Google for the same account: never a password or a token.
 export type LastLogin = { uid: string; name: string; how: "discord" | "google" | "password"; email?: string };
 const LAST = "tml-last", EXPECT = "tml-expect";
 export const readLast = (): LastLogin | null => { try { const l = JSON.parse(localStorage.getItem(LAST) || "null"); return l && l.uid && l.name && /^(discord|google|password)$/.test(l.how) ? l : null; } catch { return null; } };
-export const forgetLast = () => { try { localStorage.removeItem(LAST); } catch { /* ignore */ } };
-const keepLast = (l: LastLogin) => { try { if (staysIn()) localStorage.setItem(LAST, JSON.stringify(l)); } catch { /* ignore */ } };
+const keepLast = (l: LastLogin) => { try { localStorage.setItem(LAST, JSON.stringify(l)); } catch { /* ignore */ } };
 const expect = (uid: string) => { try { if (uid) sessionStorage.setItem(EXPECT, uid); else sessionStorage.removeItem(EXPECT); } catch { /* ignore */ } };
 const expected = () => { try { return sessionStorage.getItem(EXPECT) || ""; } catch { return ""; } };
 export const useAuth = () => useContext(Ctx)!;
@@ -61,13 +60,9 @@ export const validName = (u: string) => /^[A-Za-z0-9_-]{3,20}$/.test(u);
 const WRONG = "Wrong username or password";
 /** emails the old site made up for accounts without one */
 export const madeUpMail = (e?: string | null) => !!e && /@users\.timmylist\.app$/.test(e);
-// "Stay logged in": off keeps the login for this tab only
-const STAY = "tml-stay";
-export const staysIn = () => { try { return localStorage.getItem(STAY) !== "0"; } catch { return true; } };
-export const setStay = (v: boolean) => { try { if (v) localStorage.removeItem(STAY); else localStorage.setItem(STAY, "0"); } catch { /* ignore */ } };
-// Only called when logging in. The place must be the one Firebase itself picks (and the staff panel uses): with any other,
-// every page load moves the saved login, and a page opened meanwhile looks logged out.
-const keepFor = (A: typeof import("firebase/auth"), auth: Auth) => A.setPersistence(auth, staysIn() ? A.indexedDBLocalPersistence : A.browserSessionPersistence).catch(() => {});
+// Like on AREDL you stay logged in until you log out. Only called when logging in. The place must be the one Firebase itself picks
+// (and the staff panel uses): with any other, every page load moves the saved login, and a page opened meanwhile looks logged out.
+const keepFor = (A: typeof import("firebase/auth"), auth: Auth) => A.setPersistence(auth, A.indexedDBLocalPersistence).catch(() => {});
 const mail = (n: string) => n.toLowerCase() + "@users.timmylist.app";
 const errText = (e: unknown) => {
   const c = String((e as { code?: string })?.code || "");

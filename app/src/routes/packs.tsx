@@ -1,7 +1,8 @@
 import { ScrollArea } from "../components/ui/scroll";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, Outlet, createFileRoute, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, Outlet, createFileRoute, stripSearchParams, useNavigate, useParams } from "@tanstack/react-router";
 import { cn } from "../lib/cn";
+import { z } from "zod";
 import { Tooltip } from "radix-ui";
 
 const PACK_TIP = "z-50 overflow-hidden rounded-md border py-1.5 text-sm text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 px-3 bg-background-light border-none";
@@ -11,7 +12,7 @@ import { Funnel, SquarePlus, X } from "lucide-react";
 import { get, levelPrefix, type Level, type Pack } from "../lib/api";
 import { SearchBar, ListTabs } from "../components/aredl";
 import { ProgressBar } from "../components/ui/progress";
-import { text, useList, useUrl } from "../lib/url";
+import { useList } from "../lib/url";
 import { centerIn, slideToInfo } from "../lib/ui";
 import { NotFoundInline } from "../components/NotFound";
 import { Picker } from "../components/Picker";
@@ -19,7 +20,25 @@ import { TIERS, packSlug } from "../lib/packs";
 
 export type PackFull = Pack & { color?: string | null; description?: string | null; victors: { name: string; country: string; finished_at: string | null }[] };
 
+// AREDL's search, sort and filters, kept in the address with AREDL's own names; whatever is at its default is left out
+const filtersSchema = z.object({
+  progress_only: z.boolean().default(false).catch(false),
+  /** true = the pack must have the level, false = it must not */
+  levels: z.record(z.string(), z.boolean()).default({}).catch({}),
+});
+const NO_FILTERS = filtersSchema.parse({});
+const searchSchema = z.object({
+  search: z.string().max(100).default("").catch(""),
+  sort: z.enum(["name", "points"]).default("name").catch("name"),
+  reverse: z.boolean().default(false).catch(false),
+  filters: filtersSchema.default(NO_FILTERS).catch(NO_FILTERS),
+});
+type Search = z.infer<typeof searchSchema>;
+const DEFAULTS = searchSchema.parse({});
+
 export const Route = createFileRoute("/packs")({
+  validateSearch: searchSchema,
+  search: { middlewares: [stripSearchParams(DEFAULTS)] },
   loader: () => get<PackFull[]>("/packs"),
   head: () => ({ meta: [{ title: "Packs" }] }),
   component: Packs,
@@ -36,54 +55,45 @@ export function useDone() {
   return done;
 }
 
-type PackOpts = { sort: "name" | "points"; desc: boolean; progress: boolean; include: string[]; exclude: string[] };
-const PACK_DEFAULT: PackOpts = { sort: "name", desc: false, progress: false, include: [], exclude: [] };
-const packOpts = (v: unknown): PackOpts | undefined => {
-  if (!v || typeof v !== "object") return undefined;
-  const o = v as Partial<PackOpts>, ids = (a: unknown) => (Array.isArray(a) ? a.map(String) : []);
-  return { sort: o.sort === "points" ? "points" : "name", desc: o.desc === true, progress: o.progress === true, include: ids(o.include), exclude: ids(o.exclude) };
-};
-
 // AREDL's "Packs Search Settings" window: sort, a progress filter, and levels a pack must (or must not) have
-function PackSettings({ platformer, value, onApply, onClose }: { platformer: boolean; value: PackOpts; onApply: (o: PackOpts) => void; onClose: () => void }) {
+function PackSettings({ platformer, value, onApply, onClose }: { platformer: boolean; value: Search; onApply: (o: Search) => void; onClose: () => void }) {
   const [o, setO] = useState(value);
   const [adding, setAdding] = useState(false);
   // AREDL lets you pick from the whole list here (legacy levels left out)
   const [levels, setLevels] = useState<Level[]>([]);
   useEffect(() => { get<Level[]>("/levels").then((l) => setLevels(l.filter((x) => !x.legacy && !!x.platformer === platformer)), () => {}); }, [platformer]);
   // AREDL's PackLevelsSelector: green = the pack must have it, red = must not; a click switches, the X removes it
-  const put = (id: string, v?: boolean) => setO((p) => ({ ...p, include: v ? (p.include.includes(id) ? p.include : [...p.include, id]) : p.include.filter((x) => x !== id), exclude: v === false ? [...p.exclude, id] : p.exclude.filter((x) => x !== id) }));
-  const chip = (id: string, inc: boolean) => (
-    <button key={id} type="button" onClick={() => put(id, !inc)} className={"flex gap-2 items-center px-2 py-1 text-sm font-medium rounded cursor-pointer transition-colors " + (inc ? "bg-confirm text-secondary-foreground hover:bg-confirm-transparent" : "bg-destructive text-secondary-foreground hover:bg-destructive-transparent")}>
-      {levels.find((l) => String(l.id) === id)?.name}
-      <X aria-label="Remove" className={"h-4 w-4 rounded-full p-px hover:bg-secondary-foreground transition-colors cursor-pointer " + (inc ? "hover:text-confirm" : "hover:text-destructive")} onClick={(e) => { e.stopPropagation(); put(id); }} />
-    </button>
-  );
+  const states = o.filters.levels, setStates = (l: Record<string, boolean>) => setO({ ...o, filters: { ...o.filters, levels: l } });
+  const put = (id: string, v?: boolean) => { const n = { ...states }; if (v === undefined) delete n[id]; else n[id] = v; setStates(n); };
   return (
     <Dialog title="Packs Search Settings" sub="Sort and filter options for packs." onClose={onClose}
       footer={<><CloseButton className={BTN_PRIMARY} onClick={() => onApply(o)}>Apply</CloseButton><CloseButton className={BTN_SECONDARY}>Cancel</CloseButton></>}>
       <div className="grid gap-4 md:grid-cols-6">
         <div className="md:col-span-2">
-          <h3 className={H3}>Sort Type <SortArrow desc={o.desc} onClick={() => setO({ ...o, desc: !o.desc })} /></h3>
-          <Radios className="flex flex-col gap-2 bg-background-dark lg:h-[30vh] p-4 rounded-xl" value={o.sort} onChange={(k) => setO({ ...o, sort: k })} options={[["name", "Pack Name"], ["points", "Points awarded"]] as const} />
+          <h3 className={H3}>Sort Type <SortArrow desc={o.reverse} onClick={() => setO({ ...o, reverse: !o.reverse })} /></h3>
+          <Radios className="flex flex-col gap-2 bg-background-dark lg:h-[30vh] p-4 rounded-xl" value={o.sort} onChange={(sort) => setO({ ...o, sort })} options={[["name", "Pack Name"], ["points", "Points awarded"]] as const} />
         </div>
         <div className="md:col-span-2">
           <h3 className={H3 + " "}>Filters</h3>
           <div className="mb-4 bg-background-dark p-2 rounded-xl lg:h-[30vh]">
-            <div className="relative flex min-h-0 flex-col overflow-hidden h-full px-3">
-              <CheckBox checked={o.progress} onChange={(v) => setO({ ...o, progress: v })} label="Only show packs on which you have progress" />
-            </div>
+            <ScrollArea className="h-full">
+              <CheckBox checked={o.filters.progress_only} onChange={(progress_only) => setO({ ...o, filters: { ...o.filters, progress_only } })} label="Only show packs on which you have progress" />
+            </ScrollArea>
           </div>
         </div>
         <div className="md:col-span-2">
           <h3 className={H3}>Include/Exclude Levels</h3>
-          <div className="bg-background-dark h-[30vh] rounded-lg p-4 w-full">
+          <div className="bg-background-dark  h-[30vh] rounded-lg p-4 w-full">
             <ScrollArea className="h-full">
               <div className="flex items-center flex-wrap gap-2">
-                {o.include.map((id) => chip(id, true))}
-                {o.exclude.map((id) => chip(id, false))}
+                {Object.keys(states).map((id) => (
+                  <button key={id} type="button" onClick={() => put(id, !states[id])} className={"flex gap-2 items-center px-2 py-1 text-sm font-medium rounded cursor-pointer transition-colors " + (states[id] ? "bg-confirm text-secondary-foreground hover:bg-confirm-transparent" : "bg-destructive text-secondary-foreground hover:bg-destructive-transparent")}>
+                    {levels.find((l) => String(l.id) === id)?.name}
+                    <X aria-label="Remove" className={"h-4 w-4 rounded-full p-px hover:bg-secondary-foreground transition-colors cursor-pointer " + (states[id] ? "hover:text-confirm" : "hover:text-destructive")} onClick={(e) => { e.stopPropagation(); put(id); }} />
+                  </button>
+                ))}
                 <SquarePlus size={24} role="button" aria-label="Add levels" className="transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer" onClick={() => setAdding(true)} />
-                {adding && <Picker kind="level" multi value="" items={levels.map((l) => ({ key: String(l.id), label: l.name, prefix: levelPrefix(l) }))} onClose={() => setAdding(false)} onSave={(v) => v.split(",").filter(Boolean).forEach((id) => put(id, true))} />}
+                {adding && <Picker kind="level" multi value="" items={levels.map((l) => ({ key: String(l.id), label: l.name, prefix: levelPrefix(l) }))} onClose={() => setAdding(false)} onSave={(v) => setStates({ ...states, ...Object.fromEntries(v.split(",").filter(Boolean).map((id) => [id, true])) })} />}
               </div>
             </ScrollArea>
           </div>
@@ -97,22 +107,20 @@ function Packs() {
   const packs = Route.useLoaderData();
   const params = useParams({ strict: false }) as { id?: string };
   const [mode] = useList(), nav = useNavigate();
-  const [q, setQ] = useUrl("search", "", text());
+  const sp = Route.useSearch(), { search: q, sort, reverse, filters } = sp;
+  const setSearch = (p: Partial<Search>) => nav({ to: ".", search: (old: Search) => ({ ...old, ...p }), replace: true } as never);
   const [filter, setFilter] = useState(false);
-  const [opt, setOpt] = useUrl<PackOpts>("filters", PACK_DEFAULT, packOpts);
   const done = useDone();
   // AREDL scrolls its lists to the open pack
   const active = useRef<HTMLAnchorElement>(null);
   useEffect(() => centerIn(active.current), [params.id, q]);
-  const k = q.trim().toLowerCase();
   const groups = useMemo(() => {
-    const ok = (p: Pack) => (!k || p.name.toLowerCase().includes(k))
-      && (!opt.progress || p.levels.some((l) => done?.has(String(l.id))))
-      && opt.include.every((id) => p.levels.some((l) => String(l.id) === id)) && !opt.exclude.some((id) => p.levels.some((l) => String(l.id) === id));
-    const sort = (a: Pack, b: Pack) => (opt.sort === "points" ? b.points - a.points : a.name.localeCompare(b.name)) * (opt.desc ? -1 : 1);
-    return TIERS.map((t) => ({ t, packs: packs.filter((p) => !!p.platformer === (mode === "platformer") && (p.tier || "iron") === t.key && ok(p)).sort(sort) })).filter((g) => g.packs.length);
-  }, [packs, mode, k, opt, done],
-  );
+    const beat = (l: { id: string | number }) => !!done?.has(String(l.id));
+    const ok = (p: Pack) => p.name.toLowerCase().includes(q.toLowerCase()) && (!filters.progress_only || p.levels.some(beat))
+      && Object.keys(filters.levels).every((id) => p.levels.some((l) => String(l.id) === id) === filters.levels[id]);
+    const order = (a: Pack, b: Pack) => (sort === "name" ? a.name.localeCompare(b.name) : b.points - a.points) * (reverse ? -1 : 1);
+    return TIERS.map((t) => ({ t, packs: packs.filter((p) => !!p.platformer === (mode === "platformer") && (p.tier || "iron") === t.key && ok(p)).sort(order) })).filter((g) => g.packs.length);
+  }, [packs, mode, q, sort, reverse, filters, done]);
   return (
     <div>
       <div className="flex overflow-x-scroll snap-x snap-mandatory gap-x-2 lg:flex-1 lg:overflow-x-hidden lg:snap-none h-[calc(100vh-120px)]">
@@ -124,11 +132,9 @@ function Packs() {
             </div>
             <div className="flex items-center justify-between">
               <div className="flex items-center w-full">
-                <SearchBar value={q} onChange={setQ} />
-                <button type="button" className="contents" aria-label="Filters" aria-expanded={filter} onClick={() => setFilter((f) => !f)}>
-                  <Funnel size={32} className="mx-2 transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer" />
-                </button>
-                {filter && <PackSettings platformer={mode === "platformer"} value={opt} onClose={() => setFilter(false)} onApply={(o) => setOpt(o, { search: undefined })} />}
+                <SearchBar value={q} onChange={(search) => setSearch({ search })} />
+                <Funnel size={32} role="button" aria-label="Filters" className="mx-2 transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer" onClick={() => setFilter(true)} />
+                {filter && <PackSettings platformer={mode === "platformer"} value={sp} onClose={() => setFilter(false)} onApply={(o) => setSearch({ ...o, search: "" })} />}
               </div>
             </div>
           </div>
@@ -136,7 +142,7 @@ function Packs() {
               {!groups.length && <div className="px-4 lg:px-8 py-8"><NotFoundInline text="No packs found." /></div>}
               <div className="flex flex-col md:grid md:grid-cols-2 gap-3 px-4 lg:px-8">
                 {groups.map(({ t, packs: ps }) => (
-                  <div key={t.key} className="gap-3 bg-background-dark rounded-xl">
+                  <div key={t.key} className="gap-3 bg-background-dark rounded-xl ">
                     <div className="flex justify-between w-full p-2 rounded-t-xl" style={{ background: t.bg }}>
                       <h2 className="text-shadow-3">{t.label}</h2>
                     </div>

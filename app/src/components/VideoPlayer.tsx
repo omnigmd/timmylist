@@ -28,14 +28,14 @@ export function getVideoIdFromURL(raw?: string | null): VideoId {
 }
 
 const FRAME = "relative w-full aspect-video h-full overflow-hidden rounded-2xl focus:outline-none";
-export function VideoPlayer({ videoUrl, title }: { videoUrl: string; title?: string }) {
+export function VideoPlayer({ videoUrl }: { videoUrl: string }) {
   const { provider, id, start } = getVideoIdFromURL(videoUrl);
   const host = typeof window === "undefined" ? "localhost" : window.location.hostname;
   switch (provider) {
     case "Youtube":
       return (
         <div className="relative w-full aspect-video h-full overflow-hidden rounded-2xl">
-          <iframe className="w-full h-full" src={"https://www.youtube.com/embed/" + (id || "") + "?rel=0" + (start ? "&start=" + parseInt(start) : "")} title={title || "YouTube video player"} allowFullScreen loading="lazy" />
+          <iframe className="w-full h-full" src={"https://www.youtube.com/embed/" + (id || "") + "?rel=0" + (start ? "&start=" + parseInt(start) : "")} title="YouTube video player" allowFullScreen loading="lazy" />
         </div>
       );
     case "Medal":

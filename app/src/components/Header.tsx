@@ -162,7 +162,7 @@ export function Header() {
   const path = mounted ? loc : "/";
   useEffect(() => { setMobile(false); }, [path]);
   // /login already shows the login screen: LOGIN goes to its username box instead of opening a second one
-  const openLogin = () => { if (path === "/login") document.getElementById("login-name")?.focus(); else setLogin(true); };
+  const openLogin = () => { if (path === "/login") document.getElementById("login-username")?.focus(); else setLogin(true); };
 
   return (
     <header className="flex justify-between items-start xl:items-center p-4 border-b mb-2 xl:mb-4">

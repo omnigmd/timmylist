@@ -12,7 +12,7 @@ import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
 import { FieldLabel, INPUT, NumberInput, SubscribeButton } from "../components/ui/form";
 import { get, levelPrefix, type Level } from "../lib/api";
-import { CELL } from "../lib/ui";
+import { DataTable } from "../components/ui/table";
 import { useAuth } from "../lib/auth";
 import { LevelRow, ListTabs, Rows, fmtDate, fmtTime } from "../components/aredl";
 import { LoginDialog } from "../components/Login";
@@ -41,8 +41,9 @@ const PER_PAGE = 10;
 
 type Errs = { message?: string }[] | null;
 // AREDL's submission rules (submission-*.js / submissions-*.js), with its own messages
-// raw footage: every platformer level, the top 400, and pending levels the staff marked
-const needsRaw = (mode: "classic" | "platformer", l: Level | undefined) => mode === "platformer" || (!!l && (l.position != null ? l.position <= 400 : !!l.requires_raw_footage));
+// raw footage: every platformer level, the top 400, and (only a red star, no error) pending levels the staff marked
+const top400 = (l: Level | undefined) => !!l && l.position != null && l.position <= 400;
+const needsRaw = (mode: "classic" | "platformer", l: Level | undefined) => mode === "platformer" || top400(l) || (!!l && l.position == null && !!l.requires_raw_footage);
 const subSchema = (mode: "classic" | "platformer", level: (id: string) => Level | undefined) => z.object({
   level: z.string().refine((v) => !!v, "No level selected."),
   video_url: z.string().refine((v) => !!v && v.length > 0, "No completion video URL provided.").pipe(z.url()),
@@ -55,7 +56,7 @@ const subSchema = (mode: "classic" | "platformer", level: (id: string) => Level 
   list: z.string(),
 }).superRefine((v, ctx) => {
   if (mode === "platformer" && !v.completion_time) ctx.addIssue({ code: "custom", path: ["completion_time"], message: "Completion time is required for platformer submissions." });
-  if (!v.raw_url.trim() && needsRaw(mode, level(v.level)))
+  if (!v.raw_url.trim() && (mode === "platformer" || top400(level(v.level))))
     ctx.addIssue({ code: "custom", path: ["raw_url"], message: mode === "platformer" ? "Raw footage is required for platformer submissions." : "Raw footage is required for levels in the top 400." });
 });
 
@@ -126,10 +127,9 @@ function CompletionTime({ value, onChange, errors, disabled, required }: { value
   );
 }
 
-const Closed = ({ list, why }: { list: "classic" | "platformer"; why: string }) => (
+const Closed = ({ list }: { list: "classic" | "platformer" }) => (
   <div className="m-7 p-4 bg-red-900/30 rounded-lg text-center">
     <span className="text-lg font-semibold text-red-200">{list === "classic" ? "Classic" : "Platformer"} submissions are currently closed, please try again later.</span>
-    {why && <p className="mt-1 text-red-200">{why}</p>}
   </div>
 );
 
@@ -173,7 +173,7 @@ function history(it: Item) {
   }
   return h.filter((x) => x.t);
 }
-function EditSubmission({ it, queue, name, level, open, onClose, onSaved }: { it: Item; queue: Queue | null; name: string; level?: Level; open: { ok: boolean; why: string }; onClose: () => void; onSaved: () => void }) {
+function EditSubmission({ it, queue, name, level, open, onClose, onSaved }: { it: Item; queue: Queue | null; name: string; level?: Level; open: boolean; onClose: () => void; onSaved: () => void }) {
   const A = useAuth();
   const [v, setV] = useState(it.v || ""), [dev, setDev] = useState(it.dev || ""), [mod, setMod] = useState(it.mod || "");
   const plat = !!level?.platformer, [time, setTime] = useState(it.ct || 0);
@@ -197,7 +197,7 @@ function EditSubmission({ it, queue, name, level, open, onClose, onSaved }: { it
     if (j.ok) { get<Level[]>("/levels").then((ls) => copyWarning(ls.find((l) => String(l.id) === String(it.lvl)), cid), () => {}); onClose(); setTimeout(onSaved, 600); }
   };
   const status = statusOf(it);
-  const locked = !!it.lk || !open.ok || status === "Claimed" || status === "UnderConsideration" || status === "UnderReview";
+  const locked = !!it.lk || !open || status === "Claimed" || status === "UnderConsideration" || status === "UnderReview";
   const withRaw = !!it.raw || status === "UnderReview";
   const devs = ["PC", "Mobile"].concat(dev && !["PC", "Mobile"].includes(dev) ? [dev] : []);
   const mods = MODS.concat(mod && !MODS.includes(mod) ? [mod] : []);
@@ -248,32 +248,19 @@ function EditSubmission({ it, queue, name, level, open, onClose, onSaved }: { it
             </div>
             <div className="flex flex-col"><FieldLabel htmlFor="e_raw" label="Raw Footage" errors={fe.raw_url} /><input id="e_raw" type="url" maxLength={300} disabled={locked} className={cn(FIELD, EDIT, "max-w-full")} placeholder="Link to your raw footage" value={raw} onChange={(e) => setRaw(e.target.value)} /></div>
             <div className="flex flex-col"><FieldLabel htmlFor="e_notes" label="Additional Notes" errors={fe.user_notes} /><textarea id="e_notes" disabled={locked} className={cn("flex w-full min-h-10 max-h-30 rounded-md bg-background-light hover:bg-background-semilight px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content", locked && "opacity-50 cursor-not-allowed", "max-w-full", EDIT)} placeholder="Anything you'd like the staff to know" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
-            {open.ok ? <div className="flex justify-center"><button type="submit" disabled={busy || locked || bad} className={cn(BTN_PRIMARY, "flex justify-center disabled:cursor-not-allowed clamp-[text-lg-xl-clamp] p-4 w-1/2")}><p>Update submission</p></button></div> : <Closed list={plat ? "platformer" : "classic"} why={open.why} />}
+            {open ? <div className="flex justify-center"><button type="submit" disabled={busy || locked || bad} className={cn(BTN_PRIMARY, "flex justify-center disabled:cursor-not-allowed clamp-[text-lg-xl-clamp] p-4 w-1/2")}><p>Update submission</p></button></div> : <Closed list={plat ? "platformer" : "classic"} />}
             </fieldset>
           </form>
         </div>
         <div className="col-span-5 gap-4 flex flex-col">
           <h2>Submission History</h2>
           <div className="relative w-full">
-            <div>
-              <div className="rounded-lg border overflow-hidden">
-                <div className="relative w-full overflow-auto">
-                  <table className="w-full caption-bottom text-sm">
-                    <thead className="[&_tr]:border-b"><tr className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">{["Status", "Notes", "Date"].map((h) => <th key={h} className="h-12 text-left align-middle font-medium text-muted-foreground has-[[role=checkbox]]:pr-0 clamp-[text-xs-sm-clamp] px-0.5 lg:p-2 bg-transparent hover:!bg-transparent">{h}</th>)}</tr></thead>
-                    <tbody>
-                      {history(it).map((h, i) => (
-                        <tr key={i} className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group">
-                          <td className="p-4 align-middle has-[[role=checkbox]]:pr-0 px-0.5 py-2 lg:px-2"><div className={CELL}><div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className={"group rounded-sm px-2 py-1 font-medium " + TAG[h.s]}><p>{camel(h.s)}</p></div></div></div></td>
-                          <td className="p-4 align-middle has-[[role=checkbox]]:pr-0 px-0.5 py-2 lg:px-2"><div className={CELL}>{h.n ? <NoteText n={h.n} /> : null}</div></td>
-                          <td className="p-4 align-middle has-[[role=checkbox]]:pr-0 px-0.5 py-2 lg:px-2"><div className={CELL}>{h.t ? new Date(h.t).toLocaleString() : ""}</div></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-            <div className="flex justify-center" />
+            <DataTable rows={history(it)} id={(h) => h.s + h.t} className={{ head: "clamp-[text-xs-sm-clamp] px-0.5 lg:p-2 bg-transparent hover:!bg-transparent", cell: "px-0.5 py-2 lg:px-2" }}
+              columns={[
+                { head: "Status", cell: (h) => <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className={"group rounded-sm px-2 py-1 font-medium " + TAG[h.s]}><p>{camel(h.s)}</p></div></div> },
+                { head: "Notes", cell: (h) => (h.n ? <NoteText n={h.n} /> : null) },
+                { head: "Date", cell: (h) => new Date(h.t!).toLocaleString() },
+              ]} />
           </div>
         </div>
       </div>
@@ -295,10 +282,9 @@ function Submissions() {
   const levels = Route.useLoaderData();
   const A = useAuth();
   const [mode, setMode] = useList();
-  const [msg, setMsg] = useState<{ t: string; ok?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [queue, setQueue] = useState<number | null>(null);
-  const [open, setOpen] = useState<{ ok: boolean; why: string }>({ ok: true, why: "" });
+  const [open, setOpen] = useState(true);
   const [mine, setMine] = useState<Item[] | null>(null);
   const [q, setQ] = useState<Queue | null>(null);
   const [edit, setEdit] = useState<Item | null>(null);
@@ -311,7 +297,7 @@ function Submissions() {
   const lv = (id: string | number) => levels.find((l) => String(l.id) === String(id));
 
   useEffect(() => {
-    fetch("/api/social", { method: "POST", body: JSON.stringify({ a: "subOpen" }) }).then((r) => r.json()).then((j) => j?.ok && setOpen({ ok: j.open !== false, why: j.why || "" })).catch(() => {});
+    fetch("/api/social", { method: "POST", body: JSON.stringify({ a: "subOpen" }) }).then((r) => r.json()).then((j) => j?.ok && setOpen(j.open !== false)).catch(() => {});
   }, []);
   // AREDL: each list has its own queue
   useEffect(() => { let on = true; fetch("/api/social", { method: "POST", body: JSON.stringify({ a: "queueCount", list: mode }) }).then((r) => r.json()).then((j) => on && j?.ok && setQueue(j.n)).catch(() => {}); return () => { on = false; }; }, [mode]);
@@ -325,25 +311,21 @@ function Submissions() {
     defaultValues: EMPTY,
     validators: { onChange: schema },
     onSubmit: async ({ value: v }) => {
-      setMsg(null);
       if (!A.user || !A.profile) { setLogin(true); return; }
-      if (!open.ok) { setMsg({ t: "Submissions are closed right now." + (open.why ? " " + open.why : "") }); return; }
+      const user = A.profile.username, base = { lvl: Number(v.level), user, video: v.video_url.trim(), ts: Date.now(), uid: A.user.uid, by: user };
+      const details = { dev: v.mobile, mod: v.mod_menu, cid: v.custom_copy_id, raw: v.raw_url.trim(), notes: v.user_notes.slice(0, 300) }, ct = mode === "platformer" ? v.completion_time : 0;
       setBusy(true);
-      try {
+      const r = await act({ loading: "Submitting completion...", error: "Failed to submit completion: ", success: "Completion submitted successfully" }, async () => {
         const F = await import("firebase/firestore");
-        const base = { lvl: Number(v.level), user: A.profile.username, video: v.video_url.trim(), ts: Date.now(), uid: A.user.uid, by: A.profile.username };
-        const full = { ...base, dev: v.mobile, mod: v.mod_menu, cid: v.custom_copy_id, raw: v.raw_url.trim(), notes: v.user_notes.slice(0, 300), ...(mode === "platformer" ? { ct: v.completion_time } : {}) };
-        // same as the classic site: send the extra details, and the plain submission if the database refuses them
-        // AREDL: "Submitting completion..." -> "Completion submitted successfully" (or "Failed to submit completion: …")
-        const r = await act({ loading: "Submitting completion...", error: "Failed to submit completion: ", success: "Completion submitted successfully" }, async () => {
-          const own = await A.call<{ banned?: boolean }>("mySet").catch(() => null);
-          if (own?.banned) return { ok: false, message: "You have been banned from submitting records." };
-          const put = (d: object) => F.addDoc(F.collection(A.db!, "pending"), d), { ct, ...noTime } = full as typeof full & { ct?: number };
-          await put(full).catch(() => (ct ? put({ ...noTime, notes: ("Completion time: " + fmtTime(ct) + (v.user_notes ? ". " + v.user_notes : "")).slice(0, 300) }) : Promise.reject())).catch(() => put(base));
-          return { ok: true };
-        });
-        if (r.ok) { copyWarning(lv(v.level), v.custom_copy_id); clearForm(); setTimeout(loadMine, 800); }
-      } catch { setMsg({ t: "Couldn't send it. Try again later." }); }
+        const own = await A.call<{ banned?: boolean }>("mySet").catch(() => null);
+        if (own?.banned) return { ok: false, message: "You have been banned from submitting records." };
+        const put = (d: object) => F.addDoc(F.collection(A.db!, "pending"), d);
+        // a database that doesn't know the newer details yet gets the time inside the notes, or only the plain submission
+        await put({ ...base, ...details, ...(ct ? { ct } : {}) })
+          .catch(() => (ct ? put({ ...base, ...details, notes: ("Completion time: " + fmtTime(ct) + (details.notes ? ". " + details.notes : "")).slice(0, 300) }) : Promise.reject())).catch(() => put(base));
+        return { ok: true };
+      });
+      if (r.ok) { copyWarning(lv(v.level), v.custom_copy_id); clearForm(); setTimeout(loadMine, 800); }
       setBusy(false);
     },
   });
@@ -365,9 +347,9 @@ function Submissions() {
             <p className="text-center text-secondary-light py-2">{queue == null ? "\u00a0" : "There are currently " + queue + " submissions in the queue."}</p>
             {!A.ready || A.user ? (<>
             <ListTabs className="my-2 w-5/6" size="lg" value={mode} onChange={(m) => setMode(m, { page: undefined, level: undefined, status: undefined, mobile: undefined })} />
-            {!open.ok ? (
+            {!open ? (
               // AREDL: while submissions are closed this box stands where the form is
-              <Closed list={mode} why={open.why} />
+              <Closed list={mode} />
             ) : (
             <form id="new-submission" className="w-full flex flex-col gap-3 items-center justify-center p-6" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); form.handleSubmit(); }}>
               <form.Subscribe selector={(st) => st.submissionAttempts > 0}>{(tried) => (<>
@@ -402,7 +384,6 @@ function Submissions() {
                 </div>
               </>)}</form.Subscribe>
               <p className="text-center text-secondary-foreground">By submitting this record, you acknowledge that it follows the <Link to="/guidelines" search={keepList} className="text-primary font-bold hover:underline transition-colors">submission guidelines</Link>.</p>
-              {msg && <p className={cn("text-center", msg.ok ? "text-confirm-light" : "text-destructive-light")} role="status">{msg.t}</p>}
               <SubscribeButton form={form} label="Submit Record" className="clamp-[text-sm-2xl-clamp] p-6 w-1/2" disabled={busy} />
             </form>
             )}

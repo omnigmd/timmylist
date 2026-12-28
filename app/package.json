@@ -15,6 +15,7 @@
     "canvas-confetti": "^1.9.3",
     "clsx": "^2.1.1",
     "firebase": "^13.5.1",
+    "iso-3166-1": "^2.1.1",
     "lucide-react": "^1.90.0",
     "radix-ui": "^1.9.1",
     "react": "^19.3.1",

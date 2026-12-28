@@ -1,18 +1,24 @@
-// The list team's roles and the staff icon each one gets, shared by the home page (List Editors) and player profiles.
+// AREDL's staff roles in AREDL's order, for the home page (List Editors) and the icons next to a player's name.
 import type { TeamGroup } from "./api";
 
-export const ROLE_ICONS: [RegExp, string][] = [
-  [/^(owners?|leaders?)$/i, "/assets/staff-icons/Leader.svg"], [/^developers?$/i, "/assets/staff-icons/Developer.svg"],
-  [/^head ?moderators?$/i, "/assets/staff-icons/Head Moderator.svg"], [/^moderators?$/i, "/assets/staff-icons/Moderator.svg"], [/^helpers?$/i, "/assets/staff-icons/Helper.svg"],
-];
-const has = (a: string[], n: string) => a.some((x) => x.toLowerCase() === n.toLowerCase());
-/** AREDL shows a player's staff roles as icons next to their name. Highest role first. */
-export function rolesOf(name: string, team: TeamGroup[]): { title: string; icon: string }[] {
-  const all: TeamGroup[] = [{ role: "Owner", members: ["omni"] }, { role: "Leader", members: ["zZephyrGMD"] }, ...team];
-  const out: { title: string; icon: string }[] = [];
-  for (const [re, icon] of ROLE_ICONS) for (const t of all) if (re.test(t.role.trim()) && has(t.members, name)) {
-    const title = t.role.trim().replace(/s$/i, "");
-    if (!out.some((o) => o.title.toLowerCase() === title.toLowerCase())) out.push({ title, icon });
+const ROLES = ["Leader", "Developer", "Head Moderator", "Moderator", "Helper"];
+export const SUPPORTER = "Supporter"; // AREDL+
+export const roleIcon = (role: string) => (role === SUPPORTER ? "/staff-icons/Plus.svg" : ROLES.includes(role) ? "/assets/staff-icons/" + role + ".svg" : "");
+// always leaders, whatever the team list in the staff panel says
+const LEADERS: TeamGroup = { role: "Leader", members: ["omni", "zZephyrGMD"] };
+/** the staff panel says "Head Moderators", AREDL "Head Moderator" */
+const roleOf = (r: string) => { const one = r.trim().replace(/s$/i, "").replace(/^owner$/i, "Leader"), k = one.toLowerCase().replace(/\s/g, ""); return [...ROLES, SUPPORTER].find((x) => x.toLowerCase().replace(/\s/g, "") === k) || one; };
+/** everyone by role, in AREDL's order; a role AREDL doesn't have comes after its own */
+export function staffOf(team: TeamGroup[]): { role: string; members: string[] }[] {
+  const by = new Map<string, Map<string, string>>();
+  for (const t of [LEADERS, ...team]) {
+    const role = roleOf(t.role), m = by.get(role) || new Map<string, string>();
+    for (const n of t.members) if (n && !m.has(n.toLowerCase())) m.set(n.toLowerCase(), n);
+    by.set(role, m);
   }
-  return out;
+  const at = (r: string) => (ROLES.includes(r) ? ROLES.indexOf(r) : ROLES.length);
+  return [...by].filter(([, m]) => m.size).map(([role, m]) => ({ role, members: [...m.values()] })).sort((a, b) => at(a.role) - at(b.role));
 }
+/** AREDL shows a player's staff roles as icons next to their name. Highest role first. */
+export const rolesOf = (name: string, team: TeamGroup[]) =>
+  staffOf(team).filter((t) => t.role !== SUPPORTER && roleIcon(t.role) && t.members.some((x) => x.toLowerCase() === name.toLowerCase())).map((t) => ({ title: t.role, icon: roleIcon(t.role) }));

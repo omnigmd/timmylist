@@ -8,6 +8,9 @@ const day = (d: string | null) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.
 const low = (s: string | null | undefined) => (s || "").trim().toLowerCase();
 export function earliest(changes: Change[]) { const t = changes.map((c) => day(c.date)).filter((x) => !Number.isNaN(x)); return t.length ? new Date(Math.min(...t)) : null; }
 
+/** the day platformer levels were added to the website */
+export const PLATFORMER_SINCE = new Date(Date.UTC(2026, 11, 13));
+
 export type Step = { c: Change; key: string; t: number; before: string[]; after: string[] };
 /** Every change of one list (classic or platformer), oldest first, with the order of the list before and after it. */
 export function timeline(levels: Level[], changes: Change[], platformer: boolean) {

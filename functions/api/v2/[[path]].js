@@ -212,6 +212,16 @@ function groupOut(X, members, B, home) {
   const players = (members.some((m) => "role" in m) ? members : members.slice().sort((a, b) => b.total_points - a.total_points)).map((m) => Object.assign(userOut(X, m, false), { featured_badge: B.featured(m.name) }, "role" in m ? { role: m.role, contributed_points: m.contributed_points } : null));
   return { members: players, completed, created };
 }
+// One line of the changelog. Like on AREDL, two levels next to each other that changed places are "swapped", with the one that
+// is above now first; every other move is raised or lowered.
+function change(M, c) {
+  const who = (x) => (x ? { id: x.id ?? null, name: x.n || null } : null);
+  const o = { date: c.d || null, kind: c.k || null, level: who(c), from: c.from ?? null, to: c.to ?? null, above: who(c.above), below: who(c.below), other: null, platformer: !!(c.plat || isPlat(M.lvById.get(c.id))) };
+  const swap = (up, down, to) => ({ ...o, kind: "swapped", level: who(up), other: who(down), from: null, to, above: null, below: null });
+  if (c.k === "raised" && c.from - c.to === 1 && c.above) return swap(c, c.above, c.to);
+  if (c.k === "lowered" && c.to - c.from === 1 && c.below) return swap(c.below, c, c.to - 1);
+  return o;
+}
 function paginate(arr, q) {
   const per = Math.max(1, Math.min(200, parseInt(q.get("per_page") || "50", 10) || 50)), pages = Math.max(1, Math.ceil(arr.length / per));
   const page = Math.max(1, Math.min(pages, parseInt(q.get("page") || "1", 10) || 1));
@@ -284,7 +294,7 @@ function openapi() {
     "/users/@me": me("Get your profile", "Your own profile, your settings and your bans.", ok({ allOf: [ref("Profile"), S({ settings: S({ clan_notifications: i("0 none, 1 only first clan completions, 2 all") }), bans: arr(S({ banned_at: nul(t("When")), reason: nul(t("Reason")), expires_at: nul(t("null for a permanent ban")), ended_at: nul(t("null while it is active")) })) })] })),
     "/submissions/@me": me("Get your submissions", "Your record submissions, newest first.", ok(arr(ref("Submission")))),
     "/notifications/@me": me("Get your notifications", "Your notifications, newest first.", ok(arr(S({ id: t("Notification"), type: t("Success, Failure or Info"), kind: t("What it is about"), level: nul(S({ id: { type: ["integer", "string"] }, name: nul(t("Level name")) })), player: nul(t("Player it is about")), clan: nul(t("Clan it is about")), created_at: nul(t("When (ISO 8601)")) })))),
-    "/changelog": op("List", "Changelog", "Every placement, raise, lowering and removal on the list, newest first.", ok(arr(S({ date: nul(t("Date as M/D/YYYY")), kind: nul(t("placed, raised, lowered or removed")), level: S({ id: nul(i("Level ID")), name: nul(t("Level name")) }), from: nul(i("Old position")), to: nul(i("New position")), above: nul(S({ id: i("Level ID"), name: t("Level name") })), below: nul(S({ id: i("Level ID"), name: t("Level name") })), platformer: b("true when the level is a platformer level") })))),
+    "/changelog": op("List", "Changelog", "Every change to the list, newest first. When two levels next to each other changed places, `level` is the one above now, `other` the one below it and `to` the position of the upper one.", ok(arr(S({ date: nul(t("Date as M/D/YYYY")), kind: nul(t("placed, pending, raised, lowered, swapped, legacy, unlegacy or removed")), level: S({ id: nul(i("Level ID")), name: nul(t("Level name")) }), from: nul(i("Old position")), to: nul(i("New position")), above: nul(S({ id: i("Level ID"), name: t("Level name") })), below: nul(S({ id: i("Level ID"), name: t("Level name") })), other: nul(S({ id: i("Level ID"), name: t("Level name") })), platformer: b("true when the level is a platformer level") })))),
     "/team": op("List", "List editors", "The list team, grouped by role.", ok(arr(S({ role: t("Role, e.g. Owner, Leaders, Verifiers"), members: arr(t("Player name")) })))),
     "/tags": op("List", "Tags", "The tags levels can have, with their description and category (?list=classic or platformer).", ok({ type: "array", items: { type: "object", properties: { id: { type: "string" }, list_id: { type: "string" }, name: { type: "string" }, description: { type: "string" }, category: { type: "string" } } } })),
     "/decorations": op("List", "Avatar decorations", "Discord avatar decorations of players who linked their Discord account, keyed by lowercase player name.", ok({ type: "object", additionalProperties: t("Decoration picture URL") })),
@@ -393,7 +403,7 @@ export async function onRequest(ctx) {
     }
     case "packs": return json(X.packOut.map((p) => ({ name: p.name, tier: p.tier, color: p.color, description: p.description, platformer: p.platformer, points: p.points, levels: p.levels.map((l) => ({ id: l.id, position: l.rank > 0 ? l.rank : null, name: l.name, points: X.pts(l) })),
       victors: [...X.stats.values()].filter((st) => st.packs.includes(p)).map((st) => { const at = Math.max(0, ...st.records.filter((r) => p.levels.some((l) => l.id === X.lv(r.lvl)?.id)).map((r) => +r.at || 0)); return { name: st.name, country: X.cc(st.key), finished_at: at > 0 ? new Date(at).toISOString() : null }; }).sort((a, b) => (a.finished_at || "~").localeCompare(b.finished_at || "~")) })));
-    case "changelog": return json(M.changelog.map((c) => ({ date: c.d || null, kind: c.k || null, level: { id: c.id ?? null, name: c.n || null }, from: c.from ?? null, to: c.to ?? null, above: c.above ? { id: c.above.id, name: c.above.n } : null, below: c.below ? { id: c.below.id, name: c.below.n } : null, platformer: !!(c.plat || isPlat(M.lvById.get(c.id))) })).reverse());
+    case "changelog": return json(M.changelog.map((c) => change(M, c)).reverse());
     case "team": return json((M.team || []).filter((t) => t && t.role).map((t) => ({ role: String(t.role), members: (t.names || []).filter(Boolean).map(String) })));
     case "tags": {
       // AREDL's level tags for one list (?list=classic or platformer): name, description and category, in AREDL's order

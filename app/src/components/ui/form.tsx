@@ -2,7 +2,7 @@
 // it is invalid, the label turns red with a question-mark icon, and hovering it shows a tooltip listing the errors.
 import { useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { Tooltip } from "radix-ui";
-import { CircleQuestionMark, LoaderCircleIcon } from "lucide-react";
+import { CircleQuestionMark, Eye, EyeOff, LoaderCircleIcon } from "lucide-react";
 import { useStore, type AnyFieldApi, type AnyFormApi } from "@tanstack/react-form";
 import { cn } from "../../lib/cn";
 import { BTN_PRIMARY } from "../SettingsDialog";
@@ -63,6 +63,21 @@ export function NumberInput({ className, value, min, max, padZeroStart = 0, deci
 
 /** a field's problems, like AREDL shows them: only once you have been in it (pressing the button counts for every field) */
 export const fieldErrors = (f: AnyFieldApi) => (f.state.meta.isTouched && !f.state.meta.isValid ? (f.state.meta.errors as Err[]) : null);
+
+/** AREDL's TextField: a text box of a form with its label (and a note under it). A password gets an eye that shows what you typed; `side` stands across from the label. */
+export function TextField({ f, id = f.name, label, notes, required, side, type = "text", className, wrapper, ...input }: { f: AnyFieldApi; id?: string; label: string; notes?: string; required?: boolean; side?: ReactNode; type?: "text" | "email" | "password"; className?: string; wrapper?: string } & Pick<InputHTMLAttributes<HTMLInputElement>, "placeholder" | "autoComplete" | "maxLength" | "disabled">) {
+  const [shown, setShown] = useState(false), pw = type === "password", Icon = shown ? EyeOff : Eye;
+  const head = <FieldLabel htmlFor={id} label={label} required={required} errors={fieldErrors(f)} help={notes} />;
+  return (
+    <div className={cn("flex flex-col", wrapper)}>
+      {side ? <div className="flex justify-between gap-2"><div>{head}</div>{side}</div> : head}
+      <div className={cn("flex flex-col", pw && "relative")}>
+        <input {...input} id={id} name={id} type={pw && shown ? "text" : type} required={required} className={cn(INPUT, "field-sizing-content max-w-lg", pw && "pr-14", className)} value={f.state.value} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} />
+        {pw && <button type="button" aria-label={shown ? "Hide password" : "Show password"} className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary-light hover:text-secondary-foreground transition-colors cursor-pointer" onClick={() => setShown(!shown)}><Icon className="size-6" /></button>}
+      </div>
+    </div>
+  );
+}
 
 /** AREDL's NumberField: a number box of a form with its label */
 export function NumberField({ f, label, placeholder, className, wrapper }: { f: AnyFieldApi; label: string; placeholder: string; className?: string; wrapper?: string }) {

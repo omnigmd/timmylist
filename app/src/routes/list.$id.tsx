@@ -1,7 +1,7 @@
 import { DataTable } from "../components/ui/table";
 import { NotFound } from "../components/NotFound";
 import { ScrollArea } from "../components/ui/scroll";
-import { VideoPlayer, getVideoIdFromURL } from "../components/VideoPlayer";
+import { VideoPlayer } from "../components/VideoPlayer";
 import { PartnerDialog } from "../components/PartnerDialog";
 import { tagDescription } from "../lib/tags";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -17,7 +17,7 @@ import { VideoIcon } from "../components/VideoIcon";
 import { Pager } from "../components/Picker";
 import { TEXT_SHADOW, tierOf } from "../lib/packs";
 import { useAuth } from "../lib/auth";
-import { timeline } from "../lib/timeMachine";
+import { PLATFORMER_SINCE, timeline } from "../lib/timeMachine";
 import { usePageBackground } from "../components/Background";
 import { Flag, LevelChip, SearchBar, UserChip, UserChips, fmtDate, fmtTime } from "../components/aredl";
 import { FieldLabel, NumberInput } from "../components/ui/form";
@@ -115,47 +115,59 @@ function Copies({ copies, onClose }: { copies: NonNullable<LevelDetails["custom_
 
 // AREDL's Position History. Replaying the changelog (as the time machine does) gives this level's
 // position before and after every list change, so it lists its own moves and the moves other levels caused.
-type HRow = { pos: number | null; delta: number; own: "placed" | "up" | "down" | "removed" | null; other?: { id: number | null; name: string | null }; verb: string; iso: string; n: number };
+type HEvent = "Placed" | "Pending" | "Removed" | "MovedUp" | "MovedDown" | "OtherPlaced" | "OtherRemoved" | "OtherMovedUp" | "OtherMovedDown";
+type HRow = { event: HEvent; pos: number | null; delta: number; cause?: { id: number | null; name: string | null }; iso: string; first: boolean; n: number };
 function historyRows(level: Level, all: Level[], changes: Change[]): HRow[] {
   const { steps } = timeline(all, changes, !!level.platformer), me = level.name.trim().toLowerCase();
-  const iso = (t: number) => new Date(t + 12 * 3600000).toISOString();
+  const start = level.platformer ? PLATFORMER_SINCE.getTime() : steps[0]?.t ?? 0; // the day this list was made
   const rows: HRow[] = [];
   for (const { c, key, t, before: was, after: now } of steps) {
-    const before = was.indexOf(me) + 1 || null, after = now.indexOf(me) + 1 || null, base = { iso: iso(t), n: 1 };
+    const before = was.indexOf(me) + 1 || null, after = now.indexOf(me) + 1 || null, base = { iso: new Date(t + 12 * 3600000).toISOString(), first: t <= start, n: 1 };
     if (key === me) {
-      if (c.kind === "placed") rows.push({ ...base, pos: c.to, delta: 0, own: "placed", verb: "Placed at #" + c.to });
-      else if (c.kind === "removed") rows.push({ ...base, pos: null, delta: 0, own: "removed", verb: "Removed from the list" });
-      else if (c.kind === "legacy") rows.push({ ...base, pos: null, delta: 0, own: "down", verb: "Moved to legacy list" });
-      else if (c.kind === "unlegacy") rows.push({ ...base, pos: c.to, delta: 0, own: "up", verb: "Moved up to #" + c.to });
-      else if (before && after && before !== after) rows.push({ ...base, pos: after, delta: before - after, own: after < before ? "up" : "down", verb: (after < before ? "Moved up to #" : "Moved down to #") + after });
+      if (c.kind === "placed") rows.push({ ...base, event: "Placed", pos: c.to, delta: 0 });
+      else if (c.kind === "pending") rows.push({ ...base, event: "Pending", pos: null, delta: 0 });
+      else if (c.kind === "removed") rows.push({ ...base, event: "Removed", pos: null, delta: 0 });
+      // the legacy list starts right under the main list
+      else if (c.kind === "legacy") rows.push({ ...base, event: "MovedDown", pos: null, delta: (before ?? c.from ?? 0) - (now.length + 1) });
+      else if (c.kind === "unlegacy") rows.push({ ...base, event: "MovedUp", pos: c.to, delta: was.length + 1 - (c.to ?? 0) });
+      else if (before && after && before !== after) rows.push({ ...base, event: after < before ? "MovedUp" : "MovedDown", pos: after, delta: before - after });
     } else if (after && before && after !== before) {
-      const verb = c.kind === "placed" ? "placed above" : c.kind === "removed" || c.kind === "legacy" ? "removed from the list" : after > before ? "moved above" : "moved below";
-      rows.push({ ...base, pos: after, delta: before - after, own: null, other: c.level, verb });
+      const event = c.kind === "placed" ? "OtherPlaced" : c.kind === "removed" || c.kind === "legacy" ? "OtherRemoved" : after > before ? "OtherMovedUp" : "OtherMovedDown";
+      rows.push({ ...base, event, pos: after, delta: before - after, cause: c.level });
     }
   }
-  return rows.reverse();
+  // the day the list was made only counts for the level's own placement
+  return rows.filter((r) => r.event === "Placed" || !r.first).reverse();
 }
-const H_ROW = { placed: "bg-transparent hover:!bg-transparent", removed: "bg-destructive-transparent hover:!bg-destructive-transparent", up: "bg-confirm-transparent hover:!bg-confirm-transparent", down: "bg-destructive-transparent hover:!bg-destructive-transparent", other: "bg-background-light hover:!bg-background-light" };
+/** AREDL's "Group similar entries": rows of the same kind that follow each other become one */
+function grouped(rows: HRow[]) {
+  const out: HRow[] = [];
+  for (const r of rows) {
+    const last = out[out.length - 1];
+    if (last && last.event === r.event) { last.n += 1; last.delta += r.delta; last.cause = undefined; } else out.push({ ...r });
+  }
+  return out;
+}
+const OTHER: Partial<Record<HEvent, string>> = { OtherPlaced: "placed above", OtherMovedUp: "moved above", OtherMovedDown: "moved below", OtherRemoved: "removed from the list" };
+const historyColor = (e: HEvent) => (e === "MovedUp" ? "bg-confirm-transparent hover:!bg-confirm-transparent" : e === "MovedDown" || e === "Removed" ? "bg-destructive-transparent hover:!bg-destructive-transparent" : OTHER[e] ? "bg-background-light hover:!bg-background-light" : "bg-transparent hover:!bg-transparent");
 
 function PositionHistory({ level, all, changes }: { level: Level; all: Level[]; changes: Change[] }) {
-  const [group, setGroup] = useState(false), [hide, setHide] = useState(false);
+  const [group, setGroup] = useState(false), [hide, setHide] = useState(false), [histOpen, setHistOpen] = useState(false);
   const rows = useMemo(() => {
-    let r = historyRows(level, all, changes);
-    if (hide) r = r.filter((x) => !(x.own === null && x.verb === "placed above"));
-    if (group) {
-      // AREDL: back-to-back rows caused the same way by other levels become one ("3 levels were moved above")
-      const out: HRow[] = [];
-      for (const x of r) {
-        const last = out[out.length - 1];
-        if (last && last.own === null && x.own === null && last.verb === x.verb) { last.n += 1; last.delta += x.delta; }
-        else out.push({ ...x });
-      }
-      r = out;
-    }
-    return r;
+    const r = historyRows(level, all, changes).filter((x) => !hide || x.event !== "OtherPlaced");
+    return group ? grouped(r) : r;
   }, [level, all, changes, group, hide]);
-  const [histOpen, setHistOpen] = useState(false);
-  const other = (x: HRow) => all.find((l) => l.id === x.other?.id);
+  const cause = (x: HRow): ReactNode => {
+    const other = OTHER[x.event], l = all.find((y) => y.id === x.cause?.id);
+    if (other) return x.n > 1 ? <> {x.n} levels were {other}</> : <><LevelChip id={l ? x.cause!.id : null} name={x.cause?.name} level={l} className="p-1 text-secondary-foreground bg-transparent font-semibold clamp-[text-xs-sm-clamp]" /> was {other}</>;
+    switch (x.event) {
+      case "Placed": return !x.first ? <>Placed at #{x.pos}</> : level.platformer ? <>Platformer was added to the Timmylist (Placed at #{x.pos})</> : <>The Timmylist was created (Placed at #{x.pos})</>;
+      case "Pending": return "Added as pending";
+      case "Removed": return "Removed from the list";
+      case "MovedUp": return <>Moved up to #{x.pos}</>;
+      default: return x.pos ? "Moved down to #" + x.pos : "Moved to legacy list";
+    }
+  };
   return (
     <Collapsible.Root className="mt-6 mr-4 text-left" open={histOpen} onOpenChange={setHistOpen}>
       <Collapsible.Trigger className="flex w-fit items-center cursor-pointer! rounded-sm m-1 text-sm font-medium transition-all">
@@ -169,15 +181,11 @@ function PositionHistory({ level, all, changes }: { level: Level; all: Level[]; 
             <div className="flex items-center gap-2"><Box id="hideOtherPlaced" on={hide} onClick={() => setHide((v) => !v)} /><label htmlFor="hideOtherPlaced" className="text-secondary-light">Hide other levels placements</label></div>
           </div>
           <div className="relative w-full">
-            <DataTable rows={rows} id={(x) => rows.indexOf(x)} className={{ head: "clamp-[text-xs-sm-clamp] px-0.5 lg:p-2 bg-transparent hover:!bg-transparent", cell: "px-0.5 py-2 lg:px-2" }} rowClass={(x) => H_ROW[x.own ?? "other"]}
+            <DataTable rows={rows} id={(x) => rows.indexOf(x)} className={{ head: "clamp-[text-xs-sm-clamp] px-0.5 lg:p-2 bg-transparent hover:!bg-transparent", cell: "px-0.5 py-2 lg:px-2" }} rowClass={(x) => historyColor(x.event)}
               columns={[
                 { head: "Position", cell: (x) => <p className="text-center">{x.pos ? "#" + x.pos : "-"}</p> },
-                { head: "Change", cell: (x) => (x.delta === 0 ? "" : <>{x.delta > 0 ? <ArrowUp className="inline text-confirm clamp-[text-xs-sm-clamp]" /> : <ArrowDown className="inline text-destructive clamp-[text-xs-sm-clamp]" />} {Math.abs(x.delta)}</>) },
-                { head: "Cause", cell: (x) => (
-                  <div className="clamp-[text-xs-sm-clamp]">
-                    {x.own ? x.verb : x.n > 1 ? x.n + " levels were " + x.verb : <><LevelChip id={other(x) ? x.other!.id : null} name={x.other?.name} level={other(x)} className="p-1 text-secondary-foreground bg-transparent font-semibold clamp-[text-xs-sm-clamp]" /> was {x.verb}</>}
-                  </div>
-                ) },
+                { head: "Change", cell: (x) => (x.event === "Placed" || x.event === "Pending" || x.event === "Removed" ? "" : <>{x.delta > 0 ? <ArrowUp className="inline text-confirm clamp-[text-xs-sm-clamp]" /> : <ArrowDown className="inline text-destructive clamp-[text-xs-sm-clamp]" />} {Math.abs(x.delta)}</>) },
+                { head: "Cause", cell: (x) => <div className="clamp-[text-xs-sm-clamp]">{cause(x)}</div> },
                 { head: "Date", cell: (x) => <Link to="/list/$id" params={{ id: String(level.id) }} search={((o: Record<string, unknown>) => ({ ...o, time_machine: x.iso })) as never}>{fmtDate(x.iso)} </Link> },
               ]} />
           </div>
@@ -271,9 +279,6 @@ function LevelPage() {
     go({ search: (old: Record<string, unknown>) => ({ ...old, filters: { tags: { [t]: true } } }) } as never);
     toast("Applied tag filter: " + t, "info");
   };
-  const vid = level.verification?.youtube_id || level.records.find((r) => r.youtube_id)?.youtube_id || null;
-  // AREDL plays the verification link itself (YouTube, Twitch or Medal) when there is one
-  const vurl = (() => { const u = level.verification?.video_url || null; return u && getVideoIdFromURL(u).provider !== "Unknown" && getVideoIdFromURL(u).provider !== "Bilibili" ? u : null; })();
   // AREDL: with no creators listed, the publisher's label says "Publisher & Creator" and the box is shorter
   const solo = !level.creators.length;
   const people: [string, ReactNode, string[]][] = [
@@ -303,14 +308,7 @@ function LevelPage() {
                       )) : <p className="text-secondary-foreground" />}
                     </div>
                   </div>
-                  <div className="my-3">
-                    {vurl ? <VideoPlayer videoUrl={vurl} title={level.name + " verification"} />
-                      : vid ? (
-                        <div className="relative w-full aspect-video h-full overflow-hidden rounded-2xl">
-                          <iframe className="w-full h-full" src={"https://www.youtube.com/embed/" + vid + "?rel=0"} title={level.name + " verification"} allowFullScreen loading="lazy" />
-                        </div>
-                      ) : level.thumbnail && <img className="w-full aspect-video object-cover rounded-2xl" src={level.thumbnail} alt="" />}
-                  </div>
+                  <div className="my-3">{level.verification?.video_url && <VideoPlayer videoUrl={level.verification.video_url} />}</div>
                   <div className="flex flex-wrap">
                     {level.tags.length > 0 && (
                       <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">

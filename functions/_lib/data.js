@@ -3,6 +3,7 @@
 // accepted records), read through store.js. When there is nothing to read at all, the copy in snapshot.js is shown.
 import { readDb, shared, docObj, timed } from "./store.js";
 import { SNAPSHOT } from "./snapshot.js";
+import { COUNTRIES, OTHERS } from "./countries.js";
 export const SITE = "https://www.timmylist.org";
 export const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const lower = (s) => String(s == null ? "" : s).toLowerCase();
@@ -195,12 +196,7 @@ export async function loadPts(env, origin) {
 }
 export const ptsOf = (tbl, rank) => (rank >= 1 && rank <= tbl.length ? tbl[rank - 1] : 0);
 
-export function countryName(M, cc) {
-  if (cc === "us") return "United States of America";
-  const n = M.pg.names && M.pg.names[cc];
-  if (n) return n;
-  try { return new Intl.DisplayNames(["en"], { type: "region" }).of(String(cc).toUpperCase()) || String(cc).toUpperCase(); } catch (e) { return String(cc).toUpperCase(); }
-}
+export const countryName = (M, cc) => COUNTRIES[lower(cc)] || OTHERS[lower(cc)] || String(cc).toUpperCase();
 
 // ---- pictures ----
 export function b64(buf) {
