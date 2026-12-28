@@ -1,0 +1,1 @@
+import{Or as e,cr as t}from"./index-CadkDC3n.js";var n=e(),r=()=>n.jsx(t,{text:`Clan not found.`});export{r as notFoundComponent};

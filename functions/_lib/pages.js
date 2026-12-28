@@ -5,7 +5,7 @@ import { SITE, esc, lower, ytId, BOT, countryName, loadModel, loadPts, ptsOf, fi
 import { onRequest as api } from "../api/v2/[[path]].js";
 
 const THEME = "#3478F6", NAME = "The Timmylist", LOGO = SITE + "/icon-512.png";
-export const HOME = { title: "The Timmylist | Hardest Timmy Levels in Geometry Dash, Ranked", desc: "The Timmylist (TML) is a community based on ranking every Timmy level in Geometry Dash as accurately as we can.", image: LOGO };
+export const HOME = { title: NAME, desc: "The Timmylist (TML) is a community based on ranking every Timmy level in Geometry Dash as accurately as we can.", image: LOGO };
 // the pages whose title never changes (AREDL's titles and descriptions)
 const FIXED = {
   "/list": { title: "Timmy List" }, "/leaderboard": { title: "Leaderboard" }, "/packs": { title: "Packs" }, "/submissions": { title: "Record Submissions" },
