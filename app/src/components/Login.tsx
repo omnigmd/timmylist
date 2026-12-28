@@ -70,7 +70,7 @@ function SignUpForm() {
       <form.Field name="name">{(f) => <TextField f={f} id="sign-up-username" label="Username:" required placeholder="Your name on the list" autoComplete="username" maxLength={20} {...WIDE} />}</form.Field>
       <form.Field name="email">{(f) => <TextField f={f} id="sign-up-email" type="email" label="Email:" required notes="Your email is only used to login and to reset your password." placeholder="Your email address" autoComplete="email" {...WIDE} />}</form.Field>
       <form.Field name="pass">{(f) => <TextField f={f} id="sign-up-password" type="password" label="Password:" required placeholder="At least 8 characters" autoComplete="new-password" {...WIDE} />}</form.Field>
-      <p className="w-full text-center text-secondary-foreground">By creating an account, you agree to the {link("/terms", "Terms of Service")} and the {link("/privacy", "Privacy Policy")}.</p>
+      <p className="w-full text-center text-sm text-secondary-foreground">By creating an account, you agree to the {link("/terms", "Terms")} and the {link("/privacy", "Privacy Policy")}.</p>
     </FormWindow>
   );
 }
@@ -151,9 +151,10 @@ function useScreen(onDone: () => void) {
   useEffect(() => { if (A.user && A.profile) onDone(); }, [A.user, A.profile, onDone]);
   return A.needsName
     ? { title: "Choose your username", sub: "Pick the name that will be displayed on the list.", body: <ChooseUsername /> }
-    : { title: tab === "in" ? "Login" : "Sign up", sub: (tab === "in" ? "Login" : "Create an account") + " to submit records, join a clan and customize your profile.", body: <Screen tab={tab} setTab={setTab} /> };
+    : { title: tab === "in" ? "Login" : "Sign up", sub: tab === "in" ? "Login to submit records, join a clan and customize your profile." : "Create an account to submit records and join a clan.", body: <Screen tab={tab} setTab={setTab} /> };
 }
-const LOGO = <Logo className="mx-auto mb-3 h-20 w-auto" />;
+// smaller on short screens, so that the button at the bottom stays in view
+const LOGO = <Logo className="mx-auto mb-3 w-auto" style={{ height: "clamp(3rem, 7.2vh, 5rem)" }} />;
 
 export function LoginDialog({ onClose }: { onClose: () => void }) {
   const s = useScreen(onClose);

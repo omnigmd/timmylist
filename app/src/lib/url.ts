@@ -37,3 +37,5 @@ export const pageNo = (v: unknown) => (Number.isInteger(Number(v)) && Number(v) 
 export const useList = (push = false) => useUrl<Mode>("list", "classic", oneOf("classic", "platformer"), push);
 /** For links: keep only classic / platformer, like AREDL. */
 export const keepList = ((old: Q) => (old.list === "platformer" ? { list: "platformer" } : {})) as never;
+/** Where the guideline texts of a list are kept (AREDL's folder names) */
+export const guidelineFiles = (list: Mode) => "/guideline_files/" + (list === "platformer" ? "Platformer" : "Classic") + "/";

@@ -13,8 +13,10 @@ import { useList } from "../lib/url";
 import { centerIn, slideToInfo } from "../lib/ui";
 import { useAuth } from "../lib/auth";
 import { Box, BTN_DESTRUCTIVE, BTN_PRIMARY, BTN_SECONDARY, CloseButton, Dialog, Radios, SortArrow, SwitchRow } from "../components/SettingsDialog";
-import { NLW_BORDER, NLW_ESTIMATES, NLW_HOVER, NLW_TEXT, NLW_TIERS } from "../lib/nlw";
+import { NLW_BORDER, NLW_HOVER, NLW_TEXT, NLW_TIERS } from "../lib/nlw";
 import { useIdl } from "../lib/idl";
+import { meta } from "../lib/meta";
+import { sortLevels } from "../lib/sortLevels";
 import { PLATFORMER_SINCE, earliest, listAt } from "../lib/timeMachine";
 
 // AREDL's search, sort and filters, kept in the address with AREDL's own names; whatever is at its default is left out
@@ -56,20 +58,6 @@ function readFavs(): string[] {
     return [...all];
   } catch { return []; }
 }
-
-// AREDL's sort orders (util/levels.ts). Rank: the main list, then legacy (by its place on the Insane Demon List when it has one),
-// then pending levels by their tier or estimated placement and name.
-type Ranked = Level & { idl: number };
-const tierOrder = (l: Level) => { const i = NLW_ESTIMATES.indexOf(l.nlw_tier ?? l.nlw_tier_estimate ?? ""); return i < 0 ? NLW_ESTIMATES.length : i; };
-function byRank(a: Ranked, b: Ranked) {
-  const pa = !!a.position || !!a.legacy, pb = !!b.position || !!b.legacy;
-  if (pa !== pb) return pa ? -1 : 1;
-  if (!pa) return tierOrder(a) - tierOrder(b) || a.name.toLowerCase().localeCompare(b.name.toLowerCase());
-  if (a.legacy && b.legacy) return a.idl !== -1 && b.idl !== -1 ? a.idl - b.idl : a.idl !== -1 ? -1 : b.idl !== -1 ? 1 : 0;
-  return (a.position ?? 1e9) - (b.position ?? 1e9);
-}
-function byEnjoyment(a: Level, b: Level) { const x = a.edel_enjoyment, y = b.edel_enjoyment; return !!x !== !!y ? (x ? -1 : 1) : x && y ? y - x : 0; }
-const ORDER = { rank: byRank, enjoyment: byEnjoyment, records: (a: Level, b: Level) => (b.records_count ?? 0) - (a.records_count ?? 0), creation_date: (a: Level, b: Level) => (b.level_id ?? 0) - (a.level_id ?? 0) };
 
 const RANGE_INPUT = "rounded-none hover:bg-transparent clamp-[text-sm-lg-clamp] w-18 px-2 py-1 text-center bg-transparent border-b border-secondary-light text-secondary-foreground focus:outline-none focus:border-primary";
 const RANGE_LABEL: Record<string, string> = { edel_enjoyment: "EDEL Enjoyment", gddl_tier: "GDDL Tier" };
@@ -167,6 +155,7 @@ export const Route = createFileRoute("/list")({
   validateSearch: searchSchema,
   search: { middlewares: [stripSearchParams(DEFAULTS)] },
   loader: () => Promise.all([get<Level[]>("/levels"), get<Change[]>("/changelog").catch(() => [] as Change[])]),
+  head: () => ({ meta: meta({ title: "Timmy List" }) }),
   component: ListLayout,
 });
 
@@ -202,20 +191,20 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
     const { search, sort, reverse, filters: f } = sp, n = search === "" ? NaN : Number(search);
     const inRange = (x: number | null | undefined, { min, max }: { min?: number; max?: number }) => (min === undefined && max === undefined) || (x != null && (min === undefined || x >= min) && (max === undefined || x <= max));
     const beaten = (l: Level) => done?.has(String(l.id)), byClan = (l: Level) => clanDone?.has(String(l.id));
-    const out: Ranked[] = base.filter((l) => !!l.platformer === (mode === "platformer")).map((l) => ({ ...l, idl: l.legacy ? idl.get(l.name) ?? -1 : -1 })).filter((l) =>
+    const out = base.filter((l) => !!l.platformer === (mode === "platformer")).map((l) => ({ ...l, idl: l.legacy ? idl.get(l.name) ?? -1 : -1 })).filter((l) =>
       ((!Number.isNaN(n) && (l.level_id === n || l.position === n || l.song?.newgrounds_id === n)) || l.name.toLowerCase().includes(search.toLowerCase()))
       && Object.keys(f.tags).every((t) => l.tags.includes(t) === f.tags[t])
       && inRange(l.position, f.ranges.position) && inRange(l.records_count ?? 0, f.ranges.records) && inRange(l.edel_enjoyment, f.ranges.edel_enjoyment) && inRange(l.gddl_tier, f.ranges.gddl_tier)
       && (!f.tiers.length || f.tiers.some((t) => t === l.nlw_tier))
       && (f.completion_status === "all" || (f.completion_status === "user_completed" ? beaten(l) === true : f.completion_status === "user_uncompleted" ? beaten(l) === false : f.completion_status === "clan_completed" ? byClan(l) === true : byClan(l) === false))
       && (!f.favorited_by_user || favs.includes(String(l.id))));
-    return out.sort((a, b) => (reverse ? -ORDER[sort](a, b) : ORDER[sort](a, b)));
+    return out.sort((a, b) => sortLevels(a, b, sort, reverse));
   }, [base, mode, sp.search, sp.sort, sp.reverse, sp.filters, done, clanDone, favs, idl]); // eslint-disable-line react-hooks/exhaustive-deps
   // NLW View: one section per tier, hardest first (pending levels under their estimate); levels with no tier are left out, like AREDL
   const sections = useMemo(() => (view.nlw_view_enabled ? NLW_TIERS.map((t) => ({ tier: t as string, label: "", rows: shown.filter((l) => (l.nlw_tier ?? l.nlw_tier_estimate) === t) })).filter((s) => s.rows.length) : sp.sort !== "rank" ? [{ tier: "", label: "", rows: shown }] : [{ tier: "", label: "", rows: shown.filter((l) => l.position) }, { tier: "", label: "Legacy", rows: shown.filter((l) => !l.position && l.legacy) }, { tier: "", label: "Pending", rows: shown.filter((l) => !l.position && !l.legacy) }].filter((s) => s.rows.length)), [shown, view.nlw_view_enabled, sp.sort]);
   // bring the open level into view inside the list only (scrollIntoView would also nudge the phone layout sideways)
   useEffect(() => centerIn(active.current), [params.id, sp.search]);
-  const row = (l: Ranked) => {
+  const row = (l: Level & { idl: number }) => {
     const on = String(l.id) === params.id, showTier = view.nlw_view_enabled || view.always_show_nlw_color_enabled, tier = showTier ? NLW_BORDER[l.nlw_tier ?? l.nlw_tier_estimate ?? ""] : undefined;
     const fav = favs.includes(String(l.id)), beaten = !!done?.has(String(l.id)), clan = view.show_clan_completions && clanDone?.has(String(l.id)) && !done?.has(String(l.id));
     return (

@@ -4,6 +4,7 @@ import { Pager } from "../components/Picker";
 import { useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Code } from "lucide-react";
+import { meta } from "../lib/meta";
 import { get, type Change, type LeaderboardPage, type Level, type TeamGroup } from "../lib/api";
 import { useList } from "../lib/url";
 import { LevelChip, ListTabs } from "../components/aredl";
@@ -22,6 +23,7 @@ export const Route = createFileRoute("/")({
     ]);
     return { changelog, levels, team, board: board?.data ?? [] };
   },
+  head: () => ({ meta: meta({ description: "The Timmylist (TML) is a community based on ranking every Timmy level in Geometry Dash as accurately as we can.", image: "https://www.timmylist.org/logo.png", imageAlt: "" }) }),
   component: Home,
 });
 
@@ -51,8 +53,9 @@ function ChangeLine({ c, find }: { c: Change; find: (id: number | null) => Level
   const lvl = chip(c.level);
   const around = (
     <>
-      {c.above && <>, above {chip(c.above)}</>}
-      {c.below && <> {c.above ? "and" : ","} below {chip(c.below)}</>}
+      {(c.above || c.below) && ", "}
+      {c.above && <>above {chip(c.above)} {c.below && "and "}</>}
+      {c.below && <>below {chip(c.below)}</>}
     </>
   );
   return (

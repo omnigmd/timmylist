@@ -4,6 +4,7 @@ import { Confirm, Toggle } from "./SettingsDialog";
 import { toast } from "./Toaster";
 import { useEffect, useState, type ReactNode } from "react";
 import { z } from "zod";
+import { VideoPlayer } from "./VideoPlayer";
 import { CircleCheckBig } from "lucide-react";
 import { UserChip } from "./aredl";
 import { cn } from "../lib/cn";
@@ -65,27 +66,11 @@ export function Switch({ label, checked, onChange, disabled }: { label: string; 
   );
 }
 
-export function Video({ id, title, fallback, text }: { id: string | null | undefined; title: string; fallback?: string | null; text?: boolean }) {
-  // AREDL writes this line in the games when a level has no verification video
-  if (text && !id) return <p className="text-secondary-foreground clamp-[text-xs-base-clamp]">No video available</p>;
-  return (
-    <div className="relative w-full aspect-video h-full overflow-hidden rounded-2xl">
-      {id ? (
-        <iframe className="w-full h-full" src={"https://www.youtube.com/embed/" + id + "?rel=0"} title={title} allowFullScreen loading="lazy" />
-      ) : fallback ? (
-        <img className="w-full h-full object-cover" src={fallback} alt="" />
-      ) : (
-        <div className="w-full h-full flex items-center justify-center text-secondary-light">No video yet</div>
-      )}
-    </div>
-  );
-}
-
 // AREDL's LevelInfoDisplay: the level you are on in Roulette and Alphabet, its verification next to its name
 export function LevelInfo({ level: l }: { level: Level }) {
   return (
     <>
-      <div className="w-3/5 flex justify-center"><Video id={l.youtube_id} title={l.name} text /></div>
+      <div className="w-3/5 flex justify-center">{l.video_url ? <VideoPlayer videoUrl={l.video_url} /> : <p className="text-secondary-foreground clamp-[text-xs-base-clamp]">No video available</p>}</div>
       <div className="w-2/5 lg:w-1/3 text-left clamp-[ml-2-8-clamp]">
         <h2 className="clamp-[text-sm-3xl-clamp] font-semibold clamp-[mb-0-2-clamp] wrap-break-word max-w-xs">{l.position ? "#" + l.position : "Pending"}</h2>
         <h3 className="clamp-[text-base-3xl-clamp] font-medium text-foreground clamp-[mb-0-2-clamp] wrap-break-word max-w-xs">{l.name}</h3>

@@ -6,11 +6,12 @@ import { get, type Level } from "../lib/api";
 import { LevelHistory, LevelInfo, SaveButtons, Switch, gamePool, useSaved } from "../components/games";
 import { toast } from "../components/Toaster";
 import { Confirm } from "../components/SettingsDialog";
+import { meta } from "../lib/meta";
 
 // AREDL's Extreme Demon Alphabet: beat a level starting with A, then B, then C... (letters with no level are skipped).
 export const Route = createFileRoute("/games/alphabet")({
   loader: () => get<Level[]>("/levels"),
-  head: () => ({ meta: [{ title: "Timmy Level Alphabet" }] }),
+  head: () => ({ meta: meta({ title: "Timmy Level Alphabet" }) }),
   component: Alphabet,
 });
 
@@ -36,7 +37,7 @@ function Alphabet() {
     x.cur = null; return x;
   };
   const running = s.on && s.i < LET.length;
-  const start = () => !pool.length ? toast("There are no levels available to pick from.", "warn") : setS(s.i > 0 && s.i < LET.length && s.cur ? { ...s, on: true } : pick({ ...s, on: true, i: 0, done: [] }));
+  const start = () => !pool.length ? toast("There are no levels available to pick from.", "warn") : setS(pick({ ...s, on: true, i: 0, done: [] }));
   const cur = lv(s.cur);
   const opts = [3, 5, 10].filter((n) => n < all.length);
   const BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg";
@@ -91,8 +92,8 @@ function Alphabet() {
         </div>
         <p className="text-center mb-10 text-secondary-light text-lg">Ready to tackle a level starting with &quot;A&quot;? Click start!</p>
         <div className="flex flex-col items-center gap-2">
-          <button type="submit" className="cursor-pointer items-center whitespace-nowrap text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary hover:bg-accent h-10 px-4 flex justify-center disabled:cursor-not-allowed max-w-60 py-8 text-foreground font-semibold rounded-xl transition w-full"><p>{s.i > 0 && s.i < LET.length ? "CONTINUE" : "START"}</p></button>
-          <div className="w-full max-w-lg -mt-2"><SaveButtons name="alphabet" value={s} empty={!s.done.length} onImport={(v) => setS(v)} onReset={() => setS(clean)} /></div>
+          <button type="submit" className="cursor-pointer items-center whitespace-nowrap text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary hover:bg-accent h-10 px-4 flex justify-center disabled:cursor-not-allowed max-w-60 py-8 text-foreground font-semibold rounded-xl transition w-full"><p>START</p></button>
+          <div className="w-full max-w-lg -mt-2"><SaveButtons name="alphabet" value={s} empty onImport={(v) => setS(v)} onReset={() => setS(clean)} /></div>
         </div>
       </form>
     </div>

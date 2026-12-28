@@ -17,6 +17,7 @@ import { centerIn, slideToInfo } from "../lib/ui";
 import { NotFoundInline } from "../components/NotFound";
 import { Picker } from "../components/Picker";
 import { TIERS, packSlug } from "../lib/packs";
+import { meta } from "../lib/meta";
 
 export type PackFull = Pack & { color?: string | null; description?: string | null; victors: { name: string; country: string; finished_at: string | null }[] };
 
@@ -40,7 +41,7 @@ export const Route = createFileRoute("/packs")({
   validateSearch: searchSchema,
   search: { middlewares: [stripSearchParams(DEFAULTS)] },
   loader: () => get<PackFull[]>("/packs"),
-  head: () => ({ meta: [{ title: "Packs" }] }),
+  head: () => ({ meta: meta({ title: "Packs" }) }),
   component: Packs,
 });
 
@@ -149,7 +150,7 @@ function Packs() {
                     <ScrollArea className="my-2 pr-1 h-[60vh] lg:h-[40vh]">
                         <div className="flex flex-col gap-2">
                           {ps.map((p) => {
-                            const on = params.id === packSlug(p.name) || (params.id && decodeURIComponent(params.id) === p.name);
+                            const on = params.id === p.name || params.id === packSlug(p.name);
                             const beat = (l: { id: string | number }) => !!done?.has(String(l.id)), have = p.levels.filter(beat).length;
                             return (
                               <Tooltip.Root key={p.name}>

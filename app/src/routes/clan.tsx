@@ -15,10 +15,11 @@ import { Dropdown, MenuItem, MenuLabel, MenuSep } from "../components/Menu";
 import { Picker } from "../components/Picker";
 import { BTN_DESTRUCTIVE, BTN_PRIMARY, Confirm, Tip } from "../components/SettingsDialog";
 import { act, toast, type ToastMessages } from "../components/Toaster";
+import { meta } from "../lib/meta";
 
 // AREDL's /clan page ("Your clan"): run your clan, or create one and answer invitations. The clan data and every
 // change go through the same clan code the classic site used (/api/social "clanLead").
-export const Route = createFileRoute("/clan")({ head: () => ({ meta: [{ title: "Clan Settings" }, { name: "description", content: "Join, create, and manage your Timmylist clan" }] }), component: ClanPage });
+export const Route = createFileRoute("/clan")({ head: () => ({ meta: [...meta({ title: "Clan Settings", description: "Join, create, and manage your Timmylist clan" }), { name: "robots", content: "noindex" }] }), component: ClanPage });
 
 type Member = { name: string; role: number; joined: number };
 type Mine = { clan: { id: string; tag: string; name: string; desc: string; role: number; members: Member[]; inv: { name: string; at: number }[] } | null; invites: { id: string; tag: string; name: string; at: number }[] };

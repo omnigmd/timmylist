@@ -1,19 +1,28 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, CalendarDays, Flag, RotateCcw, Search } from "lucide-react";
-import { get, type Level } from "../lib/api";
-import { Switch, Video, gamePool, inRange, rangeBox, savedNumber, useSaved } from "../components/games";
+import { get, type Change, type Level } from "../lib/api";
+import { listAt } from "../lib/timeMachine";
+import { VideoPlayer } from "../components/VideoPlayer";
+import { Switch, gamePool, inRange, rangeBox, savedNumber, useSaved } from "../components/games";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
 import { NumberField, SubscribeButton } from "../components/ui/form";
 import { BTN_DESTRUCTIVE, BTN_SECONDARY, CloseButton, Dialog } from "../components/SettingsDialog";
 import { Load } from "../components/Load";
 import { toast } from "../components/Toaster";
+import { meta } from "../lib/meta";
 
 // AREDL's AREDLE, as Timmydle: guess the level; each guess says how close you are.
 export const Route = createFileRoute("/games/timmydle")({
-  loader: () => get<Level[]>("/levels"),
-  head: () => ({ meta: [{ title: "Timmydle" }, { name: "description", content: "Guess the Timmy level. Each guess gives information about its placement, victors, enjoyment and tags compared to the hidden levels info." }] }),
+  // the day's level comes from the list as it was at midnight UTC, so it stays the same when the list changes during the day
+  loader: async () => {
+    const now = new Date(), day = dayKey(now);
+    const [levels, changes] = await Promise.all([get<Level[]>("/levels"), get<Change[]>("/changelog").catch(() => [] as Change[])]);
+    const before = listAt(levels, changes, new Date(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1));
+    return { levels, dailyAnswer: pickDaily(gamePool(before.length ? before : levels, { duo: true }), day), dailyDayKey: day };
+  },
+  head: () => ({ meta: meta({ title: "Timmydle", description: "Guess the Timmy level. Each guess gives information about its placement, victors, enjoyment and tags compared to the hidden levels info." }) }),
   component: Timmydle,
 });
 
@@ -112,9 +121,7 @@ function ResetClock({ clock }: { clock: string }) {
 const schema = z.object({ rangeStart: rangeBox("Range start"), rangeEnd: rangeBox("Range end"), includeLegacy: z.boolean() });
 
 function Timmydle() {
-  const all = Route.useLoaderData();
-  // AREDLE plays the main list only (placed, not pending)
-  const ranked = useMemo(() => gamePool(all, { duo: true }), [all]);
+  const { levels: all, dailyAnswer, dailyDayKey } = Route.useLoaderData();
   const [st, setSt] = useSaved<Saved>("timmydle", { run: null, daily: null, streak: 0, best: 0, lastWin: null, solved: 0 });
   // the practice settings of the last round you started
   const [start, setStart] = useSaved<number | string | null>("timmydle-start", null), [end, setEnd] = useSaved<number | string | null>("timmydle-end", null), [legacy, setLegacy] = useSaved("timmydle-legacy", false);
@@ -125,7 +132,6 @@ function Timmydle() {
   const every = useMemo(() => gamePool(all, { duo: true, legacy: true }), [all]);
   const lv = (id: string | number) => every.find((l) => String(l.id) === String(id));
   const today = dayKey(new Date());
-  const dailyAnswer = useMemo(() => pickDaily(ranked, today), [ranked, today]);
   const dr = st.daily && st.daily.day === today && Array.isArray(st.daily.guesses) ? st.daily : null; // older saves stored a different shape
   const startedToday = !!dr, dailyDone = !!dr && dr.over;
   const drWon = !!dr && dr.guesses.some((g) => String(g) === String(dr.answer));
@@ -135,12 +141,12 @@ function Timmydle() {
   const playDaily = () => {
     if (dr) { setSt({ ...st, run: dr }); return; }
     if (!dailyAnswer) { toast("No daily level is available right now.", true); return; }
-    const r: Run = { mode: "daily", answer: dailyAnswer.id, guesses: [], over: false, gaveUp: false, day: today };
+    const r: Run = { mode: "daily", answer: dailyAnswer.id, guesses: [], over: false, gaveUp: false, day: dailyDayKey };
     setSt({ ...st, daily: r, run: r });
   };
   const replayDaily = () => {
     if (!dailyAnswer) { toast("No daily level is available right now.", true); return; }
-    const r: Run = { mode: "daily", answer: dailyAnswer.id, guesses: [], over: false, gaveUp: false, day: today };
+    const r: Run = { mode: "daily", answer: dailyAnswer.id, guesses: [], over: false, gaveUp: false, day: dailyDayKey };
     setSt({ ...st, daily: r, run: r });
   };
   const form = useForm({
@@ -168,7 +174,7 @@ function Timmydle() {
               <div className="flex-1 flex flex-col justify-evenly">
                 <div className="self-center flex items-center gap-2.5"><ResetClock clock={clock} /><div className="flex flex-col leading-tight"><span className="font-mono text-base font-semibold tabular-nums text-secondary-foreground">{clock}</span><span className="text-[0.6rem] font-semibold uppercase tracking-[0.15em] text-secondary-light">Until reset</span></div></div>
                 <div className="self-center flex items-center gap-2.5 rounded-full border border-white/10 bg-black/20 px-4 py-1.5 shadow-lg"><span className="rounded-full bg-white/6 px-9 py-1.5 text-sm font-semibold uppercase tracking-[0.18em] text-secondary-light leading-none">Streak</span><span className="h-6 w-px bg-white/10" /><span className="min-w-6 text-center text-xl font-bold leading-none text-white">{streakShown}</span></div>
-                <div className="flex flex-col items-center gap-2"><CalendarDays className="w-12 h-12 text-primary" /><p className="text-secondary-foreground text-lg font-semibold">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>{dailyDone ? (drWon ? <p className="text-confirm font-medium text-base">Solved in {dr!.guesses.length} {dr!.guesses.length === 1 ? "guess" : "guesses"}</p> : <p className="text-destructive font-medium text-base">Gave up after {dr!.guesses.length} {dr!.guesses.length === 1 ? "guess" : "guesses"}</p>) : startedToday ? <p className="text-secondary-light text-base">In progress · {dr!.guesses.length} {dr!.guesses.length === 1 ? "guess" : "guesses"}</p> : <p className="text-secondary-light text-base">Not played yet</p>}</div>
+                <div className="flex flex-col items-center gap-2"><CalendarDays className="w-12 h-12 text-primary" /><p className="text-secondary-foreground text-lg font-semibold">{new Date(today + "T00:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}</p>{dailyDone ? (drWon ? <p className="text-confirm font-medium text-base">Solved in {dr!.guesses.length} {dr!.guesses.length === 1 ? "guess" : "guesses"}</p> : <p className="text-destructive font-medium text-base">Gave up after {dr!.guesses.length} {dr!.guesses.length === 1 ? "guess" : "guesses"}</p>) : startedToday ? <p className="text-secondary-light text-base">In progress · {dr!.guesses.length} {dr!.guesses.length === 1 ? "guess" : "guesses"}</p> : <p className="text-secondary-light text-base">Not played yet</p>}</div>
               </div>
               <div className="flex flex-col gap-2">
                 <button type="button" disabled={!canDaily} onClick={playDaily} className="cursor-pointer whitespace-nowrap ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 flex items-center justify-center gap-3 py-4 text-base font-semibold rounded-xl w-full"><CalendarDays className="w-5 h-5" />{canDaily ? (dailyDone ? "VIEW TODAY'S RESULT" : startedToday ? "CONTINUE DAILY" : "PLAY DAILY") : "DAILY UNAVAILABLE"}</button>
@@ -217,7 +223,7 @@ function Timmydle() {
     save(next, extra);
   };
   const giveUp = () => save({ ...run, over: true, gaveUp: true });
-  const newLevel = () => { const pool = inRange(gamePool(all, { duo: true, legacy }), savedNumber(start), savedNumber(end)); const src = pool.length ? pool : ranked; const a = src[Math.floor(Math.random() * src.length)]; setSt({ ...st, run: { mode: "practice", answer: a.id, guesses: [], over: false, gaveUp: false } }); };
+  const newLevel = () => { const pool = inRange(gamePool(all, { duo: true, legacy }), savedNumber(start), savedNumber(end)); if (!pool.length) { toast("No levels match your practice settings.", true); return; } const a = pool[Math.floor(Math.random() * pool.length)]; setSt({ ...st, run: { mode: "practice", answer: a.id, guesses: [], over: false, gaveUp: false } }); };
   const won = run.guesses.some((g) => String(g) === String(ans.id));
   const gs = run.guesses.map((id) => lv(id)).filter(Boolean) as Level[];
   // AREDLE's "Copy Round Information"
@@ -251,10 +257,10 @@ function Timmydle() {
                   { label: "Level ID", value: ans.level_id ?? "Unknown", cls: "font-semibold tabular-nums" },
                   { label: "Published by", value: pub ? <Link to="/profile/user/$name" params={{ name: pub }} className="transition-colors hover:text-primary">{pub}</Link> : "Unknown", cls: "font-semibold" },
                 ]} />
-                {ans.youtube_id ? (
+                {ans.video_url ? (
                   <div className="relative w-full max-w-xl aspect-video">
                     <div className="absolute inset-0 z-0 grid place-items-center"><Load /></div>
-                    <div className="relative z-10 h-full"><Video id={ans.youtube_id} title={ans.name} fallback={ans.thumbnail} /></div>
+                    <div className="relative z-10 h-full"><VideoPlayer videoUrl={ans.video_url} /></div>
                   </div>
                 ) : (
                   <div className="flex w-full max-w-xl justify-center"><p className="text-secondary-foreground clamp-[text-xs-base-clamp]">No video available</p></div>

@@ -7,11 +7,12 @@ import { LevelHistory, LevelInfo, MENU_BTN, RANGE_BOX, SaveButtons, Switch, game
 import { NumberField, NumberInput, SubscribeButton } from "../components/ui/form";
 import { Confirm } from "../components/SettingsDialog";
 import { toast } from "../components/Toaster";
+import { meta } from "../lib/meta";
 
 // AREDL's Extreme Demon Roulette: get at least 1% on a random level, then 1% more than last time on the next one, until 100%.
 export const Route = createFileRoute("/games/roulette")({
   loader: () => get<Level[]>("/levels"),
-  head: () => ({ meta: [{ title: "Timmy Roulette" }] }),
+  head: () => ({ meta: meta({ title: "Timmy Roulette" }) }),
   component: Roulette,
 });
 

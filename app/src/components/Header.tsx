@@ -14,7 +14,7 @@ import { AVATAR_DEFAULT, avatarUrl } from "../lib/avatar";
 import { Bell } from "lucide-react";
 import { get, type Level } from "../lib/api";
 
-// The games, in AREDL's order (separators group them the same way). Not rebuilt yet: they open in the classic site.
+// The games, in AREDL's order (separators group them the same way)
 const GAMES: ([string, string] | null)[] = [
   ["Bounty Board", "/games/bounty-board"], null,
   ["Roulette", "/games/roulette"], ["Alphabet", "/games/alphabet"], null,

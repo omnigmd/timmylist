@@ -5,7 +5,7 @@
 //   - Preview builds (something.timmylist.pages.dev) are left alone.
 //   - Adding ?old=1 once keeps that browser on the old address for 30 days (a way back in if needed).
 import { preview } from "./_lib/pages.js";
-const FILE = /^\/(api|og|og-assets|_app|a|thumbs|assets|themed_assets|icons|staff-icons|classic)(\/|$)|\.(js|css|png|jpe?g|webp|gif|svg|ico|json|xml|txt|html|woff2?|map|webmanifest|mp[34]|wasm)$/i;
+const FILE = /^\/(api|og|og-assets|_app|a|thumbs|assets|themed_assets|icons|staff-icons|guideline_files|classic)(\/|$)|\.(js|css|png|jpe?g|webp|gif|svg|ico|json|xml|txt|html|woff2?|map|webmanifest|mp[34]|wasm)$/i;
 const OLD = "timmylist.pages.dev", NEW = "https://www.timmylist.org";
 
 export async function onRequest(ctx) {

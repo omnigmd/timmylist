@@ -10,12 +10,14 @@ import { z } from "zod";
 import { NumberField, SubscribeButton } from "../components/ui/form";
 import { Confirm } from "../components/SettingsDialog";
 import { toast } from "../components/Toaster";
-import { RANGE_BOX, SaveButtons, Switch, Video, inRange, outOfRange, rangeBox, savedNumber, shuffle, useSaved } from "../components/games";
+import { VideoPlayer } from "../components/VideoPlayer";
+import { RANGE_BOX, SaveButtons, Switch, inRange, outOfRange, rangeBox, savedNumber, shuffle, useSaved } from "../components/games";
+import { meta } from "../lib/meta";
 
 // AREDL's Level Rank: put each level in the slot that matches its placement on the list.
 export const Route = createFileRoute("/games/level-rank")({
   loader: () => get<Level[]>("/levels"),
-  head: () => ({ meta: [{ title: "Timmylist Level Rank" }] }),
+  head: () => ({ meta: meta({ title: "Timmylist Level Rank" }) }),
   component: LevelRank,
 });
 
@@ -238,7 +240,7 @@ function LevelRank() {
             {!shown && <p className="text-center text-secondary-light italic py-6">Click a level to watch its verification.</p>}
             {shown && (
               <div className="flex flex-col gap-4">
-                {shown.youtube_id ? <Video id={shown.youtube_id} title={shown.name} /> : <div className="w-full aspect-video flex items-center justify-center bg-background rounded-2xl"><p className="text-secondary-foreground">No video available.</p></div>}
+                {shown.video_url ? <VideoPlayer videoUrl={shown.video_url} /> : <div className="w-full aspect-video flex items-center justify-center bg-background rounded-2xl"><p className="text-secondary-foreground">No video available.</p></div>}
                 <div className="px-1"><h3 className="clamp-[text-base-3xl-clamp] font-semibold text-foreground wrap-break-word">{game.checked ? "#" + shown.position + " - " + shown.name : shown.name}</h3><p className="text-input clamp-[text-xs-lg-clamp]">ID: {shown.level_id ?? "Unknown"}</p></div>
               </div>
             )}

@@ -8,7 +8,9 @@ export type LevelRef = { id: number | string; position: number | null; name: str
 export type Level = LevelRef & {
   points: number; pending: boolean; legacy?: boolean; upcoming?: boolean; platformer?: boolean; level_id: number | null; verifier: string | null; publisher: string | null;
   creators: string[]; tags: string[]; song: { name: string | null; newgrounds_id: number | null; url: string | null };
-  thumbnail: string | null; youtube_id?: string | null; url: string;
+  thumbnail: string | null; url: string;
+  /** its verification, or another completion while that has no video */
+  video_url?: string | null;
   nlw_tier?: string | null; edel_enjoyment?: number | null; is_edel_pending?: boolean; gddl_tier?: number | null; records_count?: number; created_at?: string | null;
   /** where a pending level is expected to land, and whether its records need raw footage */
   nlw_tier_estimate?: string | null; requires_raw_footage?: boolean;

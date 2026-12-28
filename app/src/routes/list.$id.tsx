@@ -22,6 +22,7 @@ import { usePageBackground } from "../components/Background";
 import { Flag, LevelChip, SearchBar, UserChip, UserChips, fmtDate, fmtTime } from "../components/aredl";
 import { FieldLabel, NumberInput } from "../components/ui/form";
 import { useIdl } from "../lib/idl";
+import { meta } from "../lib/meta";
 
 export const Route = createFileRoute("/list/$id")({
   loader: async ({ params }) => {
@@ -32,9 +33,10 @@ export const Route = createFileRoute("/list/$id")({
     ]);
     return { level, changes, all };
   },
-  head: ({ loaderData }) => ({
-    meta: loaderData ? [{ title: (loaderData.level.position ? "#" + loaderData.level.position + " - " : "") + loaderData.level.name }] : [{ title: "Unknown Level" }],
-  }),
+  head: ({ loaderData }) => {
+    const l = loaderData?.level, title = l?.name ? (l.position ? "#" + l.position + " - " : "") + l.name : "Unknown Level";
+    return { meta: meta({ title, description: l?.description?.trim() || "No description was provided for this level yet.", image: l?.thumbnail ?? undefined, imageAlt: "Thumbnail for " + title }) };
+  },
   component: LevelPage,
   notFoundComponent: () => <NotFound text="Level not found" />,
 });
@@ -308,7 +310,7 @@ function LevelPage() {
                       )) : <p className="text-secondary-foreground" />}
                     </div>
                   </div>
-                  <div className="my-3">{level.verification?.video_url && <VideoPlayer videoUrl={level.verification.video_url} />}</div>
+                  <div className="my-3">{level.video_url && <VideoPlayer videoUrl={level.video_url} />}</div>
                   <div className="flex flex-wrap">
                     {level.tags.length > 0 && (
                       <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">

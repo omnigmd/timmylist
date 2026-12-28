@@ -1,43 +1,32 @@
-import { useEffect } from "react";
 import { NotFound } from "../components/NotFound";
 import { ScrollArea } from "../components/ui/scroll";
-import { Link, createFileRoute, getRouteApi, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import { CircleCheckBig } from "lucide-react";
 import { get, type LeaderboardPage, type Level } from "../lib/api";
 import { LevelRow, Rows, pointsText } from "../components/aredl";
-import { TEXT_SHADOW, tierOf } from "../lib/packs";
+import { TEXT_SHADOW, packSlug, tierOf } from "../lib/packs";
 import { useDone, type PackFull } from "./packs";
 import { ProgressBar } from "../components/ui/progress";
 import { Victors } from "../components/Victors";
-
-const parent = getRouteApi("/packs");
+import { meta } from "../lib/meta";
 
 export const Route = createFileRoute("/packs/$id")({
   loaderDeps: ({ search }) => ({ list: (search as { list?: string }).list }),
-  loader: async ({ deps }) => {
-    const [levels, board] = await Promise.all([get<Level[]>("/levels").catch(() => [] as Level[]), get<LeaderboardPage>("/leaderboard?per_page=200" + (deps.list === "platformer" ? "&list=platformer" : "")).catch(() => null)]);
-    return { levels, board: board?.data ?? [] };
+  loader: async ({ params, deps }) => {
+    const [packs, levels, board] = await Promise.all([get<PackFull[]>("/packs"), get<Level[]>("/levels").catch(() => [] as Level[]), get<LeaderboardPage>("/leaderboard?per_page=200" + (deps.list === "platformer" ? "&list=platformer" : "")).catch(() => null)]);
+    const pack = packs.find((p) => p.name === params.id || packSlug(p.name) === params.id);
+    if (!pack) throw notFound();
+    return { pack, levels, board: board?.data ?? [] };
   },
-  head: ({ params }) => ({ meta: [{ title: decodeURIComponent(params.id) }] }),
+  head: ({ loaderData }) => { const title = loaderData?.pack.name || "Unknown Pack"; return { meta: meta({ title, imageAlt: "Thumbnail for " + title, fullImage: true }) }; },
   component: PackPage,
-  notFoundComponent: PackNotFound,
+  notFoundComponent: () => <NotFound text="Pack not found." />,
 });
 
-// AREDL: "Pack not found." with the tab titled "Unknown Pack"
-function PackNotFound() {
-  useEffect(() => { document.title = "Unknown Pack"; }, []);
-  return <NotFound text="Pack not found." />;
-}
-
 function PackPage() {
-  const packs = parent.useLoaderData() as PackFull[];
-  const { id } = Route.useParams();
-  const { levels, board } = Route.useLoaderData();
+  const { pack: p, levels, board } = Route.useLoaderData();
   const done = useDone();
   const badgeOf = (n: string) => board.find((b) => b.name.toLowerCase() === n.toLowerCase())?.featured_badge ?? null;
-  const name = (() => { try { return decodeURIComponent(id); } catch { return id; } })();
-  const p = packs.find((x) => x.name === name || x.name === id);
-  if (!p) throw notFound();
   const t = tierOf(p.tier);
   const lv = (lid: number | string) => levels.find((l) => String(l.id) === String(lid));
   const nb = done ? p.levels.filter((l) => done.has(String(l.id))).length : 0;

@@ -1,7 +1,8 @@
 import { Load } from "../components/Load";
 import { ScrollArea } from "../components/ui/scroll";
 import { useEffect, useMemo, useState } from "react";
-import { keepList, pageNo, text, useList, useUrl } from "../lib/url";
+import Markdown from "react-markdown";
+import { guidelineFiles, keepList, pageNo, text, useList, useUrl, type Mode } from "../lib/url";
 import { MenuSelect } from "../components/Menu";
 import { Pager, Picker } from "../components/Picker";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -12,17 +13,26 @@ import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
 import { FieldLabel, INPUT, NumberInput, SubscribeButton } from "../components/ui/form";
 import { get, levelPrefix, type Level } from "../lib/api";
+import { BAD_LINK, videoLink } from "../lib/videoLink";
 import { DataTable } from "../components/ui/table";
 import { useAuth } from "../lib/auth";
 import { LevelRow, ListTabs, Rows, fmtDate, fmtTime } from "../components/aredl";
 import { LoginDialog } from "../components/Login";
 import { BTN_PRIMARY, BTN_SECONDARY, CloseButton, Dialog } from "../components/SettingsDialog";
 import { act, toast } from "../components/Toaster";
+import { meta } from "../lib/meta";
 
 // AREDL's record submission page: the form and your previous submissions on the left, the main rules on the right.
 export const Route = createFileRoute("/submissions")({
-  loader: () => get<Level[]>("/levels"),
-  head: () => ({ meta: [{ title: "Record Submissions" }] }),
+  loaderDeps: ({ search }) => ({ list: ((search as { list?: string }).list === "platformer" ? "platformer" : "classic") as Mode }),
+  loader: async ({ deps: { list } }) => {
+    const [levels, guidelines] = await Promise.all([
+      get<Level[]>("/levels"),
+      fetch(guidelineFiles(list) + "Submission_Page.md").then((r) => (r.ok ? r.text() : "Failed to load guidelines summary.")).catch(() => "Failed to fetch guidelines summary."),
+    ]);
+    return { levels, guidelines };
+  },
+  head: () => ({ meta: meta({ title: "Record Submissions" }) }),
   component: Submissions,
 });
 
@@ -192,7 +202,11 @@ function EditSubmission({ it, queue, name, level, open, onClose, onSaved }: { it
   const send = async () => {
     if (!chk.success) { setTried(true); return; }
     setBusy(true);
-    const j = await act({ loading: "Updating submission...", error: "Failed to update submission: ", success: "Submission updated successfully" }, () => A.call("subUpdate", { id: it.id, video: v.trim(), dev, mod, cid: cid.replace(/\D/g, ""), raw: raw.trim(), notes: notes.trim(), ...(plat ? { ct: time } : {}) }));
+    const j = await act({ loading: "Updating submission...", error: "Failed to update submission: ", success: "Submission updated successfully" }, async () => {
+      const video = videoLink(v);
+      if (!video) return { ok: false, message: BAD_LINK };
+      return A.call("subUpdate", { id: it.id, video, dev, mod, cid: cid.replace(/\D/g, ""), raw: raw.trim(), notes: notes.trim(), ...(plat ? { ct: time } : {}) });
+    });
     setBusy(false);
     if (j.ok) { get<Level[]>("/levels").then((ls) => copyWarning(ls.find((l) => String(l.id) === String(it.lvl)), cid), () => {}); onClose(); setTimeout(onSaved, 600); }
   };
@@ -279,7 +293,7 @@ function copyWarning(level: Level | undefined, raw: string) {
 }
 
 function Submissions() {
-  const levels = Route.useLoaderData();
+  const { levels, guidelines } = Route.useLoaderData();
   const A = useAuth();
   const [mode, setMode] = useList();
   const [busy, setBusy] = useState(false);
@@ -312,10 +326,11 @@ function Submissions() {
     validators: { onChange: schema },
     onSubmit: async ({ value: v }) => {
       if (!A.user || !A.profile) { setLogin(true); return; }
-      const user = A.profile.username, base = { lvl: Number(v.level), user, video: v.video_url.trim(), ts: Date.now(), uid: A.user.uid, by: user };
+      const user = A.profile.username, video = videoLink(v.video_url), base = { lvl: Number(v.level), user, video, ts: Date.now(), uid: A.user.uid, by: user };
       const details = { dev: v.mobile, mod: v.mod_menu, cid: v.custom_copy_id, raw: v.raw_url.trim(), notes: v.user_notes.slice(0, 300) }, ct = mode === "platformer" ? v.completion_time : 0;
       setBusy(true);
       const r = await act({ loading: "Submitting completion...", error: "Failed to submit completion: ", success: "Completion submitted successfully" }, async () => {
+        if (!video) return { ok: false, message: BAD_LINK };
         const F = await import("firebase/firestore");
         const own = await A.call<{ banned?: boolean }>("mySet").catch(() => null);
         if (own?.banned) return { ok: false, message: "You have been banned from submitting records." };
@@ -431,16 +446,11 @@ function Submissions() {
           </div>
           <div className="text-lg leading-relaxed text-justify space-y-3">
             <p className="py-2 font-semibold text-x1"></p>
-            <h3 className="text-[1.1rem] pt-0 pb-[0.2rem]">We <strong>highly</strong> recommend you <a href="/guidelines/" target="_blank" rel="noreferrer" className="font-bold underline text-primary transition-colors">read the full guidelines here</a>, but these are the main things you need to know.</h3>
-            <ul className="list-disc pl-5 space-y-2">
-              <li>Your completion video must show the whole run, from the start of the attempt to 100%.</li>
-              <li>Upload the video to YouTube or another video site, and keep it online after your record is accepted.</li>
-              <li>Your record must be on the official copy of the level, using the level ID shown on the list.</li>
-              <li>Your record must show the end screen with the attempt count.</li>
-              <li>Hacks such as noclip, speedhack, macros or bots are not allowed.</li>
-              <li>You may not use skips that make a section of the level significantly easier.</li>
-              <li>You get a notification when the list team accepts or declines your record.</li>
-            </ul>
+            <Markdown components={{
+              a: ({ href, children }) => <a href={href ?? "#"} target="_blank" rel="noreferrer" className="font-bold underline text-primary transition-colors">{children}</a>,
+              ul: ({ children }) => <ul className="list-disc pl-5 space-y-2">{children}</ul>,
+              h3: ({ children }) => <h3 className="text-[1.1rem] pt-0 pb-[0.2rem]">{children}</h3>,
+            }}>{guidelines}</Markdown>
           </div>
         </ScrollArea>
       </div>

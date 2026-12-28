@@ -68,12 +68,14 @@ export function GroupProfile({ head, title, sub, classic, platformer, levels, ki
   const total = (g: Group) => g.completed.filter((c) => !legacy(c.level.id)).length; // legacy levels are listed but not counted
   // main list first, then legacy, then pending levels; by date the newest first and levels without a date last
   const when = (c: Group["completed"][number]) => Date.parse(c.achieved_at || "") || 0;
-  const done = group.completed, shown = done.filter((c) => !q.trim() || c.level.name.toLowerCase().includes(q.trim().toLowerCase()) || c.first_by.toLowerCase().includes(q.trim().toLowerCase()));
+  const members = useMemo(() => new Set(group.members.map((m) => m.name.toLowerCase())), [group]);
+  // the group's own verification, or else the first of its players to beat the level
+  const by1 = (c: Group["completed"][number]) => (c.verifier && members.has(c.verifier.toLowerCase()) ? { label: "Verified by:", name: c.verifier } : { label: "First completed by:", name: c.first_by });
+  const done = group.completed, find = q.trim().toLowerCase(), shown = done.filter((c) => !find || c.level.name.toLowerCase().includes(find) || by1(c).name.toLowerCase().includes(find));
   if (by === "date") shown.sort((a, b) => (when(a) && when(b) ? when(b) - when(a) : (when(b) ? 1 : 0) - (when(a) ? 1 : 0)));
   if (!desc) shown.reverse();
   // AREDL shows the group's hardest level, faded, as the page background
   usePageBackground(done[0] ? lv(done[0].level.id)?.thumbnail : null);
-  const members = useMemo(() => new Set(group.members.map((m) => m.name.toLowerCase())), [group]);
   const [cq, setCq] = useState("");
   const [rec, setRec] = useState<{ id: number | string; name: string } | null>(null);
   const people = (id: number | string) => { const l = lv(id); return { publisher: l?.publisher ?? null, creators: l?.creators ?? [] }; };
@@ -122,7 +124,7 @@ export function GroupProfile({ head, title, sub, classic, platformer, levels, ki
                 {done.length ? (
                   <RowTable q={q} setQ={setQ} menus={<SortMenus by={by} setBy={setBy} desc={desc} setDesc={setDesc} />}>
                     {shown.map((c) => (
-                      <LevelRow key={String(c.level.id)} id={c.level.id} position={c.level.position} name={c.level.name} sub={[pointsText(c.level.position, c.level.points, legacy(c.level.id)), c.completion_time ? "Time: " + fmtTime(c.completion_time) : fmtDate(c.achieved_at)].filter(Boolean).join(" | ")} thumb={lv(c.level.id)?.thumbnail} grey={legacy(c.level.id)} mobile={c.mobile} video={c.video_url} onClick={() => setRec(c.level)} by={c.verifier && members.has(c.verifier.toLowerCase()) ? { label: "Verified by:", name: c.verifier } : { label: "First completed by:", name: c.first_by }} />
+                      <LevelRow key={String(c.level.id)} id={c.level.id} position={c.level.position} name={c.level.name} sub={[pointsText(c.level.position, c.level.points, legacy(c.level.id)), c.completion_time ? "Time: " + fmtTime(c.completion_time) : fmtDate(c.achieved_at)].filter(Boolean).join(" | ")} thumb={lv(c.level.id)?.thumbnail} grey={legacy(c.level.id)} mobile={c.mobile} video={c.video_url} onClick={() => setRec(c.level)} by={by1(c)} />
                     ))}
                   </RowTable>
                 ) : <p className={NO_ROWS}>No players in this {kind === "clan" ? "clan" : "country"} have any records.</p>}

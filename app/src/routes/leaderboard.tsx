@@ -13,6 +13,7 @@ import { COUNTRIES } from "../lib/countries";
 import { BTN_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, CheckBox, CloseButton, Dialog, H3, Radios, } from "../components/SettingsDialog";
 import { Avatar } from "../components/Avatar";
 import { useRelative } from "../lib/time";
+import { meta } from "../lib/meta";
 
 // AREDL's search, sort, page and settings, kept in the address with AREDL's own names; whatever is at its default is left out
 const searchSchema = z.object({
@@ -43,7 +44,7 @@ export const Route = createFileRoute("/leaderboard")({
     ]);
     return { board: board.data, countries, clans, at: readAt(users) };
   },
-  head: () => ({ meta: [{ title: "Leaderboard" }] }),
+  head: () => ({ meta: meta({ title: "Leaderboard" }) }),
   component: Leaderboard,
 });
 

@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "../lib/auth";
 import { PagePending } from "../components/Load";
 import { LoginPage } from "../components/Login";
+import { meta } from "../lib/meta";
 
 // Without a token this shows the login screen (AREDL goes to Discord here). Discord comes back here with one: the page finishes the
 // sign-in, then goes home with the pop-up ("Logged in successfully", "Failed to get token", ...).
@@ -10,7 +11,7 @@ import { LoginPage } from "../components/Login";
 // ?redirectTo= is the page to go back to after logging in here, like on /logout.
 export const Route = createFileRoute("/login")({
   validateSearch: (s: Record<string, unknown>): { redirectTo?: string } => (typeof s.redirectTo === "string" && /^\/(?![/\\]|login)/.test(s.redirectTo) ? { redirectTo: s.redirectTo } : {}),
-  head: () => ({ meta: [{ title: "Login" }, { name: "description", content: "Login to the Timmylist through Discord" }] }),
+  head: () => ({ meta: meta({ title: "Login", description: "Login to the Timmylist through Discord" }) }),
   component: LoginCallback,
 });
 

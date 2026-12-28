@@ -6,11 +6,12 @@ import { get, type Level } from "../lib/api";
 import { useSaved, shuffle, Switch, SaveButtons, gamePool } from "../components/games";
 import { toast } from "../components/Toaster";
 import { Confirm } from "../components/SettingsDialog";
+import { meta } from "../lib/meta";
 
 // AREDL's Higher or Lower: is the next level placed higher (harder) or lower than the one you know?
 export const Route = createFileRoute("/games/higher-lower")({
   loader: () => get<Level[]>("/levels"),
-  head: () => ({ meta: [{ title: "Higher or Lower" }, { name: "description", content: "Compare two Timmylist placements and keep the streak alive in Higher or Lower." }] }),
+  head: () => ({ meta: meta({ title: "Higher or Lower", description: "Compare two Timmylist placements and keep the streak alive in Higher or Lower." }) }),
   component: HigherLower,
 });
 
@@ -81,7 +82,7 @@ function HigherLower() {
   if (!game) {
     return (
       <div className="mt-8 lg:mt-10 flex items-start justify-center">
-        <form id="start-higher-lower" className="bg-background-dark clamp-[py-8-24-clamp] clamp-[px-6-28-clamp] rounded-xl shadow-lg w-full max-w-7xl backdrop-blur-md" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); if (levels.length < 2) { toast("At least two eligible levels are required to start a Higher or Lower run.", "warn"); return; } setGame(fresh()); }}>
+        <form id="start-higher-lower" className="bg-background-dark clamp-[py-8-24-clamp] clamp-[px-6-28-clamp] rounded-xl shadow-lg w-full max-w-7xl backdrop-blur-md" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); if (levels.length < 2) { toast("At least two eligible levels are required to start a Higher or Lower run.", true); return; } setGame(fresh()); }}>
           <div className="mx-auto flex max-w-5xl flex-col items-center text-center">
             <h1 className="text-secondary-foreground clamp-[text-4xl-6xl-clamp] font-bold leading-none">HIGHER OR LOWER</h1>
             <p className="mt-5 max-w-3xl text-secondary-light clamp-[text-sm-xl-clamp] leading-relaxed">Compare two Timmylist levels and decide whether the level on the right is ranked higher or lower than the level on the left.</p>
@@ -193,7 +194,7 @@ function HigherLower() {
             {rev && b ? (
               <div className="flex flex-col items-center">
                 <p className={"text-lg font-semibold uppercase tracking-[0.12em] " + (rev.ok ? "text-[#8df09a]" : "text-destructive")}>{rev.ok ? "Correct guess!" : "Wrong guess."}</p>
-                <p className="mt-1 text-sm text-secondary-light lg:text-base">{b.name} is ranked {b.position! < a.position! ? "higher" : "lower"} than {a.name}.</p>
+                <p className="mt-1 text-sm text-secondary-light lg:text-base">{b.position === a.position ? `${b.name} is tied with ${a.name}. Any guess counts as correct.` : `${b.name} is ranked ${b.position! < a.position! ? "higher" : "lower"} than ${a.name}.`}</p>
               </div>
             ) : <p className="translate-y-1 text-center text-[1.12rem] font-semibold text-white/92 lg:text-[1.48rem]">{b ? b.name + "'s placement is..." : ""}</p>}
           </div>

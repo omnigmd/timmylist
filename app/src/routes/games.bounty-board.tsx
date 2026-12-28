@@ -9,12 +9,13 @@ import { useAuth } from "../lib/auth";
 import { KIND, bountiesOn, byDefault, endsIn, isLive, placeOf, type Bounty } from "../lib/bounties";
 import { cn } from "../lib/cn";
 import { slideToInfo } from "../lib/ui";
+import { meta } from "../lib/meta";
 
 // AREDL's Bounty Board: Easy / Medium / Hard columns on the left, the open bounty (its own address) on the right
 export const Route = createFileRoute("/games/bounty-board")({
   loaderDeps: ({ search }) => ({ list: (search as { list?: string }).list }),
   loader: ({ deps }) => bountiesOn(deps.list),
-  head: () => ({ meta: [{ title: "Bounty Board" }] }),
+  head: () => ({ meta: meta({ title: "Bounty Board" }) }),
   component: BountyBoard,
 });
 

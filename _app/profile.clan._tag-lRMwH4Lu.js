@@ -1,1 +1,0 @@
-import{Jn as e,ur as t}from"./index-BAZYBi5L.js";var n=t(),r=()=>n.jsx(e,{text:`Clan not found.`});export{r as notFoundComponent};

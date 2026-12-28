@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build && node scripts/finish.mjs",
+    "build": "node scripts/guidelines.mjs && vite build && node scripts/finish.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -20,6 +20,7 @@
     "radix-ui": "^1.9.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
     "react-toastify": "^11.2.0",
     "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7"

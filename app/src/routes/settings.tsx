@@ -22,11 +22,12 @@ import { Avatar } from "../components/Avatar";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { applyTheme, readTheme, saveTheme, DEFAULT_HEX } from "../lib/theme";
 import { COUNTRIES } from "../lib/countries";
+import { meta } from "../lib/meta";
 
 // AREDL's Settings page, section for section: Profile, List Settings, Merge Request, Display Settings, Website Theme,
 // Connected Accounts, Developer Settings and Account Deletion. Saves to the same places as the classic site
 // (profiles/<name> in the database and the site's /api/social server).
-export const Route = createFileRoute("/settings")({ head: () => ({ meta: [{ title: "Settings" }, { name: "description", content: "Manage your Timmylist account and website settings" }] }), component: Settings });
+export const Route = createFileRoute("/settings")({ head: () => ({ meta: [...meta({ title: "Settings", description: "Manage your Timmylist account and website settings" }), { name: "robots", content: "noindex" }] }), component: Settings });
 
 const SECTION = "w-full max-w-full flex flex-col gap-3 sm:gap-4 p-4 sm:p-6 box-border rounded-lg border bg-background shadow-sm overflow-x-hidden";
 const FIELD = "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";

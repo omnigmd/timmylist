@@ -6,6 +6,7 @@ import { NotFound } from "../components/NotFound";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { get, orNotFound, type Level } from "../lib/api";
 import { GroupProfile, type Group } from "../components/GroupProfile";
+import { meta } from "../lib/meta";
 
 type Clan = Group & { tag: string | null; name: string | null; description: string | null; leader: string | null };
 
@@ -15,7 +16,7 @@ export const Route = createFileRoute("/profile/clan/$tag")({
     const [c, platformer, levels] = await Promise.all([get<Clan>(one).catch(orNotFound), get<Clan>(one + "?list=platformer").catch(orNotFound), get<Level[]>("/levels").catch(() => [] as Level[])]);
     return { c, platformer, levels };
   },
-  head: ({ loaderData }) => ({ meta: [{ title: loaderData ? "[" + (loaderData.c.tag || "") + "] " + (loaderData.c.name || "Unknown Clan") + " Clan's Profile" : "[] Unknown Clan Clan's Profile" }, { name: "description", content: loaderData?.c.description || "This clan hasn't provided a description yet." }] }),
+  head: ({ loaderData }) => ({ meta: meta({ title: loaderData ? "[" + (loaderData.c.tag || "") + "] " + (loaderData.c.name || "Unknown Clan") + " Clan's Profile" : "[] Unknown Clan Clan's Profile", description: loaderData?.c.description || "This clan hasn't provided a description yet." }) }),
   component: ClanPage,
   notFoundComponent: () => <NotFound text="Clan not found." />,
 });

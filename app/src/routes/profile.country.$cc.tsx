@@ -3,6 +3,7 @@ import { SquareArrowRight } from "lucide-react";
 import { get, orNotFound, type Level } from "../lib/api";
 import { NotFoundInline } from "../components/NotFound";
 import { GroupProfile, type Group } from "../components/GroupProfile";
+import { meta } from "../lib/meta";
 
 type Country = Group & { country: string; country_name: string; rank: number; players: number };
 
@@ -12,7 +13,7 @@ export const Route = createFileRoute("/profile/country/$cc")({
     const [c, platformer, levels] = await Promise.all([get<Country>(one).catch(orNotFound), get<Country>(one + "?list=platformer").catch(orNotFound), get<Level[]>("/levels").catch(() => [] as Level[])]);
     return { c, platformer, levels };
   },
-  head: ({ loaderData }) => ({ meta: [{ title: (loaderData?.c.country_name || "Unknown Country") + "'s Profile" }] }),
+  head: ({ loaderData }) => ({ meta: meta({ title: (loaderData?.c.country_name || "Unknown Country") + "'s Profile" }) }),
   component: CountryPage,
   notFoundComponent: () => <NotFoundInline text="Country not found" />,
 });

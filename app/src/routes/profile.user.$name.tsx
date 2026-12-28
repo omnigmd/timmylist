@@ -20,6 +20,7 @@ import { NLW_TIERS } from "../lib/nlw";
 import { keepList } from "../lib/url";
 import { ThemedImg } from "../components/ThemedImg";
 import { BadgesDialog } from "../components/BadgesDialog";
+import { meta } from "../lib/meta";
 
 // AREDL keeps the open tabs in the address (?list=platformer&breakdown=nlw&tab=packs); defaults are left out
 type ProfileSearch = { list?: "platformer"; breakdown?: "nlw"; tab?: "created" | "packs" };
@@ -41,7 +42,7 @@ export const Route = createFileRoute("/profile/user/$name")({
     ]);
     return { classic, platformer, levels, team, packs };
   },
-  head: ({ loaderData }) => ({ meta: [{ title: loaderData ? loaderData.classic.name + "'s Profile" : "Unknown User's Profile" }] }),
+  head: ({ loaderData }) => ({ meta: meta({ title: loaderData ? loaderData.classic.name + "'s Profile" : "Unknown User's Profile" }) }),
   component: ProfilePage,
   notFoundComponent: () => <NotFound text="User not found." />,
 });
@@ -225,7 +226,7 @@ function ProfilePage() {
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <Flag cc={user.country} keep />
                     <p className="clamp-[text-2xl-4xl-clamp] lg:clamp-[text-2xl-3xl-clamp] leading-[1.5!important] font-medium text-secondary-foreground">{user.name}</p>
-                    {rolesOf(user.name, team).map((r) => <Tip key={r.title} text={r.title}><img className="h-8" src={r.icon} alt={r.title} /></Tip>)}
+                    {rolesOf(user.name, team).map((r) => <Tip key={r.title} text={r.title}><img className="h-8" src={r.icon} alt={"User role " + r.title} /></Tip>)}
                   </div>
                   <span className={cn("clamp-[text-xl-3xl-clamp] lg:clamp-[text-xl-2xl-clamp] leading-[1!important] text-primary uppercase", user.clan?.tag && "hover:scale-110 transition-all")}>
                     {user.clan?.tag ? <Link to="/profile/clan/$tag" params={{ tag: user.clan.tag }}>Clan: {user.clan.tag}</Link> : <>Clan: None</>}
