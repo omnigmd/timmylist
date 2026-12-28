@@ -1,25 +1,25 @@
 import { PagePending } from "../components/Load";
-import { ScrollView } from "../components/ui/scroll";
+import { ScrollArea } from "../components/ui/scroll";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ChevronDown, Pencil, Plus, RefreshCcw } from "lucide-react";
-import clsx from "clsx";
+import { cn } from "../lib/cn";
 import { useForm, useStore } from "@tanstack/react-form";
 import { z } from "zod";
-import { FieldLabel } from "../components/ui/form";
+import { FieldLabel, SubscribeButton } from "../components/ui/form";
 import { clearReads } from "../lib/query";
-import { get, type Level } from "../lib/api";
+import { get, levelPrefix, type Level, type Profile } from "../lib/api";
 import { useAuth, madeUpMail } from "../lib/auth";
 import { useRequireAuth } from "../lib/authToast";
 import { AVATAR_DEFAULT } from "../lib/avatar";
 import { Dropdown, MenuRadios } from "../components/Menu";
 import { Picker } from "../components/Picker";
-import { TextBox, SubmitButton, emailRule, passwordRule } from "../components/LoginDialog";
+import { TextBox, SubmitButton, emailRule, passwordRule } from "../components/Login";
 import { GoogleIcon } from "../components/icons";
 import { BTN_DESTRUCTIVE, BTN_OUTLINE, BTN_PRIMARY, Confirm, Toggle } from "../components/SettingsDialog";
 import { act, toast } from "../components/Toaster";
-import { useDecoration } from "../components/Avatar";
-import { useQueryClient } from "@tanstack/react-query";
+import { Avatar } from "../components/Avatar";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { applyTheme, readTheme, saveTheme, DEFAULT_HEX } from "../lib/theme";
 import { COUNTRIES } from "../lib/countries";
 
@@ -31,7 +31,6 @@ export const Route = createFileRoute("/settings")({ head: () => ({ meta: [{ titl
 const SECTION = "w-full max-w-full flex flex-col gap-3 sm:gap-4 p-4 sm:p-6 box-border rounded-lg border bg-background shadow-sm overflow-x-hidden";
 const FIELD = "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
 const AREA = "flex w-full min-h-10 max-h-30 rounded-md bg-background-light hover:bg-background-semilight px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content max-w-none";
-const SUBMIT = "cursor-pointer items-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2 flex justify-center disabled:cursor-not-allowed w-full";
 const NOTE = "text-secondary-light p-0 m-0 wrap-break-word leading-snug";
 const TEXT = "text-secondary-light mb-2 wrap-break-word leading-relaxed";
 const WRAP_BTN = "inline-flex cursor-pointer items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg px-4 py-2 w-fit h-fit whitespace-normal";
@@ -39,9 +38,9 @@ const A_LINK = "text-primary font-semibold hover:underline";
 
 function Section({ title, children, className, danger }: { title: string; children: ReactNode; className?: string; danger?: boolean }) {
   return (
-    <section className={clsx(SECTION, danger ? "border-destructive" : "border-border", className ?? "wrap-break-word")}>
-      <h2 className={clsx("text-xl sm:text-2xl font-semibold", danger ? "text-destructive" : "text-secondary-foreground")}>{title}</h2>
-      <div role="none" className={clsx("shrink-0 h-0.5 w-12 sm:w-16", danger ? "bg-destructive" : "bg-secondary-foreground")} />
+    <section className={cn(SECTION, danger ? "border-destructive" : "border-border", className ?? "wrap-break-word")}>
+      <h2 className={cn("text-xl sm:text-2xl font-semibold", danger ? "text-destructive" : "text-secondary-foreground")}>{title}</h2>
+      <div role="none" className={cn("shrink-0 h-0.5 w-12 sm:w-16", danger ? "bg-destructive" : "bg-secondary-foreground")} />
       {children}
     </section>
   );
@@ -62,7 +61,7 @@ function Settings() {
   if (!allowed) return <PagePending />;
   return (
     <div className="w-full max-w-screen h-[calc(100vh-150px)] bg-background-dark rounded-xl flex flex-col box-border wrap-break-word p-2 sm:p-4 md:p-6 lg:p-8 overflow-x-hidden">
-      <ScrollView root="relative flex min-h-0 flex-col overflow-hidden w-full h-[calc(100vh-150px)] overflow-x-hidden"><div className="pt-2 pb-2">
+      <ScrollArea className="w-full h-[calc(100vh-150px)] overflow-x-hidden"><div className="pt-2 pb-2">
         <div className="py-6">
           <h1 className="text-secondary-foreground text-2xl sm:text-3xl lg:text-5xl font-bold mb-6 sm:mb-8 text-center wrap-break-word">Settings</h1>
           <div className="w-full overflow-x-auto px-0.5 sm:px-0">
@@ -71,7 +70,7 @@ function Settings() {
             </main>
           </div>
         </div>
-      </div></ScrollView>
+      </div></ScrollArea>
     </div>
   );
 }
@@ -162,8 +161,9 @@ function SignedIn() {
   });
   const submitWith = (f: { handleSubmit: () => unknown }) => (e: React.FormEvent) => { e.preventDefault(); e.stopPropagation(); f.handleSubmit(); };
   const errs = (m: { isTouched: boolean; isValid: boolean; errors: unknown[] }, tried: boolean) => ((tried || m.isTouched) && !m.isValid ? (m.errors as { message?: string }[]) : null);
+  // your featured badge sits on the picture here too
+  const badge = useQuery({ queryKey: ["featured", name], enabled: !!name, queryFn: () => get<Profile>("/users/" + encodeURIComponent(name)).then((p) => p.featured_badge ?? null, () => null) }).data;
   // AREDL's Refresh Avatar: pulls your picture (and decoration) from Discord again, or from Google for an account without Discord.
-  const myDeco = useDecoration(name);
   const qc = useQueryClient();
   const whole = (avatar: string) => ({ uid: A.user!.uid, avatar, banner: prof.banner, cc: saved.current.cc, st: prof.st, ts: Date.now() });
   const refreshAvatar = async () => {
@@ -213,7 +213,7 @@ function SignedIn() {
             <div className="w-2/3">
               <div className="flex flex-col w-full">
                 <label htmlFor="global_name">Global name:</label>
-                <input id="global_name" type="text" className={clsx(FIELD, "field-sizing-content max-w-none")} placeholder="Enter your global name" value={name} disabled title="Usernames can't be changed. Ask a list admin if you need a different one." />
+                <input id="global_name" type="text" className={cn(FIELD, "field-sizing-content max-w-none")} placeholder="Enter your global name" value={name} disabled title="Usernames can't be changed. Ask a list admin if you need a different one." />
               </div>
               <form.Field name="description">{(f) => (
                 <div className="flex flex-col w-full">
@@ -223,14 +223,14 @@ function SignedIn() {
               )}</form.Field>
             </div>
             <div className="flex w-1/3 flex-col gap-4 items-center">
-              <div className="relative inline-block shrink-0 overflow-visible size-32"><img alt="Avatar" className="size-9 rounded-full w-full h-full" referrerPolicy="no-referrer" src={prof.avatar || AVATAR_DEFAULT} />{myDeco && <img alt="Discord Avatar Decoration" className="pointer-events-none absolute left-1/2 top-1/2 z-10 size-[120%] max-w-none -translate-x-1/2 -translate-y-1/2 object-contain" src={myDeco} />}</div>
+              <Avatar name={name} src={prof.avatar || AVATAR_DEFAULT} badge={badge} smallBadge className="size-32" />
               <button type="button" className={BTN_PRIMARY} onClick={refreshAvatar}><RefreshCcw />Refresh Avatar</button>
             </div>
           </div>
           <div className="flex flex-col w-full">
             <form.Field name="country">{(f) => <FieldLabel htmlFor="country" label="Country:" errors={errs(f.state.meta, tried)} />}</form.Field>
             <p className={NOTE}>{ccLocked ? "Note: You have already set your country. Please contact a staff member to be able to change it." : "Note: You can only set your country once. After it has been set, you will have to contact a staff member to change it again."}</p>
-            <button type="button" id="country" disabled={ccLocked} className={clsx(ccLocked ? BTN_OUTLINE.replace("cursor-pointer ", "") : BTN_OUTLINE, "w-fit max-w-none", ccLocked && "opacity-50 cursor-not-allowed")} onClick={() => setPick("country")}>
+            <button type="button" id="country" disabled={ccLocked} className={cn(ccLocked ? BTN_OUTLINE.replace("cursor-pointer ", "") : BTN_OUTLINE, "w-fit max-w-none", ccLocked && "opacity-50 cursor-not-allowed")} onClick={() => setPick("country")}>
               <span className="text-secondary-foreground flex gap-2 items-center">{!cc ? "None" : <><img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain" src={"/assets/flags/" + cc + ".svg"} alt="" />{country ? country[1] : "Unknown"}</>}</span>
             </button>
           </div>
@@ -262,7 +262,7 @@ function SignedIn() {
             </div>
           </div>
          </>)}</form.Subscribe>
-          <button type="submit" disabled={busy} className={SUBMIT}><p>Save Changes</p></button>
+          <SubscribeButton form={form} label="Save Changes" className="w-full" disabled={busy} />
         </form>
       </Section>
 
@@ -285,17 +285,17 @@ function SignedIn() {
           <div className="flex flex-col">
             <label htmlFor="clan_notifications">Clan notifications</label>
             <p className={NOTE}>You can choose here if you want to receive notifications when submissions from other members of your clan get accepted (either only if no other member has completed the same level yet, or all completions</p>
-            <Dropdown align="start" wrapClass="w-fit" trigger={(open) => (
+            <Dropdown align="start" trigger={(open) => (
               <button type="button" className="focus:outline-none">
                 <div id="clan_notifications" className="flex items-center max-w-full rounded-md bg-background-light p-4 text-lg ring-offset-background cursor-pointer hover:bg-background-semilight transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-secondary-foreground w-fit">
-                  {["None", "Only first clan completions", "All"][Number(cnv)] ?? "None"}<ChevronDown className={clsx("min-h-5 min-w-5 max-h-5 max-w-5 transition-all text-primary", open && "transform rotate-180")} />
+                  {["None", "Only first clan completions", "All"][Number(cnv)] ?? "None"}<ChevronDown className={cn("min-h-5 min-w-5 max-h-5 max-w-5 transition-all text-primary", open && "transform rotate-180")} />
                 </div>
               </button>
             )}>
               <MenuRadios value={cnv} onChange={(v) => listForm.setFieldValue("clan_notifications", v)} options={["None", "Only first clan completions", "All"].map((l, i) => ({ value: String(i), label: l }))} />
             </Dropdown>
           </div>
-          <button type="submit" className={SUBMIT}><p>Save Changes</p></button>
+          <SubscribeButton form={listForm} label="Save Changes" className="w-full" />
         </form>
       </Section>
 
@@ -306,8 +306,8 @@ function SignedIn() {
               <div className="flex flex-col w-full gap-2">
                 <p className="text-secondary-light wrap-break-word leading-relaxed">You can request here for your account to be merged with a placeholder account (one that was created automatically after the data migration from the previous website, or because you created/verified/published a level on the list).</p>
                 <div className="flex flex-col lg:flex-row w-full max-w-full gap-2">
-                  <button type="button" className={clsx(BTN_OUTLINE, "w-fit gap-1 text-secondary-foreground")} onClick={() => setPick("merge")}>Selected User:<span className="text-secondary-light">{merge || "None"}</span></button>
-                  <button type="button" className={clsx(BTN_PRIMARY, "w-full")} onClick={() => { if (merge) act({ loading: "Submitting merge request...", error: "Failed to submit merge request: ", success: () => "Submitted merge request for " + merge }, () => A.call<{ target: string }>("mergeReq", { target: merge })); }}>Submit merge request</button>
+                  <button type="button" className={cn(BTN_OUTLINE, "w-fit gap-1 text-secondary-foreground")} onClick={() => setPick("merge")}>Selected User:<span className="text-secondary-light">{merge || "None"}</span></button>
+                  <button type="button" className={cn(BTN_PRIMARY, "w-full")} onClick={() => { if (merge) act({ loading: "Submitting merge request...", error: "Failed to submit merge request: ", success: () => "Submitted merge request for " + merge }, () => A.call<{ target: string }>("mergeReq", { target: merge })); }}>Submit merge request</button>
                 </div>
               </div>
             </Section>
@@ -325,7 +325,7 @@ function SignedIn() {
               <div className="flex flex-col justify-center ml-4 w-2xs">
                 <h3 className="text-lg font-semibold">Discord</h3>
                 {dc ? <><p>{dc.name}</p>{dc.at ? <p className="text-secondary-light">Added on {new Date(dc.at).toLocaleDateString()}</p> : null}</>
-                  : <button type="button" className={clsx(BTN_PRIMARY, "w-fit")} onClick={linkDiscord}><Plus />Connect</button>}
+                  : <button type="button" className={cn(BTN_PRIMARY, "w-fit")} onClick={linkDiscord}><Plus />Connect</button>}
               </div>
               {dc && !own && <button type="button" aria-label="Change the connected Discord account" className="ml-2 size-8 cursor-pointer hover:text-secondary-light self-center" onClick={linkDiscord}><Pencil /></button>}
             </div>
@@ -337,7 +337,7 @@ function SignedIn() {
               <div className="flex gap-2 ml-4 w-2xs items-center">
                 <div className="flex flex-col justify-center">
                   <h3 className="text-lg font-semibold">Google</h3>
-                  {google ? <p>{google.email || google.displayName}</p> : <button type="button" className={clsx(BTN_PRIMARY, "w-fit")} onClick={() => act({ loading: "Connecting account...", error: "Failed to connect account: ", success: "Google account connected" }, async () => { const e = await A.linkGoogle(); return { ok: !e, message: e }; })}><Plus />Connect</button>}
+                  {google ? <p>{google.email || google.displayName}</p> : <button type="button" className={cn(BTN_PRIMARY, "w-fit")} onClick={() => act({ loading: "Connecting account...", error: "Failed to connect account: ", success: "Google account connected" }, async () => { const e = await A.linkGoogle(); return { ok: !e, message: e }; })}><Plus />Connect</button>}
                 </div>
               </div>
             </div>
@@ -352,9 +352,9 @@ function SignedIn() {
         <div>
           <p className={TEXT}>The <a className={A_LINK} href="/api/v2" target="_blank" rel="noopener">Timmylist REST API</a> is publicly available, and you can refer to the <a className={A_LINK} href="/api/v2/docs" target="_blank" rel="noopener">API documentation</a>. To use authenticated endpoints, you must provide your API Key in the header, as a bearer token authorization header (See the documentation for more information). You can create a new API key below:</p>
           <label htmlFor="api-key-lifetime">API Key lifetime (in minutes):</label>
-          <input id="api-key-lifetime" type="text" className={clsx(FIELD, "w-full h-fit whitespace-normal")} placeholder="API Key lifetime (in minutes) (up to 1 year)" value={life} onChange={(e) => { const v = e.target.value; if (/^\d*$/.test(v)) setLife(v && Number(v) > 525600 ? "525600" : v); }} />
+          <input id="api-key-lifetime" type="text" className={cn(FIELD, "w-full h-fit whitespace-normal")} placeholder="API Key lifetime (in minutes) (up to 1 year)" value={life} onChange={(e) => { const v = e.target.value; if (/^\d*$/.test(v)) setLife(v && Number(v) > 525600 ? "525600" : v); }} />
           <div className="flex flex-wrap flex-row gap-3 my-2">
-            <button type="button" className={clsx(WRAP_BTN, "bg-primary text-primary-foreground hover:bg-accent")} onClick={async () => {
+            <button type="button" className={cn(WRAP_BTN, "bg-primary text-primary-foreground hover:bg-accent")} onClick={async () => {
               // AREDL: without a lifetime nothing happens; else "Creating API key..." then "API key created and copied to clipboard. Expiration date: …"
               if (!Number(life)) return;
               let exp = 0;
@@ -365,7 +365,7 @@ function SignedIn() {
                 return { ok: true };
               });
             }}>Create and copy API Key to clipboard</button>
-            <button type="button" className={clsx(WRAP_BTN, "bg-destructive text-destructive-foreground")} onClick={() => setAsk("revoke")}>Log out all sessions and revoke all API Keys</button>
+            <button type="button" className={cn(WRAP_BTN, "bg-destructive text-destructive-foreground")} onClick={() => setAsk("revoke")}>Log out all sessions and revoke all API Keys</button>
           </div>
         </div>
       </Section>
@@ -373,13 +373,13 @@ function SignedIn() {
       <Section title="Account Deletion" danger className="">
         <div>
           <p className={TEXT}>You can choose to delete your account here. The list staff will remove your account and your profile, and clear your Discord data. Some logs may still be retained for abuse prevention. Do note that your records and any levels you verified stay on the Timmylist, and your name will be converted back to a placeholder player instead.{delAt ? " You asked for your account to be deleted on " + new Date(delAt).toLocaleDateString() + "." : ""}</p>
-          <button type="button" className={clsx(WRAP_BTN, "bg-destructive text-destructive-foreground self-end")} onClick={() => setAsk("delete")}>Delete Account</button>
+          <button type="button" className={cn(WRAP_BTN, "bg-destructive text-destructive-foreground self-end")} onClick={() => setAsk("delete")}>Delete Account</button>
         </div>
       </Section>
 
-      {pick === "country" && <Picker title="Select Country" head="Country" value={cc} items={COUNTRIES.map(([c, n]) => ({ key: c, label: n, img: "/assets/flags/" + c + ".svg" }))} onClose={() => setPick("")} onSave={(v) => { if (v) { form.setFieldValue("country", v); form.setFieldMeta("country", (m) => ({ ...m, isTouched: true })); } setPick(""); }} />}
-      {pick === "background" && <Picker title="Select Level" head="Level" value={bglv} items={levels.filter((l) => beaten.includes(String(l.id))).map((l) => ({ key: String(l.id), label: (l.position ? "#" + l.position + " " : "") + l.name }))} onClose={() => setPick("")} onSave={(v) => { form.setFieldValue("background_level", v); form.setFieldMeta("background_level", (m) => ({ ...m, isTouched: true })); setPick(""); }} />}
-      {pick === "merge" && <Picker title="Select User" sub="Merge requests can only be used for accounts that haven't previously been linked to another discord account. If you cannot find your account here, ask the list staff." head="User" value={merge} items={players.filter((p) => p.toLowerCase() !== name.toLowerCase()).map((p) => ({ key: p, label: p }))} onClose={() => setPick("")} onSave={(v) => { setMerge(v); setPick(""); }} />}
+      {pick === "country" && <Picker kind="country" value={cc} items={COUNTRIES.map(([c, n]) => ({ key: c, label: n, img: "/assets/flags/" + c + ".svg" }))} onClose={() => setPick("")} onSave={(v) => { if (v) { form.setFieldValue("country", v); form.setFieldMeta("country", (m) => ({ ...m, isTouched: true })); } }} />}
+      {pick === "background" && <Picker kind="level" value={bglv} items={levels.filter((l) => beaten.includes(String(l.id))).map((l) => ({ key: String(l.id), label: l.name, prefix: levelPrefix(l) }))} onClose={() => setPick("")} onSave={(v) => { form.setFieldValue("background_level", v); form.setFieldMeta("background_level", (m) => ({ ...m, isTouched: true })); }} />}
+      {pick === "merge" && <Picker kind="user" sub="Merge requests can only be used for accounts that haven't previously been linked to another discord account. If you cannot find your account here, ask the list staff." value={merge} items={players.filter((p) => p.toLowerCase() !== name.toLowerCase()).map((p) => ({ key: p, label: p }))} onClose={() => setPick("")} onSave={setMerge} />}
       {ask === "delete" && <Confirm title="Confirm Account Deletion" button="Delete" text="Are you sure you want to delete your account? This action cannot be undone." destructive onClose={() => setAsk("")} onConfirm={async () => { const r = await A.call<{ t: number }>("delReq"); if (r.ok) { setDelAt(r.t || Date.now()); toast("Your request was sent. The staff will delete your account soon."); } else toast("Failed to delete user: " + (r.message || "Unknown error"), true); }} />}
       {ask === "revoke" && <Confirm title="Log out all sessions" text="Are you sure you want to log out of every device and revoke all your API keys? You will need to log in again." destructive onClose={() => setAsk("")} onConfirm={async () => { const r = await act({ loading: "Logging out all sessions...", error: "Failed to logout all sessions: ", success: "Logged out all sessions successfully" }, () => A.call("revokeAll")); if (r.ok) A.signOut(); }} />}
     </>
@@ -465,7 +465,7 @@ function ThemeSection() {
     window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
   };
   return (
-    <section className={clsx(SECTION, "border-border lg:w-[30%] min-w-0 self-stretch")}>
+    <section className={cn(SECTION, "border-border lg:w-[30%] min-w-0 self-stretch")}>
       <h2 className="text-xl sm:text-2xl font-semibold text-secondary-foreground">Website Theme</h2>
       <div role="none" className="shrink-0 h-0.5 w-12 sm:w-16 bg-secondary-foreground" />
       <div className="flex flex-col w-fit gap-2">

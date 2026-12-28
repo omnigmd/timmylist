@@ -1,23 +1,20 @@
-import type { ReactNode, Ref } from "react";
-import { ScrollArea } from "radix-ui";
+import type { CSSProperties, ReactNode, Ref } from "react";
+import { ScrollArea as Radix } from "radix-ui";
+import { cn } from "../../lib/cn";
 
-// AREDL's ScrollArea (Radix): the viewport hides the native bar, and a 10px track with a rounded theme-colour thumb
-// shows while you hover (type "hover", hidden 100ms after leaving). The root is "contents" by default so the bar sits
-// against the wrapper div each page already has (AREDL's "relative flex min-h-0 flex-col overflow-hidden" root);
-// pass `root` to give it real classes instead.
-// AREDL's viewport classes plus the caller's, each once
-const uniq = (c: string) => [...new Set(c.split(/\s+/).filter(Boolean))].join(" ");
+// AREDL's ScrollArea (Radix): the viewport hides the browser's own bar, and a 10px track with a rounded thumb in the
+// theme colour shows while you hover (it goes 100ms after you leave).
 // noBar: no scrollbar at all (AREDL's badges window scrolls without one)
-export function ScrollView({ className, children, root, viewRef, noBar }: { className?: string; children: ReactNode; root?: string; viewRef?: Ref<HTMLDivElement>; noBar?: boolean }) {
+export function ScrollArea({ className, viewportClassName, viewportRef, noBar, style, children }: { className?: string; style?: CSSProperties; viewportClassName?: string; viewportRef?: Ref<HTMLDivElement>; noBar?: boolean; children: ReactNode }) {
   return (
-    <ScrollArea.Root type="hover" scrollHideDelay={100} className={root ?? "contents"}>
-      <ScrollArea.Viewport ref={viewRef} className={uniq("min-h-0 flex-1 rounded-[inherit] [&>div]:block! " + (/(^|\s)px-/.test(className || "") ? "" : "px-3 ") + "w-full " + (className || ""))}>{children}</ScrollArea.Viewport>
+    <Radix.Root type="hover" scrollHideDelay={100} style={style} className={cn("relative flex min-h-0 flex-col overflow-hidden", className)}>
+      <Radix.Viewport ref={viewportRef} className={cn("min-h-0 flex-1 rounded-[inherit] [&>div]:block! px-3 w-full", viewportClassName)}>{children}</Radix.Viewport>
       {!noBar && (
-        <ScrollArea.Scrollbar orientation="vertical" className="bg-background-lighttransparent transition-colors h-full w-2.5">
-          <ScrollArea.Thumb className="bg-primary rounded-full transition-colors w-2.5 h-full" />
-        </ScrollArea.Scrollbar>
+        <Radix.Scrollbar orientation="vertical" className="bg-background-lighttransparent transition-colors h-full w-2.5">
+          <Radix.Thumb className="bg-primary rounded-full transition-colors w-2.5 h-full" />
+        </Radix.Scrollbar>
       )}
-      {!noBar && <ScrollArea.Corner />}
-    </ScrollArea.Root>
+      {!noBar && <Radix.Corner />}
+    </Radix.Root>
   );
 }

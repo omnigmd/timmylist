@@ -1,16 +1,17 @@
 import { TagsSelector } from "../components/TagsSelector";
 import { tagsFor } from "../lib/tags";
-import { ScrollView } from "../components/ui/scroll";
+import { NumberInput } from "../components/ui/form";
+import { ScrollArea } from "../components/ui/scroll";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, createFileRoute, useNavigate, useParams } from "@tanstack/react-router";
 import { ClockFading, Funnel, Star } from "lucide-react";
-import clsx from "clsx";
+import { cn } from "../lib/cn";
 import { get, type Change, type Level } from "../lib/api";
-import { SearchBar, Tabs } from "../components/aredl";
+import { SearchBar, ListTabs } from "../components/aredl";
 import { useList } from "../lib/url";
 import { centerIn, slideToInfo } from "../lib/ui";
 import { useAuth } from "../lib/auth";
-import { Box, BTN_DESTRUCTIVE, BTN_PRIMARY, BTN_SECONDARY, Dialog, Radios, SortArrow, SwitchRow } from "../components/SettingsDialog";
+import { Box, BTN_DESTRUCTIVE, BTN_PRIMARY, BTN_SECONDARY, CloseButton, Dialog, Radios, SortArrow, SwitchRow } from "../components/SettingsDialog";
 import { NLW_BORDER, NLW_ESTIMATES, NLW_HOVER, NLW_TEXT, NLW_TIERS } from "../lib/nlw";
 import { useIdl } from "../lib/idl";
 import { earliest, listAt } from "../lib/timeMachine";
@@ -58,7 +59,7 @@ function byRank(a: Ranked, b: Ranked) {
 function byEnjoyment(a: Level, b: Level) { const x = a.edel_enjoyment, y = b.edel_enjoyment; return !!x !== !!y ? (x ? -1 : 1) : x && y ? y - x : 0; }
 const ORDER = { rank: byRank, enjoyment: byEnjoyment, records: (a: Level, b: Level) => (b.records_count ?? 0) - (a.records_count ?? 0), creation_date: (a: Level, b: Level) => (b.level_id ?? 0) - (a.level_id ?? 0) };
 
-const RANGE_INPUT = "p-4 text-lg ring-offset-background transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 rounded-none hover:bg-transparent clamp-[text-sm-lg-clamp] w-18 px-2 py-1 text-center bg-transparent border-b border-secondary-light text-secondary-foreground focus:outline-none focus:border-primary";
+const RANGE_INPUT = "rounded-none hover:bg-transparent clamp-[text-sm-lg-clamp] w-18 px-2 py-1 text-center bg-transparent border-b border-secondary-light text-secondary-foreground focus:outline-none focus:border-primary";
 // AREDL's "List Search Settings" window
 function ListSettings({ value, view, platformer, onApply, onClose }: { levels: Level[]; value: Filters; view: View; platformer: boolean; onApply: (f: Filters, v: View) => void; onClose: () => void }) {
   const [f, setF] = useState<Filters>(value);
@@ -66,25 +67,25 @@ function ListSettings({ value, view, platformer, onApply, onClose }: { levels: L
   const set = (p: Partial<Filters>) => setF({ ...f, ...p });
   const H = "clamp-[text-lg-xl-clamp] font-semibold mb-2";
   const range = (k: keyof Filters["ranges"], label: string) => {
-    const r = f.ranges[k], put = (side: "from" | "to", s: string) => { const n = s.trim() === "" ? undefined : Number(s.replace(",", ".")); set({ ranges: { ...f.ranges, [k]: { ...r, [side]: n !== undefined && Number.isFinite(n) ? n : undefined } } }); };
+    const r = f.ranges[k], put = (side: "from" | "to", n: number | null) => set({ ranges: { ...f.ranges, [k]: { ...r, [side]: n ?? undefined } } });
     return (
       <div className="clamp-[mb-1-4-clamp] p-2 rounded-xl">
         <h3 className="clamp-[text-sm-lg-clamp] font-semibold capitalize">{label} :</h3>
         <div className="flex items-center space-x-2">
           <span className="clamp-[text-sm-lg-clamp] text-secondary-foreground">From</span>
-          <input type="text" className={RANGE_INPUT} value={r.from ?? ""} onChange={(e) => put("from", e.target.value)} />
+          <NumberInput decimalPlaces={2} aria-label={label + " from"} className={RANGE_INPUT} value={r.from ?? null} onChange={(n) => put("from", n)} />
           <span className="clamp-[text-sm-lg-clamp] text-secondary-foreground">to</span>
-          <input type="text" className={RANGE_INPUT} value={r.to ?? ""} onChange={(e) => put("to", e.target.value)} />
+          <NumberInput decimalPlaces={2} aria-label={label + " to"} className={RANGE_INPUT} value={r.to ?? null} onChange={(n) => put("to", n)} />
         </div>
       </div>
     );
   };
   return (
-    <Dialog title="List Search Settings" sub="Sort, filter, and display options for levels shown on the list." onClose={onClose}
+    <Dialog title="List Search Settings" sub="Sort, filter, and display options for levels shown on the list." onClose={onClose} footerClass="mb-1"
       footer={<>
-        <button type="button" className={BTN_PRIMARY} onClick={() => onApply(f, v)}>Apply</button>
-        <button type="button" className={BTN_SECONDARY} onClick={onClose}>Cancel</button>
-        <button type="button" className={BTN_DESTRUCTIVE} onClick={() => onApply(DEFAULT_FILTERS, { nlw_view_enabled: false, always_show_nlw_color_enabled: false, show_clan_completions: false })}>Reset all</button>
+        <CloseButton className={BTN_PRIMARY} onClick={() => onApply(f, v)}>Apply</CloseButton>
+        <CloseButton className={BTN_SECONDARY}>Cancel</CloseButton>
+        <CloseButton className={BTN_DESTRUCTIVE} onClick={() => onApply(DEFAULT_FILTERS, { nlw_view_enabled: false, always_show_nlw_color_enabled: false, show_clan_completions: false })}>Reset all</CloseButton>
       </>}>
       <div className="grid gap-4 md:grid-cols-6">
         <div className="md:col-span-2">
@@ -102,13 +103,12 @@ function ListSettings({ value, view, platformer, onApply, onClose }: { levels: L
         <div className="md:col-span-2">
           <h3 className={H}>Filters</h3>
           <div className="mb-4 bg-background-dark p-2 rounded-xl lg:h-[40vh]">
-            <div className="relative flex min-h-0 flex-col overflow-hidden h-full">
-              <ScrollView className="min-h-0 flex-1 px-3 w-full">
+            <ScrollArea className="h-full">
                 <div className="mb-4 p-2">
                   <h3 className="clamp-[text-sm-lg-clamp] font-semibold">Completion status:</h3>
                   <Radios className="flex flex-col gap-2 mb-2" value={f.completion_status} onChange={(k) => set({ completion_status: k })} options={[["all", "All Levels"], ["user_completed", "Completed by User"], ["user_uncompleted", "Not completed by User"], ["clan_completed", "Completed by Clan"], ["clan_uncompleted", "Not completed by Clan"]] as const} />
                   <Box id="favorited_by_user" on={f.favorited_by_user} onClick={() => set({ favorited_by_user: !f.favorited_by_user })} className="my-4" />
-                  <label htmlFor="favorited_by_user" className="ml-2 clamp-[text-sm-lg-clamp] cursor-pointer" onClick={() => set({ favorited_by_user: !f.favorited_by_user })}>Only show favorite levels</label>
+                  <label htmlFor="favorited_by_user" className="ml-2 clamp-[text-sm-lg-clamp]">Only show favorite levels</label>
                   <h3 className="clamp-[text-sm-lg-clamp] font-semibold mb-2">NLW Tiers:</h3>
                   <div className="flex flex-wrap gap-2">
                     {NLW_TIERS.map((t) => {
@@ -116,7 +116,7 @@ function ListSettings({ value, view, platformer, onApply, onClose }: { levels: L
                       return (
                         <div key={t} className="flex items-center space-x-2">
                           <Box id={t} on={on} onClick={flip} />
-                          <label htmlFor={t} className="clamp-[text-sm-lg-clamp] cursor-pointer" onClick={flip}>{t}</label>
+                          <label htmlFor={t} className="clamp-[text-sm-lg-clamp]">{t}</label>
                         </div>
                       );
                     })}
@@ -126,8 +126,7 @@ function ListSettings({ value, view, platformer, onApply, onClose }: { levels: L
                 {range("records", "records")}
                 {range("edel_enjoyment", "EDEL Enjoyment")}
                 {range("gddl_tier", "GDDL Tier")}
-              </ScrollView>
-            </div>
+              </ScrollArea>
           </div>
         </div>
         <div className="md:col-span-2">
@@ -145,12 +144,12 @@ function TimeMachine({ value, first, platformer, onApply, onClose }: { value?: s
   const [v, setV] = useState(() => local(value ? new Date(value) : new Date()));
   const firstText = first ? new Date(first.getTime() + first.getTimezoneOffset() * 60000).toLocaleString() : "the day its first level is placed";
   return (
-    <Dialog title="Time Machine" width="w-xl" onClose={onClose}
+    <Dialog title="Time Machine" className="w-xl" onClose={onClose} footerClass="mb-1"
       sub={"Enter the date you want to see the state of the list at. Note that the earliest available date is " + firstText + (platformer ? ", as that is when platformer was added on the website." : ", as that is when the Timmylist was first created.")}
       footer={<>
-        <button type="button" className={BTN_PRIMARY} onClick={() => { const d = new Date(v); onApply(Number.isNaN(d.getTime()) ? undefined : d.toISOString()); }}>Apply</button>
-        <button type="button" className={BTN_SECONDARY} onClick={onClose}>Cancel</button>
-        <button type="button" className={BTN_DESTRUCTIVE} onClick={() => onApply(undefined)}>Reset</button>
+        <CloseButton className={BTN_PRIMARY} onClick={() => { const d = new Date(v); onApply(Number.isNaN(d.getTime()) ? undefined : d.toISOString()); }}>Apply</CloseButton>
+        <CloseButton className={BTN_SECONDARY}>Cancel</CloseButton>
+        <CloseButton className={BTN_DESTRUCTIVE} onClick={() => onApply(undefined)}>Reset</CloseButton>
       </>}>
       <div className="flex flex-col">
         <input id="time_machine" type="datetime-local" value={v} max={local(new Date())} onChange={(e) => setV(e.target.value)}
@@ -233,28 +232,25 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
         search={((old: Record<string, unknown>) => ({ ...old, records: undefined })) as never}
         activeProps={{}}
         onClick={slideToInfo}
-        className={clsx(
-          "p-1.5 rounded-md my-0.5 group flex w-full items-center transition cursor-pointer focus-visible:bg-primary focus-visible:text-primary-foreground outline-none",
-          tier ? "border-l-8 " + tier : "pl-3.5",
-          !on && showTier && l.nlw_tier && NLW_HOVER[l.nlw_tier],
-          on ? "bg-primary hover:bg-primary text-primary-foreground hover:text-primary-foreground transition-none" : beaten ? "bg-confirm/60 hover:bg-confirm/90" : "bg-background-lighttransparent hover:bg-secondary-light",
-          !on && clan && "inset-ring-3 inset-ring-confirm/30 hover:inset-ring-0",
-        )}
+        className={cn("p-1.5 rounded-md my-0.5 group flex w-full items-center transition cursor-pointer focus-visible:bg-primary focus-visible:text-primary-foreground outline-none", tier ? ["border-l-8", tier] : "pl-3.5") + " " +
+          (on ? "bg-primary hover:bg-primary text-primary-foreground hover:text-primary-foreground transition-none"
+            : cn("bg-background-lighttransparent hover:bg-secondary-light", clan && "inset-ring-3 inset-ring-confirm/30 hover:inset-ring-0", showTier && l.nlw_tier && NLW_HOVER[l.nlw_tier], beaten && "bg-confirm/60 hover:bg-confirm/90"))}
       >
         <p className="w-20 text-center clamp-[text-xl-2xl-clamp] lg:clamp-[text-sm-lg-clamp]">{l.position ? "#" + l.position : "-"}</p>
         <p className="text-start clamp-[text-xl-2xl-clamp] lg:clamp-[text-sm-lg-clamp] truncate ">{l.name}{" "}{l.idl !== -1 && <span className="text-secondary-light"> (IDL #{l.idl})</span>}</p>
         <Star fill={fav ? "currentColor" : "none"} onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleFav(String(l.id)); }}
-          className={clsx("size-6.5 ml-auto cursor-pointer transition-opacity", fav ? "opacity-80 group-hover:opacity-100" : "opacity-0 group-hover:opacity-80 hover:opacity-100")} />
+          className={cn("size-6.5 ml-auto cursor-pointer transition-opacity", fav ? "opacity-80 group-hover:opacity-100" : "opacity-0 group-hover:opacity-80 hover:opacity-100")} />
       </Link>
     );
   };
   return (
     <section className="flex shrink-0 w-screen snap-center overflow-y-hidden lg:snap-none lg:shrink lg:basis-1/4 lg:min-w-0 lg:flex-col lg:w-max lg:flex-1 h-full lg:overflow-x-hidden bg-background-dark rounded-2xl">
       <div className="flex flex-col items-center gap-4 w-full">
-        <div className="pt-4 pb-2 w-5/6">
-          {/* AREDL: the other list opens clean, without the search, filters or time machine date */}
-          <Tabs size="md" tabs={[{ value: "classic", label: "classic" }, { value: "platformer", label: "platformer" }]} value={mode} onChange={(m) => { const first = levels.filter((l) => !!l.platformer === (m === "platformer")).sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9))[0]; if (first) nav({ to: "/list/$id", params: { id: String(first.id) }, search: m === "platformer" ? { list: m } : {} } as never); else nav({ to: "/list", search: m === "platformer" ? { list: m } : {} } as never); }} />
-        </div>
+        {/* AREDL: the other list opens clean, without the search, filters or time machine date */}
+        <ListTabs className="pt-4 pb-2 w-5/6" size="md" value={mode} onChange={(m) => {
+          const first = levels.filter((l) => !!l.platformer === (m === "platformer")).sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9))[0], search = m === "platformer" ? { list: m } : {};
+          nav((first ? { to: "/list/$id", params: { id: String(first.id) }, search } : { to: "/list", search }) as never);
+        }} />
         <div className="flex justify-between items-center mb-2 w-11/12">
           <SearchBar value={sp.search || ""} onChange={(q) => setSearch({ search: q || undefined })} />
           <button type="button" aria-label="Open list filters" onClick={() => setOpen("filters")} className="relative mx-2 transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer">
@@ -266,11 +262,10 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
             {sp.time_machine && <span className="absolute -right-1 -top-0.5 size-2.5 rounded-full bg-primary" />}
           </button>
           {open === "filters" && <ListSettings levels={levels} platformer={mode === "platformer"} value={filters} view={view} onClose={() => setOpen("")}
-            onApply={(f, v) => { setView(v); try { localStorage.setItem(VIEW_KEY, JSON.stringify(v)); } catch { /* not saved */ } setSearch({ filters: isDefault(f) ? undefined : f }); setOpen(""); }} />}
-          {open === "time" && <TimeMachine value={sp.time_machine} platformer={mode === "platformer"} first={earliest(changes.filter((c) => !!c.platformer === (mode === "platformer")))} onClose={() => setOpen("")} onApply={(iso) => { setSearch({ time_machine: iso }); setOpen(""); }} />}
+            onApply={(f, v) => { setView(v); try { localStorage.setItem(VIEW_KEY, JSON.stringify(v)); } catch { /* not saved */ } setSearch({ filters: isDefault(f) ? undefined : f }); }} />}
+          {open === "time" && <TimeMachine value={sp.time_machine} platformer={mode === "platformer"} first={earliest(changes.filter((c) => !!c.platformer === (mode === "platformer")))} onClose={() => setOpen("")} onApply={(iso) => setSearch({ time_machine: iso })} />}
         </div>
-        <div className="relative flex min-h-0 flex-col overflow-hidden h-[calc(100vh-305px)] w-full">
-          <ScrollView className="min-h-0 flex-1 px-3 w-full">
+        <ScrollArea className="h-[calc(100vh-305px)] w-full">
             {sections.map((s) => (
               <div key={s.tier || s.label || "all"}>
                 {/* AREDL: under the main list come the LEGACY and PENDING lists, each with a grey divider */}
@@ -285,7 +280,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
                 )}
                 {s.tier && (
                   <div className="py-2">
-                    <div className={clsx("flex items-center gap-3", NLW_TEXT[s.tier])}>
+                    <div className={cn("flex items-center gap-3", NLW_TEXT[s.tier])}>
                       <div role="none" data-orientation="horizontal" className="w-full flex-1 bg-current h-1" />
                       <span className="font-semibold uppercase text-center text-inherit">{s.tier}</span>
                       <div role="none" data-orientation="horizontal" className="w-full flex-1 bg-current h-1" />
@@ -297,8 +292,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
             ))}
             {/* AREDL: a little surprise for anyone who travels back to 1987 */}
             {tm?.getFullYear() === 1987 && <img className="object-contain drop-shadow-2xl" src="https://aredl.net/assets/1987.webp" alt="1987 easter egg" />}
-          </ScrollView>
-        </div>
+          </ScrollArea>
       </div>
     </section>
   );

@@ -1,12 +1,13 @@
 // AREDL's country and clan profile pages: the flag (or clan tag), totals and members on the left,
 // the levels its players beat and made on the right.
-import { ScrollView } from "./ui/scroll";
+import { ScrollArea } from "./ui/scroll";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Tooltip } from "radix-ui";
 import { Link } from "@tanstack/react-router";
 import { Crown, Smartphone } from "lucide-react";
 import { get, type Badge, type LeaderboardEntry, type Level, type Record as Rec } from "../lib/api";
-import { Flag, LevelRow, NO_ROWS, SearchBar, Tabs, UserChip, fmtDate, fmtTime, pointsText } from "./aredl";
+import { Flag, LevelRow, ListTabs, NO_ROWS, Rows, SearchBar, TabPanel, Tabs, UserChip, fmtDate, fmtTime, pointsText } from "./aredl";
+import { cn } from "../lib/cn";
 import { GroupPoints, PROFILE_TIP, Rankings } from "./ProfileParts";
 import { VideoIcon } from "./VideoIcon";
 import { Dialog } from "./SettingsDialog";
@@ -31,9 +32,9 @@ function GroupRecords({ kind, group, members, level, onClose }: { kind: "country
   useEffect(() => { get<Rec[]>("/levels/" + encodeURIComponent(String(level.id)) + "/records").then((r) => setRecs(r.filter((x) => members.has(x.submitted_by.name.toLowerCase())).sort((a, b) => (Date.parse(a.achieved_at || "") || 9e15) - (Date.parse(b.achieved_at || "") || 9e15))), () => {}); }, [level.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const n = recs.length;
   return (
-    <Dialog width="w-2xl" title={(kind === "clan" ? "Clan" : "Country") + " Records for " + level.name} onClose={onClose}
+    <Dialog noScroll className="w-2xl" title={(kind === "clan" ? "Clan" : "Country") + " Records for " + level.name} onClose={onClose}
       sub={n + " member" + (n !== 1 ? "s" : "") + " of " + group + " " + (n !== 1 ? "have" : "has") + " completed this level."}>
-      <div className="min-h-0 flex-1 mt-3">
+      <ScrollArea className="flex-1 mt-3">
         {recs.map((r) => (
           <div key={r.submitted_by.name} className="flex justify-between items-center">
             <div className="flex gap-x-1 items-center justify-start"><Flag cc={r.submitted_by.country} size="lg" /></div>
@@ -50,7 +51,7 @@ function GroupRecords({ kind, group, members, level, onClose }: { kind: "country
             </div>
           </div>
         ))}
-      </div>
+      </ScrollArea>
     </Dialog>
   );
 }
@@ -76,15 +77,13 @@ export function GroupProfile({ head, title, sub, classic, platformer, levels, ki
   const [cq, setCq] = useState("");
   const [rec, setRec] = useState<{ id: number | string; name: string } | null>(null);
   const people = (id: number | string) => { const l = lv(id); return { publisher: l?.publisher ?? null, creators: l?.creators ?? [] }; };
-  const madeShown = (list: Group["created"]) => list.filter((l) => { const x = cq.trim().toLowerCase(), p = people(l.id); return !x || [l.name, p.publisher || "", ...p.creators].some((t) => t.toLowerCase().includes(x)); });
-  const made = group.created;
+  const made = group.created, ck = cq.trim().toLowerCase(), madeShown = made.filter((l) => { const p = people(l.id); return !ck || [l.name, p.publisher || "", ...p.creators].some((t) => t.toLowerCase().includes(ck)); }); // AREDL: names of the people count too
   return (
     <main className="h-full flex justify-center">
       <div className="flex flex-col items-center gap-4 w-full h-full bg-background-dark rounded-2xl py-4">
         <div className="flex flex-col lg:flex-row w-full justify-center items-center lg:items-start lg:justify-start">
           <div className="flex flex-col w-full lg:w-2/6 lg:px-2">
-            <div className="relative flex min-h-0 flex-col overflow-hidden lg:p-4 lg:h-[calc(100vh-150px)]">
-              <ScrollView className="min-h-0 flex-1 px-3 w-full">
+            <ScrollArea className="lg:p-4 lg:h-[calc(100vh-150px)]">
                 <div className="flex flex-col items-center text-center w-full">
                   {head}
                   <div className={"flex items-center justify-center gap-2 " + (kind === "clan" ? "mb-1" : "mb-2")}>
@@ -92,9 +91,7 @@ export function GroupProfile({ head, title, sub, classic, platformer, levels, ki
                   </div>
                 </div>
                 {sub}
-                <div className="w-10/12 mx-auto">
-                  <Tabs size="md" tabs={[{ value: "classic", label: "Classic (" + total(classic) + ")" }, { value: "platformer", label: "Platformer (" + total(platformer) + ")" }]} value={mode} onChange={setMode} />
-                </div>
+                <ListTabs className="w-10/12 mx-auto" size="md" counts={[total(classic), total(platformer)]} value={mode} onChange={setMode} />
                 <div className="flex justify-evenly items-center mt-6"><GroupPoints label="Level Points" value={group.ranks?.level_points ?? group.level_points} /></div>
                 <Rankings title={kind === "clan" ? "Clan Rankings" : "Rankings"} icon="globalRank" rows={[["Points Rank", group.ranks?.points], ["Timmy Count Rank", group.ranks?.count], ["Hardest Level Rank", group.ranks?.hardest]]} />
                 {kind === "clan" && (
@@ -117,35 +114,27 @@ export function GroupProfile({ head, title, sub, classic, platformer, levels, ki
                   </>
                 )}
                 {foot}
-              </ScrollView>
-            </div>
+              </ScrollArea>
           </div>
           <section className="w-full p-2 lg:px-8 lg:w-4/6 text-justify">
-            <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + total(group) + ")" }, { value: "created", label: "Created (" + made.length + ")" }]} value={tab} onChange={setTab} />
-            <div role="tabpanel" className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"><div role="tabpanel" className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 w-full h-[calc(100vh-240px)]">
-              <ScrollView root="relative flex flex-col overflow-hidden h-full min-h-0 w-full">
-                {tab === "completed" && (done.length ? (
-                  <>
-                    <Filters q={q} setQ={setQ}><SortMenus by={by} setBy={setBy} desc={desc} setDesc={setDesc} /></Filters>
-                    <div className="min-h-0 flex-1 w-full">
-                      {!shown.length && <p className={NO_ROWS}>No results found.</p>}
-                      {shown.map((c) => (
-                        <LevelRow key={String(c.level.id)} id={c.level.id} position={c.level.position} name={c.level.name} sub={[pointsText(c.level.position, c.level.points, legacy(c.level.id)), c.completion_time ? "Time: " + fmtTime(c.completion_time) : fmtDate(c.achieved_at)].filter(Boolean).join(" | ")} thumb={lv(c.level.id)?.thumbnail} grey={legacy(c.level.id)} mobile={c.mobile} video={c.video_url} onClick={() => setRec(c.level)} by={c.verifier && members.has(c.verifier.toLowerCase()) ? { label: "Verified by:", name: c.verifier } : { label: "First completed by:", name: c.first_by }} />
-                      ))}
-                    </div>
-                  </>
-                ) : <p className={NO_ROWS}>No players in this {kind === "clan" ? "clan" : "country"} have any records.</p>)}
-                {tab === "created" && (made.length ? (
-                  <>
-                    <Filters q={cq} setQ={setCq} />
-                    <div className="min-h-0 flex-1 w-full">
-                      {!madeShown(made).length && <p className={NO_ROWS}>No results found.</p>}
-                      {madeShown(made).map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub="" thumb={lv(l.id)?.thumbnail} grey={legacy(l.id)} people={people(l.id)} />)}
-                    </div>
-                  </>
-                ) : <p className={NO_ROWS}>{kind === "clan" ? "No players in this clan have published or created any Timmy levels." : "No players in this country have created or published any Timmy levels."}</p>)}
-              </ScrollView>
-            </div></div>
+            <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + total(group) + ")" }, { value: "created", label: "Created (" + made.length + ")" }]} value={tab} onChange={setTab}>
+              <TabPanel value="completed" className="w-full h-[calc(100vh-240px)]">
+                {done.length ? (
+                  <RowTable q={q} setQ={setQ} menus={<SortMenus by={by} setBy={setBy} desc={desc} setDesc={setDesc} />}>
+                    {shown.map((c) => (
+                      <LevelRow key={String(c.level.id)} id={c.level.id} position={c.level.position} name={c.level.name} sub={[pointsText(c.level.position, c.level.points, legacy(c.level.id)), c.completion_time ? "Time: " + fmtTime(c.completion_time) : fmtDate(c.achieved_at)].filter(Boolean).join(" | ")} thumb={lv(c.level.id)?.thumbnail} grey={legacy(c.level.id)} mobile={c.mobile} video={c.video_url} onClick={() => setRec(c.level)} by={c.verifier && members.has(c.verifier.toLowerCase()) ? { label: "Verified by:", name: c.verifier } : { label: "First completed by:", name: c.first_by }} />
+                    ))}
+                  </RowTable>
+                ) : <p className={NO_ROWS}>No players in this {kind === "clan" ? "clan" : "country"} have any records.</p>}
+              </TabPanel>
+              <TabPanel value="created" className="w-full h-[calc(100vh-240px)]">
+                {made.length ? (
+                  <RowTable q={cq} setQ={setCq}>
+                    {madeShown.map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub="" thumb={lv(l.id)?.thumbnail} grey={legacy(l.id)} people={people(l.id)} />)}
+                  </RowTable>
+                ) : <p className={NO_ROWS}>{kind === "clan" ? "No players in this clan have published or created any Timmy levels." : "No players in this country have created or published any Timmy levels."}</p>}
+              </TabPanel>
+            </Tabs>
             {rec && <GroupRecords kind={kind} group={kind === "clan" ? groupName || title : title} members={members} level={rec} onClose={() => setRec(null)} />}
           </section>
         </div>
@@ -154,17 +143,23 @@ export function GroupProfile({ head, title, sub, classic, platformer, levels, ki
   );
 }
 
-// AREDL's search (and sort) bar that slides open over a profile's rows when you hover the top, and stays while it is in use
-export function Filters({ q, setQ, children }: { q: string; setQ: (v: string) => void; children?: ReactNode }) {
+// AREDL's table of rows (TableWithThumbnails): the search and sort bar slides open when you hover the top and stays while it is in use
+export function RowTable({ q, setQ, menus, children }: { q?: string; setQ?: (v: string) => void; menus?: ReactNode; children: ReactNode[] }) {
   return (
-    <div className="group relative z-10 px-2 shrink-0">
-      <div className="absolute inset-x-0 top-0 h-8 z-0" />
-      <div className={"pt-2 mb-2 relative z-10 overflow-hidden max-h-0 opacity-0 transition-all duration-300 ease-in-out group-hover:max-h-16 group-hover:opacity-100 focus-within:max-h-16 focus-within:opacity-100 has-[[data-state=open]]:max-h-16 has-[[data-state=open]]:opacity-100" + (q ? " max-h-16 opacity-100" : "")} style={q ? { maxHeight: "4rem", opacity: 1 } : undefined}>
-        <div className="flex gap-2 justify-start">
-          <SearchBar value={q} onChange={setQ} variant="profile" />
-          {children}
+    <ScrollArea className="h-full min-h-0 w-full">
+      {setQ && (
+        <div className="group relative z-10 px-2 shrink-0">
+          <div className="absolute inset-x-0 top-0 h-8 z-0" />
+          <div className={cn("pt-2 mb-2 relative z-10 overflow-hidden max-h-0 opacity-0 transition-all duration-300 ease-in-out group-hover:max-h-16 group-hover:opacity-100 focus-within:max-h-16 focus-within:opacity-100 has-[[data-state=open]]:max-h-16 has-[[data-state=open]]:opacity-100", q && "max-h-16 opacity-100")}>
+            <div className="flex gap-2 justify-start">
+              <SearchBar value={q || ""} onChange={setQ} variant="profile" />
+              {menus}
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      )}
+      {!children.length && <p className={NO_ROWS}>No results found.</p>}
+      <div className="min-h-0 flex-1 w-full"><Rows>{children}</Rows></div>
+    </ScrollArea>
   );
 }

@@ -1,16 +1,17 @@
 import { Load, PagePending } from "../components/Load";
-import { ScrollView } from "../components/ui/scroll";
+import { ScrollArea } from "../components/ui/scroll";
 import { useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Check, Ellipsis, ExternalLink, LogOut, Plus, Trash, X } from "lucide-react";
-import clsx from "clsx";
+import { cn } from "../lib/cn";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
-import { FieldLabel } from "../components/ui/form";
+import { FieldLabel, SubscribeButton } from "../components/ui/form";
+import { DataTable } from "../components/ui/table";
 import { useAuth } from "../lib/auth";
 import { useRequireAuth } from "../lib/authToast";
 import { Avatar } from "../components/Avatar";
-import { Dropdown, MENU_ITEM, MENU_SEPARATOR, MenuItem, MenuLabel, MenuSep } from "../components/Menu";
+import { Dropdown, MenuItem, MenuLabel, MenuSep } from "../components/Menu";
 import { Picker } from "../components/Picker";
 import { BTN_DESTRUCTIVE, BTN_PRIMARY, Confirm, Tip } from "../components/SettingsDialog";
 import { act, toast, type ToastMessages } from "../components/Toaster";
@@ -24,10 +25,6 @@ type Mine = { clan: { id: string; tag: string; name: string; desc: string; role:
 
 const FIELD = "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content";
 const AREA = "flex w-full min-h-10 max-h-30 rounded-md bg-background-light hover:bg-background-semilight px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content";
-const SUBMIT = "cursor-pointer items-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2 flex justify-center disabled:cursor-not-allowed w-full";
-const TH = "h-12 px-4 text-left align-middle font-medium has-[[role=checkbox]]:pr-0 bg-primary text-primary-foreground";
-const TD = "align-middle has-[[role=checkbox]]:pr-0 relative p-1 clamp-[p-2-4-clamp]";
-const CELL = "relative z-1 pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_select]:pointer-events-auto [&_textarea]:pointer-events-auto [&_div[role=button]]:pointer-events-auto";
 const ROLE = ["Member", "Vice-Leader", "Leader"];
 const PH_NAME = "Full displayed name of your clan", PH_TAG = "Short tag for your clan, that will be displayed next to the members's name", PH_DESC = "Type a short description of your clan here";
 
@@ -52,17 +49,17 @@ function ClanForm({ id, init, layout, area, onSubmit, button, show = true }: {
   const shown = (f: { state: { meta: { isTouched: boolean; isValid: boolean; errors: unknown[] } } }, tried: boolean) =>
     (tried || f.state.meta.isTouched) && !f.state.meta.isValid ? (f.state.meta.errors as { message?: string }[]) : null;
   return (
-    <form id={id} className={clsx("w-full flex flex-col gap-4 py-6 px-2", id === "submit-clan-settings" && "items-center")} onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); form.handleSubmit(); }}>
+    <form id={id} className={cn("w-full flex flex-col gap-4 py-6 px-2", id === "submit-clan-settings" && "items-center")} onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); form.handleSubmit(); }}>
       <form.Subscribe selector={(st) => st.submissionAttempts > 0}>
         {(tried) => (
           <>
-            <div className={clsx("flex flex-col w-full gap-2", layout)}>
+            <div className={cn("flex flex-col w-full gap-2", layout)}>
               {(["global_name", "tag"] as const).map((k) => (
                 <form.Field key={k} name={k}>
                   {(f) => (
-                    <div className={clsx("flex flex-col", id === "submit-clan-settings" && "w-full")}>
+                    <div className={cn("flex flex-col", id === "submit-clan-settings" && "w-full")}>
                       <FieldLabel htmlFor={k} label={k === "tag" ? "Clan tag:" : "Global Name:"} required errors={shown(f, tried)} />
-                      <input id={k} name={k} type="text" className={clsx(FIELD, "max-w-lg")} placeholder={k === "tag" ? PH_TAG : PH_NAME}
+                      <input id={k} name={k} type="text" required className={cn(FIELD, "max-w-lg")} placeholder={k === "tag" ? PH_TAG : PH_NAME}
                         value={f.state.value} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} />
                     </div>
                   )}
@@ -73,7 +70,7 @@ function ClanForm({ id, init, layout, area, onSubmit, button, show = true }: {
               {(f) => (
                 <div className="flex flex-col w-full">
                   <FieldLabel htmlFor="description" label="Description:" errors={shown(f, tried)} />
-                  <textarea id="description" name="description" className={clsx(AREA, area)} placeholder={PH_DESC}
+                  <textarea id="description" name="description" className={cn(AREA, area)} placeholder={PH_DESC}
                     value={f.state.value || ""} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} />
                 </div>
               )}
@@ -81,7 +78,7 @@ function ClanForm({ id, init, layout, area, onSubmit, button, show = true }: {
           </>
         )}
       </form.Subscribe>
-      {show && <button type="submit" className={SUBMIT}><p>{button}</p></button>}
+      {show && <SubscribeButton form={form} label={button} className="w-full" />}
     </form>
   );
 }
@@ -121,8 +118,7 @@ function ClanPage() {
   const clan = mine?.clan;
   return (
     <div className="w-full lg:h-[calc(100vh-150px)] bg-background-dark rounded-xl flex flex-col clamp-[p-4-8-clamp]">
-      <div className="relative flex min-h-0 flex-col overflow-hidden">
-        <ScrollView className="min-h-0 flex-1 px-3 w-full">
+      <ScrollArea>
           <h1 className="text-secondary-foreground clamp-[text-3xl-5xl-clamp] font-medium inline-flex">
             Your clan{" "}
             {clan && <Link to="/profile/clan/$tag" params={{ tag: clan.tag }} className="flex items-center"><ExternalLink height={40} width={40} className="ml-1 cursor-pointer hover:text-primary transition-colors" /></Link>}
@@ -130,8 +126,7 @@ function ClanPage() {
           <main>
             {!mine ? <div className="flex items-center justify-center min-h-[50vh] w-full"><Load /></div> : clan ? <InClan key={clan.id} clan={clan} me={A.profile!.username} busy={busy} run={run} /> : <NoClan invites={mine.invites} busy={busy} run={run} />}
           </main>
-        </ScrollView>
-      </div>
+        </ScrollArea>
     </div>
   );
 }
@@ -148,66 +143,45 @@ function InClan({ clan, me, busy, run }: { clan: NonNullable<Mine["clan"]>; me: 
     <div className="mr-4">
       <div className="flex flex-col items-center lg:flex-row lg:justify-between">
         <div className="w-full lg:w-[50%]">
-          <fieldset disabled={!leader || busy}>
+          <fieldset className="contents" disabled={!leader || busy}>
             <ClanForm id="submit-clan-settings" init={{ name: clan.name, tag: clan.tag, desc: clan.desc }} layout="lg:flex-row" area="max-w-none" button="Save changes" show={leader}
               onSubmit={(v) => { if (!busy) run({ op: "save", ...v }, { loading: "Updating clan...", error: "Failed to update clan: ", success: "Clan updated successfully" }); }} />
           </fieldset>
         </div>
         <div className="flex mb-4 lg:flex-col lg:mr-4 gap-2 ">
-          <button type="button" disabled={busy} onClick={() => setInvite(true)} className={clsx(BTN_PRIMARY, clan.role === 0 && "hidden")}><Plus className="w-4 h-4 mr-2" /><p>Invite Member</p></button>
+          <button type="button" disabled={busy} onClick={() => setInvite(true)} className={cn(BTN_PRIMARY, clan.role === 0 && "hidden")}><Plus className="w-4 h-4 mr-2" /><p>Invite Member</p></button>
           {!leader && <button type="button" disabled={busy} onClick={() => setAsk({ kind: "leave" })} className={BTN_DESTRUCTIVE}><LogOut className="w-4 h-4 mr-2" /><p>Leave Clan</p></button>}
           {leader && (
             <Tip text="You cannot delete a clan unless you are the only member left in it." side="left">
-              <button type="button" disabled={busy} onClick={() => { if (alone) setAsk({ kind: "delete" }); }} className={clsx(BTN_DESTRUCTIVE, !alone && "cursor-not-allowed hover:scale-100 bg-destructive-transparent opacity-70")}><Trash className="w-4 h-4 mr-2" /><p>Delete Clan</p></button>
+              <button type="button" disabled={busy} onClick={() => { if (alone) setAsk({ kind: "delete" }); }} className={cn(BTN_DESTRUCTIVE, !alone && "cursor-not-allowed hover:scale-100 bg-destructive-transparent opacity-70")}><Trash className="w-4 h-4 mr-2" /><p>Delete Clan</p></button>
             </Tip>
           )}
         </div>
       </div>
-      <div className="rounded-lg border overflow-hidden">
-        <div className="relative w-full overflow-auto">
-          <table className="w-full caption-bottom text-sm">
-            <thead className="[&_tr]:border-b">
-              <tr className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
-                <th className={clsx(TH, "clamp-[text-xs-base-clamp]")}>User</th>
-                <th className={clsx(TH, "clamp-[text-xs-base-clamp]")}>Role</th>
-                <th className={clsx(TH, "hidden lg:table-cell clamp-[text-xs-base-clamp]")}>Joined on</th>
-                <th className={clsx(TH, "clamp-[text-xs-base-clamp]")}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {members.map((m) => (
-                <tr key={m.name} className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group">
-                  <td className={clsx(TD, "clamp-[text-xs-base-clamp]")}><div className={CELL}><UserCell name={m.name} /></div></td>
-                  <td className={clsx(TD, "clamp-[text-xs-base-clamp]")}><div className={CELL}>{ROLE[m.role]}</div></td>
-                  <td className={clsx(TD, "hidden lg:table-cell clamp-[text-xs-base-clamp]")}><div className={CELL}>{m.joined ? new Date(m.joined).toDateString() : "-"}</div></td>
-                  <td className={clsx(TD, "clamp-[text-xs-base-clamp]")}>
-                    <div className={CELL}>
-                      {clan.role > m.role && m.name.toLowerCase() !== me.toLowerCase() && (
-                        <Dropdown align="end" trigger={() => (
-                          <button type="button" disabled={busy} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg hover:bg-accent hover:text-primary-foreground focus:ring-primary h-8 w-8 p-0">
-                            <span className="sr-only">Open menu</span><Ellipsis className="h-4 w-4" />
-                          </button>
-                        )}>
-                          <MenuLabel>Actions</MenuLabel>
-                          {leader && (
-                            <>
-                              <MenuItem className={MENU_ITEM.replace(" text-lg", "")} onSelect={() => run({ op: "role", user: m.name, role: m.role === 0 ? 1 : 0 }, { loading: "Changing member role...", error: "Failed to change member role: ", success: "Changed role for " + m.name })}>{m.role === 0 ? "Promote to Vice-Leader" : "Demote to Member"}</MenuItem>
-                              <MenuItem className={MENU_ITEM.replace(" text-lg", "")} onSelect={() => setAsk({ kind: "transfer", who: m.name })}>Transfer leadership</MenuItem>
-                            </>
-                          )}
-                          <MenuSep className={MENU_SEPARATOR.replace("h-0.5", "h-1")} />
-                          <MenuItem className={MENU_ITEM.replace(" text-lg", "")} onSelect={() => setAsk({ kind: "kick", who: m.name })}>Kick from clan</MenuItem>
-                        </Dropdown>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      {invite && <Picker title="Select User" head="User" value="" items={players.filter((p) => !members.some((m) => m.name.toLowerCase() === p.toLowerCase())).map((p) => ({ key: p, label: p }))} onClose={() => setInvite(false)} onSave={(v) => { setInvite(false); if (v) run({ op: "invite", user: v }, { loading: "Inviting member...", error: "Failed to invite member: ", success: "Invited " + v }); }} />}
+      <DataTable styledHeader rows={members} id={(m) => m.name} className={{ head: "clamp-[text-xs-base-clamp]", cell: "relative p-1 clamp-[p-2-4-clamp] clamp-[text-xs-base-clamp]" }}
+        columns={[
+          { head: "User", cell: (m) => <UserCell name={m.name} /> },
+          { head: "Role", cell: (m) => ROLE[m.role] },
+          { head: "Joined on", className: "hidden lg:table-cell", cell: (m) => (m.joined ? new Date(m.joined).toDateString() : "-") },
+          { head: "Actions", cell: (m) => clan.role > m.role && m.name.toLowerCase() !== me.toLowerCase() && (
+            <Dropdown align="end" trigger={() => (
+              <button type="button" disabled={busy} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg hover:bg-accent hover:text-primary-foreground focus:ring-primary h-8 w-8 p-0">
+                <span className="sr-only">Open menu</span><Ellipsis className="h-4 w-4" />
+              </button>
+            )}>
+              <MenuLabel>Actions</MenuLabel>
+              {leader && (
+                <>
+                  <MenuItem className="text-sm" onSelect={() => run({ op: "role", user: m.name, role: m.role === 0 ? 1 : 0 }, { loading: "Changing member role...", error: "Failed to change member role: ", success: "Changed role for " + m.name })}>{m.role === 0 ? "Promote to Vice-Leader" : "Demote to Member"}</MenuItem>
+                  <MenuItem className="text-sm" onSelect={() => setAsk({ kind: "transfer", who: m.name })}>Transfer leadership</MenuItem>
+                </>
+              )}
+              <MenuSep className="h-1" />
+              <MenuItem className="text-sm" onSelect={() => setAsk({ kind: "kick", who: m.name })}>Kick from clan</MenuItem>
+            </Dropdown>
+          ) },
+        ]} />
+      {invite && <Picker kind="user" value="" items={players.filter((p) => !members.some((m) => m.name.toLowerCase() === p.toLowerCase())).map((p) => ({ key: p, label: p }))} onClose={() => setInvite(false)} onSave={(v) => { if (v) run({ op: "invite", user: v }, { loading: "Inviting member...", error: "Failed to invite member: ", success: "Invited " + v }); }} />}
       {ask?.kind === "leave" && <Confirm title="Leave clan" text="Are you sure you want to leave the clan? This action cannot be undone." onClose={() => setAsk(null)} onConfirm={() => run({ op: "leave" }, { loading: "Leaving clan...", error: "Failed to leave clan: ", success: "Left clan" })} />}
       {ask?.kind === "delete" && <Confirm title="Delete clan" text="Are you sure you want to delete the clan? This action cannot be undone." onClose={() => setAsk(null)} onConfirm={() => run({ op: "delete" }, { loading: "Deleting clan...", error: "Failed to delete clan: ", success: "Clan deleted" })} />}
       {ask?.kind === "transfer" && <Confirm title="Transfer leadership" text={"Are you sure you want to transfer leadership to " + ask.who + "? This action cannot be undone."} onClose={() => setAsk(null)} onConfirm={() => run({ op: "transfer", user: ask.who }, { loading: "Transferring leadership...", error: "Failed to transfer leadership: ", success: "Transferred leadership to " + ask.who })} />}
@@ -224,41 +198,24 @@ function NoClan({ invites, busy, run }: { invites: Mine["invites"]; busy: boolea
       <div className="flex flex-col lg:flex-row gap-8 w-full h-full">
         <div className="flex flex-col w-full lg:w-[50%]">
           <h2 className="clamp-[text-2xl-3xl-clamp]">CREATE A NEW CLAN</h2>
-          <fieldset disabled={busy}>
+          <fieldset className="contents" disabled={busy}>
             <ClanForm id="submit-clan-create" init={{ name: "", tag: "", desc: "" }} layout="2xl:flex-row" area="max-w-2xl" button="Create Clan"
               onSubmit={(v) => { if (!busy) run({ op: "create", ...v }, { loading: "Creating clan...", error: "Failed to create clan: ", success: "Clan created successfully" }); }} />
           </fieldset>
         </div>
         <div className="flex flex-col w-full lg:w-[50%]">
           <h2 className="clamp-[text-2xl-3xl-clamp] mb-2">MY INVITES</h2>
-          <div className="rounded-lg border overflow-hidden">
-            <div className="relative w-full overflow-auto">
-              <table className="w-full caption-bottom text-sm">
-                <thead className="[&_tr]:border-b">
-                  <tr className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
-                    {["Clan", "Invited on", "Actions"].map((h) => <th key={h} className={clsx(TH, "clamp-[text-sm-base-clamp]")}>{h}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {invites.map((i) => (
-                    <tr key={i.id} className="border-b transition-colors hover:bg-muted/50 group">
-                      <td className={clsx(TD, "clamp-[text-sm-base-clamp]")}><div className={CELL}><Link to="/profile/clan/$tag" params={{ tag: i.tag }} onClick={(e) => e.stopPropagation()}><p>{i.name}</p></Link></div></td>
-                      <td className={clsx(TD, "clamp-[text-sm-base-clamp]")}><div className={CELL}><p>{i.at ? new Date(i.at).toLocaleString() : "-"}</p></div></td>
-                      <td className={clsx(TD, "clamp-[text-sm-base-clamp]")}>
-                        <div className={CELL}>
-                          <div className="flex gap-2">
-                            <Tip text="Accept invite" side="top"><button type="button" disabled={busy} className={clsx(BTN_PRIMARY, "bg-confirm hover:bg-confirm")} onClick={() => setAsk({ kind: "accept", inv: i })}><Check /></button></Tip>
-                            <Tip text="Reject invite" side="top"><button type="button" disabled={busy} className={clsx(BTN_PRIMARY, "bg-destructive hover:bg-destructive")} onClick={() => setAsk({ kind: "reject", inv: i })}><X /></button></Tip>
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {!invites.length && <tr><td colSpan={3} className="h-24 text-center text-secondary-light">No results.</td></tr>}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <DataTable styledHeader rows={invites} id={(i) => i.id} className="clamp-[text-sm-base-clamp]"
+            columns={[
+              { head: "Clan", cell: (i) => <Link to="/profile/clan/$tag" params={{ tag: i.tag }}><p>{i.name}</p></Link> },
+              { head: "Invited on", cell: (i) => <p>{i.at ? new Date(i.at).toLocaleString() : "-"}</p> },
+              { head: "Actions", cell: (i) => (
+                <div className="flex gap-2">
+                  <Tip text="Accept invite" side="top"><button type="button" disabled={busy} className={cn(BTN_PRIMARY, "bg-confirm hover:bg-confirm")} onClick={() => setAsk({ kind: "accept", inv: i })}><Check /></button></Tip>
+                  <Tip text="Reject invite" side="top"><button type="button" disabled={busy} className={cn(BTN_PRIMARY, "bg-destructive hover:bg-destructive")} onClick={() => setAsk({ kind: "reject", inv: i })}><X /></button></Tip>
+                </div>
+              ) },
+            ]} />
         </div>
       </div>
       {ask?.kind === "accept" && <Confirm title="Accept Invite" text={"Are you sure you want to accept the invite to join " + ask.inv.name + "? This will reject any other pending invites."} onClose={() => setAsk(null)} onConfirm={() => run({ op: "accept", id: ask.inv.id }, { loading: "Accepting invite...", error: "Failed to accept invite: ", success: "Invite accepted successfully to join " + ask.inv.name })} />}

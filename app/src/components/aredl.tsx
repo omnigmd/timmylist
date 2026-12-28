@@ -1,12 +1,13 @@
 // Building blocks that AREDL uses on every page, with its exact Tailwind classes.
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Children, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { keepList } from "../lib/url";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { CircleCheckBig, Info, Search, Smartphone, X } from "lucide-react";
 import { Tooltip } from "radix-ui";
 import { VideoIcon } from "./VideoIcon";
-import clsx from "clsx";
+import { cn } from "../lib/cn";
+import { levelPrefix } from "../lib/api";
 import { Tabs as RTabs } from "radix-ui";
 
 export const TAB_CLASS =
@@ -36,24 +37,34 @@ function FitText({ children, groupPx, onMeasure }: { children: ReactNode; groupP
   return <span ref={ref} aria-hidden={false} className="uppercase inline-block whitespace-nowrap pointer-events-none color-[inherit] font-[inherit] leading-[inherit] tracking-[inherit] text-inherit align-middle">{children}</span>;
 }
 
-export function Tabs<T extends string>(props: { tabs: { value: T; label: ReactNode }[]; value: T; onChange: (v: T) => void; size?: string }) {
+/** what a tab shows; `Tabs` puts its first child behind its first tab, the second behind the second … */
+export const TabPanel = ({ value, className, children }: { value: string; className?: string; children: ReactNode }) => (
+  <RTabs.Content value={value} className={cn("focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", className)}>{children}</RTabs.Content>
+);
+export function Tabs<T extends string>(props: { tabs: { value: T; label: ReactNode }[]; value: T; onChange: (v: T) => void; size?: string; className?: string; children?: ReactNode }) {
   const size = props.size ?? "sm";
   const key = props.tabs.map((t) => t.value + ":" + (typeof t.label === "string" ? t.label : "")).join("|") + "|" + size;
   const [m, setM] = useState<{ key: string; px: number | null }>({ key, px: null });
   const shared = m.key === key ? m.px : null;
   const measure = useCallback((px: number) => setM((o) => { const n = o.key !== key || o.px == null ? px : Math.min(o.px, px); return o.key === key && o.px === n ? o : { key, px: n }; }), [key]);
   return (
-    <RTabs.Root value={props.value} onValueChange={(v) => props.onChange(v as T)} className="contents">
+    <RTabs.Root value={props.value} onValueChange={(v) => props.onChange(v as T)} className={props.className}>
       <RTabs.List className="shrink-0 flex justify-center gap-4" style={{ outline: "none" }}>
         {props.tabs.map((t) => (
-          <RTabs.Trigger key={t.value} value={t.value} className={clsx(TAB_CLASS, "flex-1", TAB_SIZES[size] ?? size, "font-semibold text-center px-4 py-2")}>
+          <RTabs.Trigger key={t.value} value={t.value} className={cn(TAB_CLASS, "flex-1", TAB_SIZES[size] ?? size, "font-semibold text-center px-4 py-2")}>
             <FitText groupPx={shared} onMeasure={measure}>{t.label}</FitText>
           </RTabs.Trigger>
         ))}
       </RTabs.List>
+      {Children.map(props.children, (child, i) => <TabPanel value={props.tabs[i].value}>{child}</TabPanel>)}
     </RTabs.Root>
   );
 }
+
+// AREDL's ListTabSwitch: CLASSIC / PLATFORMER, with how many levels each one has on profiles
+export const ListTabs = ({ counts, ...props }: { value: "classic" | "platformer"; onChange: (v: "classic" | "platformer") => void; size?: string; className?: string; counts?: [number, number] }) => (
+  <Tabs tabs={[{ value: "classic", label: "Classic" + (counts ? " (" + counts[0] + ")" : "") }, { value: "platformer", label: "Platformer" + (counts ? " (" + counts[1] + ")" : "") }]} {...props} />
+);
 
 // AREDL's search box. "profile" is the version on profile pages: it fits its text, sits in a flex column and has no hover colour.
 export function SearchBar(props: { value: string; onChange: (v: string) => void; className?: string; variant?: "profile" }) {
@@ -69,7 +80,7 @@ export function SearchBar(props: { value: string; onChange: (v: string) => void;
     if (i >= 0) sent.current.splice(0, i + 1); else { sent.current = []; setInput(props.value); }
   }, [props.value]);
   const bar = (
-    <div className={clsx("flex items-center gap-4 bg-background-darker p-2 rounded-xl w-full", prof ? "field-sizing-content max-w-lg" : "max-w-xl", props.className)}>
+    <div className={cn("flex items-center gap-4 bg-background-darker p-2 rounded-xl w-full", prof ? "field-sizing-content max-w-lg" : "max-w-xl", props.className)}>
       <div className="flex items-center justify-center h-6 text-secondary-light">
         <Search className="w-6 h-6" aria-hidden="true" />
       </div>
@@ -93,22 +104,24 @@ export function SearchBar(props: { value: string; onChange: (v: string) => void;
 }
 
 // The little name "chip" AREDL puts around every level and player name.
-export function UserChip({ name, className }: { name: string; className?: string }) {
+/** AREDL's UserTags: names that open the player's profile, side by side */
+export function UserChips({ names, className }: { names: string[]; className?: string }) {
   return (
     <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
-      <Link to="/profile/user/$name" params={{ name }} search={keepList}>
-        <div className={clsx("group rounded-sm px-1 cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors", className ?? "text-secondary-light bg-background-light")}>
-          <p>{name}</p>
-        </div>
-      </Link>
+      {names.map((n) => (
+        <Link key={n} to="/profile/user/$name" params={{ name: n }} search={keepList}>
+          <div className={cn("group rounded-sm px-1 text-secondary-light bg-background-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors", className)}><p>{n}</p></div>
+        </Link>
+      ))}
     </div>
   );
 }
+export const UserChip = ({ name, className }: { name: string; className?: string }) => <UserChips names={[name]} className={className} />;
 
 export function Flag({ cc, size = "sm", keep }: { cc: string; size?: "sm" | "lg"; keep?: boolean }) {
   const c = (cc || "us").toLowerCase();
   return (
-    <Link to="/profile/country/$cc" params={{ cc: c }} {...(keep ? { search: keepList } : {})} className="transition-transform hover:scale-110 block w-max" title={c.toUpperCase()}>
+    <Link to="/profile/country/$cc" params={{ cc: c }} {...(keep ? { search: keepList } : {})} className={cn("transition-transform hover:scale-110 block w-max", size === "lg" && "focus:scale-100")} title={c.toUpperCase()}>
       <img className={size === "lg" ? "object-contain min-w-10 min-h-9 max-w-10 max-h-9" : "min-w-8 min-h-8 max-w-8 max-h-8 object-contain"} src={"/assets/flags/" + c + ".svg"} alt={c.toUpperCase()} />
     </Link>
   );
@@ -123,27 +136,35 @@ export function YouTubeIcon({ className }: { className?: string }) {
   );
 }
 
-// The small name chip for a level, as in AREDL's tables.
-export function LevelChip({ id, name, className }: { id: string | number; name: string; className?: string }) {
+/** AREDL's LevelTags: a level's name as a link, with "Legacy - " or "Pending - " in front when it isn't on the main list. Without an id it is only the name. */
+export function LevelChip({ id, name, level, className }: { id?: string | number | null; name?: string | null; level?: { position: number | null; legacy?: boolean }; className?: string }) {
+  const chip = (
+    <div className={cn("group rounded-sm px-1 text-secondary-light bg-background-light", id != null && "cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors", className)}>
+      <p>{level && !level.position ? levelPrefix(level) : ""}{name || "Unknown"}</p>
+    </div>
+  );
   return (
     <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
-      <Link to="/list/$id" params={{ id: String(id) }} search={keepList}>
-        <div className={clsx("group rounded-sm cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors", className)}><p>{name}</p></div>
-      </Link>
+      {id != null ? <Link to="/list/$id" params={{ id: String(id) }} search={keepList}>{chip}</Link> : chip}
     </div>
   );
 }
 
-const ROW = "px-2 py-4 flex justify-between w-full items-center gap-2 relative overflow-hidden rounded-xl text-white hover:bg-inherit scale-[0.99] hover:scale-[1.00] cursor-pointer transition-transform mb-1";
+const ROW = "px-2 py-4 flex justify-between w-full items-center gap-2 relative overflow-hidden rounded-xl text-white hover:bg-inherit scale-[0.99] hover:scale-[1.00] cursor-pointer transition-transform";
 const TIP = "z-50 overflow-hidden rounded-md border px-2 py-1.5 text-sm text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 bg-background-semilight max-w-lg overflow-visible";
+
+// AREDL's lists of rows: 4px between two rows, nothing after the last one
+export const Rows = ({ children }: { children: ReactNode }) => (
+  <div className="flex flex-col gap-1">{Children.toArray(children).map((c, i) => <div key={i}>{c}</div>)}</div>
+);
 
 // AREDL's row: fades in once its picture has loaded (or after 2.5 seconds), and the whole row is a button.
 function RowBox({ thumb, grey, label, onOpen, children }: { thumb?: string | null; grey?: boolean; label?: string; onOpen: () => void; children: ReactNode }) {
   const [ready, setReady] = useState(!thumb);
   useEffect(() => { if (!thumb) { setReady(true); return; } const t = setTimeout(() => setReady(true), 2500); return () => clearTimeout(t); }, [thumb]);
   return (
-    <div className={clsx("h-full transition-opacity duration-700 ease-in-out", ready ? "opacity-100" : "opacity-0")}>
-      <div className={clsx("clamp-[h-14-24-clamp]", ROW, grey && "grayscale")} role="button" tabIndex={0} aria-label={label} onClick={onOpen}
+    <div className={cn("h-full transition-opacity duration-700 ease-in-out", ready ? "opacity-100" : "opacity-0")}>
+      <div className={cn("clamp-[h-14-24-clamp]", ROW, grey && "grayscale")} role="button" tabIndex={0} aria-label={label} onClick={onOpen}
         onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onOpen(); } }}>
         {thumb ? <img alt="" aria-hidden="true" className="lvl-thumb absolute -z-10 inset-0 w-full h-full object-cover" decoding="async" src={thumb} ref={(el) => { if (el?.complete) setReady(true); }} onLoad={() => setReady(true)} onError={(e) => { e.currentTarget.style.display = "none"; setReady(true); }} /> : null}
         {children}

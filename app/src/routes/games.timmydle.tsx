@@ -2,8 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, CalendarDays, Flag, RotateCcw, Search } from "lucide-react";
 import { get, type Level } from "../lib/api";
-import { Switch, Video, useSaved, gamePool, inRange, rangeErrors, type RangeErrors } from "../components/games";
-import { FieldLabel } from "../components/ui/form";
+import { Switch, Video, gamePool, inRange, rangeBox, savedNumber, useSaved } from "../components/games";
+import { useForm } from "@tanstack/react-form";
+import { z } from "zod";
+import { NumberField, SubscribeButton } from "../components/ui/form";
 import { BTN_DESTRUCTIVE, BTN_SECONDARY, CloseButton, Dialog } from "../components/SettingsDialog";
 import { Load } from "../components/Load";
 import { toast } from "../components/Toaster";
@@ -107,14 +109,15 @@ function ResetClock({ clock }: { clock: string }) {
   );
 }
 
-const INP = "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content max-w-lg text-center";
+const schema = z.object({ rangeStart: rangeBox("Range start"), rangeEnd: rangeBox("Range end"), includeLegacy: z.boolean() });
 
 function Timmydle() {
   const all = Route.useLoaderData();
   // AREDLE plays the main list only (placed, not pending)
   const ranked = useMemo(() => gamePool(all, { duo: true }), [all]);
   const [st, setSt] = useSaved<Saved>("timmydle", { run: null, daily: null, streak: 0, best: 0, lastWin: null, solved: 0 });
-  const [start, setStart] = useSaved("timmydle-start", ""); const [end, setEnd] = useSaved("timmydle-end", ""); const [legacy, setLegacy] = useSaved("timmydle-legacy", false); const [fe, setFe] = useState<RangeErrors>({});
+  // the practice settings of the last round you started
+  const [start, setStart] = useSaved<number | string | null>("timmydle-start", null), [end, setEnd] = useSaved<number | string | null>("timmydle-end", null), [legacy, setLegacy] = useSaved("timmydle-legacy", false);
   const [q, setQ] = useState(""); const [clock, setClock] = useState(untilReset());
   const [hi, setHi] = useState(0); const [open, setOpen] = useState(false);
   const [confirmGiveUp, setConfirmGiveUp] = useState(false);
@@ -140,16 +143,17 @@ function Timmydle() {
     const r: Run = { mode: "daily", answer: dailyAnswer.id, guesses: [], over: false, gaveUp: false, day: today };
     setSt({ ...st, daily: r, run: r });
   };
-  const practicePool = () => {
-    const bad = rangeErrors(start, end); setFe(bad ?? {}); if (bad) return null;
-    return inRange(gamePool(all, { duo: true, legacy }), start, end);
-  };
-  const startPractice = () => {
-    const pool = practicePool(); if (!pool) return;
-    if (!pool.length) { toast("No levels match your practice settings.", true); return; }
-    const a = pool[Math.floor(Math.random() * pool.length)];
-    setSt({ ...st, run: { mode: "practice", answer: a.id, guesses: [], over: false, gaveUp: false } });
-  };
+  const form = useForm({
+    defaultValues: { rangeStart: savedNumber(start), rangeEnd: savedNumber(end), includeLegacy: legacy },
+    validators: { onChange: schema, onSubmit: schema },
+    onSubmit: ({ value: v }) => {
+      const pool = inRange(gamePool(all, { duo: true, legacy: v.includeLegacy }), v.rangeStart, v.rangeEnd);
+      if (!pool.length) { toast("No levels match these settings.", true); return; }
+      const turned = v.rangeStart != null && v.rangeEnd != null && v.rangeEnd < v.rangeStart;
+      setStart(turned ? v.rangeEnd : v.rangeStart); setEnd(turned ? v.rangeStart : v.rangeEnd); setLegacy(v.includeLegacy);
+      setSt({ ...st, run: { mode: "practice", answer: pool[Math.floor(Math.random() * pool.length)].id, guesses: [], over: false, gaveUp: false } });
+    },
+  });
 
   if (!run) {
     return (
@@ -171,18 +175,18 @@ function Timmydle() {
                 {startedToday && <button type="button" onClick={replayDaily} className="cursor-pointer whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg hover:bg-accent focus:ring-primary h-10 flex items-center justify-center gap-2 text-secondary-light hover:text-secondary-foreground px-4 py-1"><RotateCcw className="w-4 h-4" />Replay today&apos;s level</button>}
               </div>
             </div>
-            <form id="start-timmydle-practice" className="flex flex-col bg-background-darker rounded-xl p-4 lg:min-h-[24rem]" onSubmit={(e) => { e.preventDefault(); startPractice(); }}>
+            <form id="start-timmydle-practice" className="flex flex-col bg-background-darker rounded-xl p-4 lg:min-h-[24rem]" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); form.handleSubmit(); }}>
               <h2 className="text-center text-secondary-foreground text-xl font-bold">Practice</h2>
               <p className="mt-3 text-center text-sm text-secondary-light">Completely random levels, as many as you would like to try. You can leave the range empty for the whole list.</p>
               <div className="flex-1 flex flex-col justify-evenly">
                 <div className="self-center flex items-center gap-2.5 rounded-full border border-white/10 bg-black/20 px-4 py-1.5 shadow-lg"><span className="rounded-full bg-white/6 px-9 py-1.5 text-sm font-semibold uppercase tracking-[0.18em] text-secondary-light leading-none">Solved</span><span className="h-6 w-px bg-white/10" /><span className="min-w-6 text-center text-xl font-bold leading-none text-white">{st.solved}</span></div>
                 <div className="flex gap-4">
-                  <div className="flex flex-col w-full text-center"><FieldLabel htmlFor="rangeStart" label="Range Start" errors={fe.rangeStart} /><input className={INP} inputMode="numeric" id="rangeStart" placeholder="Start" type="text" value={start} onChange={(e) => setStart(e.target.value.replace(/\D/g, ""))} /></div>
-                  <div className="flex flex-col w-full text-center"><FieldLabel htmlFor="rangeEnd" label="Range End" errors={fe.rangeEnd} /><input className={INP} inputMode="numeric" id="rangeEnd" placeholder="End" type="text" value={end} onChange={(e) => setEnd(e.target.value.replace(/\D/g, ""))} /></div>
+                  <form.Field name="rangeStart">{(f) => <NumberField f={f} label="Range Start" placeholder="Start" className="text-center" wrapper="w-full text-center" />}</form.Field>
+                  <form.Field name="rangeEnd">{(f) => <NumberField f={f} label="Range End" placeholder="End" className="text-center" wrapper="w-full text-center" />}</form.Field>
                 </div>
-                <div className="self-center flex flex-col gap-1"><Switch label="Include Legacy Levels" checked={legacy} onChange={setLegacy} /></div>
+                <div className="self-center flex flex-col gap-1"><form.Field name="includeLegacy">{(f) => <Switch label="Include Legacy Levels" checked={f.state.value} onChange={f.handleChange} />}</form.Field></div>
               </div>
-              <button className="cursor-pointer items-center whitespace-nowrap text-sm ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 flex justify-center disabled:cursor-not-allowed py-4 font-semibold rounded-xl w-full" type="submit"><p>START PRACTICE</p></button>
+              <SubscribeButton form={form} label="START PRACTICE" className="py-4 font-semibold rounded-xl w-full" />
             </form>
           </div>
         </div>
@@ -213,7 +217,7 @@ function Timmydle() {
     save(next, extra);
   };
   const giveUp = () => save({ ...run, over: true, gaveUp: true });
-  const newLevel = () => { const pool = practicePool() ?? ranked; const src = pool.length ? pool : ranked; const a = src[Math.floor(Math.random() * src.length)]; setSt({ ...st, run: { mode: "practice", answer: a.id, guesses: [], over: false, gaveUp: false } }); };
+  const newLevel = () => { const pool = inRange(gamePool(all, { duo: true, legacy }), savedNumber(start), savedNumber(end)); const src = pool.length ? pool : ranked; const a = src[Math.floor(Math.random() * src.length)]; setSt({ ...st, run: { mode: "practice", answer: a.id, guesses: [], over: false, gaveUp: false } }); };
   const won = run.guesses.some((g) => String(g) === String(ans.id));
   const gs = run.guesses.map((id) => lv(id)).filter(Boolean) as Level[];
   // AREDLE's "Copy Round Information"
@@ -283,7 +287,7 @@ function Timmydle() {
               <button type="button" onClick={() => setSt({ ...st, run: null })} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg hover:text-primary-foreground focus:ring-primary h-10 px-6 py-2 rounded-xl bg-background-darker hover:bg-background-darker">Return to Menu</button>
             </div>
             {confirmGiveUp && (
-              <Dialog title="Give Up" sub="Reveal the answer and end this round?" onClose={() => setConfirmGiveUp(false)} footerClass="flex flex-col-reverse py-2 gap-2 lg:flex-row lg:justify-end"
+              <Dialog title="Give Up" sub="Reveal the answer and end this round?" onClose={() => setConfirmGiveUp(false)}
                 footer={<><CloseButton className={BTN_SECONDARY}>Cancel</CloseButton><CloseButton className={BTN_DESTRUCTIVE} onClick={giveUp}>Give Up</CloseButton></>}>{null}</Dialog>
             )}
           </>

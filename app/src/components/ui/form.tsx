@@ -1,9 +1,11 @@
 // AREDL's form field label (from its useAppForm code): once a field has been touched or the form submitted and
 // it is invalid, the label turns red with a question-mark icon, and hovering it shows a tooltip listing the errors.
-import type { ReactNode } from "react";
+import { useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { Tooltip } from "radix-ui";
-import { CircleQuestionMark } from "lucide-react";
-import clsx from "clsx";
+import { CircleQuestionMark, LoaderCircleIcon } from "lucide-react";
+import { useStore, type AnyFieldApi, type AnyFormApi } from "@tanstack/react-form";
+import { cn } from "../../lib/cn";
+import { BTN_PRIMARY } from "../SettingsDialog";
 
 const ERR_TIP =
   "z-50 overflow-hidden rounded-md border px-2 py-1.5 text-sm text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 bg-background-light border-red-500";
@@ -16,7 +18,7 @@ export function FieldLabel({ htmlFor, label, required, errors, help }: { htmlFor
   const list = [...new Set((errors || []).map(errText).filter(Boolean))];
   return (
     <>
-      <label className={clsx(required && "required")} htmlFor={htmlFor}>
+      <label className={cn(required && "required")} htmlFor={htmlFor}>
         {list.length ? (
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
@@ -35,5 +37,50 @@ export function FieldLabel({ htmlFor, label, required, errors, help }: { htmlFor
       </label>
       {help && <p className="text-secondary-light p-0 m-0 wrap-break-word leading-snug">{help}</p>}
     </>
+  );
+}
+
+// AREDL's Input
+export const INPUT =
+  "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
+
+// AREDL's NumberInput: only takes numbers, keeps them between min and max, and shows them with a fixed number of decimals
+// (once you leave the box) or with zeros in front
+export function NumberInput({ className, value, min, max, padZeroStart = 0, decimalPlaces, onChange, onFocus, onBlur, ...props }: { value: number | null; min?: number; max?: number; padZeroStart?: number; decimalPlaces?: number; onChange: (v: number | null) => void } & Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange" | "min" | "max">) {
+  const [typing, setTyping] = useState<string | null>(null);
+  const shown = value == null ? "" : decimalPlaces == null ? String(value).padStart(padZeroStart, "0") : value.toFixed(decimalPlaces);
+  return (
+    <input type="text" inputMode={decimalPlaces == null ? "numeric" : "decimal"} {...props} className={cn(INPUT, className)} value={typing ?? shown}
+      onFocus={(e) => { if (decimalPlaces != null) setTyping(shown); onFocus?.(e); }}
+      onBlur={(e) => { setTyping(null); onBlur?.(e); }}
+      onChange={(e) => {
+        const t = e.target.value, n = Number(t);
+        if (decimalPlaces != null) setTyping(t);
+        if (t === "") onChange(null); else if (!isNaN(n)) onChange(Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n)));
+      }} />
+  );
+}
+
+/** a field's problems, like AREDL shows them: only once you have been in it (pressing the button counts for every field) */
+export const fieldErrors = (f: AnyFieldApi) => (f.state.meta.isTouched && !f.state.meta.isValid ? (f.state.meta.errors as Err[]) : null);
+
+/** AREDL's NumberField: a number box of a form with its label */
+export function NumberField({ f, label, placeholder, className, wrapper }: { f: AnyFieldApi; label: string; placeholder: string; className?: string; wrapper?: string }) {
+  return (
+    <div className={cn("flex flex-col", wrapper)}>
+      <FieldLabel htmlFor={f.name} label={label} errors={fieldErrors(f)} />
+      <NumberInput id={f.name} className={cn("field-sizing-content max-w-lg", className)} placeholder={placeholder} value={f.state.value} onChange={f.handleChange} />
+    </div>
+  );
+}
+
+/** AREDL's SubscribeButton: a form's button, greyed out while something in the form is wrong and with a spinner while it is sent */
+export function SubscribeButton({ form, label, className, disabled }: { form: AnyFormApi; label: string; className?: string; disabled?: boolean }) {
+  const can = useStore(form.store, (s) => s.canSubmit), sending = useStore(form.store, (s) => s.isSubmitting);
+  return (
+    <button type="submit" className={cn(BTN_PRIMARY, "flex justify-center disabled:cursor-not-allowed", className)} disabled={!can || disabled}>
+      {sending && <LoaderCircleIcon className="animate-spin" />}
+      <p>{label}</p>
+    </button>
   );
 }

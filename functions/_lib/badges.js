@@ -2,7 +2,6 @@
 // Ported from the classic site's badge code (v299), so both sites give the same badges.
 // Art: /a/bdg/ g<row>_<tier> (global), t<tag>_<tier> (tags), s<n> (single) - AREDL's badge art, used with permission.
 const low = (s) => String(s == null ? "" : s).trim().toLowerCase();
-const andList = (a) => (a.length < 2 ? a[0] || "" : a.length === 2 ? a[0] + " and " + a[1] : a.slice(0, -1).join(", ") + ", and " + a[a.length - 1]);
 const p2 = (n) => ("0" + n).slice(-2);
 var VERSION = ["2.2", "2.0", "1.9", "1.9ps"], LENGTH = ["tiny", "short", "medium", "long", "xl", "xxl", "xxl+"];
 var SINGLE=[
@@ -69,10 +68,6 @@ var TAGROWS=[
     ['Duals',['duals','dual'],'Double Life,Double Down,Double Trouble,Double The Fun,Double Dasher','5,10,15,20,25','#4d7cff,#ff6a3d'],
     ['Overall',['overall'],'Well Rounded,Versatile,Jack Of All Trades,Ruler Of Everything,True Balance','5,10,25,35,50','#ff3d5a,#7a0a1c']
   ];
-var TAGS=TAGROWS.map(function(r,i){ var names=r[2].split(','), nums=r[3].split(',').map(Number), c=r[4].split(',');
-    return {k:'tg'+i,tag:r[0],match:r[1],t:tiersOf(names,nums),c:c,d:function(v){ return 'Complete '+v+' levels with the "'+r[0]+'" tag.'; }}; });
-
-  
 var TAGS = TAGROWS.map(function (r, i) { var names = r[2].split(","), nums = r[3].split(",").map(Number);
   return { k: "tg" + i, tag: r[0], match: r[1], t: tiersOf(names, nums), d: function (v) { return "Complete " + v + ' levels with the "' + r[0] + '" tag.'; } }; });
 
@@ -142,9 +137,9 @@ export function compute(g, name) {
   const one = (ok, at, x, v, n) => ({ tiers: [{ ok: !!ok, at: ok ? at || 0 : 0, x: ok ? x || "" : "", v: ok ? n || 1 : Math.min(v || 0, (n || 1)), n: n || 1 }] });
   out.tagged = one(tagged, 0, "", g.allTags.filter((t) => list.some((x) => tagsOf(x.l).indexOf(t) >= 0)).length, g.allTags.length);
   out.alpha = one(Object.keys(letters).length === 26, 0, "", Object.keys(letters).length, 26);
-  out.firstvic = one(fv.length, fv.reduce((m, l) => { const a = g.first[l.id].at; return a && (!m || a < m) ? a : m; }, 0), "Awarded for being the first Timmylist victor of " + andList(fv.map((l) => l.name)) + ".");
-  out.creator = one(cre.length, 0, "Awarded for creating/publishing " + andList(cre.map((l) => l.name)) + ".");
-  out.verifier = one(ver.length, 0, "Awarded for verifying " + andList(ver.map((l) => l.name)) + ".");
+  out.firstvic = one(fv.length, fv.reduce((m, l) => { const a = g.first[l.id].at; return a && (!m || a < m) ? a : m; }, 0), "Awarded for being the first Timmylist victor of " + fv.map((l) => l.name).join(", ") + ".");
+  out.creator = one(cre.length, 0, "Awarded for creating/publishing " + cre.map((l) => l.name).join(", ") + ".");
+  out.verifier = one(ver.length, 0, "Awarded for verifying " + ver.map((l) => l.name).join(", ") + ".");
   out.equil = one(eqV >= eqN, 0, "", eqV, eqN);
   out.fanfav = one(hi.length >= 3, nth(hi, 3), "", hi.length, 3);
   out.never = one(lo.length >= 3, nth(lo, 3), "", lo.length, 3);
@@ -161,13 +156,13 @@ export function compute(g, name) {
     if (G.kind === "top" || G.kind === "ptop") {
       const rk = G.kind === "top" ? g.cr : g.pr;
       tiers = nums.map((n) => { const q = list.filter((x) => { const r1 = rk[x.id] || 0; return r1 && r1 <= n; }).sort((a, b) => a.at - b.at || (rk[a.id] || 0) - (rk[b.id] || 0));
-        return q.length ? { ok: true, at: q[0].at || 0, x: "Awarded for completing " + q[0].l.name + "." } : { ok: false }; });
+        return q.length ? { ok: true, at: q[0].at || 0, x: "Awarded for completing " + q[0].l.name + (G.kind === "top" && q[0].at ? " on " + new Date(q[0].at).toDateString() : "") + "." } : { ok: false }; });
     } else if (G.kind === "count") tiers = counted(list, nums);
     else if (G.kind === "rank") { const r = g.rank[u] || 0; tiers = nums.map((n) => ({ ok: r > 0 && r <= n, at: 0 })); }
     else if (G.kind === "packs") tiers = counted(pk, nums);
-    else if (G.kind === "ptier") tiers = nums.map((n) => { const q = pk.filter((x) => PACKTIER.indexOf(x.p.tier) >= n); return q.length ? { ok: true, at: q[0].at || 0, x: "Awarded for completing " + q[0].p.name + "." } : { ok: false }; });
+    else if (G.kind === "ptier") tiers = nums.map((n) => { const q = pk.filter((x) => PACKTIER.indexOf(x.p.tier) >= n); return q.length ? { ok: true, at: q[0].at || 0 } : { ok: false }; });
     else if (G.kind.charAt(0) === "b") tiers = counted(bk[G.kind.slice(1)] || [], nums);
-    else if (G.kind === "fan") tiers = counted(fanArr, nums);
+    else if (G.kind === "fan") tiers = counted(fanArr, nums).map((t, i) => (t.ok ? { ...t, x: "Awarded for completing " + fanArr.slice(0, nums[i]).map((x) => x.l.name).join(", ") + "." } : t));
     out[G.k] = { tiers };
   });
   TAGS.forEach((t) => { const arr = list.filter((x) => { const ts = tagsOf(x.l); return t.match.some((m) => ts.indexOf(m) >= 0); }); out[t.k] = { tiers: counted(arr, t.t.map((z) => z[1])) }; });
@@ -175,7 +170,7 @@ export function compute(g, name) {
   Object.keys(out).forEach((k) => { out[k].tiers.forEach((t, i) => {
     if (t.ok) return;
     if (isAdm) { t.ok = true; t.at = 0; t.x = ""; t.v = t.n || 1; }
-    else if (gv[k] && i <= (+gv[k].i || 0)) { t.ok = true; t.at = +gv[k].t || 0; t.x = "Given by the list staff."; t.v = t.n || 1; }
+    else if (gv[k] && i <= (+gv[k].i || 0)) { t.ok = true; t.at = +gv[k].t || 0; t.v = t.n || 1; }
   }); });
   return out;
 }

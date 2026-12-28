@@ -1,16 +1,17 @@
+import { DataTable } from "../components/ui/table";
 import { NotFound } from "../components/NotFound";
-import { ScrollView } from "../components/ui/scroll";
+import { ScrollArea } from "../components/ui/scroll";
 import { VideoPlayer, getVideoIdFromURL } from "../components/VideoPlayer";
 import { PartnerDialog } from "../components/PartnerDialog";
 import { tagDescription } from "../lib/tags";
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { keepList, pageNo, text, useUrl } from "../lib/url";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Collapsible } from "radix-ui";
 import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, Info, MessageCircleWarning, Smartphone } from "lucide-react";
 import { Box, Dialog, Tip } from "../components/SettingsDialog";
 import { toast } from "../components/Toaster";
-import clsx from "clsx";
+import { cn } from "../lib/cn";
 import { get, orNotFound, type Change, type Level, type LevelDetails, type LevelUpdate, type Record as Rec } from "../lib/api";
 import { VideoIcon } from "../components/VideoIcon";
 import { Pager } from "../components/Picker";
@@ -18,7 +19,8 @@ import { TEXT_SHADOW, tierOf } from "../lib/packs";
 import { useAuth } from "../lib/auth";
 import { timeline } from "../lib/timeMachine";
 import { usePageBackground } from "../components/Background";
-import { Flag, SearchBar, UserChip, fmtDate, fmtTime } from "../components/aredl";
+import { Flag, LevelChip, SearchBar, UserChip, UserChips, fmtDate, fmtTime } from "../components/aredl";
+import { FieldLabel, NumberInput } from "../components/ui/form";
 import { useIdl } from "../lib/idl";
 
 export const Route = createFileRoute("/list/$id")({
@@ -59,7 +61,7 @@ function Stat({ label, children, info, partner }: { label: string; children: Rea
   const [open, setOpen] = useState(false);
   return (
     <div className="flex-1 text-center uppercase p-1 border-r border-secondary-light last:border-none">
-      <span className={clsx("flex justify-center items-center text-primary clamp-[text-xs-lg-clamp] whitespace-nowrap", label !== "LEVEL ID" && "gap-1")}>
+      <span className={cn("flex justify-center items-center text-primary clamp-[text-xs-lg-clamp] whitespace-nowrap", label !== "LEVEL ID" && "gap-1")}>
         {label}
         {info && <Tip text={info} side="top"><Info size={15} className="cursor-pointer" onClick={() => partner && setOpen(true)} /></Tip>}
       </span>
@@ -71,45 +73,55 @@ function Stat({ label, children, info, partner }: { label: string; children: Rea
 const VAL = "flex justify-center items-center text-secondary-foreground clamp-[text-xl-3xl-clamp]";
 
 const COPY_TAG: { [k: string]: string } = { startpos: "bg-purple-transparent text-purple-light border-purple", ldm: "bg-cyan-transparent text-cyan-light border-cyan", bugfix: "bg-confirm-transparent text-confirm-light border-confirm", globedcopy: "bg-claimed-transparent text-claimed-light border-claimed" };
-// AREDL's "Custom Copies" window: the approved copy IDs of a level, a "Check ID status" box, and cards that copy their ID
+// AREDL's "Custom Copies" window: the reviewed copy IDs of a level (clicking an allowed one copies it) and a box to look one up
 function Copies({ copies, onClose }: { copies: NonNullable<LevelDetails["custom_copies"]>; onClose: () => void }) {
-  const [q, setQ] = useState("");
-  const found = q ? copies.find((c) => String(c.id) === q) : undefined, listed = copies.filter((c) => c.published !== false);
-  const copy = (id: string) => navigator.clipboard.writeText(id).then(() => toast("Copied ID " + id + " to clipboard!", "info"), () => toast("Could not copy to clipboard.", true));
-  return (
-    <Dialog width="w-3xl" title="Custom Copies" sub="These are custom copies for this level that have already been reviewed by our staff. Some copies are not shown here, so you can also try using the field below to check if a specific ID was previously allowed or not. If you want to use a copy that has not been reviewed yet for a submission, please contact our support on Discord to get it approved." onClose={onClose}>
-      <div className="flex flex-col gap-2">
-        <label htmlFor="copy_check">Check ID status</label>
-        <input id="copy_check" inputMode="numeric" autoComplete="off" placeholder="Search for a specific custom copy ID..." value={q} onChange={(e) => setQ(e.target.value.replace(/\D/g, ""))}
-          className="rounded-md bg-background-darker p-4 text-lg ring-offset-background transition-colors placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring w-fit field-sizing-content max-w-full" />
-        {q && <p aria-live="polite" className={!found ? "text-claimed" : found.status === "Banned" ? "text-destructive" : "text-confirm"}>{!found ? "This copy has not been reviewed yet." : found.status === "Banned" ? <>This copy was previously banned. (Notes: {found.notes})</> : "This copy was previously allowed."}</p>}
-        {([["Allowed copies", "mt-2", listed.filter((c) => c.status !== "Banned")], ["Banned copies", "mt-4", listed.filter((c) => c.status === "Banned")]] as const).filter(([, , l]) => l.length).map(([title, gap, l]) => (
-        <Fragment key={title}>
-        <h3 className={"text-lg font-semibold " + gap}>{title}</h3>
-        <div className="flex flex-wrap items-center gap-4 py-2">
-          {l.map((c) => (
-            <div key={String(c.id)} role="button" tabIndex={0} onClick={() => copy(String(c.id))} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); copy(String(c.id)); } }} className="max-w-xs w-full rounded-xl border p-2 transition-colors bg-background-light hover:bg-background-darker cursor-pointer">
-              {c.type && <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className={clsx("group rounded-sm px-2 py-1 font-medium uppercase", COPY_TAG[c.type.replace(/\W/g, "").toLowerCase()] ?? "bg-gray-500/20 text-gray-500 border-gray-500")}><p>{c.type.replace(/([a-z])([A-Z])/g, "$1 $2")}</p></div></div>}
-              <h4 className="font-semibold text-2xl">ID: {c.id}</h4>
-              <p className="text-secondary-light break-words">Notes: {c.notes || "No description provided."}</p>
+  const [id, setId] = useState<number | null>(null);
+  const found = copies.find((c) => Number(c.id) === id), listed = copies.filter((c) => c.published !== false).sort((a, b) => Number(a.id) - Number(b.id));
+  const banned = (c: (typeof copies)[number]) => c.status === "Banned";
+  const copy = (c: string) => navigator.clipboard.writeText(c).then(() => toast("Copied ID " + c + " to clipboard!", "info"), () => toast("Could not copy to clipboard.", true));
+  const group = (title: string, gap: string, list: typeof copies) => list.length > 0 && (
+    <>
+      <h3 className={"text-lg font-semibold " + gap}>{title}</h3>
+      <div className="flex flex-wrap items-center gap-4 py-2">
+        {list.map((c) => (
+          <button key={String(c.id)} type="button" onClick={() => { if (!banned(c)) copy(String(c.id)); }} className={cn("max-w-xs w-full rounded-xl border p-2 transition-colors bg-background-light", !banned(c) && "hover:bg-background-darker cursor-pointer")}>
+            <div className="flex justify-between items-center mb-2 gap-2">
+              <div className="flex items-center gap-2">
+                <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className={cn("group rounded-sm px-2 py-1 font-medium uppercase", COPY_TAG[(c.type || "").replace(/\W/g, "").toLowerCase()] ?? "bg-gray-500/20 text-gray-500 border-gray-500")}><p>{(c.type || "Unknown").replace(/([a-z])([A-Z])/g, "$1 $2")}</p></div></div>
+              </div>
             </div>
-          ))}
-        </div>
-        </Fragment>))}
+            <div className="flex justify-between items-center">
+              <h4 className="font-semibold text-2xl">ID: {c.id}</h4>
+              {banned(c) && <span className="text-sm font-medium uppercase text-destructive">Banned</span>}
+            </div>
+            <p className="text-left text-secondary-light">Notes: {c.notes || "No description provided."}</p>
+          </button>
+        ))}
       </div>
+    </>
+  );
+  return (
+    <Dialog className="w-3xl" title="Custom Copies" sub="These are custom copies for this level that have already been reviewed by our staff. Some copies are not shown here, so you can also try using the field below to check if a specific ID was previously allowed or not. If you want to use a copy that has not been reviewed yet for a submission, please contact our support on Discord to get it approved." onClose={onClose}>
+      <div className="flex flex-col">
+        <FieldLabel htmlFor="copy_check" label="Check ID status" />
+        <NumberInput id="copy_check" placeholder="Search for a specific custom copy ID..." value={id} onChange={setId} className="field-sizing-content max-w-lg w-fit bg-background-darker hover:bg-background-dark" />
+      </div>
+      {id != null && (!found ? <p className="text-claimed">This copy has not been reviewed yet.</p> : banned(found) ? <p className="text-destructive">This copy was previously banned. (Notes: {found.notes})</p> : <p className="text-confirm">This copy was previously allowed.</p>)}
+      {group("Allowed copies", "mt-2", listed.filter((c) => !banned(c)))}
+      {group("Banned copies", "mt-4", listed.filter(banned))}
     </Dialog>
   );
 }
 
 // AREDL's Position History. Replaying the changelog (as the time machine does) gives this level's
 // position before and after every list change, so it lists its own moves and the moves other levels caused.
-type HRow = { pos: number | null; delta: number; own: "placed" | "up" | "down" | "removed" | null; other?: { id: number | null; name: string | null }; verb: string; date: string | null; iso: string; n: number };
+type HRow = { pos: number | null; delta: number; own: "placed" | "up" | "down" | "removed" | null; other?: { id: number | null; name: string | null }; verb: string; iso: string; n: number };
 function historyRows(level: Level, all: Level[], changes: Change[]): HRow[] {
   const { steps } = timeline(all, changes, !!level.platformer), me = level.name.trim().toLowerCase();
   const iso = (t: number) => new Date(t + 12 * 3600000).toISOString();
   const rows: HRow[] = [];
   for (const { c, key, t, before: was, after: now } of steps) {
-    const before = was.indexOf(me) + 1 || null, after = now.indexOf(me) + 1 || null, base = { date: c.date, iso: iso(t), n: 1 };
+    const before = was.indexOf(me) + 1 || null, after = now.indexOf(me) + 1 || null, base = { iso: iso(t), n: 1 };
     if (key === me) {
       if (c.kind === "placed") rows.push({ ...base, pos: c.to, delta: 0, own: "placed", verb: "Placed at #" + c.to });
       else if (c.kind === "removed") rows.push({ ...base, pos: null, delta: 0, own: "removed", verb: "Removed from the list" });
@@ -123,9 +135,6 @@ function historyRows(level: Level, all: Level[], changes: Change[]): HRow[] {
   }
   return rows.reverse();
 }
-const H_TD = "p-4 align-middle has-[[role=checkbox]]:pr-0 px-0.5 py-2 lg:px-2";
-const H_TH = "h-12 text-left align-middle font-medium text-muted-foreground has-[[role=checkbox]]:pr-0 clamp-[text-xs-sm-clamp] px-0.5 lg:p-2 bg-transparent hover:!bg-transparent";
-const H_CELL = "relative z-1 pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_select]:pointer-events-auto [&_textarea]:pointer-events-auto [&_div[role=button]]:pointer-events-auto";
 const H_ROW = { placed: "bg-transparent hover:!bg-transparent", removed: "bg-destructive-transparent hover:!bg-destructive-transparent", up: "bg-confirm-transparent hover:!bg-confirm-transparent", down: "bg-destructive-transparent hover:!bg-destructive-transparent", other: "bg-background-light hover:!bg-background-light" };
 
 function PositionHistory({ level, all, changes }: { level: Level; all: Level[]; changes: Change[] }) {
@@ -146,11 +155,12 @@ function PositionHistory({ level, all, changes }: { level: Level; all: Level[]; 
     return r;
   }, [level, all, changes, group, hide]);
   const [histOpen, setHistOpen] = useState(false);
+  const other = (x: HRow) => all.find((l) => l.id === x.other?.id);
   return (
     <Collapsible.Root className="mt-6 mr-4 text-left" open={histOpen} onOpenChange={setHistOpen}>
       <Collapsible.Trigger className="flex w-fit items-center cursor-pointer! rounded-sm m-1 text-sm font-medium transition-all">
         <h2 className="transition-colors text-3xl font-medium px-0.5 hover:text-secondary-light">Position History</h2>
-        <ChevronDown className={clsx("w-6 h-6 transition-transform text-primary", histOpen && "rotate-180")} />
+        <ChevronDown className={cn("w-6 h-6 transition-transform text-primary", histOpen && "rotate-180")} />
       </Collapsible.Trigger>
       <Collapsible.Content className="overflow-hidden">
         <div className="p-2">
@@ -159,43 +169,17 @@ function PositionHistory({ level, all, changes }: { level: Level; all: Level[]; 
             <div className="flex items-center gap-2"><Box id="hideOtherPlaced" on={hide} onClick={() => setHide((v) => !v)} /><label htmlFor="hideOtherPlaced" className="text-secondary-light">Hide other levels placements</label></div>
           </div>
           <div className="relative w-full">
-            <div>
-              <div className="rounded-lg border overflow-hidden">
-                <div className="relative w-full overflow-auto">
-                  <table className="w-full caption-bottom text-sm">
-                    <thead className="[&_tr]:border-b">
-                      <tr className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
-                        {["Position", "Change", "Cause", "Date"].map((h) => <th key={h} className={H_TH}>{h}</th>)}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((x, i) => (
-                        <tr key={i} data-state="false" className={clsx("border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group", H_ROW[x.own ?? "other"])}>
-                          <td className={H_TD}><div className={H_CELL}><p className="text-center">{x.pos ? "#" + x.pos : "-"}</p></div></td>
-                          <td className={H_TD}>{x.delta !== 0 && <div className={H_CELL}>{x.delta > 0 ? <ArrowUp className="inline text-confirm clamp-[text-xs-sm-clamp]" /> : <ArrowDown className="inline text-destructive clamp-[text-xs-sm-clamp]" />} {Math.abs(x.delta)}</div>}</td>
-                          <td className={H_TD}>
-                            <div className={H_CELL}>
-                              <div className="clamp-[text-xs-sm-clamp]">
-                                {x.own ? x.verb : x.n > 1 ? x.n + " levels were " + x.verb : (
-                                  <>
-                                    <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
-                                      {x.other?.id != null ? (
-                                        <Link to="/list/$id" params={{ id: String(x.other.id) }}><div className="group rounded-sm cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors p-1 text-secondary-foreground bg-transparent font-semibold clamp-[text-xs-sm-clamp]"><p>{x.other.name}</p></div></Link>
-                                      ) : <div className="p-1 font-semibold"><p>{x.other?.name}</p></div>}
-                                    </div> was {x.verb}
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-                          <td className={H_TD}><div className={H_CELL}>{x.iso ? <a href={"/list/" + level.id + "?time_machine=" + encodeURIComponent(x.iso)}>{x.date} </a> : x.date}</div></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
+            <DataTable rows={rows} id={(x) => rows.indexOf(x)} className={{ head: "clamp-[text-xs-sm-clamp] px-0.5 lg:p-2 bg-transparent hover:!bg-transparent", cell: "px-0.5 py-2 lg:px-2" }} rowClass={(x) => H_ROW[x.own ?? "other"]}
+              columns={[
+                { head: "Position", cell: (x) => <p className="text-center">{x.pos ? "#" + x.pos : "-"}</p> },
+                { head: "Change", cell: (x) => (x.delta === 0 ? "" : <>{x.delta > 0 ? <ArrowUp className="inline text-confirm clamp-[text-xs-sm-clamp]" /> : <ArrowDown className="inline text-destructive clamp-[text-xs-sm-clamp]" />} {Math.abs(x.delta)}</>) },
+                { head: "Cause", cell: (x) => (
+                  <div className="clamp-[text-xs-sm-clamp]">
+                    {x.own ? x.verb : x.n > 1 ? x.n + " levels were " + x.verb : <><LevelChip id={other(x) ? x.other!.id : null} name={x.other?.name} level={other(x)} className="p-1 text-secondary-foreground bg-transparent font-semibold clamp-[text-xs-sm-clamp]" /> was {x.verb}</>}
+                  </div>
+                ) },
+                { head: "Date", cell: (x) => <Link to="/list/$id" params={{ id: String(level.id) }} search={((o: Record<string, unknown>) => ({ ...o, time_machine: x.iso })) as never}>{fmtDate(x.iso)} </Link> },
+              ]} />
           </div>
         </div>
       </Collapsible.Content>
@@ -225,7 +209,7 @@ function Records({ level }: { level: LevelDetails }) {
       if (page === pages) while (n < u.length) items.push({ upd: u[n++] });
     }
   }
-  const Sep = ({ c }: { c?: string }) => <div role="none" className={clsx("shrink-0 bg-border h-0.5 w-full", c)} />;
+  const Sep = ({ c }: { c?: string }) => <div role="none" className={cn("shrink-0 bg-border h-0.5 w-full", c)} />;
   return (
     <div className="shrink-0 snap-center w-screen lg:shrink lg:basis-1/4 lg:min-w-0 lg:w-max lg:snap-none lg:flex-col lg:flex-1">
       <div className="w-full h-full bg-background-dark rounded-xl items-center flex flex-col">
@@ -234,8 +218,7 @@ function Records({ level }: { level: LevelDetails }) {
           {recs.length > 0 && (
             <>
               <SearchBar value={q} key={level.id} onChange={(v) => setRec({ search: v, page: 1 })} />
-              <div className="relative flex min-h-0 flex-col overflow-hidden w-full h-[calc(100vh-320px)] pr-3">
-                <ScrollView className="min-h-0 flex-1 px-3 w-full">
+              <ScrollArea className="w-full h-[calc(100vh-320px)] pr-3">
                   {items.map((x) => "upd" in x ? (
                     <div key={"u" + x.upd.id} className="py-2">
                       <div className="flex items-center gap-3"><Sep c="flex-1" /><span className="text-xs font-semibold uppercase text-secondary-light">{at(x.upd.d) ? new Date(at(x.upd.d)).toLocaleDateString(undefined, /^\d{4}-\d\d-\d\d$/.test(x.upd.d) ? { timeZone: "UTC" } : undefined) : x.upd.d}</span><Sep c="flex-1" /></div>
@@ -265,8 +248,7 @@ function Records({ level }: { level: LevelDetails }) {
                     </div>
                   ))}
                   <Pager page={page} pages={pages} setPage={setPage} />
-                </ScrollView>
-              </div>
+                </ScrollArea>
             </>
           )}
         </div>
@@ -306,53 +288,47 @@ function LevelPage() {
           <div className="flex flex-col items-start w-full">
             <h1 className="flex justify-between border-b text-secondary-foreground border-secondary-light pb-2 w-full text-4xl box-border overflow-hidden text-ellipsis font-medium mb-2">{level.name}</h1>
           </div>
-          <div className="relative flex min-h-0 flex-col overflow-hidden h-[calc(100vh-220px)] w-full">
-            <ScrollView className="min-h-0 flex-1 px-3 w-full">
+          <ScrollArea className="h-[calc(100vh-220px)] w-full">
               <div className="flex flex-col items-start w-full">
                 <p className="p-0 text-start w-full clamp-[text-sm-lg-clamp]">{level.description?.trim() || "No description was provided for this level yet."}</p>
               </div>
               <div className="w-full lg:w-11/12">
                 <div className="flex flex-col mr-4 mb-2">
-                  {level.packs.length > 0 && (
-                    <div className="flex flex-wrap">
+                  <div className="flex flex-wrap">
+                    <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
+                      {level.packs.length ? level.packs.map((p) => (
+                        <Link key={p.name} to="/packs/$id" params={{ id: p.name }} search={keepList}>
+                          <div className="group rounded-sm px-2 py-1 bg-background-light text-secondary-foreground hover:opacity-90 cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors" style={{ background: tierOf(p.tier).bg, textShadow: TEXT_SHADOW }}><p>{p.name}</p></div>
+                        </Link>
+                      )) : <p className="text-secondary-foreground" />}
+                    </div>
+                  </div>
+                  <div className="my-3">
+                    {vurl ? <VideoPlayer videoUrl={vurl} title={level.name + " verification"} />
+                      : vid ? (
+                        <div className="relative w-full aspect-video h-full overflow-hidden rounded-2xl">
+                          <iframe className="w-full h-full" src={"https://www.youtube.com/embed/" + vid + "?rel=0"} title={level.name + " verification"} allowFullScreen loading="lazy" />
+                        </div>
+                      ) : level.thumbnail && <img className="w-full aspect-video object-cover rounded-2xl" src={level.thumbnail} alt="" />}
+                  </div>
+                  <div className="flex flex-wrap">
+                    {level.tags.length > 0 && (
                       <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
-                        {level.packs.map((p) => (
-                          <Link key={p.name} to="/packs/$id" params={{ id: p.name }} search={keepList}>
-                            <div className="group rounded-sm px-2 py-1 text-secondary-foreground hover:opacity-90 cursor-pointer transition-colors" style={{ background: tierOf(p.tier).bg, textShadow: TEXT_SHADOW }}><p>{p.name}</p></div>
-                          </Link>
+                        {level.tags.map((t) => (
+                          <TagTip key={t} text={tagDescription(t, !!level.platformer)}>
+                            <div role="button" tabIndex={0} onClick={() => tagFilter(t)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tagFilter(t); } }} className="group bg-background-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors border border-secondary-light text-secondary-foreground clamp-[text-sm-lg-clamp] lg:text-md rounded-lg px-2 py-0.5">
+                              <p>{t}</p>
+                            </div>
+                          </TagTip>
                         ))}
                       </div>
-                    </div>
-                  )}
-                  {vurl ? (
-                    <div className="my-3"><VideoPlayer videoUrl={vurl} title={level.name + " verification"} /></div>
-                  ) : vid ? (
-                    <div className="my-3">
-                      <div className="relative w-full aspect-video h-full overflow-hidden rounded-2xl">
-                        <iframe className="w-full h-full" src={"https://www.youtube.com/embed/" + vid + "?rel=0"} title={level.name + " verification"} allowFullScreen loading="lazy" />
-                      </div>
-                    </div>
-                  ) : level.thumbnail ? (
-                    <div className="my-3"><img className="w-full aspect-video object-cover rounded-2xl" src={level.thumbnail} alt="" /></div>
-                  ) : null}
-                  {level.tags.length > 0 && (
-                    <div className="flex flex-wrap">
-                     <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
-                      {level.tags.map((t) => (
-                        <TagTip key={t} text={tagDescription(t, !!level.platformer)}>
-                        <div role="button" tabIndex={0} onClick={() => tagFilter(t)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tagFilter(t); } }} className="group bg-background-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors border border-secondary-light text-secondary-foreground clamp-[text-sm-lg-clamp] lg:text-md rounded-lg px-2 py-0.5">
-                          <p>{t}</p>
-                        </div>
-                        </TagTip>
-                      ))}
-                     </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
                 <div className="flex mr-4 mb-2">
                   <Stat label="LEVEL ID">
                     <div className="flex flex-col items-center">
-                      <span className={clsx(VAL, listed.length > 0 && "leading-none")}>{level.level_id ?? "-"}</span>
+                      <span className={cn(VAL, listed.length > 0 && "leading-none")}>{level.level_id ?? "-"}</span>
                       {!!listed.length && <button type="button" onClick={() => setShowCopies(true)} className="w-fit clamp-[text-2xs-lg-clamp] font-medium leading-tight border-b-2 text-secondary-light hover:text-secondary-foreground transition-colors cursor-pointer">{allowed ? "+ " + allowed + " custom cop" + (allowed > 1 ? "ies" : "y") : "Show banned copies"}</button>}
                     </div>
                   </Stat>
@@ -376,24 +352,19 @@ function LevelPage() {
                   {!level.platformer && <Stat label="gddl tier" info="What is GDDL?" partner="GDDL"><span className={VAL}>{level.gddl_tier ? <a className="flex items-center" href={"https://gdladder.com/level/" + level.level_id} target="_blank" rel="noopener">{Math.round(level.gddl_tier)}<ExternalLink className="ml-1 clamp-[text-xs-sm-clamp]" /></a> : "-"}</span></Stat>}
                 </div>
                 {showCopies && <Copies copies={copies} onClose={() => setShowCopies(false)} />}
-                <div className={"relative flex min-h-0 flex-col overflow-hidden " + (solo ? "h-[10vh]" : "h-[20vh]")}>
-                  <ScrollView className="min-h-0 flex-1 px-3 w-full">
+                <ScrollArea>
                     <div className="grid mt-2 mr-4 grid-cols-[max-content_3fr] grid-rows-auto gap-4 text-justify">
                       {people.filter(([, , n]) => n.length).map(([key, label, names]) => (
                         <div key={key} className="contents">
                           <span className="uppercase text-primary font-light">{label}</span>
-                          <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
-                            {names.map((n) => <UserChip key={n} name={n} />)}
-                          </div>
+                          <UserChips names={names} />
                         </div>
                       ))}
                     </div>
-                  </ScrollView>
-                </div>
+                  </ScrollArea>
                 <PositionHistory level={level} all={all} changes={changes} />
               </div>
-            </ScrollView>
-          </div>
+            </ScrollArea>
         </div>
       </div>
       <Records level={level} />

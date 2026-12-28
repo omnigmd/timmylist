@@ -2,14 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "../lib/auth";
 import { PagePending } from "../components/Load";
-import { LoginDialog } from "../components/LoginDialog";
+import { LoginPage } from "../components/Login";
 
 // Without a token this shows the login screen (AREDL goes to Discord here). Discord comes back here with one: the page finishes the
 // sign-in, then goes home with the pop-up ("Logged in successfully", "Failed to get token", ...).
 // The token comes after the # (AREDL: ?token=), so it never reaches server logs or other sites.
-// ?method=other is an older link to the same screen.
+// ?redirectTo= is the page to go back to after logging in here, like on /logout.
 export const Route = createFileRoute("/login")({
-  validateSearch: (s: Record<string, unknown>): { method?: "other" } => (s.method === "other" ? { method: "other" } : {}),
+  validateSearch: (s: Record<string, unknown>): { redirectTo?: string } => (typeof s.redirectTo === "string" && /^\/(?![/\\]|login)/.test(s.redirectTo) ? { redirectTo: s.redirectTo } : {}),
   head: () => ({ meta: [{ title: "Login" }, { name: "description", content: "Login to the Timmylist through Discord" }] }),
   component: LoginCallback,
 });
@@ -19,7 +19,8 @@ function LoginCallback() {
   const nav = useNavigate();
   const [back] = useState(() => { const m = typeof location === "undefined" ? null : /^#dt=([^&]+)&dn=([^&]*)/.exec(location.hash); return m && { token: m[1], name: m[2] }; });
   const completed = useRef(false);
-  const toHome = useCallback(() => { nav({ to: "/", replace: true } as never); }, [nav]);
+  const { redirectTo = "/" } = Route.useSearch();
+  const goBack = useCallback(() => { nav({ to: redirectTo, replace: true } as never); }, [nav, redirectTo]);
   const home = (showToast?: string) => nav({ to: "/", search: showToast ? { showToast } : {}, replace: true } as never);
 
   useEffect(() => {
@@ -30,6 +31,5 @@ function LoginCallback() {
     A.completeLogin(back.token, name).then(({ showToast }) => home(showToast)).catch(() => home("loginFailedUnknown"));
   }, [A.ready, back]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!back) return A.ready ? <LoginDialog page onClose={toHome} /> : <PagePending />;
-  return <PagePending />;
+  return back || !A.ready ? <PagePending /> : <LoginPage onDone={goBack} />;
 }

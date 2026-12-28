@@ -1,14 +1,15 @@
-import clsx from "clsx";
+import { cn } from "../lib/cn";
 import { NotFound } from "../components/NotFound";
-import { ScrollView } from "../components/ui/scroll";
+import { ScrollArea } from "../components/ui/scroll";
 import { Tooltip } from "radix-ui";
 import { useEffect, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Info } from "lucide-react";
 import { get, orNotFound, type Level, type Pack, type Profile, type TeamGroup } from "../lib/api";
-import { Flag, LevelRow, NO_ROWS, PackRow, Tabs, fmtDate, fmtTime, pointsText } from "../components/aredl";
+import { Flag, LevelRow, ListTabs, NO_ROWS, PackRow, TabPanel, Tabs, fmtDate, fmtTime, pointsText } from "../components/aredl";
+import { ProgressBar } from "../components/ui/progress";
 import { PROFILE_TIP, Rankings, SECTION, SECTION_H, UserPoints } from "../components/ProfileParts";
-import { Filters } from "../components/GroupProfile";
+import { RowTable } from "../components/GroupProfile";
 import { Tip } from "../components/SettingsDialog";
 import { rolesOf } from "../lib/roles";
 import { Avatar } from "../components/Avatar";
@@ -68,27 +69,26 @@ function Breakdown({ user, levels, mode }: { user: Profile; levels: Level[]; mod
   // NLW Tiers lists every tier hardest first, like AREDL; Tags shows the most common ones
   const rows = tab === "nlw" ? [...count.entries()] : [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
   const max = Math.max(1, ...rows.map((r) => r[1]));
+  const bars = !rows.length ? <p className="text-neutral-400 mt-4">Not enough tag data to display breakdown.</p> : (
+    <div className="mt-4 text-left clamp-[px-3-6-clamp]">
+      <div className="flex flex-col gap-2">
+        {rows.map(([name, n]) => (
+          <div key={name} className="flex items-center gap-2">
+            <div className="w-28 text-sm text-neutral-200 truncate">{name}</div>
+            <ProgressBar value={n} max={max} height="1rem" className="flex-1 bg-background-light" label={name + (tab === "nlw" ? " NLW tier count" : " tag count")} animate />
+            <div className="text-xs text-neutral-400 w-8 text-right">{n}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
   return (
     <div className={SECTION}>
       <h3 className={SECTION_H}><ThemedImg name={tab === "tags" ? "tagsIcon" : "statsIcon"} alt="breakdown icon" className="inline h-8 mr-2" />Records Breakdown</h3>
-      <div className="mt-4">
-        <Tabs size="sm" tabs={[{ value: "tags", label: "Tags" }, { value: "nlw", label: "NLW Tiers" }]} value={tab} onChange={setTab} />
-        {!rows.length ? <p className="text-neutral-400 mt-4">Not enough tag data to display breakdown.</p> : (
-        <div className="mt-4 text-left clamp-[px-3-6-clamp]">
-          <div className="flex flex-col gap-2">
-            {rows.map(([name, n]) => (
-              <div key={name} className="flex items-center gap-2">
-                <div className="w-28 text-sm text-neutral-200 truncate">{name}</div>
-                <div className="relative overflow-hidden rounded flex-1 bg-background-light" role="progressbar" aria-label={name + (tab === "nlw" ? " NLW tier count" : " tag count")} style={{ width: "100%", height: "1rem" }}>
-                  <div className="block bg-primary" style={{ width: (n / max) * 100 + "%", height: "100%", transition: "width 500ms, background-color 150ms" }} />
-                </div>
-                <div className="text-xs text-neutral-400 w-8 text-right">{n}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-        )}
-      </div>
+      <Tabs className="mt-4" size="sm" tabs={[{ value: "tags", label: "Tags" }, { value: "nlw", label: "NLW Tiers" }]} value={tab} onChange={setTab}>
+        {bars}
+        {bars}
+      </Tabs>
     </div>
   );
 }
@@ -214,87 +214,80 @@ function ProfilePage() {
   const details = (r: (typeof recs)[number]) => [status ? "" : pointsText(r.level!.position, lv(r.level!.id)?.points ?? 0, legacy(r.level!.id)), r.completion_time ? "Time: " + fmtTime(r.completion_time) : fmtDate(r.achieved_at)].filter(Boolean).join(" | ");
 
   return (
-    <div>
-      <main className="h-full flex justify-center">
-        <div className="flex flex-col items-center gap-4 w-full h-full bg-background-dark rounded-2xl py-4">
-          <div className="flex flex-col lg:flex-row w-full justify-center items-center lg:items-start lg:justify-start">
-            <div className="flex flex-col w-full lg:w-2/6 lg:px-2">
-              <div className="relative flex min-h-0 flex-col overflow-hidden lg:p-4 lg:h-[calc(100vh-150px)]">
-                <ScrollView className="min-h-0 flex-1 px-3 w-full">
-                  <div className="flex flex-col items-center text-center w-full mt-4">
-                    <Avatar name={user.name} badge={user.featured_badge} className="size-40 mb-2" smallBadge editEmpty={!!A.profile && A.profile.username.toLowerCase() === user.name.toLowerCase()} onBadgeClick={() => setBadges(true)} />
-                    {badges && <BadgesDialog name={user.name} onClose={() => setBadges(false)} />}
-                    <div className="flex flex-wrap items-center justify-center gap-2">
-                      <Flag cc={user.country} keep />
-                      <p className="clamp-[text-2xl-4xl-clamp] lg:clamp-[text-2xl-3xl-clamp] leading-[1.5!important] font-medium text-secondary-foreground">{user.name}</p>
-                      {rolesOf(user.name, team).map((r) => <Tip key={r.title} text={r.title}><img className="h-8" src={r.icon} alt={r.title} /></Tip>)}
-                    </div>
-                    <span className={clsx("clamp-[text-xl-3xl-clamp] lg:clamp-[text-xl-2xl-clamp] leading-[1!important] text-primary uppercase", user.clan?.tag && "hover:scale-110 transition-all")}>
-                      {user.clan?.tag ? <Link to="/profile/clan/$tag" params={{ tag: user.clan.tag }}>Clan: {user.clan.tag}</Link> : <>Clan: None</>}
-                    </span>
-                    {STATUS[status] && (
-                      <div className="my-1"><div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className={"group rounded-sm px-2 py-1 font-medium " + STATUS[status][1]}><p>{STATUS[status][0]}</p></div></div></div>
-                    )}
-                    {placeholder && !user.clan && (
-                      // AREDL: a player on the list who hasn't made an account yet (anyone in a clan is clearly around, whatever name they signed up with)
-                      <p className="text-secondary-foreground bg-pending-transparent border-pending border rounded-md py-1 px-2 my-1">
-                        This user is a placeholder account{" "}
-                        <Tooltip.Root>
-                          <Tooltip.Trigger><Info className="inline h-4 w-4" /></Tooltip.Trigger>
-                          <Tooltip.Portal>
-                            <Tooltip.Content side="right" sideOffset={4} className={PROFILE_TIP.replace("bg-popover", "bg-background-light")}>
-                              <p className="w-lg">Placeholder accounts are not associated with an actual Discord account yet. <br />If you own this account and would like to claim it, please submit a merge request <Link to="/settings" className="text-primary underline">on the settings page</Link>.</p>
-                            </Tooltip.Content>
-                          </Tooltip.Portal>
-                        </Tooltip.Root>
-                      </p>
-                    )}
+    <main className="h-full flex justify-center">
+      <div className="flex flex-col items-center gap-4 w-full h-full bg-background-dark rounded-2xl py-4">
+        <div className="flex flex-col lg:flex-row w-full justify-center items-center lg:items-start lg:justify-start">
+          <div className="flex flex-col w-full lg:w-2/6 lg:px-2">
+            <ScrollArea className="lg:p-4 lg:h-[calc(100vh-150px)]">
+                <div className="flex flex-col items-center text-center w-full mt-4">
+                  <Avatar name={user.name} badge={user.featured_badge} className="size-40 mb-2" smallBadge editEmpty={!!A.profile && A.profile.username.toLowerCase() === user.name.toLowerCase()} onBadgeClick={() => setBadges(true)} />
+                  {badges && <BadgesDialog name={user.name} onClose={() => setBadges(false)} />}
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <Flag cc={user.country} keep />
+                    <p className="clamp-[text-2xl-4xl-clamp] lg:clamp-[text-2xl-3xl-clamp] leading-[1.5!important] font-medium text-secondary-foreground">{user.name}</p>
+                    {rolesOf(user.name, team).map((r) => <Tip key={r.title} text={r.title}><img className="h-8" src={r.icon} alt={r.title} /></Tip>)}
                   </div>
-                  <p className="text-center text-secondary-light mt-2">{bio || <>This user hasn&apos;t provided a description yet.</>}</p>
-                  <div className="w-10/12 mx-auto">
-                    <Tabs size="md" tabs={[{ value: "classic", label: "Classic (" + total(classic) + ")" }, { value: "platformer", label: "Platformer (" + total(platformer) + ")" }]} value={mode} onChange={setMode} />
-                  </div>
-                  <div className="flex justify-center items-center mt-6 gap-2">
-                    <UserPoints label="Level Points" value={R && user.level_points} />
-                    <UserPoints label="Total Points" value={R && user.total_points} />
-                    <UserPoints label="Pack Points" value={R && user.pack_points} />
-                  </div>
-                  <Rankings title="Global Rankings" icon="globalRank" rows={[["Points Rank", R?.raw_rank], ["Points Rank (with packs)", R?.rank], ["Timmy Count Rank", R?.extremes_rank], ["Hardest Level Rank", R?.hardest_rank]]} />
-                  <Rankings title="Country Rankings" icon="countryRank" rows={[["Points Rank", R?.country_raw_rank], ["Points Rank (with packs)", R?.country_rank], ["Timmy Count Rank", R?.country_extremes_rank], ["Hardest Level Rank", R?.country_hardest_rank]]} />
-                  <Breakdown user={user} levels={levels} mode={mode} />
-                  <Recommended key={mode} user={user} levels={levels} mode={mode} />
-                </ScrollView>
-              </div>
-            </div>
-            <section className="w-full p-2 lg:px-8 lg:w-4/6 text-justify">
-              <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + total(user) + ")" }, { value: "created", label: "Created (" + made.length + ")" }, { value: "packs", label: "Packs (" + myPacks.length + ")" }]} value={tab} onChange={setTab} />
-              <div className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 w-full h-[calc(100vh-240px)]">
-                <ScrollView className="h-full px-3 w-full">
-                  {tab === "completed" && (recs.length ? (
-                    <>
-                      <Filters q={q} setQ={setQ}><SortMenus by={by} setBy={setBy} desc={desc} setDesc={setDesc} /></Filters>
-                      {done.map((r) => (
-                        <LevelRow key={String(r.level!.id)} id={r.level!.id} position={r.level!.position} name={r.level!.name} sub={details(r)} thumb={lv(r.level!.id)?.thumbnail} grey={legacy(r.level!.id)} mobile={r.mobile} video={r.video_url} role={r.is_verification ? "Verifier" : null} />
-                      ))}
-                      {!done.length && <p className={NO_ROWS}>No results found.</p>}
-                    </>
-                  ) : <p className={NO_ROWS}>This player does not have any records.</p>)}
-                  {tab === "created" && (made.length ? (
-                    <>
-                      <Filters q={cq} setQ={setCq} />
-                      {madeShown.map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub="" thumb={lv(l.id)?.thumbnail} grey={legacy(l.id)} role={madeAs(l.id)} />)}
-                      {!madeShown.length && <p className={NO_ROWS}>No results found.</p>}
-                    </>
-                  ) : <p className={NO_ROWS}>This player has not created any Timmy levels.</p>)}
-                  {tab === "packs" && (myPacks.length
-                    ? myPacks.map((p) => <PackRow key={p.name} name={p.name} points={status ? null : p.points} thumb={packThumb(p.name)} />)
-                    : <p className={NO_ROWS}>This player has not completed any packs.</p>)}
-                </ScrollView>
-              </div>
-            </section>
+                  <span className={cn("clamp-[text-xl-3xl-clamp] lg:clamp-[text-xl-2xl-clamp] leading-[1!important] text-primary uppercase", user.clan?.tag && "hover:scale-110 transition-all")}>
+                    {user.clan?.tag ? <Link to="/profile/clan/$tag" params={{ tag: user.clan.tag }}>Clan: {user.clan.tag}</Link> : <>Clan: None</>}
+                  </span>
+                  {STATUS[status] && (
+                    <div className="my-1"><div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className={"group rounded-sm px-2 py-1 font-medium " + STATUS[status][1]}><p>{STATUS[status][0]}</p></div></div></div>
+                  )}
+                  {placeholder && !user.clan && (
+                    // AREDL: a player on the list who hasn't made an account yet (anyone in a clan is clearly around, whatever name they signed up with)
+                    <p className="text-secondary-foreground bg-pending-transparent border-pending border rounded-md py-1 px-2 my-1">
+                      This user is a placeholder account{" "}
+                      <Tooltip.Root>
+                        <Tooltip.Trigger><Info className="inline h-4 w-4" /></Tooltip.Trigger>
+                        <Tooltip.Portal>
+                          <Tooltip.Content side="right" sideOffset={4} className={PROFILE_TIP.replace("bg-popover", "bg-background-light")}>
+                            <p className="w-lg">Placeholder accounts are not associated with an actual Discord account yet. <br />If you own this account and would like to claim it, please submit a merge request <Link to="/settings" className="text-primary underline">on the settings page</Link>.</p>
+                          </Tooltip.Content>
+                        </Tooltip.Portal>
+                      </Tooltip.Root>
+                    </p>
+                  )}
+                </div>
+                <p className="text-center text-secondary-light mt-2">{bio || <>This user hasn&apos;t provided a description yet.</>}</p>
+                <ListTabs className="w-10/12 mx-auto" size="md" counts={[total(classic), total(platformer)]} value={mode} onChange={setMode} />
+                <div className="flex justify-center items-center mt-6 gap-2">
+                  <UserPoints label="Level Points" value={R && user.level_points} />
+                  <UserPoints label="Total Points" value={R && user.total_points} />
+                  <UserPoints label="Pack Points" value={R && user.pack_points} />
+                </div>
+                <Rankings title="Global Rankings" icon="globalRank" rows={[["Points Rank", R?.raw_rank], ["Points Rank (with packs)", R?.rank], ["Timmy Count Rank", R?.extremes_rank], ["Hardest Level Rank", R?.hardest_rank]]} />
+                <Rankings title="Country Rankings" icon="countryRank" rows={[["Points Rank", R?.country_raw_rank], ["Points Rank (with packs)", R?.country_rank], ["Timmy Count Rank", R?.country_extremes_rank], ["Hardest Level Rank", R?.country_hardest_rank]]} />
+                <Breakdown user={user} levels={levels} mode={mode} />
+                <Recommended key={mode} user={user} levels={levels} mode={mode} />
+              </ScrollArea>
           </div>
+          <section className="w-full p-2 lg:px-8 lg:w-4/6 text-justify">
+            <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + total(user) + ")" }, { value: "created", label: "Created (" + made.length + ")" }, { value: "packs", label: "Packs (" + myPacks.length + ")" }]} value={tab} onChange={setTab}>
+              <TabPanel value="completed" className="w-full h-[calc(100vh-240px)]">
+                {recs.length ? (
+                  <RowTable q={q} setQ={setQ} menus={<SortMenus by={by} setBy={setBy} desc={desc} setDesc={setDesc} />}>
+                    {done.map((r) => (
+                      <LevelRow key={String(r.level!.id)} id={r.level!.id} position={r.level!.position} name={r.level!.name} sub={details(r)} thumb={lv(r.level!.id)?.thumbnail} grey={legacy(r.level!.id)} mobile={r.mobile} video={r.video_url} role={r.is_verification ? "Verifier" : null} />
+                    ))}
+                  </RowTable>
+                ) : <p className={NO_ROWS}>This player does not have any records.</p>}
+              </TabPanel>
+              <TabPanel value="created" className="w-full h-[calc(100vh-240px)]">
+                {made.length ? (
+                  <RowTable q={cq} setQ={setCq}>
+                    {madeShown.map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub="" thumb={lv(l.id)?.thumbnail} grey={legacy(l.id)} role={madeAs(l.id)} />)}
+                  </RowTable>
+                ) : <p className={NO_ROWS}>This player has not created any Timmy levels.</p>}
+              </TabPanel>
+              <TabPanel value="packs" className="w-full h-[calc(100vh-240px)]">
+                {myPacks.length
+                  ? <RowTable>{myPacks.map((x) => <PackRow key={x.name} name={x.name} points={status ? null : x.points} thumb={packThumb(x.name)} />)}</RowTable>
+                  : <p className={NO_ROWS}>This player has not completed any packs.</p>}
+              </TabPanel>
+            </Tabs>
+          </section>
         </div>
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }

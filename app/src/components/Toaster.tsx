@@ -2,9 +2,10 @@
 // <ToastContainer theme="dark" position="bottom-right" />, so this is the same library and settings.
 import { ToastContainer, toast as tt } from "react-toastify";
 
-// bad = true for an error; "info" and "warn" give react-toastify's info and warning styles
-export function toast(text: string, bad: boolean | "info" | "warn" = false) {
-  if (bad === "info") tt.info(text); else if (bad === "warn") tt.warn(text); else if (bad) tt.error(text); else tt.success(text);
+// bad = true for an error; "info" and "warn" give react-toastify's info and warning styles; ms = how long it stays (5 seconds normally)
+export function toast(text: string, bad: boolean | "info" | "warn" = false, ms?: number) {
+  const o = ms ? { autoClose: ms } : undefined;
+  if (bad === "info") tt.info(text, o); else if (bad === "warn") tt.warn(text, o); else if (bad) tt.error(text, o); else tt.success(text, o);
 }
 
 /** AREDL's action pop-ups (its useMutation "toastMessages"): a loading pop-up while the action runs (10s at most),

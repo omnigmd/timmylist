@@ -31,3 +31,6 @@ export function centerIn(target: HTMLElement | null | undefined) {
     sc.scrollTop = Math.min(Math.max(sc.scrollTop + r.top - b.top - (sc.clientHeight - r.height) / 2, 0), Math.max(sc.scrollHeight - sc.clientHeight, 0));
   }
 }
+
+/** the box AREDL's tables put around what a cell shows: clicks go to the row, except on links, buttons and fields */
+export const CELL = "relative z-1 pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_select]:pointer-events-auto [&_textarea]:pointer-events-auto [&_div[role=button]]:pointer-events-auto";

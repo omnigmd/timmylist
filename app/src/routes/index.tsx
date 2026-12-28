@@ -1,11 +1,12 @@
-import { ScrollView } from "../components/ui/scroll";
+import { ScrollArea } from "../components/ui/scroll";
 import { PartnerDialog } from "../components/PartnerDialog";
 import { Pager } from "../components/Picker";
 import { useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Check, Code, Globe, ShieldCheck } from "lucide-react";
-import clsx from "clsx";
 import { get, type Change, type LeaderboardPage, type Level, type TeamGroup } from "../lib/api";
+import { useList } from "../lib/url";
+import { LevelChip, ListTabs } from "../components/aredl";
 import { btn } from "../lib/ui";
 import { PARTNERS } from "../lib/partners";
 import { GitHubIcon } from "../components/icons";
@@ -44,25 +45,13 @@ function Welcome() {
 }
 
 /* ---------- 2. changelog ---------- */
-function LevelChip({ id, name, known }: { id: number | null; name: string | null; known: boolean }) {
-  const inner = (
-    <div className="group rounded-sm px-1 cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors bg-transparent text-secondary-foreground">
-      <p>{name || "Unknown"}</p>
-    </div>
-  );
-  return (
-    <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
-      {known && id != null ? <Link to="/list/$id" params={{ id: String(id) }}>{inner}</Link> : inner}
-    </div>
-  );
-}
-
-function ChangeLine({ c, known }: { c: Change; known: (id: number | null) => boolean }) {
-  const lvl = <LevelChip id={c.level.id} name={c.level.name} known={known(c.level.id)} />;
+function ChangeLine({ c, find }: { c: Change; find: (id: number | null) => Level | undefined }) {
+  const chip = (l: { id: number | null; name: string | null }) => <LevelChip id={find(l.id) ? l.id : null} name={l.name} level={find(l.id)} className="bg-transparent text-secondary-foreground" />;
+  const lvl = chip(c.level);
   const around = (
     <>
-      {c.above && <>, above <LevelChip id={c.above.id} name={c.above.name} known={known(c.above.id)} /></>}
-      {c.below && <> {c.above ? "and" : ","} below <LevelChip id={c.below.id} name={c.below.name} known={known(c.below.id)} /></>}
+      {c.above && <>, above {chip(c.above)}</>}
+      {c.below && <> {c.above ? "and" : ","} below {chip(c.below)}</>}
     </>
   );
   return (
@@ -79,17 +68,16 @@ function ChangeLine({ c, known }: { c: Change; known: (id: number | null) => boo
     </li>
   );
 }
-
-const TAB =
-  "inline-flex min-w-25 data-[state=inactive]:text-secondary-light cursor-pointer items-center justify-center whitespace-nowrap border-b-4 border-transparent transition-all data-[state=inactive]:hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=active]:text-secondary-foreground text-lg flex-1 clamp-[text-sm-2xl-clamp] font-semibold text-center px-4 py-2";
+/** the day in the visitor's own way of writing dates, like AREDL */
+const day = (d: string) => { const t = new Date(d); return d && !Number.isNaN(t.getTime()) ? t.toLocaleDateString() : d; };
 
 function Changelog({ changes, levels }: { changes: Change[]; levels: Level[] }) {
-  const [tab, setTab] = useState<"classic" | "platformer">("classic");
+  const [list, setList] = useList();
   const [page, setPage] = useState(1);
-  const ids = useMemo(() => new Set(levels.map((l) => String(l.id))), [levels]);
-  const known = (id: number | null) => id != null && ids.has(String(id));
+  const byId = useMemo(() => new Map(levels.map((l) => [String(l.id), l])), [levels]);
+  const find = (id: number | null) => (id == null ? undefined : byId.get(String(id)));
   // AREDL shows 20 changes a page, grouped by day
-  const mine = useMemo(() => changes.filter((c) => !!c.platformer === (tab === "platformer")), [changes, tab]);
+  const mine = useMemo(() => changes.filter((c) => !!c.platformer === (list === "platformer")), [changes, list]);
   const pages = Math.max(1, Math.ceil(mine.length / 20));
   const days = useMemo(() => {
     const out: { date: string; items: Change[] }[] = [];
@@ -104,34 +92,20 @@ function Changelog({ changes, levels }: { changes: Change[]; levels: Level[] }) 
     <section className="my-4 p-8 rounded-xl bg-background-darker">
       <div className="flex flex-col lg:flex-row items-center gap-2 mb-4">
         <h2 className="text-2xl font-bold">CHANGELOG</h2>
-        <div className="my-2">
-          <div className="shrink-0 flex justify-center gap-4" role="tablist">
-            {(["classic", "platformer"] as const).map((t) => (
-              <button key={t} type="button" role="tab" aria-selected={tab === t} data-state={tab === t ? "active" : "inactive"} onClick={() => { setTab(t); setPage(1); }} className={TAB}>
-                <span className="uppercase inline-block whitespace-nowrap pointer-events-none color-[inherit] font-[inherit] leading-[inherit] tracking-[inherit] text-inherit align-middle">{t === "classic" ? "Classic" : "Platformer"}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <ListTabs className="my-2" size="md" value={list} onChange={(l) => { setList(l); setPage(1); }} />
       </div>
-      <div className="relative flex flex-col overflow-hidden w-full min-h-[30vh] max-h-[30vh] h-[30vh] my-4">
-        <ScrollView className="min-h-0 flex-1 rounded-[inherit] px-3 w-full">
-          {days.length ? (
-            <>
-              {days.map((d) => (
-                <div key={d.date} className="mb-4 text-justify">
-                  <h3 className="font-bold text-primary mb-2">{d.date}</h3>
-                  <ul className="pl-4 mr-8 list-disc">
-                    {d.items.map((c, i) => <ChangeLine key={i} c={c} known={known} />)}
-                  </ul>
-                </div>
-              ))}
-              <Pager page={page} pages={pages} setPage={setPage} />
-            </>
-          ) : (
-            <p className="text-secondary-light">No changes yet.</p>
-          )}
-        </ScrollView>
+      <div>
+        <ScrollArea className="w-full min-h-[30vh] max-h-[30vh] h-[30vh] my-4">
+          {days.map((d) => (
+            <div key={d.date} className="mb-4 text-justify">
+              <h3 className="font-bold text-primary mb-2">{day(d.date)}</h3>
+              <ul className="pl-4 mr-8 list-disc">
+                {d.items.map((c, i) => <ChangeLine key={i} c={c} find={find} />)}
+              </ul>
+            </div>
+          ))}
+          <Pager page={page} pages={pages} setPage={setPage} />
+        </ScrollArea>
       </div>
     </section>
   );
@@ -252,11 +226,11 @@ function Editors({ levels, team, board }: { levels: Level[]; team: TeamGroup[]; 
       {supporters.length > 0 && (
         <section className="p-4 rounded-xl w-full bg-background-darker">
           <h2 className="m-4 text-center">SUPPORTERS</h2>
-          <ScrollView root="relative flex flex-col overflow-hidden mb-3 h-[52vh] w-full overflow-x-hidden" className="min-h-0 flex-1 px-3 w-full">
+          <ScrollArea className="mb-3 h-[52vh] w-full overflow-x-hidden">
             <div className="flex flex-wrap justify-center gap-1">
               {supporters.map((n) => <Chip key={n} name={display(n)} icon="star" title="Supporter" />)}
             </div>
-          </ScrollView>
+          </ScrollArea>
         </section>
       )}
     </div>

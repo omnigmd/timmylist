@@ -1,9 +1,9 @@
 import { useEffect, useState, useRef } from "react";
 import { CircleCheckBig } from "lucide-react";
 import { createFileRoute } from "@tanstack/react-router";
-import clsx from "clsx";
+import { cn } from "../lib/cn";
 import { get, type Level } from "../lib/api";
-import { useSaved, shuffle, START_BTN, Switch, SaveButtons, gamePool } from "../components/games";
+import { useSaved, shuffle, Switch, SaveButtons, gamePool } from "../components/games";
 import { toast } from "../components/Toaster";
 import { Confirm } from "../components/SettingsDialog";
 
@@ -36,12 +36,12 @@ function CountUp({ to, onDone }: { to: number; onDone: () => void }) {
   return <>{"#" + n}</>;
 }
 
-function Card({ l, tag, show, onCounted, result }: { l?: Level; tag: string; show: boolean; onCounted?: () => void; result?: "correct" | "wrong" }) {
+function Card({ l, tag, show, onCounted, result, last }: { l?: Level; tag: string; show: boolean; onCounted?: () => void; result?: "correct" | "wrong"; last?: boolean }) {
   if (!l) return <div className="h-full"><div className="h-full bg-background-darker" /></div>;
   return (
-    <div className="h-full border-r border-white/10">
-      <div className={clsx("relative isolate h-full overflow-hidden bg-background-light", result === "correct" && "bg-[#7edb87]/12", result === "wrong" && "bg-destructive/8")}>
-        {l.thumbnail && <img className="absolute inset-0 h-full w-full object-cover" src={l.thumbnail} alt={"Thumbnail for level " + l.name} />}
+    <div className={cn("h-full", !last && "border-r border-white/10")}>
+      <div className={cn("relative isolate h-full overflow-hidden bg-background-light", result === "correct" && "bg-[#7edb87]/12", result === "wrong" && "bg-destructive/8")}>
+        {l.thumbnail && <img className="lvl-thumb absolute inset-0 h-full w-full object-cover" src={l.thumbnail} alt={"Thumbnail for " + l.name} />}
         <div className="absolute inset-0 bg-linear-to-b from-black/10 via-black/25 to-black/75" />
         <div className="relative flex h-full flex-col justify-between p-5 lg:p-8">
           <div className="flex w-full justify-center"><span className="inline-flex rounded-full border border-white/12 bg-black/28 px-4 py-1.5 text-sm font-semibold tracking-[0.14em] text-white/95 shadow-[0_8px_18px_rgba(0,0,0,0.22)] backdrop-blur-sm lg:text-base">{tag}</span></div>
@@ -53,7 +53,7 @@ function Card({ l, tag, show, onCounted, result }: { l?: Level; tag: string; sho
             <div><h3 className="clamp-[text-2xl-5xl-clamp] font-bold text-white text-shadow-3 leading-tight wrap-break-word">{l.name}</h3></div>
           </div>
         </div>
-        {result && <div className={clsx("pointer-events-none absolute inset-0 border-[6px]", result === "correct" ? "border-[#8df09a]/75" : "border-destructive/65")} />}
+        {result && <div className={cn("pointer-events-none absolute inset-0 border-[6px]", result === "correct" ? "border-[#8df09a]/75" : "border-destructive/65")} />}
       </div>
     </div>
   );
@@ -182,10 +182,10 @@ function HigherLower() {
           </div>
         </div>
         <div className="overflow-hidden rounded-4xl border border-white/10 bg-background-dark shadow-2xl">
-          <div className={clsx("grid h-[50vh] min-h-94 ease-[cubic-bezier(0.16,1,0.3,1)] lg:h-[60vh]", slide && "transition-transform duration-620")} style={{ width: "150%", gridTemplateColumns: "repeat(3, minmax(0px, 1fr))", transform: slide ? "translateX(-33.3333%)" : "translateX(0%)" }}>
+          <div className={cn("grid h-[50vh] min-h-94 ease-[cubic-bezier(0.16,1,0.3,1)] lg:h-[60vh]", slide && "transition-transform duration-620")} style={{ width: "150%", gridTemplateColumns: "repeat(3, minmax(0px, 1fr))", transform: slide ? "translateX(-33.3333%)" : "translateX(0%)" }}>
             <Card l={a} tag="KNOWN" show />
             <Card l={b} tag="GUESS" show={!!rev} onCounted={rev ? counted : undefined} result={rev ? (rev.ok ? "correct" : "wrong") : undefined} />
-            {rev?.more && c ? <Card l={c} tag="UP NEXT" show={false} /> : <div className="h-full"><div className="h-full bg-background-darker" /></div>}
+            {rev?.more && c ? <Card l={c} tag="UP NEXT" show={false} last /> : <div className="h-full"><div className="h-full bg-background-darker" /></div>}
           </div>
         </div>
         <div className="mt-2 flex flex-col items-center gap-2">
@@ -198,8 +198,8 @@ function HigherLower() {
             ) : <p className="translate-y-1 text-center text-[1.12rem] font-semibold text-white/92 lg:text-[1.48rem]">{b ? b.name + "'s placement is..." : ""}</p>}
           </div>
           <div className="flex flex-wrap justify-center gap-5">
-            <div className="flex flex-col items-center"><button type="button" disabled={!!rev} onClick={() => guess(true)} className={BTN + " h-10 min-w-[16.4rem] rounded-full border-4 px-[2.45rem] py-[1.45rem] text-center shadow-[0_16px_32px_rgba(0,0,0,0.38)] transition-all duration-300 hover:scale-[1.03] border-[#4d9157] bg-[#5eb169] text-white hover:bg-[#68bb73]" + ring("higher")}><span className="block text-[2.32rem] font-black leading-none tracking-[0.08em] text-white [text-shadow:0_3px_10px_rgba(0,0,0,0.34)]">HIGHER</span></button></div>
-            <div className="flex flex-col items-center"><button type="button" disabled={!!rev} onClick={() => guess(false)} className={BTN + " h-10 min-w-[16.4rem] rounded-full border-4 px-[2.45rem] py-[1.45rem] text-center shadow-[0_16px_32px_rgba(0,0,0,0.38)] transition-all duration-300 hover:scale-[1.03] border-[#9f4d63] bg-[#c5617c] text-white hover:bg-[#cf6c86]" + ring("lower")}><span className="block text-[2.32rem] font-black leading-none tracking-[0.08em] text-white [text-shadow:0_3px_10px_rgba(0,0,0,0.34)]">LOWER</span></button></div>
+            <div className="flex flex-col items-center"><button type="button" disabled={!!rev} onClick={() => guess(true)} className={cn(BTN, "h-10 min-w-[16.4rem] rounded-full border-4 px-[2.45rem] py-[1.45rem] text-center shadow-[0_16px_32px_rgba(0,0,0,0.38)] transition-all duration-300 hover:scale-[1.03] border-[#4d9157] bg-[#5eb169] text-white hover:bg-[#68bb73]", ring("higher"))}><span className="block text-[2.32rem] font-black leading-none tracking-[0.08em] text-white [text-shadow:0_3px_10px_rgba(0,0,0,0.34)]">HIGHER</span></button></div>
+            <div className="flex flex-col items-center"><button type="button" disabled={!!rev} onClick={() => guess(false)} className={cn(BTN, "h-10 min-w-[16.4rem] rounded-full border-4 px-[2.45rem] py-[1.45rem] text-center shadow-[0_16px_32px_rgba(0,0,0,0.38)] transition-all duration-300 hover:scale-[1.03] border-[#9f4d63] bg-[#c5617c] text-white hover:bg-[#cf6c86]", ring("lower"))}><span className="block text-[2.32rem] font-black leading-none tracking-[0.08em] text-white [text-shadow:0_3px_10px_rgba(0,0,0,0.34)]">LOWER</span></button></div>
           </div>
         </div>
       </div>

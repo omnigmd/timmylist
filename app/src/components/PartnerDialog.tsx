@@ -12,7 +12,7 @@ export function PartnerDialog({ id, onClose }: { id: string; onClose: () => void
   const info = (INFO as Record<string, Info>)[id];
   if (info) {
     return (
-      <Dialog title={info.title} width="w-[90vw] max-w-2xl" subClass="text-sm text-muted-foreground py-4" onClose={onClose}
+      <Dialog title={info.title} className="max-w-2xl" subClass="py-4" onClose={onClose}
         sub={<>{info.lead}{" "}{link(info.href, info.link)}{info.tail}{info.extra && <>{info.extra.pre}{" "}{link(info.extra.href, info.extra.link)}{info.extra.tail}</>}</>}>
         {null}
       </Dialog>
@@ -21,7 +21,7 @@ export function PartnerDialog({ id, onClose }: { id: string; onClose: () => void
   // partners AREDL itself doesn't list (the AREDL card on Timmylist) use our own text, in the same window
   const p = PARTNERS.find((x) => x.short === id);
   return (
-    <Dialog title={p ? p.name : "Unknown Partner"} width="w-[90vw] max-w-2xl" subClass="text-sm text-muted-foreground py-4" onClose={onClose}
+    <Dialog title={p ? p.name : "Unknown Partner"} className="max-w-2xl" subClass="py-4" onClose={onClose}
       sub={p ? <>{p.about.replace(/\s*their website!?$/, "")}{" "}{link(p.url, "their website")}!</> : "No information is available for this partner."}>
       {null}
     </Dialog>

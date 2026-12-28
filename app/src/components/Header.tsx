@@ -1,14 +1,14 @@
-import { ScrollView } from "./ui/scroll";
+import { ScrollArea } from "./ui/scroll";
 import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronDown, Menu } from "lucide-react";
-import clsx from "clsx";
+import { cn } from "../lib/cn";
 import { Collapsible, NavigationMenu } from "radix-ui";
 import { btn, mobileLink, navActive, navLink } from "../lib/ui";
 import { Dropdown, MENU_SEPARATOR, MenuItem, NAV_CONTENT, NAV_ITEM } from "./Menu";
 import { DiscordIcon } from "./icons";
 import { useAuth } from "../lib/auth";
-import { LoginDialog } from "./LoginDialog";
+import { LoginDialog } from "./Login";
 import { Logo } from "./Logo";
 import { AVATAR_DEFAULT, avatarUrl } from "../lib/avatar";
 import { Bell } from "lucide-react";
@@ -57,13 +57,8 @@ function UserMenu({ name }: { name: string }) {
   useEffect(() => { if (A.user) A.call<{ clan?: { tag?: string } | null }>("clanLead", { op: "mine" }).then((j) => setClanTag(j.ok && j.clan?.tag ? j.clan.tag : null), () => {}); }, [name, !!A.user]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Dropdown
-      wrapClass="flex items-center"
       label="Account"
-      trigger={() => (
-        <button type="button" aria-label="Account menu" className="focus:outline-none size-12 rounded-full cursor-pointer transition-transform hover:scale-110">
-          <img className="size-12 rounded-full" src={avatarUrl(name)} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = AVATAR_DEFAULT; }} alt="Avatar" />
-        </button>
-      )}
+      trigger={() => <img role="button" tabIndex={0} aria-label="Account menu" className="focus:outline-none size-12 rounded-full cursor-pointer transition-transform hover:scale-110" src={avatarUrl(name)} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = AVATAR_DEFAULT; }} alt="Avatar" />}
     >
       <MenuItem asChild><Link to="/profile/user/$name" params={{ name }}>PROFILE</Link></MenuItem>
       <MenuItem asChild>{clanTag ? <Link to="/profile/clan/$tag" params={{ tag: clanTag }}>CLAN</Link> : <Link to="/clan">CLAN</Link>}</MenuItem>
@@ -114,10 +109,9 @@ function BellMenu() {
   useEffect(() => { if (A.user) load(); }, [A.user]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Dropdown
-      wrapClass="focus:outline-none cursor-pointer transition-transform hover:scale-110"
       label="Notifications"
       trigger={(open) => (
-        <button type="button" aria-label="Notifications" onPointerDown={() => { if (!open) load(); }} onKeyDown={(e) => { if (!open && (e.key === "Enter" || e.key === " " || e.key === "ArrowDown")) load(); }} className="relative block">
+        <button type="button" aria-label="Notifications" onPointerDown={() => { if (!open) load(); }} onKeyDown={(e) => { if (!open && (e.key === "Enter" || e.key === " " || e.key === "ArrowDown")) load(); }} className="relative cursor-pointer transition-transform hover:scale-110 focus:outline-none">
           <Bell fill="currentColor" className="w-12 h-12 p-2.5 bg-primary text-primary-foreground rounded-full" />
           {/* AREDL: a red count on the bell (9+ past nine) until you press Clear all */}
           {shown.length > 0 && <div className="absolute top-0 right-0 -mt-1 -mr-1 bg-red-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full border-2 border-background-light min-w-5 text-center leading-none">{shown.length > 9 ? "9+" : shown.length}</div>}
@@ -125,18 +119,18 @@ function BellMenu() {
       )}
     >
       <div className="flex flex-col">
-        <ScrollView root="relative flex min-h-0 flex-col overflow-hidden">
+        <ScrollArea>
           <div className="p-1 min-h-[25vh] max-h-[calc(100vh-600px)] w-[25vw] flex flex-col">
             <div className="flex flex-1 flex-col gap-2 text-center w-full h-full">
               {shown.length ? (
                 <>
                   {shown.map((n) => (
-                    <div key={n.id} className={clsx("py-2 px-4 items-center rounded-sm border-opacity-50 border", NOTE_COLORS[n.type] || NOTE_COLORS.Info, "text-secondary-foreground")}>
+                    <div key={n.id} className={cn("py-2 px-4 items-center rounded-sm border-opacity-50 border", NOTE_COLORS[n.type] || NOTE_COLORS.Info, "text-secondary-foreground")}>
                       <p className="text-xs text-left text-neutral-400">{new Date(n.at).toLocaleString()}</p>
                       <p className="text-left text-sm ">{noteText(n, levelName)}</p>
                     </div>
                   ))}
-                  <button type="button" disabled={clearing} className={clsx(btn, "my-1 mx-4")} onClick={clearAll}>Clear all</button>
+                  <button type="button" disabled={clearing} className={cn(btn, "my-1 mx-4")} onClick={clearAll}>Clear all</button>
                 </>
               ) : (
                 <div className="flex flex-1 items-center justify-center">
@@ -145,7 +139,7 @@ function BellMenu() {
               )}
             </div>
           </div>
-        </ScrollView>
+        </ScrollArea>
       </div>
     </Dropdown>
   );
@@ -168,11 +162,11 @@ export function Header() {
   const path = mounted ? loc : "/";
   useEffect(() => { setMobile(false); }, [path]);
   // /login already shows the login screen: LOGIN goes to its username box instead of opening a second one
-  const openLogin = () => { if (path === "/login") { setMobile(false); document.getElementById("login-name")?.focus(); } else setLogin(true); };
+  const openLogin = () => { if (path === "/login") document.getElementById("login-name")?.focus(); else setLogin(true); };
 
   return (
     <header className="flex justify-between items-start xl:items-center p-4 border-b mb-2 xl:mb-4">
-      <Link to="/" className="relative inline-block">
+      <Link to="/" className="relative inline-block xl:min-w-37.5">
         <Logo className="block w-auto max-w-37.5 max-h-[51.8px]" />
       </Link>
       <nav className="text-secondary-light font-semibold uppercase">
@@ -196,7 +190,7 @@ export function Header() {
             </NavigationMenu.List>
           </NavigationMenu.Root>
         </div>
-        <div className={clsx("xl:hidden w-full overflow-hidden grid transition-[grid-template-rows,opacity] duration-300 ease-out", mobile ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
+        <div className={cn("xl:hidden w-full overflow-hidden grid transition-[grid-template-rows,opacity] duration-300 ease-out", mobile ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
           <div className="min-h-0">
             <div className="flex flex-col items-end gap-1">
               {NAV.map((n) => (
@@ -205,13 +199,15 @@ export function Header() {
               <Collapsible.Root open={games} onOpenChange={setGames} className="w-full">
                 <Collapsible.Trigger className="flex w-fit items-center cursor-pointer! rounded-sm m-1 text-sm font-medium transition-all w-full px-4 py-2 flex items-center justify-end gap-2 text-lg font-semibold text-secondary-light min-w-0">
                   <span className="min-w-0 truncate text-right text-secondary-light">CHALLENGES/GAMES</span>
-                  <ChevronDown className={clsx("h-4 w-4 transition-transform shrink-0", games && "rotate-180")} />
+                  <ChevronDown className={cn("h-4 w-4 transition-transform shrink-0", games && "rotate-180")} />
                 </Collapsible.Trigger>
                 <Collapsible.Content className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
-                  <div className="flex flex-col items-end gap-1 py-1 border-r mr-2">
-                    {GAMES.map((g, i) => g
-                      ? <Link key={g[1]} to={g[1]} className={clsx(mobileLink, "text-base")}>{g[0].toUpperCase()}</Link>
-                      : <div key={"sep" + i} role="none" className={MENU_SEPARATOR} />)}
+                  <div className="p-2">
+                    <div className="flex flex-col items-end gap-1 py-1 border-r mr-2">
+                      {GAMES.map((g, i) => g
+                        ? <Link key={g[1]} to={g[1]} className={mobileLink}>{g[0].toUpperCase()}</Link>
+                        : <div key={"sep" + i} role="none" className={MENU_SEPARATOR} />)}
+                    </div>
                   </div>
                 </Collapsible.Content>
               </Collapsible.Root>
@@ -226,7 +222,7 @@ export function Header() {
                   <Link to="/logout" search={{ redirectTo: loc } as never} className={mobileLink}>LOGOUT</Link>
                 </>
               ) : out && (
-                <button type="button" className={mobileLink} onClick={openLogin}>LOGIN</button>
+                <Link to="/login" search={{ redirectTo: loc } as never} className={mobileLink}>LOGIN</Link>
               )}
             </div>
           </div>
@@ -237,16 +233,14 @@ export function Header() {
           <>
             <Link to="/settings" hash="accounts" aria-label="Discord account" title="Discord account" className="w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110 flex items-center justify-center"><DiscordIcon size={28} /></Link>
             <BellMenu />
-            <UserMenu name={me.username} />
+            <div className="flex items-center"><UserMenu name={me.username} /></div>
           </>
         ) : out && (
           <>
             <button type="button" onClick={A.login} aria-label="Log in with Discord" title="Log in with Discord" className="w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110 flex items-center justify-center">
               <DiscordIcon size={28} />
             </button>
-            <button type="button" onClick={openLogin} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-semibold ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2">
-              LOGIN
-            </button>
+            <div className="flex items-center"><button type="button" onClick={openLogin} className={btn}>LOGIN</button></div>
           </>
         )}
       </div>

@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { get, type Level } from "../lib/api";
-import { GAME_INPUT, MENU_BTN, START_BTN, SaveButtons, Switch, Video, gamePool, inRange, rangeErrors, shuffle, useSaved, type RangeErrors } from "../components/games";
-import { FieldLabel } from "../components/ui/form";
+import { useForm } from "@tanstack/react-form";
+import { z } from "zod";
+import { LevelHistory, LevelInfo, MENU_BTN, RANGE_BOX, SaveButtons, Switch, gamePool, inRange, outOfRange, rangeBox, savedNumber, shuffle, useSaved } from "../components/games";
+import { NumberField, NumberInput, SubscribeButton } from "../components/ui/form";
 import { Confirm } from "../components/SettingsDialog";
 import { toast } from "../components/Toaster";
-import { UserChip } from "../components/aredl";
-import { CircleCheckBig } from "lucide-react";
 
 // AREDL's Extreme Demon Roulette: get at least 1% on a random level, then 1% more than last time on the next one, until 100%.
 export const Route = createFileRoute("/games/roulette")({
@@ -15,13 +15,14 @@ export const Route = createFileRoute("/games/roulette")({
   component: Roulette,
 });
 
+type Settings = { start: number | string | null; end: number | string | null; duo: boolean; legacy: boolean };
+const schema = z.object({ rangeStart: rangeBox("Range start"), rangeEnd: rangeBox("Range end"), includeTwoPlayer: z.boolean(), includeLegacy: z.boolean() });
 type Game = { order: (string | number)[]; history: { id: string | number; percent: number }[]; need: number; done: boolean; gaveUp: boolean; pct?: string } | null;
 
 function Roulette() {
   const levels = Route.useLoaderData();
-  // AREDL keeps these settings between games
-  const [cfg, setCfg] = useSaved("roulette-settings", { start: "", end: "", duo: false, legacy: false });
-  const [fe, setFe] = useState<RangeErrors>({});
+  // AREDL keeps the settings of the last game you started
+  const [cfg, setCfg] = useSaved<Settings>("roulette-settings", { start: null, end: null, duo: false, legacy: false });
   const [game, setGame] = useSaved<Game>("roulette", null);
   const pct = game?.pct ?? "", setPct = (v: string) => setGame((g) => (g ? { ...g, pct: v } : g)); // what you typed is kept with the round
   const [askReturn, setAskReturn] = useState(false);
@@ -30,36 +31,43 @@ function Roulette() {
 
   const deal = (pool: Level[]): Game => ({ order: shuffle(pool).map((l) => l.id), history: [], need: 1, done: false, gaveUp: false });
   const toMenu = () => { setGame(null); toast("Progress reset.", "warn"); };
+  const poolOf = (c: Settings) => inRange(gamePool(levels, c), savedNumber(c.start), savedNumber(c.end));
+  const form = useForm({
+    defaultValues: { rangeStart: savedNumber(cfg.start), rangeEnd: savedNumber(cfg.end), includeTwoPlayer: cfg.duo, includeLegacy: cfg.legacy },
+    validators: { onChange: schema, onSubmit: schema },
+    onSubmit: ({ value: v, formApi }) => {
+      const bad = outOfRange(v.rangeStart, v.rangeEnd, every.length);
+      if (bad) { formApi.setErrorMap({ onSubmit: { fields: bad } } as never); return; }
+      const c: Settings = { start: v.rangeStart, end: v.rangeEnd, duo: v.includeTwoPlayer, legacy: v.includeLegacy };
+      // a range typed the wrong way round is turned around
+      if (v.rangeStart != null && v.rangeEnd != null && v.rangeEnd < v.rangeStart) { c.start = v.rangeEnd; c.end = v.rangeStart; }
+      const pool = poolOf(c);
+      if (!pool.length) { toast("There are no levels available to pick from.", "warn"); return; }
+      setCfg(c); setGame(deal(pool));
+    },
+  });
   if (!game) {
     return (
       <div className="mt-8 lg:mt-10 flex items-start justify-center">
-        <form className="bg-background-dark clamp-[py-6-24-clamp] clamp-[px-6-28-clamp] rounded-xl shadow-lg w-full max-w-7xl lg:h-160 backdrop-blur-md" onSubmit={(e) => {
-          e.preventDefault();
-          const from = gamePool(levels, cfg), bad = rangeErrors(cfg.start, cfg.end, gamePool(levels, { duo: true, legacy: cfg.legacy }).length);
-          setFe(bad ?? {}); if (bad) return;
-          const pool = inRange(from, cfg.start, cfg.end);
-          if (!pool.length) { toast("There are no levels available to pick from.", "warn"); return; }
-          setGame(deal(pool));
-        }}>
+        <form id="start-roulette" className="bg-background-dark clamp-[py-6-24-clamp] clamp-[px-6-28-clamp] rounded-xl shadow-lg w-full max-w-7xl lg:h-160 backdrop-blur-md" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); form.handleSubmit(); }}>
           <h1 className="text-center mb-6 text-secondary-foreground font-bold" style={{ fontSize: "3rem" }}>ROULETTE</h1>
           <p className="text-center mb-8 text-secondary-light text-lg">Select the level range to continue: (Leave empty for all levels)</p>
           <div className="flex gap-6 mb-6 justify-center">
-            <div className="flex flex-col w-full max-w-xs"><FieldLabel htmlFor="rangeStart" label="Range Start" errors={fe.rangeStart} /><input id="rangeStart" className={GAME_INPUT} placeholder="Range Start" inputMode="numeric" value={cfg.start} onChange={(e) => setCfg({ ...cfg, start: e.target.value.replace(/\D/g, "") })} /></div>
-            <div className="flex flex-col w-full max-w-xs"><FieldLabel htmlFor="rangeEnd" label="Range End" errors={fe.rangeEnd} /><input id="rangeEnd" className={GAME_INPUT} placeholder="Range End" inputMode="numeric" value={cfg.end} onChange={(e) => setCfg({ ...cfg, end: e.target.value.replace(/\D/g, "") })} /></div>
+            <form.Field name="rangeStart">{(f) => <NumberField f={f} label="Range Start" placeholder="Range Start" className={RANGE_BOX} wrapper="w-full max-w-xs" />}</form.Field>
+            <form.Field name="rangeEnd">{(f) => <NumberField f={f} label="Range End" placeholder="Range End" className={RANGE_BOX} wrapper="w-full max-w-xs" />}</form.Field>
           </div>
           <div className="flex justify-center gap-8 mb-6">
-            <Switch label="Include 2P (Duo) Levels" checked={cfg.duo} onChange={(v) => setCfg({ ...cfg, duo: v })} />
-            <Switch label="Include Legacy Levels" checked={cfg.legacy} onChange={(v) => setCfg({ ...cfg, legacy: v })} />
+            <form.Field name="includeTwoPlayer">{(f) => <Switch label="Include 2P (Duo) Levels" checked={f.state.value} onChange={f.handleChange} />}</form.Field>
+            <form.Field name="includeLegacy">{(f) => <Switch label="Include Legacy Levels" checked={f.state.value} onChange={f.handleChange} />}</form.Field>
           </div>
           <div className="flex flex-col items-center gap-6">
-            <button type="submit" className={START_BTN}><p>START</p></button>
+            <SubscribeButton form={form} label="START" className="max-w-60 py-9 font-semibold rounded-xl w-full mt-8" />
             <SaveButtons name="roulette" value={game} onImport={(v) => setGame(v)} onReset={() => setGame(null)} />
           </div>
         </form>
       </div>
     );
   }
-
   const cur = game.done ? null : lv(game.order[game.history.length]);
   const finished = game.done || !cur;
   const submit = () => {
@@ -70,30 +78,7 @@ function Roulette() {
     setGame({ ...game, pct: "", history, need: n + 1, done: n >= 100 || history.length >= game.order.length });
   };
   const BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap ring-offset-background focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50";
-  const historyBox = (
-    <div className="w-full lg:w-1/2 clamp-[p-2-4-clamp] bg-background-dark rounded-xl shadow-md mx-auto">
-      <h2 className="clamp-[text-2xl-3xl-clamp] font-bold text-center  text-foreground">Level History</h2>
-      {game.history.length ? (
-        <div className="space-y-2">
-          {game.history.map((h, i) => { const l = lv(h.id); return (
-            <div key={i} className="relative rounded-xl overflow-hidden clamp-[p-2-6-clamp] bg-black/20 ">
-              {l?.thumbnail && <img className="absolute inset-0 w-full h-full object-cover" src={l.thumbnail} alt={"Thumbnail for level " + l.name} />}
-              <div className="relative z-10 flex justify-between items-center h-full px-4">
-                <div className="flex flex-col">
-                  <h3 className="clamp-[text-sm-xl-clamp]! font-bold text-shadow-3">{l?.position ? "#" + l.position + " - " : ""}{l?.name ?? "Level"}</h3>
-                  <p className="clamp-[text-xs-lg-clamp]! text-shadow-3">Completed: {h.percent}%</p>
-                </div>
-                <div className="relative inline-block w-max transition-transform align-middle">
-                  <div className="absolute text-black blur-xs z-0" aria-hidden="true"><CircleCheckBig size={44} aria-hidden="true" /></div>
-                  <div className="relative z-10 text-green-400"><CircleCheckBig size={40} aria-hidden="true" /></div>
-                </div>
-              </div>
-            </div>
-          ); })}
-        </div>
-      ) : <p className="text-center text-secondary-light italic text-lg">No levels have been completed yet.</p>}
-    </div>
-  );
+  const historyBox = <LevelHistory entries={game.history.flatMap((h) => { const l = lv(h.id); return l ? [{ level: l, percent: h.percent }] : []; })} />;
   const confirmReturn = askReturn && <Confirm title="Return to Menu" text="Returning to the menu will erase your current round progress. Are you sure?" onConfirm={toMenu} onClose={() => setAskReturn(false)} />;
   if (finished) {
     return (
@@ -114,21 +99,15 @@ function Roulette() {
         <div><h1 className="text-5xl font-bold text-center text-white">Current Level</h1></div>
         <div className="flex flex-col lg:flex-row w-full items-center justify-center">
           <div className="flex items-center justify-center w-full grow mt-8 min-h-[15vh] lg:min-h-[30vh]">
-            <div className="w-3/5 flex justify-center"><Video id={cur!.youtube_id} title={cur!.name} text /></div>
-            <div className="w-2/5 lg:w-1/3 text-left clamp-[ml-2-8-clamp]">
-              <h2 className="clamp-[text-sm-3xl-clamp] font-semibold clamp-[mb-0-2-clamp] wrap-break-word max-w-xs">{cur!.position ? "#" + cur!.position : "Pending"}</h2>
-              <h3 className="clamp-[text-base-3xl-clamp] font-medium text-foreground clamp-[mb-0-2-clamp] wrap-break-word max-w-xs">{cur!.name}</h3>
-              <p className="text-input clamp-[text-xs-2xl-clamp] mb-2">({cur!.level_id ?? "Unknown"})</p>
-              {(cur!.publisher || cur!.verifier) && <><p className="text-secondary-light clamp-[text-xs-lg-clamp]">{cur!.publisher ? "Published by:" : "Verified by:"}</p><UserChip name={(cur!.publisher || cur!.verifier)!} /></>}
-            </div>
+            <LevelInfo level={cur!} />
           </div>
           <div className="flex flex-col items-center justify-center lg:ml-auto lg:mr-6 space-y-4">
-            <input className="p-4 ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 w-48 px-4 py-3 rounded-xl bg-black/20 text-foreground placeholder-muted-foreground focus:ring-2 focus:ring-primary outline-none text-center text-base" placeholder={"AT LEAST " + game.need + "%"} inputMode="numeric" value={pct} onChange={(e) => { const v = e.target.value.replace(/\D/g, ""); setPct(v === "" ? "" : String(Math.min(100, Number(v)))); }} onKeyDown={(e) => { if (e.key === "Enter") submit(); }} />
+            <NumberInput className="w-48 px-4 py-3 rounded-xl bg-black/20 text-foreground placeholder-muted-foreground focus:ring-2 focus:ring-primary outline-none text-center text-base" placeholder={"AT LEAST " + game.need + "%"} min={0} max={100} value={pct === "" ? null : Number(pct)} onChange={(v) => setPct(v == null ? "" : String(v))} onKeyDown={(e) => { if (e.key === "Enter") submit(); }} />
             <button type="button" onClick={submit} className={BTN + " transition-all hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-12 py-6 rounded-md text-lg font-semibold"}>Done</button>
           </div>
         </div>
         <div className="flex flex-col w-full"><div className="space-y-4" /></div>
-        <div className="flex justify-center mt-auto"><SaveButtons name="roulette" value={game} confirmReset onImport={(v) => setGame(v)} onReset={() => { const pool = inRange(gamePool(levels, cfg), cfg.start, cfg.end); setGame(pool.length ? deal(pool) : null); }} /></div>
+        <div className="flex justify-center mt-auto"><SaveButtons name="roulette" value={game} confirmReset onImport={(v) => setGame(v)} onReset={() => { const pool = poolOf(cfg); setGame(pool.length ? deal(pool) : null); }} /></div>
         <div className="flex justify-center mt-5"><button type="button" className={MENU_BTN} onClick={() => setAskReturn(true)}>Return to Menu</button></div>
       </div>
       {historyBox}

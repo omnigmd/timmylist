@@ -1,13 +1,14 @@
 import { useEffect } from "react";
 import { NotFound } from "../components/NotFound";
-import { ScrollView } from "../components/ui/scroll";
+import { ScrollArea } from "../components/ui/scroll";
 import { Link, createFileRoute, getRouteApi, notFound } from "@tanstack/react-router";
 import { CircleCheckBig } from "lucide-react";
 import { get, type LeaderboardPage, type Level } from "../lib/api";
-import { LevelRow, pointsText } from "../components/aredl";
+import { LevelRow, Rows, pointsText } from "../components/aredl";
 import { TEXT_SHADOW, tierOf } from "../lib/packs";
-import { Avatar } from "../components/Avatar";
-import { Progress, useDone, type PackFull } from "./packs";
+import { useDone, type PackFull } from "./packs";
+import { ProgressBar } from "../components/ui/progress";
+import { Victors } from "../components/Victors";
 
 const parent = getRouteApi("/packs");
 
@@ -43,8 +44,7 @@ function PackPage() {
   return (
     <>
       <div className="flex flex-col gap-3 w-full">
-        <div className="relative min-h-0 overflow-hidden flex flex-col gap-3 items-start h-[calc(100vh-170px)] w-full">
-          <ScrollView className="min-h-0 flex-1 px-3 w-full">
+        <ScrollArea className="flex flex-col gap-3 items-start h-[calc(100vh-170px)] w-full">
             <div className="flex justify-between">
               <h2 className="flex items-center gap-2 text-4xl">
                 {p.color && <i className="inline-block size-5 rounded-full" style={{ background: p.color }} aria-hidden="true" />}
@@ -63,28 +63,17 @@ function PackPage() {
               </div>
               <div className="flex items-center"><p className="text-xl">{nb}/{p.levels.length} levels completed</p></div>
             </div>
-            <div className="w-full"><Progress pct={p.levels.length ? (nb * 100) / p.levels.length : 0} height={10} /></div>
+            <div className="w-full"><ProgressBar value={nb} max={p.levels.length} animate /></div>
             <p className="mt-2">{p.description}</p>
             <h3 className="text-3xl/16 font-semibold">Levels</h3>
             <div className="flex h-full min-h-0 w-full flex-col"><div className="min-h-0 flex-1 w-full">
-              {p.levels.map((l) => (
+              <Rows>{p.levels.map((l) => (
                 <LevelRow key={l.id} id={l.id} position={l.position} name={l.name} sub={pointsText(l.position, l.points, lv(l.id)?.legacy)} thumb={lv(l.id)?.thumbnail} grey={(!!done && !done.has(String(l.id))) || !!lv(l.id)?.legacy} beaten={!!done?.has(String(l.id))} />
-              ))}
+              ))}</Rows>
             </div></div>
             <h3 className="text-3xl/16 font-semibold mt-4">{p.victors.length ? "Victors (" + p.victors.length + ")" : "No Victors"}</h3>
-            <div className="min-h-0 w-full">
-              {p.victors.map((v) => (
-                <Link key={v.name} to="/profile/user/$name" params={{ name: v.name }} className="flex justify-between items-center p-2 rounded-xl hover:bg-background-semilight transition-colors clamp-[text-xs-base-clamp]">
-                  <div className="flex items-center gap-4">
-                    <Avatar name={v.name} badge={badgeOf(v.name)} className="clamp-[size-10-16-clamp]" />
-                    <p className="clamp-[text-xs-base-clamp]">{v.name}</p>
-                  </div>
-                  <p className="text-secondary-light text-right clamp-[text-xs-base-clamp]">{v.finished_at ? new Date(v.finished_at).toLocaleString() : ""}</p>
-                </Link>
-              ))}
-            </div>
-          </ScrollView>
-        </div>
+            <Victors list={p.victors.map((v) => ({ name: v.name, badge: badgeOf(v.name), at: v.finished_at }))} />
+          </ScrollArea>
       </div>
     </>
   );
