@@ -1,0 +1,1 @@
+import{Tr as e,Wr as t}from"./index-LQAADqcC.js";var n=t(),r=()=>n.jsx(e,{text:`Country not found`});export{r as notFoundComponent};

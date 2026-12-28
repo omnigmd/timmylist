@@ -1,19 +1,20 @@
 // AREDL's country and clan profile pages: the flag (or clan tag), totals and members on the left,
 // the levels its players beat and made on the right.
 import { ScrollArea } from "./ui/scroll";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Tooltip } from "radix-ui";
 import { Link } from "@tanstack/react-router";
 import { Crown, Smartphone } from "lucide-react";
 import { get, type Badge, type LeaderboardEntry, type Level, type Record as Rec } from "../lib/api";
-import { Flag, LevelRow, ListTabs, NO_ROWS, Rows, SearchBar, TabPanel, Tabs, UserChip, fmtDate, fmtTime, pointsText } from "./aredl";
+import { Flag, LevelRow, ListTabs, NO_ROWS, Rows, TabPanel, Tabs, UserChip, fmtDate, fmtTime, pointsText } from "./aredl";
 import { cn } from "../lib/cn";
 import { GroupPoints, PROFILE_TIP, Rankings } from "./ProfileParts";
 import { VideoIcon } from "./VideoIcon";
 import { Dialog } from "./SettingsDialog";
 import { Avatar } from "./Avatar";
 import { oneOf, useList, useUrl } from "../lib/url";
-import { SortMenus } from "./Menu";
+import { useAppForm } from "./useAppForm";
+import { useStore } from "@tanstack/react-form";
 import { usePageBackground } from "./Background";
 
 /** One country or clan on one list (classic or platformer), as /api/v2/countries/{cc} and /clans/{tag} give it */
@@ -59,27 +60,18 @@ function GroupRecords({ kind, group, members, level, onClose }: { kind: "country
 export function GroupProfile({ head, title, sub, classic, platformer, levels, kind, foot, groupName }: { groupName?: string; head: ReactNode; title: string; sub?: ReactNode; classic: Group; platformer: Group; levels: Level[]; kind: "country" | "clan"; foot?: ReactNode }) {
   const [tab, setTab] = useUrl<"completed" | "created">("tab", "completed", oneOf<"completed" | "created">("completed", "created"));
   const [mode, setMode] = useList();
-  const [q, setQ] = useState("");
-  const [desc, setDesc] = useState(true);
-  const [by, setBy] = useState<"rank" | "date">("rank");
   const group = mode === "platformer" ? platformer : classic; // like AREDL, both lists are there and the page shows the chosen one
   const lv = (id: number | string) => levels.find((l) => String(l.id) === String(id));
   const legacy = (id: number | string) => !!lv(id)?.legacy;
   const total = (g: Group) => g.completed.filter((c) => !legacy(c.level.id)).length; // legacy levels are listed but not counted
-  // main list first, then legacy, then pending levels; by date the newest first and levels without a date last
-  const when = (c: Group["completed"][number]) => Date.parse(c.achieved_at || "") || 0;
   const members = useMemo(() => new Set(group.members.map((m) => m.name.toLowerCase())), [group]);
   // the group's own verification, or else the first of its players to beat the level
   const by1 = (c: Group["completed"][number]) => (c.verifier && members.has(c.verifier.toLowerCase()) ? { label: "Verified by:", name: c.verifier } : { label: "First completed by:", name: c.first_by });
-  const done = group.completed, find = q.trim().toLowerCase(), shown = done.filter((c) => !find || c.level.name.toLowerCase().includes(find) || by1(c).name.toLowerCase().includes(find));
-  if (by === "date") shown.sort((a, b) => (when(a) && when(b) ? when(b) - when(a) : (when(b) ? 1 : 0) - (when(a) ? 1 : 0)));
-  if (!desc) shown.reverse();
+  const done = group.completed, made = group.created;
   // AREDL shows the group's hardest level, faded, as the page background
   usePageBackground(done[0] ? lv(done[0].level.id)?.thumbnail : null);
-  const [cq, setCq] = useState("");
   const [rec, setRec] = useState<{ id: number | string; name: string } | null>(null);
   const people = (id: number | string) => { const l = lv(id); return { publisher: l?.publisher ?? null, creators: l?.creators ?? [] }; };
-  const made = group.created, ck = cq.trim().toLowerCase(), madeShown = made.filter((l) => { const p = people(l.id); return !ck || [l.name, p.publisher || "", ...p.creators].some((t) => t.toLowerCase().includes(ck)); }); // AREDL: names of the people count too
   return (
     <main className="h-full flex justify-center">
       <div className="flex flex-col items-center gap-4 w-full h-full bg-background-dark rounded-2xl py-4">
@@ -122,18 +114,15 @@ export function GroupProfile({ head, title, sub, classic, platformer, levels, ki
             <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + total(group) + ")" }, { value: "created", label: "Created (" + made.length + ")" }]} value={tab} onChange={setTab}>
               <TabPanel value="completed" className="w-full h-[calc(100vh-240px)]">
                 {done.length ? (
-                  <RowTable q={q} setQ={setQ} menus={<SortMenus by={by} setBy={setBy} desc={desc} setDesc={setDesc} />}>
-                    {shown.map((c) => (
-                      <LevelRow key={String(c.level.id)} id={c.level.id} position={c.level.position} name={c.level.name} sub={[pointsText(c.level.position, c.level.points, legacy(c.level.id)), c.completion_time ? "Time: " + fmtTime(c.completion_time) : fmtDate(c.achieved_at)].filter(Boolean).join(" | ")} thumb={lv(c.level.id)?.thumbnail} grey={legacy(c.level.id)} mobile={c.mobile} video={c.video_url} onClick={() => setRec(c.level)} by={by1(c)} />
-                    ))}
-                  </RowTable>
+                  <RowTable enableSearch enableSort data={done.map((c) => ({
+                    key: String(c.level.id), search: [c.level.name, by1(c).name], date: c.achieved_at,
+                    row: <LevelRow id={c.level.id} position={c.level.position} name={c.level.name} sub={[pointsText(c.level.position, c.level.points, legacy(c.level.id)), c.completion_time ? "Time: " + fmtTime(c.completion_time) : fmtDate(c.achieved_at)].filter(Boolean).join(" | ")} thumb={lv(c.level.id)?.thumbnail} grey={legacy(c.level.id)} mobile={c.mobile} video={c.video_url} onClick={() => setRec(c.level)} by={by1(c)} />,
+                  }))} />
                 ) : <p className={NO_ROWS}>No players in this {kind === "clan" ? "clan" : "country"} have any records.</p>}
               </TabPanel>
               <TabPanel value="created" className="w-full h-[calc(100vh-240px)]">
                 {made.length ? (
-                  <RowTable q={cq} setQ={setCq}>
-                    {madeShown.map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub="" thumb={lv(l.id)?.thumbnail} grey={legacy(l.id)} people={people(l.id)} />)}
-                  </RowTable>
+                  <RowTable enableSearch data={made.map((l) => ({ key: String(l.id), search: [l.name, people(l.id).publisher, ...people(l.id).creators], row: <LevelRow id={l.id} position={l.position} name={l.name} sub="" thumb={lv(l.id)?.thumbnail} grey={legacy(l.id)} people={people(l.id)} /> }))} />
                 ) : <p className={NO_ROWS}>{kind === "clan" ? "No players in this clan have published or created any Timmy levels." : "No players in this country have created or published any Timmy levels."}</p>}
               </TabPanel>
             </Tabs>
@@ -145,23 +134,39 @@ export function GroupProfile({ head, title, sub, classic, platformer, levels, ki
   );
 }
 
+/** one row of the table, the names a search looks through, and the date it is sorted by */
+export type TableRow = { key: string; row: ReactNode; search?: (string | null | undefined)[]; date?: string | null };
+const TABLE = { search: null as string | null, sort: "Rank" as string | null, reverse: false as boolean | null };
 // AREDL's table of rows (TableWithThumbnails): the search and sort bar slides open when you hover the top and stays while it is in use
-export function RowTable({ q, setQ, menus, children }: { q?: string; setQ?: (v: string) => void; menus?: ReactNode; children: ReactNode[] }) {
+export function RowTable({ data, enableSearch, enableSort }: { data: TableRow[]; enableSearch?: boolean; enableSort?: boolean }) {
+  const [sortOpen, setSortOpen] = useState(false), [reverseOpen, setReverseOpen] = useState(false);
+  const form = useAppForm({ defaultValues: TABLE });
+  const { search, sort, reverse } = useStore(form.store, (s) => s.values);
+  const find = (search || "").trim().toLowerCase(), found = find ? data.filter((d) => d.search?.some((n) => n?.toLowerCase().includes(find))) : [...data];
+  // by rank: the main list, then legacy, then pending levels; by date: the newest first and rows without a date last
+  const when = (d: TableRow) => Date.parse(d.date || "") || 0;
+  if (sort === "Date") found.sort((a, b) => (when(a) && when(b) ? when(b) - when(a) : (when(b) ? 1 : 0) - (when(a) ? 1 : 0)));
+  if (reverse) found.reverse();
   return (
     <ScrollArea className="h-full min-h-0 w-full">
-      {setQ && (
+      {enableSearch && (
         <div className="group relative z-10 px-2 shrink-0">
           <div className="absolute inset-x-0 top-0 h-8 z-0" />
-          <div className={cn("pt-2 mb-2 relative z-10 overflow-hidden max-h-0 opacity-0 transition-all duration-300 ease-in-out group-hover:max-h-16 group-hover:opacity-100 focus-within:max-h-16 focus-within:opacity-100 has-[[data-state=open]]:max-h-16 has-[[data-state=open]]:opacity-100", q && "max-h-16 opacity-100")}>
+          <div className={cn("pt-2 mb-2 relative z-10 overflow-hidden max-h-0 opacity-0 transition-all duration-300 ease-in-out group-hover:max-h-16 group-hover:opacity-100 focus-within:max-h-16 focus-within:opacity-100", (search || sortOpen || reverseOpen) && "max-h-16 opacity-100")}>
             <div className="flex gap-2 justify-start">
-              <SearchBar value={q || ""} onChange={setQ} variant="profile" />
-              {menus}
+              <form.AppField name="search">{(field) => <field.SearchField hideLabelAndErrors wrapperClassname="hover:bg-transparent" />}</form.AppField>
+              {enableSort && (
+                <>
+                  <form.AppField name="sort">{(field) => <field.DropdownField placeholder="Sort by" hideLabelAndErrors options={["Rank", "Date"]} classname="w-fit bg-background-dark hover:bg-background-dark rounded-xl" dropdownOpen={sortOpen} setDropdownOpen={setSortOpen} preventCloseAutoFocus />}</form.AppField>
+                  <form.AppField name="reverse">{(field) => <field.DropdownBooleanField placeholder="Reverse" hideLabelAndErrors optionEnabled="Ascending" optionDisabled="Descending" classname="w-fit bg-background-darker hover:bg-background-darker rounded-xl" dropdownOpen={reverseOpen} setDropdownOpen={setReverseOpen} preventCloseAutoFocus />}</form.AppField>
+                </>
+              )}
             </div>
           </div>
         </div>
       )}
-      {!children.length && <p className={NO_ROWS}>No results found.</p>}
-      <div className="min-h-0 flex-1 w-full"><Rows>{children}</Rows></div>
+      {!found.length && <p className={NO_ROWS}>No results found.</p>}
+      <div className="min-h-0 flex-1 w-full"><Rows>{found.map((d) => <Fragment key={d.key}>{d.row}</Fragment>)}</Rows></div>
     </ScrollArea>
   );
 }

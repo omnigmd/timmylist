@@ -2,10 +2,10 @@ import { useState } from "react";
 import { Button } from "../components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { get, type Level } from "../lib/api";
-import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
-import { LevelHistory, LevelInfo, RANGE_BOX, SaveButtons, Switch, gamePool, inRange, outOfRange, rangeBox, savedNumber, shuffle, useSaved } from "../components/games";
-import { NumberField, NumberInput, SubscribeButton } from "../components/ui/form";
+import { LevelHistory, LevelInfo, RANGE_BOX, SaveButtons, gamePool, inRange, outOfRange, rangeBox, savedNumber, shuffle, useSaved } from "../components/games";
+import { NumberInput } from "../components/ui/input";
+import { submits, useAppForm } from "../components/useAppForm";
 import { Confirm } from "../components/SettingsDialog";
 import { toast } from "../components/Toaster";
 import { meta } from "../lib/meta";
@@ -34,7 +34,7 @@ function Roulette() {
   const deal = (pool: Level[]): Game => ({ order: shuffle(pool).map((l) => l.id), history: [], need: 1, done: false, gaveUp: false });
   const toMenu = () => { setGame(null); toast("Progress reset.", "warn"); };
   const poolOf = (c: Settings) => inRange(gamePool(levels, c), savedNumber(c.start), savedNumber(c.end));
-  const form = useForm({
+  const form = useAppForm({
     defaultValues: { rangeStart: savedNumber(cfg.start), rangeEnd: savedNumber(cfg.end), includeTwoPlayer: cfg.duo, includeLegacy: cfg.legacy },
     validators: { onChange: schema, onSubmit: schema },
     onSubmit: ({ value: v, formApi }) => {
@@ -51,19 +51,19 @@ function Roulette() {
   if (!game) {
     return (
       <div className="mt-8 lg:mt-10 flex items-start justify-center">
-        <form id="start-roulette" className="bg-background-dark clamp-[py-6-24-clamp] clamp-[px-6-28-clamp] rounded-xl shadow-lg w-full max-w-7xl lg:h-160 backdrop-blur-md" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); form.handleSubmit(); }}>
+        <form id="start-roulette" className="bg-background-dark clamp-[py-6-24-clamp] clamp-[px-6-28-clamp] rounded-xl shadow-lg w-full max-w-7xl lg:h-160 backdrop-blur-md" onSubmit={submits(form)}>
           <h1 className="text-center mb-6 text-secondary-foreground font-bold" style={{ fontSize: "3rem" }}>ROULETTE</h1>
           <p className="text-center mb-8 text-secondary-light text-lg">Select the level range to continue: (Leave empty for all levels)</p>
           <div className="flex gap-6 mb-6 justify-center">
-            <form.Field name="rangeStart">{(f) => <NumberField f={f} label="Range Start" placeholder="Range Start" className={RANGE_BOX} wrapper="w-full max-w-xs" />}</form.Field>
-            <form.Field name="rangeEnd">{(f) => <NumberField f={f} label="Range End" placeholder="Range End" className={RANGE_BOX} wrapper="w-full max-w-xs" />}</form.Field>
+            <form.AppField name="rangeStart">{(field) => <field.NumberField label="Range Start" placeholder="Range Start" classname={RANGE_BOX} wrapperClassname="w-full max-w-xs" />}</form.AppField>
+            <form.AppField name="rangeEnd">{(field) => <field.NumberField label="Range End" placeholder="Range End" classname={RANGE_BOX} wrapperClassname="w-full max-w-xs" />}</form.AppField>
           </div>
           <div className="flex justify-center gap-8 mb-6">
-            <form.Field name="includeTwoPlayer">{(f) => <Switch label="Include 2P (Duo) Levels" checked={f.state.value} onChange={f.handleChange} />}</form.Field>
-            <form.Field name="includeLegacy">{(f) => <Switch label="Include Legacy Levels" checked={f.state.value} onChange={f.handleChange} />}</form.Field>
+            <form.AppField name="includeTwoPlayer">{(field) => <field.SwitchField hideLabelAndErrors switchONLabel="Include 2P (Duo) Levels" switchOFFLabel="Include 2P (Duo) Levels" />}</form.AppField>
+            <form.AppField name="includeLegacy">{(field) => <field.SwitchField hideLabelAndErrors switchONLabel="Include Legacy Levels" switchOFFLabel="Include Legacy Levels" />}</form.AppField>
           </div>
           <div className="flex flex-col items-center gap-6">
-            <SubscribeButton form={form} label="START" className="max-w-60 py-9 font-semibold rounded-xl w-full mt-8" />
+            <form.AppForm><form.SubscribeButton label="START" classname="max-w-60 py-9 font-semibold rounded-xl w-full mt-8" /></form.AppForm>
             <SaveButtons name="roulette" value={game} onImport={(v) => setGame(v)} onReset={() => setGame(null)} />
           </div>
         </form>

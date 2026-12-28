@@ -14,7 +14,6 @@ import { RowTable } from "../components/GroupProfile";
 import { Tip } from "../components/SettingsDialog";
 import { rolesOf } from "../lib/roles";
 import { Avatar } from "../components/Avatar";
-import { SortMenus } from "../components/Menu";
 import { usePageBackground } from "../components/Background";
 import { useAuth } from "../lib/auth";
 import { NLW_TIERS } from "../lib/nlw";
@@ -182,33 +181,22 @@ function ProfilePage() {
   }, [A.user, user.name]);
   const tab: "completed" | "created" | "packs" = search.tab ?? "completed";
   const setTab = (v: "completed" | "created" | "packs") => go({ search: (o: ProfileSearch) => ({ ...o, tab: v === "completed" ? undefined : v }), replace: true, resetScroll: false });
-  const [q, setQ] = useState("");
-  const [desc, setDesc] = useState(true);
-  const [by, setBy] = useState<"rank" | "date">("rank");
   const [badges, setBadges] = useState(false);
   // AREDL: the profile's background is the level the player picked in Settings, or else their hardest beaten level, faded
   const [bglv, setBglv] = useState("");
   const [bio, setBio] = useState("");
   const [placeholder, setPlaceholder] = useState(false);
-  const [cq, setCq] = useState("");
-  useEffect(() => { setBglv(""); setBio(""); setPlaceholder(false); setQ(""); setCq(""); A.call<{ bglv?: string; bio?: string; ph?: number }>("profGet", { u: user.name }).then((r) => { setBglv(r.bglv || ""); setBio(r.bio || ""); setPlaceholder(!!r.ph); }, () => {}); }, [user.name]);
+  useEffect(() => { setBglv(""); setBio(""); setPlaceholder(false); A.call<{ bglv?: string; bio?: string; ph?: number }>("profGet", { u: user.name }).then((r) => { setBglv(r.bglv || ""); setBio(r.bio || ""); setPlaceholder(!!r.ph); }, () => {}); }, [user.name]);
   const lv = (id: number | string | undefined) => levels.find((l) => String(l.id) === String(id));
   const legacy = (id: number | string | undefined) => !!lv(id)?.legacy;
   const recs = user.records.filter((r) => r.level);
   usePageBackground(recs.length ? (lv(bglv || undefined) ?? lv(recs[0].level!.id))?.thumbnail : null);
-  const k = q.trim().toLowerCase();
-  // AREDL's order: the main list, then legacy, then pending levels; by date the newest first and levels without a date last
-  const when = (r: (typeof recs)[number]) => Date.parse(r.achieved_at || "") || 0;
-  const done = recs.filter((r) => !k || r.level!.name.toLowerCase().includes(k));
-  if (by === "date") done.sort((a, b) => (when(a) && when(b) ? when(b) - when(a) : (when(b) ? 1 : 0) - (when(a) ? 1 : 0)));
-  if (!desc) done.reverse();
   const total = (p: Profile) => p.records.filter((r) => r.level && !legacy(r.level.id)).length; // legacy levels are listed but not counted
   const R = user.ranks;
   // what the player did on a level: AREDL's Publisher / Creator / Creator + Publisher label
   const same = (a: string | null | undefined) => !!a && a.toLowerCase() === user.name.toLowerCase();
   const madeAs = (id: number | string) => { const l = lv(id), p = same(l?.publisher), c = !!l?.creators.some(same); return p && c ? "Creator & Publisher" : p ? "Publisher" : "Creator"; };
   const made = user.created;
-  const ck = cq.trim().toLowerCase(), madeShown = made.filter((l) => { const f = lv(l.id); return !ck || [l.name, f?.publisher, ...(f?.creators ?? [])].some((x) => (x || "").toLowerCase().includes(ck)); }); // AREDL: names of the people count too
   const myPacks = [...user.packs].sort((a, b) => b.points - a.points);
   const packThumb = (name: string) => { const top = packs.find((p) => p.name === name)?.levels.slice().sort((a, b) => (a.position || 1e9) - (b.position || 1e9))[0]; return top ? lv(top.id)?.thumbnail : null; };
   // "+500 points | 12/27/2026", or the time on a platformer level; no points for unranked players
@@ -266,23 +254,21 @@ function ProfilePage() {
             <Tabs size="sm" tabs={[{ value: "completed", label: "Completed (" + total(user) + ")" }, { value: "created", label: "Created (" + made.length + ")" }, { value: "packs", label: "Packs (" + myPacks.length + ")" }]} value={tab} onChange={setTab}>
               <TabPanel value="completed" className="w-full h-[calc(100vh-240px)]">
                 {recs.length ? (
-                  <RowTable q={q} setQ={setQ} menus={<SortMenus by={by} setBy={setBy} desc={desc} setDesc={setDesc} />}>
-                    {done.map((r) => (
-                      <LevelRow key={String(r.level!.id)} id={r.level!.id} position={r.level!.position} name={r.level!.name} sub={details(r)} thumb={lv(r.level!.id)?.thumbnail} grey={legacy(r.level!.id)} mobile={r.mobile} video={r.video_url} role={r.is_verification ? "Verifier" : null} />
-                    ))}
-                  </RowTable>
+                  <RowTable key={user.name} enableSearch enableSort data={recs.map((r) => ({
+                    key: String(r.level!.id), search: [r.level!.name], date: r.achieved_at,
+                    row: <LevelRow id={r.level!.id} position={r.level!.position} name={r.level!.name} sub={details(r)} thumb={lv(r.level!.id)?.thumbnail} grey={legacy(r.level!.id)} mobile={r.mobile} video={r.video_url} role={r.is_verification ? "Verifier" : null} />,
+                  }))} />
                 ) : <p className={NO_ROWS}>This player does not have any records.</p>}
               </TabPanel>
               <TabPanel value="created" className="w-full h-[calc(100vh-240px)]">
                 {made.length ? (
-                  <RowTable q={cq} setQ={setCq}>
-                    {madeShown.map((l) => <LevelRow key={String(l.id)} id={l.id} position={l.position} name={l.name} sub="" thumb={lv(l.id)?.thumbnail} grey={legacy(l.id)} role={madeAs(l.id)} />)}
-                  </RowTable>
+                  // AREDL: the names of the people who made a level count too
+                  <RowTable key={user.name} enableSearch data={made.map((l) => ({ key: String(l.id), search: [l.name, lv(l.id)?.publisher, ...(lv(l.id)?.creators ?? [])], row: <LevelRow id={l.id} position={l.position} name={l.name} sub="" thumb={lv(l.id)?.thumbnail} grey={legacy(l.id)} role={madeAs(l.id)} /> }))} />
                 ) : <p className={NO_ROWS}>This player has not created any Timmy levels.</p>}
               </TabPanel>
               <TabPanel value="packs" className="w-full h-[calc(100vh-240px)]">
                 {myPacks.length
-                  ? <RowTable>{myPacks.map((x) => <PackRow key={x.name} name={x.name} points={status ? null : x.points} thumb={packThumb(x.name)} />)}</RowTable>
+                  ? <RowTable data={myPacks.map((x) => ({ key: x.name, row: <PackRow name={x.name} points={status ? null : x.points} thumb={packThumb(x.name)} /> }))} />
                   : <p className={NO_ROWS}>This player has not completed any packs.</p>}
               </TabPanel>
             </Tabs>

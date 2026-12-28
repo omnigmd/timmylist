@@ -1,4 +1,5 @@
 // Building blocks that AREDL uses on every page, with its exact Tailwind classes.
+import { Input } from "./ui/input";
 import { Separator } from "./ui/separator";
 import type { ReactNode } from "react";
 import { Children, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -67,9 +68,8 @@ export const ListTabs = ({ counts, ...props }: { value: "classic" | "platformer"
   <Tabs tabs={[{ value: "classic", label: "Classic" + (counts ? " (" + counts[0] + ")" : "") }, { value: "platformer", label: "Platformer" + (counts ? " (" + counts[1] + ")" : "") }]} {...props} />
 );
 
-// AREDL's search box. "profile" is the version on profile pages: it fits its text, sits in a flex column and has no hover colour.
-export function SearchBar(props: { value: string; onChange: (v: string) => void; className?: string; variant?: "profile" }) {
-  const prof = props.variant === "profile";
+// AREDL's search bar
+export function SearchBar(props: { value: string; onChange: (v: string) => void; className?: string; inputClassName?: string }) {
   // AREDL shows what you type at once and searches a quarter of a second after you stop
   const [input, setInput] = useState(props.value);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), sent = useRef<string[]>([]), send = useRef(props.onChange);
@@ -80,20 +80,12 @@ export function SearchBar(props: { value: string; onChange: (v: string) => void;
     const i = sent.current.indexOf(props.value);
     if (i >= 0) sent.current.splice(0, i + 1); else { sent.current = []; setInput(props.value); }
   }, [props.value]);
-  const bar = (
-    <div className={cn("flex items-center gap-4 bg-background-darker p-2 rounded-xl w-full", prof ? "field-sizing-content max-w-lg" : "max-w-xl", props.className)}>
+  return (
+    <div className={cn("flex items-center gap-4 bg-background-darker p-2 rounded-xl w-full max-w-xl", props.className)}>
       <div className="flex items-center justify-center h-6 text-secondary-light">
         <Search className="w-6 h-6" aria-hidden="true" />
       </div>
-      <input
-        type="text"
-        placeholder="Search"
-        value={input}
-        onChange={(e) => type(e.target.value)}
-        className={prof
-          ? "rounded-md text-lg ring-offset-background transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 bg-transparent text-secondary-light font-medium outline-none focus:ring-0 p-2 w-full hover:bg-transparent"
-          : "rounded-md text-lg ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 w-full bg-transparent text-secondary-light font-medium outline-none focus:ring-0 p-2"}
-      />
+      <Input type="text" placeholder="Search" value={input} onChange={(e) => type(e.target.value)} className={cn("w-full bg-transparent text-secondary-light font-medium outline-none focus:ring-0 p-2", props.inputClassName)} />
       {input && (
         <button type="button" aria-label="Clear search" onClick={() => type("", true)} className="flex items-center justify-center h-6 w-6 rounded-md cursor-pointer transition-colors text-secondary-light hover:bg-background-dark hover:text-secondary-foreground">
           <X className="w-5 h-5" />
@@ -101,7 +93,6 @@ export function SearchBar(props: { value: string; onChange: (v: string) => void;
       )}
     </div>
   );
-  return prof ? <div className="flex flex-col hover:bg-transparent">{bar}</div> : bar;
 }
 
 // The little name "chip" AREDL puts around every level and player name.

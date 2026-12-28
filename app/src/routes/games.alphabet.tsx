@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Button } from "../components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
-import { cn } from "../lib/cn";
 import { ProgressBar } from "../components/ui/progress";
 import { get, type Level } from "../lib/api";
-import { LevelHistory, LevelInfo, SaveButtons, Switch, gamePool, useSaved } from "../components/games";
+import { LevelHistory, LevelInfo, SaveButtons, gamePool, useSaved } from "../components/games";
+import { submits, useAppForm } from "../components/useAppForm";
 import { toast } from "../components/Toaster";
 import { Confirm } from "../components/SettingsDialog";
 import { meta } from "../lib/meta";
@@ -19,17 +19,16 @@ export const Route = createFileRoute("/games/alphabet")({
 const LET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 type State = { on: boolean; i: number; cur: string | number | null; done: { l: string; id: string | number | null }[]; ex: number; duo?: boolean; legacy?: boolean };
 const START: State = { on: false, i: 0, cur: null, done: [], ex: 0, duo: false, legacy: false };
-const EX = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm ring-offset-background transition focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg h-10 px-6 py-2 font-semibold rounded-xl";
 
 function Alphabet() {
   const all = Route.useLoaderData();
   const [s, setS] = useSaved<State>("alphabet", START);
   const [askReturn, setAskReturn] = useState(false);
-  const pool = gamePool(all, s).filter((l) => l.position! > s.ex);
+  const poolOf = (c: State) => gamePool(all, c).filter((l) => l.position! > c.ex);
   const every = gamePool(all, { duo: true, legacy: true });
   const lv = (id: string | number | null) => every.find((l) => String(l.id) === String(id));
   const pick = (st: State, prev?: string | number | null): State => {
-    const x = { ...st, done: st.done.slice() };
+    const x = { ...st, done: st.done.slice() }, pool = poolOf(st);
     while (x.i < LET.length) {
       const c = pool.filter((l) => l.name.trim().charAt(0).toUpperCase() === LET[x.i]);
       if (c.length) { const o = c.filter((l) => l.id !== prev); const from = o.length ? o : c; x.cur = from[Math.floor(Math.random() * from.length)].id; return x; }
@@ -38,12 +37,18 @@ function Alphabet() {
     x.cur = null; return x;
   };
   const running = s.on && s.i < LET.length;
-  const start = () => !pool.length ? toast("There are no levels available to pick from.", "warn") : setS(pick({ ...s, on: true, i: 0, done: [] }));
+  const form = useAppForm({
+    defaultValues: { excludeTop: s.ex ? String(s.ex) : null, includeTwoPlayer: !!s.duo, includeLegacy: !!s.legacy },
+    onSubmit: ({ value: v }) => {
+      const c: State = { ...START, on: true, ex: Number(v.excludeTop) || 0, duo: v.includeTwoPlayer, legacy: v.includeLegacy };
+      if (!poolOf(c).length) toast("There are no levels available to pick from.", "warn"); else setS(pick(c));
+    },
+  });
   const cur = lv(s.cur);
   const opts = [3, 5, 10].filter((n) => n < all.length);
   const clean = { ...START, ex: s.ex, duo: s.duo, legacy: s.legacy };
   const toMenu = () => { setS(clean); toast("Progress reset.", "warn"); };
-  const restart = () => setS(pool.length ? pick({ ...clean, on: true }) : clean); // AREDL: a reset starts a new round right away
+  const restart = () => setS(poolOf(clean).length ? pick({ ...clean, on: true }) : clean); // AREDL: a reset starts a new round right away
   const confirmReturn = askReturn && <Confirm title="Return to Menu" text="Returning to the menu will erase your current progress. Are you sure?" onConfirm={toMenu} onClose={() => setAskReturn(false)} />;
   const historyBox = <LevelHistory entries={s.done.flatMap((d) => { const l = lv(d.id); return l ? [{ level: l, percent: 100 }] : []; })} />;
   if (s.on && !running) {
@@ -81,18 +86,16 @@ function Alphabet() {
   }
   return (
     <div className="mt-8 lg:mt-10 flex items-start justify-center">
-      <form id="start-alphabet" onSubmit={(e) => { e.preventDefault(); start(); }} className="bg-background-dark clamp-[py-12-28-clamp] clamp-[px-6-28-clamp] rounded-xl shadow-lg w-full max-w-7xl lg:h-160 backdrop-blur-md">
+      <form id="start-alphabet" onSubmit={submits(form)} className="bg-background-dark clamp-[py-12-28-clamp] clamp-[px-6-28-clamp] rounded-xl shadow-lg w-full max-w-7xl lg:h-160 backdrop-blur-md">
         <h1 className="text-center mb-10 text-secondary-foreground text-5xl font-bold">TIMMY LEVEL<br />ALPHABET</h1>
-        <div className="flex flex-col"><div role="radiogroup" className="flex flex-wrap justify-center gap-4 mb-6">
-          {opts.map((n) => <button key={n} type="button" role="radio" aria-checked={s.ex === n} className={cn(EX, s.ex === n ? "bg-destructive-transparent text-white" : "bg-background-dark text-foreground hover:bg-destructive-transparent hover:text-white")} onClick={() => setS({ ...s, ex: s.ex === n ? 0 : n })}>Exclude Top {n}</button>)}
-        </div></div>
+        <form.AppField name="excludeTop">{(field) => <field.SegmentedRadioField allowClearOnReselect className="mb-6" options={opts.map((n) => ({ label: "Exclude Top " + n, value: String(n) }))} />}</form.AppField>
         <div className="flex justify-center gap-8 mb-6">
-          <Switch label="Include 2P (Duo) Levels" checked={!!s.duo} onChange={(v) => setS({ ...s, duo: v })} />
-          <Switch label="Include Legacy Levels" checked={!!s.legacy} onChange={(v) => setS({ ...s, legacy: v })} />
+          <form.AppField name="includeTwoPlayer">{(field) => <field.SwitchField hideLabelAndErrors switchONLabel="Include 2P (Duo) Levels" switchOFFLabel="Include 2P (Duo) Levels" />}</form.AppField>
+          <form.AppField name="includeLegacy">{(field) => <field.SwitchField hideLabelAndErrors switchONLabel="Include Legacy Levels" switchOFFLabel="Include Legacy Levels" />}</form.AppField>
         </div>
         <p className="text-center mb-10 text-secondary-light text-lg">Ready to tackle a level starting with &quot;A&quot;? Click start!</p>
         <div className="flex flex-col items-center gap-2">
-          <Button type="submit" className="flex disabled:cursor-not-allowed max-w-60 py-8 text-foreground font-semibold rounded-xl transition w-full"><p>START</p></Button>
+          <form.AppForm><form.SubscribeButton label="START" classname="max-w-60 py-8 text-foreground font-semibold rounded-xl transition w-full" /></form.AppForm>
           <div className="w-full max-w-lg -mt-2"><SaveButtons name="alphabet" value={s} empty onImport={(v) => setS(v)} onReset={() => setS(clean)} /></div>
         </div>
       </form>

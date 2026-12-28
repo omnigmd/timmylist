@@ -3,9 +3,8 @@
 // bottom. LOGIN in the header opens it over the page you are on, and /login shows the same thing as a page.
 import { Separator } from "./ui/separator";
 import { Button } from "./ui/button";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { useForm } from "@tanstack/react-form";
 import { KeyRound } from "lucide-react";
 import { z } from "zod";
 import { readLast, useAuth, type LastLogin } from "../lib/auth";
@@ -15,27 +14,29 @@ import { DiscordIcon, GoogleIcon } from "./icons";
 import { Logo } from "./Logo";
 import { Dialog } from "./SettingsDialog";
 import { act, toast } from "./Toaster";
-import { SubscribeButton, TextField } from "./ui/form";
+import { submits, useAppForm } from "./useAppForm";
 
-const usernameRule = z.string().trim().regex(/^[A-Za-z0-9_-]{3,20}$/, "Your username must be 3-20 characters: letters, numbers, _ or -.");
-export const emailRule = z.string().trim().email("Invalid email address.");
-export const passwordRule = z.string().min(8, "Your password must be at least 8 characters.");
-const loginSchema = z.object({ name: z.string().trim().min(1, "No username provided."), pass: z.string().min(1, "No password provided.") });
-const signUpSchema = z.object({ name: usernameRule, email: emailRule, pass: passwordRule });
+const usernameRule = z.string({ error: "No username provided." }).trim().regex(/^[A-Za-z0-9_-]{3,20}$/, "Your username must be 3-20 characters: letters, numbers, _ or -.");
+export const emailRule = z.string({ error: "No email provided." }).trim().email("Invalid email address.");
+export const passwordRule = z.string({ error: "No password provided." }).min(8, "Your password must be at least 8 characters.");
+const loginSchema = z.object({ username: z.string({ error: "No username provided." }).trim().min(1, "No username provided."), password: z.string({ error: "No password provided." }) });
+const signUpSchema = z.object({ username: usernameRule, email: emailRule, password: passwordRule });
+/** what a box that was never typed in holds */
+const EMPTY: string | null = null;
 
 /** as wide as AREDL's form windows */
 export const FORM_WINDOW = "w-full sm:w-auto sm:min-w-150 sm:max-w-150 lg:max-w-150";
 const A_LINK = "text-primary font-semibold hover:underline cursor-pointer";
-const WIDE = { className: "max-w-none", wrapper: "w-full" };
+const WIDE = { classname: "max-w-none", wrapperClassname: "w-full" };
 /** auth.tsx answers "" when it worked, or what went wrong */
 const answer = (e: string) => ({ ok: !e, message: e });
 
 /** the fields of one of AREDL's form windows with its button below them */
-export function FormWindow({ id, form, label, children }: { id: string; form: { handleSubmit: () => unknown } & Parameters<typeof SubscribeButton>[0]["form"]; label: string; children: ReactNode }) {
+export function FormWindow({ id, form, label, children }: { id: string; form: { handleSubmit: () => unknown; AppForm: ComponentType<{ children?: ReactNode }>; SubscribeButton: ComponentType<{ label: string; classname?: string }> }; label: string; children: ReactNode }) {
   return (
-    <form id={id} onSubmit={(e: FormEvent) => { e.preventDefault(); e.stopPropagation(); form.handleSubmit(); }}>
+    <form id={id} onSubmit={submits(form)}>
       <div className="flex flex-col justify-start items-start gap-x-6 gap-y-3 p-6 pt-6">{children}</div>
-      <div className="flex justify-center py-2 px-6"><SubscribeButton form={form} label={label} className="w-full" /></div>
+      <div className="flex justify-center py-2 px-6"><form.AppForm><form.SubscribeButton label={label} classname="w-full" /></form.AppForm></div>
     </form>
   );
 }
@@ -43,66 +44,76 @@ export function FormWindow({ id, form, label, children }: { id: string; form: { 
 const WAYS = { discord: "Discord", google: "Google", password: "Password" };
 const WayIcon = ({ how }: { how: LastLogin["how"] }) => (how === "discord" ? <DiscordIcon size={24} className="text-[#7289da]" /> : how === "google" ? <GoogleIcon size={20} /> : <KeyRound size={20} />);
 
+/** AREDL's line above a form's button ("By submitting this record, you acknowledge that ...") */
+const Line = ({ children }: { children: ReactNode }) => <p className="w-full text-center text-secondary-foreground">{children}</p>;
+const LINE_LINK = "text-primary font-bold hover:underline transition-colors";
+
 function LoginForm({ fill, onReset }: { fill: { n: number; name: string }; onReset: () => void }) {
   const A = useAuth();
-  const form = useForm({
-    defaultValues: { name: "", pass: "" }, validators: { onChange: loginSchema },
-    onSubmit: ({ value: v }) => act({ loading: "Logging in...", error: "Failed to login: ", success: "Logged in successfully" }, async () => answer(await A.password(v.name.trim(), v.pass))),
+  const form = useAppForm({
+    defaultValues: { username: EMPTY, password: EMPTY },
+    validators: { onChange: loginSchema },
+    onSubmit: ({ value }) => act({ loading: "Logging in...", error: "Failed to login: ", success: "Logged in successfully" }, async () => { const v = loginSchema.parse(value); return answer(await A.password(v.username, v.password)); }),
   });
   // "Sign back in with" for an account with a password: only the password is left to type
-  useEffect(() => { if (!fill.n) return; form.setFieldValue("name", fill.name); document.getElementById("login-password")?.focus(); }, [fill]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!fill.n) return; form.setFieldValue("username", fill.name); document.getElementById("password")?.focus(); }, [fill]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <FormWindow id="login" form={form} label="Login">
-      <form.Field name="name">{(f) => <TextField f={f} id="login-username" label="Username:" required placeholder="Your username or email" autoComplete="username" {...WIDE} />}</form.Field>
-      <form.Field name="pass">{(f) => <TextField f={f} id="login-password" type="password" label="Password:" required placeholder="Your password" autoComplete="current-password" {...WIDE} side={<button type="button" className={A_LINK} onClick={onReset}>Forgot password?</button>} />}</form.Field>
+      <form.AppField name="username">{(field) => <field.TextField label="Username:" required placeholder="Your username or email" autoComplete="username" {...WIDE} />}</form.AppField>
+      <form.AppField name="password">{(field) => <field.PasswordField label="Password:" required placeholder="Your password" autoComplete="current-password" {...WIDE} />}</form.AppField>
+      <Line>Forgot your password? <button type="button" className={LINE_LINK + " cursor-pointer"} onClick={onReset}>Reset it</button></Line>
     </FormWindow>
   );
 }
 
 function SignUpForm() {
   const A = useAuth();
-  const form = useForm({
-    defaultValues: { name: "", email: "", pass: "" }, validators: { onChange: signUpSchema },
-    onSubmit: ({ value: v }) => act({ loading: "Creating account...", error: "Failed to create account: ", success: "Account created successfully" }, async () => answer(await A.signUp(v.name.trim(), v.email.trim(), v.pass))),
+  const form = useAppForm({
+    defaultValues: { username: EMPTY, email: EMPTY, password: EMPTY },
+    validators: { onChange: signUpSchema },
+    onSubmit: ({ value }) => act({ loading: "Creating account...", error: "Failed to create account: ", success: "Account created successfully" }, async () => { const v = signUpSchema.parse(value); return answer(await A.signUp(v.username, v.email, v.password)); }),
   });
-  const link = (to: "/terms" | "/privacy", text: string) => <Link to={to} target="_blank" className="text-primary font-bold hover:underline transition-colors">{text}</Link>;
   return (
     <FormWindow id="sign-up" form={form} label="Create account">
-      <form.Field name="name">{(f) => <TextField f={f} id="sign-up-username" label="Username:" required placeholder="Your name on the list" autoComplete="username" maxLength={20} {...WIDE} />}</form.Field>
-      <form.Field name="email">{(f) => <TextField f={f} id="sign-up-email" type="email" label="Email:" required notes="Your email is only used to login and to reset your password." placeholder="Your email address" autoComplete="email" {...WIDE} />}</form.Field>
-      <form.Field name="pass">{(f) => <TextField f={f} id="sign-up-password" type="password" label="Password:" required placeholder="At least 8 characters" autoComplete="new-password" {...WIDE} />}</form.Field>
-      <p className="w-full text-center text-sm text-secondary-foreground">By creating an account, you agree to the {link("/terms", "Terms")} and the {link("/privacy", "Privacy Policy")}.</p>
+      <form.AppField name="username">{(field) => <field.TextField label="Username:" required placeholder="Your name on the list" autoComplete="username" {...WIDE} />}</form.AppField>
+      <form.AppField name="email">{(field) => <field.EmailField label="Email:" labelNotes="Your email is only used to login and to reset your password." required placeholder="Your email address" {...WIDE} />}</form.AppField>
+      <form.AppField name="password">{(field) => <field.PasswordField label="Password:" required placeholder="At least 8 characters" autoComplete="new-password" {...WIDE} />}</form.AppField>
+      <Line>By creating an account, you agree to the <Link to="/terms" target="_blank" className={LINE_LINK}>Terms</Link> and the <Link to="/privacy" target="_blank" className={LINE_LINK}>Privacy Policy</Link>.</Line>
     </FormWindow>
   );
 }
 
+const resetSchema = z.object({ email: emailRule });
 function ResetPassword({ onClose }: { onClose: () => void }) {
   const A = useAuth();
-  const form = useForm({
-    defaultValues: { email: "" }, validators: { onChange: z.object({ email: emailRule }) },
-    onSubmit: async ({ value: v }) => { const r = await act({ loading: "Sending reset link...", error: "Failed to send reset link: ", success: "If an account uses this email, a reset link has been sent to it" }, async () => answer(await A.resetPassword(v.email.trim()))); if (r.ok) onClose(); },
+  const form = useAppForm({
+    defaultValues: { email: EMPTY },
+    validators: { onChange: resetSchema },
+    onSubmit: async ({ value }) => { const r = await act({ loading: "Sending reset link...", error: "Failed to send reset link: ", success: "If an account uses this email, a reset link has been sent to it" }, async () => answer(await A.resetPassword(resetSchema.parse(value).email))); if (r.ok) onClose(); },
   });
   return (
     <Dialog className={FORM_WINDOW} title="Reset password" sub="Enter the email of your account, and we will send you a link to choose a new password." onClose={onClose}>
       <FormWindow id="reset-password" form={form} label="Send reset link">
-        <form.Field name="email">{(f) => <TextField f={f} id="reset-email" type="email" label="Email:" required notes="If you never added an email to your account, please contact a staff member to be able to login again." placeholder="Your email address" autoComplete="email" {...WIDE} />}</form.Field>
+        <form.AppField name="email">{(field) => <field.EmailField label="Email:" labelNotes="If you never added an email to your account, please contact a staff member to be able to login again." required placeholder="Your email address" {...WIDE} />}</form.AppField>
       </FormWindow>
     </Dialog>
   );
 }
 
 // a first login with Google: the account still needs its username
+const nameSchema = z.object({ username: usernameRule });
 function ChooseUsername() {
   const A = useAuth();
   const google = A.user?.providerData.find((p) => p.providerId === "google.com");
-  const form = useForm({
-    defaultValues: { name: (google?.displayName || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 20) }, validators: { onChange: z.object({ name: usernameRule }) },
-    onSubmit: ({ value: v }) => act({ loading: "Creating account...", error: "Failed to create account: ", success: "Account created successfully" }, () => A.claim(v.name.trim()).then(() => answer(""), (e) => answer(/taken/.test(String(e?.code)) ? "That username is taken" : "Something went wrong. Try again"))),
+  const form = useAppForm({
+    defaultValues: { username: (google?.displayName || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 20) || null },
+    validators: { onChange: nameSchema },
+    onSubmit: ({ value }) => act({ loading: "Creating account...", error: "Failed to create account: ", success: "Account created successfully" }, () => A.claim(nameSchema.parse(value).username).then(() => answer(""), (e) => answer(/taken/.test(String(e?.code)) ? "That username is taken" : "Something went wrong. Try again"))),
   });
   return (
     <>
       <FormWindow id="choose-username" form={form} label="Create account">
-        <form.Field name="name">{(f) => <TextField f={f} id="new-username" label="Username:" required notes="Note: You can only set your username once. After it has been set, you will have to contact a staff member to change it again." placeholder="Your name on the list" maxLength={20} {...WIDE} />}</form.Field>
+        <form.AppField name="username">{(field) => <field.TextField label="Username:" labelNotes="Note: You can only set your username once. After it has been set, you will have to contact a staff member to change it again." required placeholder="Your name on the list" {...WIDE} />}</form.AppField>
       </FormWindow>
       <p className="py-2 text-center text-secondary-light">Already have an account? <button type="button" className={A_LINK} onClick={async () => { await A.signOut(); A.login(); }}>Login with Discord</button></p>
     </>

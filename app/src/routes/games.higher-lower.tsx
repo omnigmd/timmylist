@@ -4,7 +4,8 @@ import { CircleCheckBig } from "lucide-react";
 import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "../lib/cn";
 import { get, type Level } from "../lib/api";
-import { useSaved, shuffle, Switch, gamePool } from "../components/games";
+import { useSaved, shuffle, gamePool } from "../components/games";
+import { submits, useAppForm } from "../components/useAppForm";
 import { toast } from "../components/Toaster";
 import { Confirm } from "../components/SettingsDialog";
 import { meta } from "../lib/meta";
@@ -66,7 +67,6 @@ function HigherLower() {
   const [cfg, setCfg] = useSaved("higher-lower-settings", { duo: false, legacy: false });
   const [game0, setGame] = useSaved<Game>("higher-lower", null);
   const [best, setBest] = useSaved<number>("higher-lower-best", 0);
-  const levels = gamePool(all, cfg);
   const every = gamePool(all, { duo: true, legacy: true });
   const lv = (id: string | number) => every.find((l) => String(l.id) === String(id))!;
 
@@ -76,14 +76,22 @@ function HigherLower() {
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const stop = () => { timers.current.forEach(clearTimeout); timers.current = []; setRev(null); setSlide(false); };
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  const fresh = (): Game => ({ order: shuffle(levels).map((l) => l.id), i: 0, streak: 0, over: false });
+  const fresh = (c = cfg): Game => ({ order: shuffle(gamePool(all, c)).map((l) => l.id), i: 0, streak: 0, over: false });
+  const form = useAppForm({
+    defaultValues: { includeTwoPlayer: cfg.duo, includeLegacy: cfg.legacy },
+    onSubmit: ({ value: v }) => {
+      const c = { duo: v.includeTwoPlayer, legacy: v.includeLegacy }, g = fresh(c)!;
+      if (g.order.length < 2) { toast("At least two eligible levels are required to start a Higher or Lower run.", true); return; }
+      setCfg(c); setGame(g);
+    },
+  });
   const again = () => { stop(); toast("Progress reset.", "warn"); setGame(fresh()); };
   const toMenu = () => { stop(); toast("Progress reset.", "warn"); setGame(null); };
   const [askReset, setAskReset] = useState(false), [askReturn, setAskReturn] = useState(false);
   if (!game) {
     return (
       <div className="mt-8 lg:mt-10 flex items-start justify-center">
-        <form id="start-higher-lower" className="bg-background-dark clamp-[py-8-24-clamp] clamp-[px-6-28-clamp] rounded-xl shadow-lg w-full max-w-7xl backdrop-blur-md" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); if (levels.length < 2) { toast("At least two eligible levels are required to start a Higher or Lower run.", true); return; } setGame(fresh()); }}>
+        <form id="start-higher-lower" className="bg-background-dark clamp-[py-8-24-clamp] clamp-[px-6-28-clamp] rounded-xl shadow-lg w-full max-w-7xl backdrop-blur-md" onSubmit={submits(form)}>
           <div className="mx-auto flex max-w-5xl flex-col items-center text-center">
             <h1 className="text-secondary-foreground clamp-[text-4xl-6xl-clamp] font-bold leading-none">HIGHER OR LOWER</h1>
             <p className="mt-5 max-w-3xl text-secondary-light clamp-[text-sm-xl-clamp] leading-relaxed">Compare two Timmylist levels and decide whether the level on the right is ranked higher or lower than the level on the left.</p>
@@ -98,10 +106,14 @@ function HigherLower() {
               <p>Original Game Reference by:</p>
               <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className="group rounded-sm px-1 text-secondary-light bg-background-light"><p>rapidjonte</p></div></div>
             </div>
-            <div className="mt-8 flex flex-wrap justify-center gap-8"><Switch label="Include 2P (Duo) Levels" checked={cfg.duo} onChange={(v) => setCfg({ ...cfg, duo: v })} />
-            <Switch label="Include Legacy Levels" checked={cfg.legacy} onChange={(v) => setCfg({ ...cfg, legacy: v })} /></div>
+            <div className="mt-8 flex flex-wrap justify-center gap-8">
+              <form.AppField name="includeTwoPlayer">{(field) => <field.SwitchField hideLabelAndErrors switchONLabel="Include 2P (Duo) Levels" switchOFFLabel="Include 2P (Duo) Levels" />}</form.AppField>
+              <form.AppField name="includeLegacy">{(field) => <field.SwitchField hideLabelAndErrors switchONLabel="Include Legacy Levels" switchOFFLabel="Include Legacy Levels" />}</form.AppField>
+            </div>
             <div className="mt-10 flex flex-col items-center gap-3">
-              <Button type="submit" className="w-[min(100%,38rem)] min-h-[6.35rem] rounded-[1.45rem] px-12 text-[2.15rem] font-black tracking-[0.09em] disabled:cursor-not-allowed">START</Button>
+              <form.Subscribe selector={(s) => ({ isSubmitting: s.isSubmitting, canSubmit: s.canSubmit })}>
+                {({ canSubmit, isSubmitting }) => <Button type="submit" disabled={!canSubmit} className="w-[min(100%,38rem)] min-h-[6.35rem] rounded-[1.45rem] px-12 text-[2.15rem] font-black tracking-[0.09em] disabled:cursor-not-allowed">{isSubmitting ? "STARTING..." : "START"}</Button>}
+              </form.Subscribe>
             </div>
           </div>
         </form>

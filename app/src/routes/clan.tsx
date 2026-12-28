@@ -5,9 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Check, Ellipsis, ExternalLink, LogOut, Plus, Trash, X } from "lucide-react";
 import { cn } from "../lib/cn";
-import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
-import { FieldLabel, SubscribeButton } from "../components/ui/form";
+import { FieldsDisabledProvider, submits, useAppForm } from "../components/useAppForm";
 import { DataTable } from "../components/ui/table";
 import { useAuth } from "../lib/auth";
 import { useRequireAuth } from "../lib/authToast";
@@ -25,65 +24,21 @@ export const Route = createFileRoute("/clan")({ head: () => ({ meta: [...meta({ 
 type Member = { name: string; role: number; joined: number };
 type Mine = { clan: { id: string; tag: string; name: string; desc: string; role: number; members: Member[]; inv: { name: string; at: number }[] } | null; invites: { id: string; tag: string; name: string; at: number }[] };
 
-const FIELD = "rounded-md bg-background-light p-4 text-lg ring-offset-background hover:bg-background-semilight transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content";
-const AREA = "flex w-full min-h-10 max-h-30 rounded-md bg-background-light hover:bg-background-semilight px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content";
 const ROLE = ["Member", "Vice-Leader", "Leader"];
 const PH_NAME = "Full displayed name of your clan", PH_TAG = "Short tag for your clan, that will be displayed next to the members's name", PH_DESC = "Type a short description of your clan here";
 
 // AREDL's clan schema (clan-*.js), word for word
 const blank = (v: string) => v.trim();
-export const clanSchema = z.object({
-  global_name: z.string().min(1, "The clan name must be at least 1 character.").max(100, "The clan name must be at most 100 characters.").transform(blank),
-  description: z.string().max(300, "The clan description must be at most 300 characters.").nullable().transform((v) => (v == null ? v : blank(v))),
-  tag: z.string().min(1, "The clan tag must be at least 1 character.").max(5, "The clan tag must be at most 5 characters.").transform(blank),
+const clanSchema = z.object({
+  global_name: z.string({ error: "The clan name must be at least 1 character." }).min(1, "The clan name must be at least 1 character.").max(100, "The clan name must be at most 100 characters.").transform(blank),
+  description: z.string().max(300, "The clan description must be at most 300 characters.").nullable().transform((v) => (v == null ? "" : blank(v))),
+  tag: z.string({ error: "The clan tag must be at least 1 character." }).min(1, "The clan tag must be at least 1 character.").max(5, "The clan tag must be at most 5 characters.").transform(blank),
 });
+type ClanValues = z.output<typeof clanSchema>;
+/** AREDL's clan form: the same for creating a clan and for changing one */
+const useClanForm = (defaultValues: z.input<typeof clanSchema>, send: (v: ClanValues) => Promise<void>) =>
+  useAppForm({ defaultValues, validators: { onChange: clanSchema }, onSubmit: ({ value }) => send(clanSchema.parse(value)) });
 
-// the clan settings / create form: TanStack Form, checked with the schema on every change and on submit
-function ClanForm({ id, init, layout, area, onSubmit, button, show = true }: {
-  id: string; init: { name: string; tag: string; desc: string }; layout: string; area: string; button: string; show?: boolean;
-  onSubmit: (v: { name: string; tag: string; desc: string }) => void;
-}) {
-  const form = useForm({
-    defaultValues: { global_name: init.name, tag: init.tag, description: init.desc as string | null },
-    validators: { onChange: clanSchema },
-    onSubmit: ({ value }) => onSubmit({ name: value.global_name.trim(), tag: value.tag.trim(), desc: (value.description || "").trim() }),
-  });
-  const shown = (f: { state: { meta: { isTouched: boolean; isValid: boolean; errors: unknown[] } } }, tried: boolean) =>
-    (tried || f.state.meta.isTouched) && !f.state.meta.isValid ? (f.state.meta.errors as { message?: string }[]) : null;
-  return (
-    <form id={id} className={cn("w-full flex flex-col gap-4 py-6 px-2", id === "submit-clan-settings" && "items-center")} onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); form.handleSubmit(); }}>
-      <form.Subscribe selector={(st) => st.submissionAttempts > 0}>
-        {(tried) => (
-          <>
-            <div className={cn("flex flex-col w-full gap-2", layout)}>
-              {(["global_name", "tag"] as const).map((k) => (
-                <form.Field key={k} name={k}>
-                  {(f) => (
-                    <div className={cn("flex flex-col", id === "submit-clan-settings" && "w-full")}>
-                      <FieldLabel htmlFor={k} label={k === "tag" ? "Clan tag:" : "Global Name:"} required errors={shown(f, tried)} />
-                      <input id={k} name={k} type="text" required className={cn(FIELD, "max-w-lg")} placeholder={k === "tag" ? PH_TAG : PH_NAME}
-                        value={f.state.value} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} />
-                    </div>
-                  )}
-                </form.Field>
-              ))}
-            </div>
-            <form.Field name="description">
-              {(f) => (
-                <div className="flex flex-col w-full">
-                  <FieldLabel htmlFor="description" label="Description:" errors={shown(f, tried)} />
-                  <textarea id="description" name="description" className={cn(AREA, area)} placeholder={PH_DESC}
-                    value={f.state.value || ""} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} />
-                </div>
-              )}
-            </form.Field>
-          </>
-        )}
-      </form.Subscribe>
-      {show && <SubscribeButton form={form} label={button} className="w-full" />}
-    </form>
-  );
-}
 function UserCell({ name }: { name: string }) {
   return (
     <div className="flex items-center">
@@ -141,14 +96,21 @@ function InClan({ clan, me, busy, run }: { clan: NonNullable<Mine["clan"]>; me: 
   useEffect(() => { if (invite && !players.length) A.call<{ names: string[] }>("userPick", { kind: "verified" }).then((r) => setPlayers(r.names || []), () => {}); }, [invite]);
   const leader = clan.role === 2, alone = clan.members.length <= 1;
   const members = useMemo(() => clan.members, [clan]);
+  const form = useClanForm({ global_name: clan.name, tag: clan.tag, description: clan.desc }, (v) => run({ op: "save", name: v.global_name, tag: v.tag, desc: v.description }, { loading: "Updating clan...", error: "Failed to update clan: ", success: "Clan updated successfully" }));
   return (
     <div className="mr-4">
       <div className="flex flex-col items-center lg:flex-row lg:justify-between">
         <div className="w-full lg:w-[50%]">
-          <fieldset className="contents" disabled={!leader || busy}>
-            <ClanForm id="submit-clan-settings" init={{ name: clan.name, tag: clan.tag, desc: clan.desc }} layout="lg:flex-row" area="max-w-none" button="Save changes" show={leader}
-              onSubmit={(v) => { if (!busy) run({ op: "save", ...v }, { loading: "Updating clan...", error: "Failed to update clan: ", success: "Clan updated successfully" }); }} />
-          </fieldset>
+          <FieldsDisabledProvider value={!leader || busy}>
+            <form id="submit-clan-settings" className="w-full flex flex-col gap-4 items-center py-6 px-2" onSubmit={submits(form)}>
+              <div className="flex flex-col lg:flex-row w-full gap-2">
+                <form.AppField name="global_name">{(field) => <field.TextField label="Global Name:" required placeholder={PH_NAME} wrapperClassname="w-full" />}</form.AppField>
+                <form.AppField name="tag">{(field) => <field.TextField label="Clan tag:" required placeholder={PH_TAG} wrapperClassname="w-full" />}</form.AppField>
+              </div>
+              <form.AppField name="description">{(field) => <field.TextAreaField label="Description:" placeholder={PH_DESC} classname="max-w-none" wrapperClassname="w-full" />}</form.AppField>
+              {leader && <form.AppForm><form.SubscribeButton label="Save changes" classname="w-full" /></form.AppForm>}
+            </form>
+          </FieldsDisabledProvider>
         </div>
         <div className="flex mb-4 lg:flex-col lg:mr-4 gap-2 ">
           <Button type="button" disabled={busy} onClick={() => setInvite(true)} className={cn(clan.role === 0 && "hidden")}><Plus className="w-4 h-4 mr-2" /><p>Invite Member</p></Button>
@@ -194,16 +156,23 @@ function InClan({ clan, me, busy, run }: { clan: NonNullable<Mine["clan"]>; me: 
 
 function NoClan({ invites, busy, run }: { invites: Mine["invites"]; busy: boolean; run: (b: Record<string, unknown>, msg: ToastMessages<{ ok: boolean; message?: string }>) => Promise<void> }) {
   const [ask, setAsk] = useState<null | { kind: "accept" | "reject"; inv: Mine["invites"][number] }>(null);
+  const form = useClanForm({ global_name: "", tag: "", description: null }, (v) => run({ op: "create", name: v.global_name, tag: v.tag, desc: v.description }, { loading: "Creating clan...", error: "Failed to create clan: ", success: "Clan created successfully" }));
   return (
     <>
       <p className="text-xl mb-2 font-medium inline-flex text-stone-500">You are not currently in any clan. You can either create one or accept an invite.</p>
       <div className="flex flex-col lg:flex-row gap-8 w-full h-full">
         <div className="flex flex-col w-full lg:w-[50%]">
           <h2 className="clamp-[text-2xl-3xl-clamp]">CREATE A NEW CLAN</h2>
-          <fieldset className="contents" disabled={busy}>
-            <ClanForm id="submit-clan-create" init={{ name: "", tag: "", desc: "" }} layout="2xl:flex-row" area="max-w-2xl" button="Create Clan"
-              onSubmit={(v) => { if (!busy) run({ op: "create", ...v }, { loading: "Creating clan...", error: "Failed to create clan: ", success: "Clan created successfully" }); }} />
-          </fieldset>
+          <FieldsDisabledProvider value={busy}>
+            <form id="submit-clan-create" className="w-full flex flex-col gap-4 py-6 px-2" onSubmit={submits(form)}>
+              <div className="flex flex-col 2xl:flex-row w-full gap-2">
+                <form.AppField name="global_name">{(field) => <field.TextField label="Global Name:" required placeholder={PH_NAME} />}</form.AppField>
+                <form.AppField name="tag">{(field) => <field.TextField label="Clan tag:" required placeholder={PH_TAG} />}</form.AppField>
+              </div>
+              <form.AppField name="description">{(field) => <field.TextAreaField label="Description:" placeholder={PH_DESC} classname="max-w-2xl" />}</form.AppField>
+              <form.AppForm><form.SubscribeButton label="Create Clan" classname="w-full" /></form.AppForm>
+            </form>
+          </FieldsDisabledProvider>
         </div>
         <div className="flex flex-col w-full lg:w-[50%]">
           <h2 className="clamp-[text-2xl-3xl-clamp] mb-2">MY INVITES</h2>

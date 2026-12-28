@@ -213,7 +213,7 @@ export function Header() {
     { type: "link", label: "LOGOUT", to: { to: "/logout", search: { redirectTo: loc } } as LinkProps },
   ] : out ? [{ type: "link", label: "LOGIN", to: { to: "/login", search: { redirectTo: loc } } as LinkProps }] : [];
   // /login already shows the login screen: LOGIN goes to its username box instead of opening a second one
-  const openLogin = () => { if (path === "/login") document.getElementById("login-username")?.focus(); else setLogin(true); };
+  const openLogin = () => { if (path === "/login") document.getElementById("username")?.focus(); else setLogin(true); };
 
   return (
     <header className="flex justify-between items-start xl:items-center p-4 border-b mb-2 xl:mb-4">

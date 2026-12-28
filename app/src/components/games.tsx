@@ -51,19 +51,6 @@ export function SaveButtons({ name, value, onImport, onReset, empty, emptyMsg = 
   );
 }
 
-export function Switch({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  const id = label.replace(/\W+(\w)/g, (_, c: string) => c.toUpperCase()).replace(/^\w/, (c) => c.toLowerCase()).replace(/\W/g, "");
-  return (
-    // AREDL: a plain row with the switch and a label pointing at it
-    <div className="flex flex-col">
-      <div className="flex gap-2 py-2">
-        <Toggle id={id} checked={checked} onChange={onChange} disabled={disabled} />
-        <label htmlFor={id}>{label}</label>
-      </div>
-    </div>
-  );
-}
-
 // AREDL's LevelInfoDisplay: the level you are on in Roulette and Alphabet, its verification next to its name
 export function LevelInfo({ level: l }: { level: Level }) {
   return (

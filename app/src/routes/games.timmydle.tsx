@@ -5,10 +5,9 @@ import { ArrowDown, ArrowUp, CalendarDays, Flag, RotateCcw, Search } from "lucid
 import { get, type Change, type Level } from "../lib/api";
 import { listAt } from "../lib/timeMachine";
 import { VideoPlayer } from "../components/VideoPlayer";
-import { Switch, gamePool, inRange, rangeBox, savedNumber, useSaved } from "../components/games";
-import { useForm } from "@tanstack/react-form";
+import { gamePool, inRange, rangeBox, savedNumber, useSaved } from "../components/games";
+import { submits, useAppForm } from "../components/useAppForm";
 import { z } from "zod";
-import { NumberField, SubscribeButton } from "../components/ui/form";
 import { CloseButton, Dialog } from "../components/SettingsDialog";
 import { Load } from "../components/Load";
 import { toast } from "../components/Toaster";
@@ -150,7 +149,7 @@ function Timmydle() {
     const r: Run = { mode: "daily", answer: dailyAnswer.id, guesses: [], over: false, gaveUp: false, day: dailyDayKey };
     setSt({ ...st, daily: r, run: r });
   };
-  const form = useForm({
+  const form = useAppForm({
     defaultValues: { rangeStart: savedNumber(start), rangeEnd: savedNumber(end), includeLegacy: legacy },
     validators: { onChange: schema, onSubmit: schema },
     onSubmit: ({ value: v }) => {
@@ -182,18 +181,18 @@ function Timmydle() {
                 {startedToday && <Button type="button" onClick={replayDaily} variant="ghost" className="flex items-center justify-center gap-2 text-secondary-light hover:text-secondary-foreground px-4 py-1"><RotateCcw className="w-4 h-4" />Replay today&apos;s level</Button>}
               </div>
             </div>
-            <form id="start-timmydle-practice" className="flex flex-col bg-background-darker rounded-xl p-4 lg:min-h-[24rem]" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); form.handleSubmit(); }}>
+            <form id="start-timmydle-practice" className="flex flex-col bg-background-darker rounded-xl p-4 lg:min-h-[24rem]" onSubmit={submits(form)}>
               <h2 className="text-center text-secondary-foreground text-xl font-bold">Practice</h2>
               <p className="mt-3 text-center text-sm text-secondary-light">Completely random levels, as many as you would like to try. You can leave the range empty for the whole list.</p>
               <div className="flex-1 flex flex-col justify-evenly">
                 <div className="self-center flex items-center gap-2.5 rounded-full border border-white/10 bg-black/20 px-4 py-1.5 shadow-lg"><span className="rounded-full bg-white/6 px-9 py-1.5 text-sm font-semibold uppercase tracking-[0.18em] text-secondary-light leading-none">Solved</span><span className="h-6 w-px bg-white/10" /><span className="min-w-6 text-center text-xl font-bold leading-none text-white">{st.solved}</span></div>
                 <div className="flex gap-4">
-                  <form.Field name="rangeStart">{(f) => <NumberField f={f} label="Range Start" placeholder="Start" className="text-center" wrapper="w-full text-center" />}</form.Field>
-                  <form.Field name="rangeEnd">{(f) => <NumberField f={f} label="Range End" placeholder="End" className="text-center" wrapper="w-full text-center" />}</form.Field>
+                  <form.AppField name="rangeStart">{(field) => <field.NumberField label="Range Start" placeholder="Start" wrapperClassname="w-full text-center" classname="text-center" />}</form.AppField>
+                  <form.AppField name="rangeEnd">{(field) => <field.NumberField label="Range End" placeholder="End" wrapperClassname="w-full text-center" classname="text-center" />}</form.AppField>
                 </div>
-                <div className="self-center flex flex-col gap-1"><form.Field name="includeLegacy">{(f) => <Switch label="Include Legacy Levels" checked={f.state.value} onChange={f.handleChange} />}</form.Field></div>
+                <div className="self-center flex flex-col gap-1"><form.AppField name="includeLegacy">{(field) => <field.SwitchField hideLabelAndErrors switchONLabel="Include Legacy Levels" switchOFFLabel="Include Legacy Levels" />}</form.AppField></div>
               </div>
-              <SubscribeButton form={form} label="START PRACTICE" className="py-4 font-semibold rounded-xl w-full" />
+              <form.AppForm><form.SubscribeButton label="START PRACTICE" classname="py-4 font-semibold rounded-xl w-full" /></form.AppForm>
             </form>
           </div>
         </div>

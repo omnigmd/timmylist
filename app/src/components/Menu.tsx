@@ -2,7 +2,7 @@
 // with AREDL's exact classes. Opens on click, closes on outside click / Escape / choosing an item.
 import { useState, type ReactNode } from "react";
 import { DropdownMenu } from "radix-ui";
-import { ChevronDown, Circle } from "lucide-react";
+import { Circle } from "lucide-react";
 import { cn } from "../lib/cn";
 
 export const MENU_CONTENT =
@@ -17,15 +17,15 @@ export const NAV_CONTENT =
 
 // AREDL's Radix DropdownMenu: a trigger plus the menu panel under it (sideOffset 4). Radix handles the opening and
 // closing animation, arrow keys, typing to jump to an item, flipping near the screen edge and giving focus back.
-// trigger(open): the element that opens it.
-export function Dropdown({ trigger, children, align = "end", className, label }: { trigger: (open: boolean) => ReactNode; children: ReactNode | ((close: () => void) => ReactNode); align?: "start" | "end"; className?: string; label?: string }) {
-  const [open, setOpen] = useState(false);
+// trigger(open): the element that opens it. open / onOpenChange: only for a menu whose page needs to know when it is open.
+export function Dropdown({ trigger, children, align = "end", className, label, open: given, onOpenChange, preventCloseAutoFocus }: { trigger: (open: boolean) => ReactNode; children: ReactNode | ((close: () => void) => ReactNode); align?: "start" | "end"; className?: string; label?: string; open?: boolean; onOpenChange?: (open: boolean) => void; preventCloseAutoFocus?: boolean }) {
+  const [own, setOwn] = useState(false), [open, setOpen] = given !== undefined && onOpenChange ? [given, onOpenChange] : [own, setOwn];
   const close = () => setOpen(false);
   return (
     <DropdownMenu.Root open={open} onOpenChange={setOpen} modal={false}>
       <DropdownMenu.Trigger asChild>{trigger(open)}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align={align} sideOffset={4} aria-label={label} className={cn(MENU_CONTENT, className)}>
+        <DropdownMenu.Content align={align} sideOffset={4} aria-label={label} onCloseAutoFocus={preventCloseAutoFocus ? (e) => e.preventDefault() : undefined} className={cn(MENU_CONTENT, className)}>
           {typeof children === "function" ? children(close) : children}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -53,56 +53,5 @@ export function MenuRadios({ value, onChange, options }: { value: string; onChan
         </DropdownMenu.RadioItem>
       ))}
     </DropdownMenu.RadioGroup>
-  );
-}
-
-// AREDL's radio-item select (used for Device / Mod Menu / filters): the field shows the choice, the menu lists the options with a dot on the chosen one.
-export function MenuSelect({ id, value, options, placeholder, onChange, fieldClass, disabled }: { id?: string; value: string; options: { value: string; label: string }[]; placeholder: string; onChange: (v: string) => void; fieldClass: string; disabled?: boolean }) {
-  const cur = options.find((o) => o.value === value);
-  return (
-    <Dropdown
-      align="start"
-      trigger={(open) => (
-        <button type="button" disabled={disabled} className="focus:outline-none" data-state={open ? "open" : "closed"}>
-          {/* AREDL: the arrow turns while the menu is open, and a field you can't use has none */}
-          <div id={id} className={cn(fieldClass, (!cur || !value) && "text-secondary-light", disabled && "opacity-50 cursor-not-allowed")}>
-            {cur ? cur.label : placeholder}
-            {!disabled && <ChevronDown aria-hidden="true" className={cn("min-h-5 min-w-5 max-h-5 max-w-5 transition-all text-primary", open && "transform rotate-180")} />}
-          </div>
-        </button>
-      )}
-    >
-      <MenuRadios value={value} onChange={onChange} options={options} />
-    </Dropdown>
-  );
-}
-
-// AREDL's sort menus over a profile's completed levels: "Rank / Date" and "Descending / Ascending"
-const SORT_FIELD = "flex items-center max-w-full p-4 text-lg ring-offset-background cursor-pointer transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-secondary-foreground w-fit";
-function SortMenu<T extends string>({ value, options, onChange, id, shade }: { value: T; options: [T, string][]; onChange: (v: T) => void; id: string; shade: string }) {
-  return (
-    <div className="flex flex-col">
-      <Dropdown
-        align="start"
-        trigger={(open) => (
-          <button type="button" className="focus:outline-none" data-state={open ? "open" : "closed"}>
-            <div id={id} className={cn(SORT_FIELD, shade, "rounded-xl")}>
-              {options.find((o) => o[0] === value)?.[1]}
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cn("lucide lucide-chevron-down min-h-5 min-w-5 max-h-5 max-w-5 transition-all text-primary", open && "transform rotate-180")} aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-            </div>
-          </button>
-        )}
-      >
-        <MenuRadios value={value} onChange={(v) => onChange(v as T)} options={options.map(([k, l]) => ({ value: k, label: l }))} />
-      </Dropdown>
-    </div>
-  );
-}
-export function SortMenus({ by, setBy, desc, setDesc }: { by: "rank" | "date"; setBy: (v: "rank" | "date") => void; desc: boolean; setDesc: (v: boolean) => void }) {
-  return (
-    <>
-      <SortMenu id="sort" shade="bg-background-dark hover:bg-background-dark" value={by} options={[["rank", "Rank"], ["date", "Date"]]} onChange={setBy} />
-      <SortMenu id="reverse" shade="bg-background-darker hover:bg-background-darker" value={desc ? "desc" : "asc"} options={[["desc", "Descending"], ["asc", "Ascending"]]} onChange={(v) => setDesc(v === "desc")} />
-    </>
   );
 }

@@ -1,7 +1,7 @@
 import { TagsSelector } from "../components/TagsSelector";
 import { Button } from "../components/ui/button";
 import { tagsFor, type Tag } from "../lib/tags";
-import { NumberInput } from "../components/ui/form";
+import { NumberInput } from "../components/ui/input";
 import { ScrollArea } from "../components/ui/scroll";
 import { Box, CloseButton, Dialog, Radios, SortArrow } from "../components/SettingsDialog";
 import { NLW_TIERS } from "../lib/nlw";

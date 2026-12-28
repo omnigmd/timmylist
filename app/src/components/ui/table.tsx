@@ -18,8 +18,7 @@ export function DataTable<T>({ columns, rows, id, link, onRow, selected, styledH
   return (
     <div>
       <div className="rounded-lg border overflow-hidden">
-        {/* never a scroll bar down the side: a badge hanging 2px under the last picture would be enough for one */}
-        <div className="relative w-full overflow-x-auto overflow-y-hidden">
+        <div className="relative w-full overflow-auto">
           <table className="w-full caption-bottom text-sm">
             <thead className="[&_tr]:border-b">
               <tr className={TR}>

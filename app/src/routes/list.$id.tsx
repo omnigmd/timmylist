@@ -21,7 +21,7 @@ import { useAuth } from "../lib/auth";
 import { PLATFORMER_SINCE, timeline } from "../lib/timeMachine";
 import { usePageBackground } from "../components/Background";
 import { Flag, LevelChip, SearchBar, UserChip, UserChips, fmtDate, fmtTime } from "../components/aredl";
-import { FieldLabel, NumberInput } from "../components/ui/form";
+import { useAppForm } from "../components/useAppForm";
 import { useIdl } from "../lib/idl";
 import { meta } from "../lib/meta";
 
@@ -78,8 +78,7 @@ const VAL = "flex justify-center items-center text-secondary-foreground clamp-[t
 const COPY_TAG: { [k: string]: string } = { startpos: "bg-purple-transparent text-purple-light border-purple", ldm: "bg-cyan-transparent text-cyan-light border-cyan", bugfix: "bg-confirm-transparent text-confirm-light border-confirm", globedcopy: "bg-claimed-transparent text-claimed-light border-claimed" };
 // AREDL's "Custom Copies" window: the reviewed copy IDs of a level (clicking an allowed one copies it) and a box to look one up
 function Copies({ copies, onClose }: { copies: NonNullable<LevelDetails["custom_copies"]>; onClose: () => void }) {
-  const [id, setId] = useState<number | null>(null);
-  const found = copies.find((c) => Number(c.id) === id), listed = copies.filter((c) => c.published !== false).sort((a, b) => Number(a.id) - Number(b.id));
+  const form = useAppForm({ defaultValues: { copy_check: null as number | null } }), listed = copies.filter((c) => c.published !== false).sort((a, b) => Number(a.id) - Number(b.id));
   const banned = (c: (typeof copies)[number]) => c.status === "Banned";
   const copy = (c: string) => navigator.clipboard.writeText(c).then(() => toast("Copied ID " + c + " to clipboard!", "info"), () => toast("Could not copy to clipboard.", true));
   const group = (title: string, gap: string, list: typeof copies) => list.length > 0 && (
@@ -105,11 +104,13 @@ function Copies({ copies, onClose }: { copies: NonNullable<LevelDetails["custom_
   );
   return (
     <Dialog className="w-3xl" title="Custom Copies" sub="These are custom copies for this level that have already been reviewed by our staff. Some copies are not shown here, so you can also try using the field below to check if a specific ID was previously allowed or not. If you want to use a copy that has not been reviewed yet for a submission, please contact our support on Discord to get it approved." onClose={onClose}>
-      <div className="flex flex-col">
-        <FieldLabel htmlFor="copy_check" label="Check ID status" />
-        <NumberInput id="copy_check" placeholder="Search for a specific custom copy ID..." value={id} onChange={setId} className="field-sizing-content max-w-lg w-fit bg-background-darker hover:bg-background-dark" />
-      </div>
-      {id != null && (!found ? <p className="text-claimed">This copy has not been reviewed yet.</p> : banned(found) ? <p className="text-destructive">This copy was previously banned. (Notes: {found.notes})</p> : <p className="text-confirm">This copy was previously allowed.</p>)}
+      <form.AppField name="copy_check">{(field) => <field.NumberField placeholder="Search for a specific custom copy ID..." label="Check ID status" classname="w-fit bg-background-darker hover:bg-background-dark" />}</form.AppField>
+      <form.Subscribe selector={(s) => s.values.copy_check}>
+        {(id) => {
+          const found = id ? copies.find((c) => Number(c.id) === id) : undefined;
+          return !id ? null : !found ? <p className="text-claimed">This copy has not been reviewed yet.</p> : banned(found) ? <p className="text-destructive">This copy was previously banned. (Notes: {found.notes})</p> : <p className="text-confirm">This copy was previously allowed.</p>;
+        }}
+      </form.Subscribe>
       {group("Allowed copies", "mt-2", listed.filter((c) => !banned(c)))}
       {group("Banned copies", "mt-4", listed.filter(banned))}
     </Dialog>

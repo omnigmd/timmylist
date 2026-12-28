@@ -6,13 +6,12 @@ import { CircleCheckBig, CircleX, GripVertical, Timer, Trophy, X } from "lucide-
 import { cn } from "../lib/cn";
 import { get, type Level, type Profile } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { useForm } from "@tanstack/react-form";
+import { submits, useAppForm } from "../components/useAppForm";
 import { z } from "zod";
-import { NumberField, SubscribeButton } from "../components/ui/form";
 import { Confirm } from "../components/SettingsDialog";
 import { toast } from "../components/Toaster";
 import { VideoPlayer } from "../components/VideoPlayer";
-import { RANGE_BOX, SaveButtons, Switch, inRange, outOfRange, rangeBox, savedNumber, shuffle, useSaved } from "../components/games";
+import { RANGE_BOX, SaveButtons, inRange, outOfRange, rangeBox, savedNumber, shuffle, useSaved } from "../components/games";
 import { meta } from "../lib/meta";
 
 // AREDL's Level Rank: put each level in the slot that matches its placement on the list.
@@ -113,7 +112,7 @@ function LevelRank() {
   const deal = (c: Settings) => { const p = pool(c), n = Math.min(savedNumber(c.count) ?? p.length, p.length), pick2 = shuffle(p).slice(0, n); return { pool: pick2.map((l) => l.id), slots: pick2.map(() => null), checked: false, elapsed: 0 }; };
   // AREDL starts on 15 levels, which it has plenty of; ours never asks for more than there are
   const count = savedNumber(cfg.count) ?? 15;
-  const form = useForm({
+  const form = useAppForm({
     defaultValues: { rangeStart: savedNumber(cfg.start), rangeEnd: savedNumber(cfg.end), levelCount: levels.length >= 2 ? Math.min(count, levels.length) : count, onlyCompleted: signedIn && cfg.only, showTimer: cfg.timer } as { rangeStart: number | null; rangeEnd: number | null; levelCount: number; onlyCompleted: boolean; showTimer: boolean },
     validators: { onChange: schema, onSubmit: schema },
     onSubmit: ({ value: v, formApi }) => {
@@ -142,7 +141,7 @@ function LevelRank() {
   if (!game) {
     return (
       <div className="mt-8 lg:mt-10 flex items-start justify-center">
-        <form id="start-level-rank" className="bg-background-dark clamp-[py-6-12-clamp] clamp-[px-6-28-clamp] rounded-xl shadow-lg w-full max-w-7xl lg:min-h-160 flex flex-col justify-center backdrop-blur-md" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); form.handleSubmit(); }}>
+        <form id="start-level-rank" className="bg-background-dark clamp-[py-6-12-clamp] clamp-[px-6-28-clamp] rounded-xl shadow-lg w-full max-w-7xl lg:min-h-160 flex flex-col justify-center backdrop-blur-md" onSubmit={submits(form)}>
           <h1 className="text-center mb-2 text-secondary-foreground font-bold" style={{ fontSize: "3rem" }}>LEVEL RANK</h1>
           <p className="text-center mb-1 text-secondary-light text-lg">Rank an assortment of levels based on difficulty.</p>
           <div className="text-center mb-6 text-secondary-light text-lg">
@@ -157,17 +156,17 @@ function LevelRank() {
           <p className="text-center text-secondary-light text-lg">Select the level range to continue:</p>
           <p className="text-center mb-6 text-secondary-light italic">(Leave empty for all levels)</p>
           <div className="flex gap-6 mb-3 justify-center">
-            <form.Field name="rangeStart">{(f) => <NumberField f={f} label="Range Start" placeholder="Range Start" className={RANGE_BOX} wrapper="w-full max-w-xs" />}</form.Field>
-            <form.Field name="rangeEnd">{(f) => <NumberField f={f} label="Range End" placeholder="Range End" className={RANGE_BOX} wrapper="w-full max-w-xs" />}</form.Field>
+            <form.AppField name="rangeStart">{(field) => <field.NumberField label="Range Start" placeholder="Range Start" classname={RANGE_BOX} wrapperClassname="w-full max-w-xs" />}</form.AppField>
+            <form.AppField name="rangeEnd">{(field) => <field.NumberField label="Range End" placeholder="Range End" classname={RANGE_BOX} wrapperClassname="w-full max-w-xs" />}</form.AppField>
           </div>
           <div className="flex gap-6 mb-4 justify-center">
-            <form.Field name="levelCount">{(f) => <NumberField f={f} label="Level Count" placeholder="Level Count" className={RANGE_BOX} wrapper="w-full max-w-xs" />}</form.Field>
+            <form.AppField name="levelCount">{(field) => <field.NumberField label="Level Count" placeholder="Level Count" classname={RANGE_BOX} wrapperClassname="w-full max-w-xs" />}</form.AppField>
           </div>
           <div className="flex justify-center gap-8 mb-4">
-            <form.Field name="onlyCompleted">{(f) => <Switch label="Only Completed Levels" checked={signedIn && f.state.value} disabled={!signedIn} onChange={f.handleChange} />}</form.Field>
-            <form.Field name="showTimer">{(f) => <Switch label="Enable Round Timer" checked={f.state.value} onChange={f.handleChange} />}</form.Field>
+            <form.AppField name="onlyCompleted">{(field) => <field.SwitchField hideLabelAndErrors disabled={!signedIn} switchONLabel="Only Completed Levels" switchOFFLabel="Only Completed Levels" />}</form.AppField>
+            <form.AppField name="showTimer">{(field) => <field.SwitchField hideLabelAndErrors switchONLabel="Enable Round Timer" switchOFFLabel="Enable Round Timer" />}</form.AppField>
           </div>
-          <div className="flex flex-col items-center gap-6"><SubscribeButton form={form} label="START" className="max-w-60 py-9 font-semibold rounded-xl w-full mt-2" /></div>
+          <div className="flex flex-col items-center gap-6"><form.AppForm><form.SubscribeButton label="START" classname="max-w-60 py-9 font-semibold rounded-xl w-full mt-2" /></form.AppForm></div>
         </form>
       </div>
     );

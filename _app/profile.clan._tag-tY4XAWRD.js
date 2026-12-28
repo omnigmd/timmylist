@@ -1,1 +1,0 @@
-import{Or as e,cr as t}from"./index-DqfgsPzE.js";var n=e(),r=()=>n.jsx(t,{text:`Clan not found.`});export{r as notFoundComponent};

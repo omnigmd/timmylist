@@ -1,7 +1,7 @@
 import { TagsSelector } from "../components/TagsSelector";
 import { Separator } from "../components/ui/separator";
 import { tagsFor } from "../lib/tags";
-import { NumberInput } from "../components/ui/form";
+import { NumberInput } from "../components/ui/input";
 import { ScrollArea } from "../components/ui/scroll";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, createFileRoute, stripSearchParams, useNavigate, useParams } from "@tanstack/react-router";
