@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "../components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "../lib/cn";
 import { ProgressBar } from "../components/ui/progress";
@@ -40,7 +41,6 @@ function Alphabet() {
   const start = () => !pool.length ? toast("There are no levels available to pick from.", "warn") : setS(pick({ ...s, on: true, i: 0, done: [] }));
   const cur = lv(s.cur);
   const opts = [3, 5, 10].filter((n) => n < all.length);
-  const BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg";
   const clean = { ...START, ex: s.ex, duo: s.duo, legacy: s.legacy };
   const toMenu = () => { setS(clean); toast("Progress reset.", "warn"); };
   const restart = () => setS(pool.length ? pick({ ...clean, on: true }) : clean); // AREDL: a reset starts a new round right away
@@ -52,7 +52,7 @@ function Alphabet() {
         <div className="bg-background-light p-12 rounded-xl shadow-2xl text-center max-w-x3 mx-auto">
           <h1 className="text-6xl font-bold text-primary drop-shadow-lg">Congratulations!</h1>
           <p className="text-xl mt-4 text-foreground leading-relaxed">You have completed an entire Timmy Level Alphabet challenge!</p>
-          <button type="button" onClick={() => setAskReturn(true)} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap ring-offset-background focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 mt-6 px-10 py-4 rounded-lg transition-transform text-lg font-semibold shadow-md">Return to Menu</button>
+          <Button type="button" onClick={() => setAskReturn(true)} className="mt-6 px-10 py-4 rounded-lg transition-transform text-lg font-semibold shadow-md">Return to Menu</Button>
         </div>
         {historyBox}
         {confirmReturn}
@@ -69,10 +69,10 @@ function Alphabet() {
           </div>
           {cur ? <div className="flex flex-row items-center justify-center w-full grow mt-4 min-h-[15vh] lg:min-h-[30vh] gap-4"><LevelInfo level={cur} /></div> : <div className="min-h-[10vh] lg:min-h-[20vh]" />}
           <div className="flex justify-center mt-2">
-            <button type="button" className={BTN + " bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2 clamp-[px-6-12-clamp] clamp-[py-2-6-clamp] rounded-md clamp-[text-sm-lg-clamp] font-semibold"} onClick={() => { const st = { ...s, done: [...s.done, { l: LET[s.i], id: s.cur }], i: s.i + 1 }; setS(pick(st)); }}>Mark as Complete</button>
+            <Button type="button" className="clamp-[px-6-12-clamp] clamp-[py-2-6-clamp] rounded-md clamp-[text-sm-lg-clamp] font-semibold" onClick={() => { const st = { ...s, done: [...s.done, { l: LET[s.i], id: s.cur }], i: s.i + 1 }; setS(pick(st)); }}>Mark as Complete</Button>
           </div>
           <div className="flex justify-center -mt-4"><SaveButtons name="alphabet" value={s} confirmReset onImport={(v) => setS(v)} onReset={restart} /></div>
-          <div className="flex justify-center pt-1 mb-4"><button type="button" className={BTN + " text-primary-foreground h-10 bg-background-darker py-1 px-10 rounded-xl hover:bg-background-darker hover:text-white"} onClick={() => setAskReturn(true)}>Return to Menu</button></div>
+          <div className="flex justify-center pt-1 mb-4"><Button type="button" className="bg-background-darker py-1 px-10 rounded-xl hover:bg-background-darker hover:text-white" onClick={() => setAskReturn(true)}>Return to Menu</Button></div>
         </div>
         {historyBox}
         {confirmReturn}
@@ -92,7 +92,7 @@ function Alphabet() {
         </div>
         <p className="text-center mb-10 text-secondary-light text-lg">Ready to tackle a level starting with &quot;A&quot;? Click start!</p>
         <div className="flex flex-col items-center gap-2">
-          <button type="submit" className="cursor-pointer items-center whitespace-nowrap text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary hover:bg-accent h-10 px-4 flex justify-center disabled:cursor-not-allowed max-w-60 py-8 text-foreground font-semibold rounded-xl transition w-full"><p>START</p></button>
+          <Button type="submit" className="flex disabled:cursor-not-allowed max-w-60 py-8 text-foreground font-semibold rounded-xl transition w-full"><p>START</p></Button>
           <div className="w-full max-w-lg -mt-2"><SaveButtons name="alphabet" value={s} empty onImport={(v) => setS(v)} onReset={() => setS(clean)} /></div>
         </div>
       </form>

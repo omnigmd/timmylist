@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { Button } from "../components/ui/button";
 import { SquareArrowRight } from "lucide-react";
 import { get, orNotFound, type Level } from "../lib/api";
 import { NotFoundInline } from "../components/NotFound";
@@ -30,9 +31,7 @@ function CountryPage() {
       levels={levels}
       foot={
         <div className="text-center mt-4">
-          <Link to="/leaderboard" search={((o: { list?: string }) => ({ ...(o.list === "platformer" ? { list: "platformer" } : {}), country: c.country })) as never} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg border border-input bg-background hover:bg-accent hover:text-primary-foreground h-10 px-4 py-2 m-4">
-            <SquareArrowRight size={20} className="mr-2" />Country members leaderboard
-          </Link>
+          <Button asChild variant="outline" className="m-4"><Link to="/leaderboard" search={((o: { list?: string }) => ({ ...(o.list === "platformer" ? { list: "platformer" } : {}), country: c.country })) as never}><SquareArrowRight size={20} className="mr-2" />Country members leaderboard</Link></Button>
         </div>
       }
     />

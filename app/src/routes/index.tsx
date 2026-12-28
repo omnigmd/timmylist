@@ -1,4 +1,5 @@
 import { ScrollArea } from "../components/ui/scroll";
+import { Button } from "../components/ui/button";
 import { PartnerDialog } from "../components/PartnerDialog";
 import { Pager } from "../components/Picker";
 import { useMemo, useState } from "react";
@@ -8,7 +9,6 @@ import { meta } from "../lib/meta";
 import { get, type Change, type LeaderboardPage, type Level, type TeamGroup } from "../lib/api";
 import { useList } from "../lib/url";
 import { LevelChip, ListTabs } from "../components/aredl";
-import { btn } from "../lib/ui";
 import { PARTNERS } from "../lib/partners";
 import { SUPPORTER, roleIcon, staffOf } from "../lib/roles";
 import { GitHubIcon } from "../components/icons";
@@ -42,7 +42,7 @@ function Welcome() {
           <strong>Disclaimer:</strong> The Timmylist placements are decided based on various difficulty opinions from many players. Your opinions WILL differ from this list, <strong>do NOT take it as an objective fact.</strong>
         </p>
       </section>
-      <Link to="/list" className={btn}>VIEW LIST</Link>
+      <Button asChild><Link to="/list">VIEW LIST</Link></Button>
     </div>
   );
 }
@@ -153,10 +153,10 @@ function GitHub() {
           Head over there if you&apos;re curious about how the website works, want to report a bug, or even contribute to the project!
         </p>
       </section>
-      <button type="button" onClick={() => window.open("https://github.com/omnigmd/timmylist", "_blank", "noopener")} className="cursor-pointer justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2 flex items-center gap-2 ml-1">
+      <Button type="button" onClick={() => window.open("https://github.com/omnigmd/timmylist", "_blank", "noopener")} className="flex items-center gap-2 ml-1">
         <GitHubIcon />
         The Repository
-      </button>
+      </Button>
     </div>
   );
 }

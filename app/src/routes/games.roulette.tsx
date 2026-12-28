@@ -1,9 +1,10 @@
 import { useState } from "react";
+import { Button } from "../components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { get, type Level } from "../lib/api";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
-import { LevelHistory, LevelInfo, MENU_BTN, RANGE_BOX, SaveButtons, Switch, gamePool, inRange, outOfRange, rangeBox, savedNumber, shuffle, useSaved } from "../components/games";
+import { LevelHistory, LevelInfo, RANGE_BOX, SaveButtons, Switch, gamePool, inRange, outOfRange, rangeBox, savedNumber, shuffle, useSaved } from "../components/games";
 import { NumberField, NumberInput, SubscribeButton } from "../components/ui/form";
 import { Confirm } from "../components/SettingsDialog";
 import { toast } from "../components/Toaster";
@@ -78,7 +79,6 @@ function Roulette() {
     const history = [...game.history, { id: cur!.id, percent: n }];
     setGame({ ...game, pct: "", history, need: n + 1, done: n >= 100 || history.length >= game.order.length });
   };
-  const BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap ring-offset-background focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50";
   const historyBox = <LevelHistory entries={game.history.flatMap((h) => { const l = lv(h.id); return l ? [{ level: l, percent: h.percent }] : []; })} />;
   const confirmReturn = askReturn && <Confirm title="Return to Menu" text="Returning to the menu will erase your current round progress. Are you sure?" onConfirm={toMenu} onClose={() => setAskReturn(false)} />;
   if (finished) {
@@ -87,7 +87,7 @@ function Roulette() {
         <div className="bg-background-light p-12 rounded-xl shadow-2xl text-center max-w-x3 mx-auto">
           <h1 className="text-6xl font-bold text-primary drop-shadow-lg">Congratulations!</h1>
           <p className="text-xl mt-4 text-foreground leading-relaxed">You have conquered the Timmy Roulette!</p>
-          <button type="button" onClick={() => setAskReturn(true)} className={BTN + " hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 mt-6 px-10 py-4 rounded-lg hover:brightness-110 transition-transform text-lg font-semibold shadow-md"}>Return to Menu</button>
+          <Button type="button" onClick={() => setAskReturn(true)} className="mt-6 px-10 py-4 rounded-lg hover:brightness-110 transition-transform text-lg font-semibold shadow-md">Return to Menu</Button>
         </div>
         {historyBox}
         {confirmReturn}
@@ -104,12 +104,12 @@ function Roulette() {
           </div>
           <div className="flex flex-col items-center justify-center lg:ml-auto lg:mr-6 space-y-4">
             <NumberInput className="w-48 px-4 py-3 rounded-xl bg-black/20 text-foreground placeholder-muted-foreground focus:ring-2 focus:ring-primary outline-none text-center text-base" placeholder={"AT LEAST " + game.need + "%"} min={0} max={100} value={pct === "" ? null : Number(pct)} onChange={(v) => setPct(v == null ? "" : String(v))} onKeyDown={(e) => { if (e.key === "Enter") submit(); }} />
-            <button type="button" onClick={submit} className={BTN + " transition-all hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-12 py-6 rounded-md text-lg font-semibold"}>Done</button>
+            <Button type="button" onClick={submit} className="px-12 py-6 rounded-md text-lg font-semibold">Done</Button>
           </div>
         </div>
         <div className="flex flex-col w-full"><div className="space-y-4" /></div>
         <div className="flex justify-center mt-auto"><SaveButtons name="roulette" value={game} confirmReset onImport={(v) => setGame(v)} onReset={() => { const pool = poolOf(cfg); setGame(pool.length ? deal(pool) : null); }} /></div>
-        <div className="flex justify-center mt-5"><button type="button" className={MENU_BTN} onClick={() => setAskReturn(true)}>Return to Menu</button></div>
+        <div className="flex justify-center mt-5"><Button type="button" variant="secondary" className="bg-background-darker text-white py-1 px-10 rounded-xl hover:bg-background-darker hover:brightness-110" onClick={() => setAskReturn(true)}>Return to Menu</Button></div>
       </div>
       {historyBox}
       {confirmReturn}

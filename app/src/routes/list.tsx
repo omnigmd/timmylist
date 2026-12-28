@@ -1,4 +1,5 @@
 import { TagsSelector } from "../components/TagsSelector";
+import { Separator } from "../components/ui/separator";
 import { tagsFor } from "../lib/tags";
 import { NumberInput } from "../components/ui/form";
 import { ScrollArea } from "../components/ui/scroll";
@@ -12,7 +13,7 @@ import { SearchBar, ListTabs } from "../components/aredl";
 import { useList } from "../lib/url";
 import { centerIn, slideToInfo } from "../lib/ui";
 import { useAuth } from "../lib/auth";
-import { Box, BTN_DESTRUCTIVE, BTN_PRIMARY, BTN_SECONDARY, CloseButton, Dialog, Radios, SortArrow, SwitchRow } from "../components/SettingsDialog";
+import { Box, CloseButton, Dialog, Radios, SortArrow, SwitchRow } from "../components/SettingsDialog";
 import { NLW_BORDER, NLW_HOVER, NLW_TEXT, NLW_TIERS } from "../lib/nlw";
 import { useIdl } from "../lib/idl";
 import { meta } from "../lib/meta";
@@ -71,15 +72,15 @@ function ListSettings({ value, view, platformer, onApply, onReset, onClose }: { 
   return (
     <Dialog title="List Search Settings" sub="Sort, filter, and display options for levels shown on the list." onClose={onClose} footerClass="mb-1"
       footer={<>
-        <CloseButton className={BTN_PRIMARY} onClick={() => onApply(o, v)}>Apply</CloseButton>
-        <CloseButton className={BTN_SECONDARY}>Cancel</CloseButton>
-        <CloseButton className={BTN_DESTRUCTIVE} onClick={onReset}>Reset all</CloseButton>
+        <CloseButton onClick={() => onApply(o, v)}>Apply</CloseButton>
+        <CloseButton variant="secondary">Cancel</CloseButton>
+        <CloseButton variant="destructive" onClick={onReset}>Reset all</CloseButton>
       </>}>
       <div className="grid gap-4 md:grid-cols-6">
         <div className="md:col-span-2">
           <h3 id="sort-label" className={H}>Sort Type <SortArrow desc={o.reverse} onClick={() => setO({ ...o, reverse: !o.reverse })} /></h3>
           <div className="mb-4 bg-background-dark p-4 rounded-xl">
-            <Radios className="flex flex-col gap-2" value={o.sort} onChange={(sort) => setO({ ...o, sort })} options={[["rank", "Timmylist Rank"], ["enjoyment", "EDEL Enjoyment"], ["records", "Records count"], ["creation_date", "Creation Date"]] as const} />
+            <Radios firstClass="clamp-[text-sm-lg-clamp]" className="flex flex-col gap-2" value={o.sort} onChange={(sort) => setO({ ...o, sort })} options={[["rank", "Timmylist Rank"], ["enjoyment", "EDEL Enjoyment"], ["records", "Records count"], ["creation_date", "Creation Date"]] as const} />
           </div>
           <h3 className={H}>Settings</h3>
           <div className="flex flex-col gap-3 bg-background-dark p-4 rounded-xl">
@@ -94,7 +95,7 @@ function ListSettings({ value, view, platformer, onApply, onReset, onClose }: { 
             <ScrollArea className="h-full">
               <div className="mb-4 p-2">
                 <h3 className="clamp-[text-sm-lg-clamp] font-semibold">Completion status:</h3>
-                <Radios className="flex flex-col gap-2 mb-2" value={f.completion_status} onChange={(k) => set({ completion_status: k })} options={[["all", "All Levels"], ["user_completed", "Completed by User"], ["user_uncompleted", "Not completed by User"], ["clan_completed", "Completed by Clan"], ["clan_uncompleted", "Not completed by Clan"]] as const} />
+                <Radios firstClass="clamp-[text-sm-lg-clamp]" className="flex flex-col gap-2 mb-2" value={f.completion_status} onChange={(k) => set({ completion_status: k })} options={[["all", "All Levels"], ["user_completed", "Completed by User"], ["user_uncompleted", "Not completed by User"], ["clan_completed", "Completed by Clan"], ["clan_uncompleted", "Not completed by Clan"]] as const} />
                 <Box id="favorited_by_user" on={f.favorited_by_user} onClick={() => set({ favorited_by_user: !f.favorited_by_user })} className="my-4" />
                 <label htmlFor="favorited_by_user" className="ml-2 clamp-[text-sm-lg-clamp]">Only show favorite levels</label>
                 <h3 className="clamp-[text-sm-lg-clamp] font-semibold mb-2">NLW Tiers:</h3>
@@ -138,9 +139,9 @@ function TimeMachine({ value, first, platformer, onApply, onClose }: { value?: s
     <Dialog title="Time Machine" className="w-xl" onClose={onClose} footerClass="mb-1"
       sub={"Enter the date you want to see the state of the list at. Note that the earliest available date is " + new Date(first.getTime() + first.getTimezoneOffset() * 60000).toLocaleString() + (platformer ? ", as that is when platformer was added on the website." : ", as that is when the Timmylist was first created.")}
       footer={<>
-        <CloseButton className={BTN_PRIMARY} onClick={() => { const d = new Date(v); onApply(Number.isNaN(d.getTime()) ? undefined : d.toISOString()); }}>Apply</CloseButton>
-        <CloseButton className={BTN_SECONDARY}>Cancel</CloseButton>
-        <CloseButton className={BTN_DESTRUCTIVE} onClick={() => onApply(undefined)}>Reset</CloseButton>
+        <CloseButton onClick={() => { const d = new Date(v); onApply(Number.isNaN(d.getTime()) ? undefined : d.toISOString()); }}>Apply</CloseButton>
+        <CloseButton variant="secondary">Cancel</CloseButton>
+        <CloseButton variant="destructive" onClick={() => onApply(undefined)}>Reset</CloseButton>
       </>}>
       <div className="flex flex-col">
         <input id="time_machine" type="datetime-local" value={v} max={local(new Date())} onChange={(e) => setV(e.target.value)}
@@ -256,18 +257,18 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
                 {s.label && (
                   <div className="py-2">
                     <div className="flex items-center gap-3 text-gray-400">
-                      <div data-orientation="horizontal" role="none" className="w-full flex-1 bg-current h-1" />
+                      <Separator className="flex-1 bg-current h-1" />
                       <span className="font-semibold uppercase text-center text-inherit">{s.label}</span>
-                      <div data-orientation="horizontal" role="none" className="w-full flex-1 bg-current h-1" />
+                      <Separator className="flex-1 bg-current h-1" />
                     </div>
                   </div>
                 )}
                 {s.tier && (
                   <div className="py-2">
                     <div className={cn("flex items-center gap-3", NLW_TEXT[s.tier])}>
-                      <div role="none" data-orientation="horizontal" className="w-full flex-1 bg-current h-1" />
+                      <Separator className="flex-1 bg-current h-1" />
                       <span className="font-semibold uppercase text-center text-inherit">{s.tier}</span>
-                      <div role="none" data-orientation="horizontal" className="w-full flex-1 bg-current h-1" />
+                      <Separator className="flex-1 bg-current h-1" />
                     </div>
                   </div>
                 )}

@@ -1,9 +1,10 @@
 import { useEffect, useState, useRef } from "react";
+import { Button } from "../components/ui/button";
 import { CircleCheckBig } from "lucide-react";
 import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "../lib/cn";
 import { get, type Level } from "../lib/api";
-import { useSaved, shuffle, Switch, SaveButtons, gamePool } from "../components/games";
+import { useSaved, shuffle, Switch, gamePool } from "../components/games";
 import { toast } from "../components/Toaster";
 import { Confirm } from "../components/SettingsDialog";
 import { meta } from "../lib/meta";
@@ -100,7 +101,7 @@ function HigherLower() {
             <div className="mt-8 flex flex-wrap justify-center gap-8"><Switch label="Include 2P (Duo) Levels" checked={cfg.duo} onChange={(v) => setCfg({ ...cfg, duo: v })} />
             <Switch label="Include Legacy Levels" checked={cfg.legacy} onChange={(v) => setCfg({ ...cfg, legacy: v })} /></div>
             <div className="mt-10 flex flex-col items-center gap-3">
-              <button type="submit" className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 py-2 w-[min(100%,38rem)] min-h-[6.35rem] rounded-[1.45rem] px-12 text-[2.15rem] font-black tracking-[0.09em] disabled:cursor-not-allowed">START</button>
+              <Button type="submit" className="w-[min(100%,38rem)] min-h-[6.35rem] rounded-[1.45rem] px-12 text-[2.15rem] font-black tracking-[0.09em] disabled:cursor-not-allowed">START</Button>
             </div>
           </div>
         </form>
@@ -112,7 +113,6 @@ function HigherLower() {
   const a = lv(game.order[at]), b = game.order[at + 1] != null ? lv(game.order[at + 1]) : undefined;
   const c = game.order[at + 2] != null ? lv(game.order[at + 2]) : undefined;
   const remaining = Math.max(0, game.order.length - Math.min(game.i + 2, game.order.length));
-  const BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg";
   const guess = (higher: boolean) => {
     if (rev || game.over || !b) return;
     const ok = higher ? b.position! <= a.position! : b.position! >= a.position!, more = ok && game.i + 2 < game.order.length;
@@ -139,8 +139,8 @@ function HigherLower() {
             <div className="rounded-2xl border border-white/10 bg-background-darker p-6"><p className="text-sm font-semibold tracking-[0.2em] text-secondary-light uppercase lg:text-base">Best Streak</p><p className="mt-4 leading-[0.92] font-black text-white" style={{ fontSize: "clamp(3.75rem, 7vw, 5.1rem)" }}>{best}</p></div>
           </div>
           <div className="mt-8 flex flex-col items-center gap-3">
-            <button type="button" onClick={again} className={BTN.replace(" text-sm font-medium", "") + " bg-primary text-primary-foreground hover:bg-accent h-10 min-w-[16rem] px-8 py-6 rounded-xl text-lg font-semibold"}>Play Again</button>
-            <button type="button" onClick={toMenu} className={BTN.replace(" text-sm font-medium", "") + " text-secondary-foreground hover:text-primary-foreground h-10 min-w-[16rem] bg-background-darker px-8 py-6 rounded-xl text-lg font-semibold hover:bg-background-darker"}>Return to Menu</button>
+            <Button type="button" onClick={again} className="min-w-[16rem] px-8 py-6 rounded-xl text-lg font-semibold">Play Again</Button>
+            <Button type="button" onClick={toMenu} variant="secondary" className="min-w-[16rem] bg-background-darker px-8 py-6 rounded-xl text-lg font-semibold hover:bg-background-darker">Return to Menu</Button>
           </div>
         </div>
         {cleared.length > 0 && (
@@ -178,12 +178,12 @@ function HigherLower() {
             <div className={PILL}><p className={PILL_K}>Remaining</p><p className={PILL_V}>{remaining}</p></div>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2 pt-px">
-            <button type="button" className={BTN.replace(" text-sm font-medium", "") + " hover:text-primary-foreground h-10 rounded-full border border-white/10 bg-destructive-transparent px-5 py-2 text-sm font-semibold uppercase tracking-[0.14em] text-white hover:bg-destructive-transparent hover:brightness-110"} onClick={() => setAskReset(true)}>Reset</button>
-            <button type="button" className={BTN.replace(" text-sm font-medium", "") + " hover:text-primary-foreground h-10 rounded-full border border-white/10 bg-white/6 px-5 py-2 text-sm font-semibold uppercase tracking-[0.14em] text-white hover:bg-white/10"} onClick={() => setAskReturn(true)}>Return to Menu</button>
+            <Button type="button" variant="secondary" className="rounded-full border border-white/10 bg-destructive-transparent px-5 py-2 text-sm font-semibold uppercase tracking-[0.14em] text-white hover:bg-destructive-transparent hover:brightness-110" onClick={() => setAskReset(true)}>Reset</Button>
+            <Button type="button" variant="secondary" className="rounded-full border border-white/10 bg-white/6 px-5 py-2 text-sm font-semibold uppercase tracking-[0.14em] text-white hover:bg-white/10" onClick={() => setAskReturn(true)}>Return to Menu</Button>
           </div>
         </div>
         <div className="overflow-hidden rounded-4xl border border-white/10 bg-background-dark shadow-2xl">
-          <div className={cn("grid h-[50vh] min-h-94 ease-[cubic-bezier(0.16,1,0.3,1)] lg:h-[60vh]", slide && "transition-transform duration-620")} style={{ width: "150%", gridTemplateColumns: "repeat(3, minmax(0px, 1fr))", transform: slide ? "translateX(-33.3333%)" : "translateX(0%)" }}>
+          <div className={cn("grid h-[50vh] min-h-94 ease-[cubic-bezier(0.16,1,0.3,1)] lg:h-[60vh]", slide && "transition-transform duration-620")} style={{ width: "150%", gridTemplateColumns: "repeat(3, minmax(0px, 1fr))", transform: slide ? "translateX(-33.333333%)" : "translateX(0%)" }}>
             <Card l={a} tag="KNOWN" show />
             <Card l={b} tag="GUESS" show={!!rev} onCounted={rev ? counted : undefined} result={rev ? (rev.ok ? "correct" : "wrong") : undefined} />
             {rev?.more && c ? <Card l={c} tag="UP NEXT" show={false} last /> : <div className="h-full"><div className="h-full bg-background-darker" /></div>}
@@ -199,8 +199,8 @@ function HigherLower() {
             ) : <p className="translate-y-1 text-center text-[1.12rem] font-semibold text-white/92 lg:text-[1.48rem]">{b ? b.name + "'s placement is..." : ""}</p>}
           </div>
           <div className="flex flex-wrap justify-center gap-5">
-            <div className="flex flex-col items-center"><button type="button" disabled={!!rev} onClick={() => guess(true)} className={cn(BTN, "h-10 min-w-[16.4rem] rounded-full border-4 px-[2.45rem] py-[1.45rem] text-center shadow-[0_16px_32px_rgba(0,0,0,0.38)] transition-all duration-300 hover:scale-[1.03] border-[#4d9157] bg-[#5eb169] text-white hover:bg-[#68bb73]", ring("higher"))}><span className="block text-[2.32rem] font-black leading-none tracking-[0.08em] text-white [text-shadow:0_3px_10px_rgba(0,0,0,0.34)]">HIGHER</span></button></div>
-            <div className="flex flex-col items-center"><button type="button" disabled={!!rev} onClick={() => guess(false)} className={cn(BTN, "h-10 min-w-[16.4rem] rounded-full border-4 px-[2.45rem] py-[1.45rem] text-center shadow-[0_16px_32px_rgba(0,0,0,0.38)] transition-all duration-300 hover:scale-[1.03] border-[#9f4d63] bg-[#c5617c] text-white hover:bg-[#cf6c86]", ring("lower"))}><span className="block text-[2.32rem] font-black leading-none tracking-[0.08em] text-white [text-shadow:0_3px_10px_rgba(0,0,0,0.34)]">LOWER</span></button></div>
+            <div className="flex flex-col items-center"><Button type="button" disabled={!!rev} onClick={() => guess(true)} className={cn("min-w-[16.4rem] rounded-full border-4 px-[2.45rem] py-[1.45rem] text-center shadow-[0_16px_32px_rgba(0,0,0,0.38)] transition-all duration-300 hover:scale-[1.03] border-[#4d9157] bg-[#5eb169] text-white hover:bg-[#68bb73]", ring("higher"))}><span className="block text-[2.32rem] font-black leading-none tracking-[0.08em] text-white [text-shadow:0_3px_10px_rgba(0,0,0,0.34)]">HIGHER</span></Button></div>
+            <div className="flex flex-col items-center"><Button type="button" disabled={!!rev} onClick={() => guess(false)} className={cn("min-w-[16.4rem] rounded-full border-4 px-[2.45rem] py-[1.45rem] text-center shadow-[0_16px_32px_rgba(0,0,0,0.38)] transition-all duration-300 hover:scale-[1.03] border-[#9f4d63] bg-[#c5617c] text-white hover:bg-[#cf6c86]", ring("lower"))}><span className="block text-[2.32rem] font-black leading-none tracking-[0.08em] text-white [text-shadow:0_3px_10px_rgba(0,0,0,0.34)]">LOWER</span></Button></div>
           </div>
         </div>
       </div>

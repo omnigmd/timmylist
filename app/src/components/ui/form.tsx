@@ -1,11 +1,11 @@
 // AREDL's form field label (from its useAppForm code): once a field has been touched or the form submitted and
 // it is invalid, the label turns red with a question-mark icon, and hovering it shows a tooltip listing the errors.
+import { Button } from "./button";
 import { useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { Tooltip } from "radix-ui";
 import { CircleQuestionMark, Eye, EyeOff, LoaderCircleIcon } from "lucide-react";
 import { useStore, type AnyFieldApi, type AnyFormApi } from "@tanstack/react-form";
 import { cn } from "../../lib/cn";
-import { BTN_PRIMARY } from "../SettingsDialog";
 
 const ERR_TIP =
   "z-50 overflow-hidden rounded-md border px-2 py-1.5 text-sm text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 bg-background-light border-red-500";
@@ -93,9 +93,9 @@ export function NumberField({ f, label, placeholder, className, wrapper }: { f: 
 export function SubscribeButton({ form, label, className, disabled }: { form: AnyFormApi; label: string; className?: string; disabled?: boolean }) {
   const can = useStore(form.store, (s) => s.canSubmit), sending = useStore(form.store, (s) => s.isSubmitting);
   return (
-    <button type="submit" className={cn(BTN_PRIMARY, "flex justify-center disabled:cursor-not-allowed", className)} disabled={!can || disabled}>
+    <Button type="submit" className={cn("flex disabled:cursor-not-allowed", className)} disabled={!can || disabled}>
       {sending && <LoaderCircleIcon className="animate-spin" />}
       <p>{label}</p>
-    </button>
+    </Button>
   );
 }

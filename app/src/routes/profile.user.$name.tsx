@@ -1,4 +1,5 @@
 import { cn } from "../lib/cn";
+import { Button } from "../components/ui/button";
 import { NotFound } from "../components/NotFound";
 import { ScrollArea } from "../components/ui/scroll";
 import { Tooltip } from "radix-ui";
@@ -129,7 +130,6 @@ function Recommended({ user, levels, mode }: { user: Profile; levels: Level[]; m
     for (let step = 1; step <= 4 && !all.length; step++) { all = forOffset(off + step * 25); if (!all.length) all = forOffset(off - step * 25); }
     suggested = all.sort((x, y) => y.total - x.total).slice(0, 10);
   }
-  const OUTLINE = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg border border-input bg-background hover:bg-accent hover:text-primary-foreground h-10 px-4 py-2";
   const cur = suggested.length ? suggested[idx % suggested.length] : null;
   const body = !user.records.length || !list.length ? <p className="text-neutral-400">Not enough data to recommend a level.</p>
     : top.size === 0 ? <p className="text-neutral-400">Not enough tag data to recommend a level.</p>
@@ -153,9 +153,9 @@ function Recommended({ user, levels, mode }: { user: Profile; levels: Level[]; m
           </div>
         </div>
         <div className="flex justify-center gap-x-4">
-          <button type="button" className={OUTLINE} disabled={!suggested.some((x) => typeof x.level.position === "number" && x.level.position > (avg ?? 0) + off)} onClick={() => setOff(off + 25)}>Easier</button>
-          <button type="button" className={OUTLINE} onClick={() => setIdx((idx + 1) % suggested.length)}>Skip</button>
-          <button type="button" className={OUTLINE} disabled={!suggested.some((x) => typeof x.level.position === "number" && x.level.position < (avg ?? 0) + off)} onClick={() => setOff(off - 25)}>Harder</button>
+          <Button type="button" variant="outline" disabled={!suggested.some((x) => typeof x.level.position === "number" && x.level.position > (avg ?? 0) + off)} onClick={() => setOff(off + 25)}>Easier</Button>
+          <Button type="button" variant="outline" onClick={() => setIdx((idx + 1) % suggested.length)}>Skip</Button>
+          <Button type="button" variant="outline" disabled={!suggested.some((x) => typeof x.level.position === "number" && x.level.position < (avg ?? 0) + off)} onClick={() => setOff(off - 25)}>Harder</Button>
         </div>
       </div>
     );

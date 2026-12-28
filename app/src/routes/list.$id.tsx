@@ -1,10 +1,11 @@
 import { DataTable } from "../components/ui/table";
+import { Separator } from "../components/ui/separator";
 import { NotFound } from "../components/NotFound";
 import { ScrollArea } from "../components/ui/scroll";
 import { VideoPlayer } from "../components/VideoPlayer";
 import { PartnerDialog } from "../components/PartnerDialog";
 import { tagDescription } from "../lib/tags";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { keepList, pageNo, text, useUrl } from "../lib/url";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Collapsible } from "radix-ui";
@@ -219,7 +220,6 @@ function Records({ level }: { level: LevelDetails }) {
       if (page === pages) while (n < u.length) items.push({ upd: u[n++] });
     }
   }
-  const Sep = ({ c }: { c?: string }) => <div role="none" className={cn("shrink-0 bg-border h-0.5 w-full", c)} />;
   return (
     <div className="shrink-0 snap-center w-screen lg:shrink lg:basis-1/4 lg:min-w-0 lg:w-max lg:snap-none lg:flex-col lg:flex-1">
       <div className="w-full h-full bg-background-dark rounded-xl items-center flex flex-col">
@@ -231,12 +231,12 @@ function Records({ level }: { level: LevelDetails }) {
               <ScrollArea className="w-full h-[calc(100vh-320px)] pr-3">
                   {items.map((x) => "upd" in x ? (
                     <div key={"u" + x.upd.id} className="py-2">
-                      <div className="flex items-center gap-3"><Sep c="flex-1" /><span className="text-xs font-semibold uppercase text-secondary-light">{at(x.upd.d) ? new Date(at(x.upd.d)).toLocaleDateString(undefined, /^\d{4}-\d\d-\d\d$/.test(x.upd.d) ? { timeZone: "UTC" } : undefined) : x.upd.d}</span><Sep c="flex-1" /></div>
+                      <div className="flex items-center gap-3"><Separator className="flex-1" /><span className="text-xs font-semibold uppercase text-secondary-light">{at(x.upd.d) ? new Date(at(x.upd.d)).toLocaleDateString(undefined, /^\d{4}-\d\d-\d\d$/.test(x.upd.d) ? { timeZone: "UTC" } : undefined) : x.upd.d}</span><Separator className="flex-1" /></div>
                       <div className="py-2 text-center">
                         <p className="font-semibold uppercase text-secondary-foreground">{x.upd.t} Update</p>
                         <p className="mt-1 text-secondary-light italic">{x.upd.x}</p>
                       </div>
-                      <Sep />
+                      <Separator />
                     </div>
                   ) : (
                     <div key={x.rec.submitted_by.name} className="flex justify-between items-center">
@@ -281,7 +281,7 @@ function LevelPage() {
     go({ search: (old: Record<string, unknown>) => ({ ...old, filters: { tags: { [t]: true } } }) } as never);
     toast("Applied tag filter: " + t, "info");
   };
-  // AREDL: with no creators listed, the publisher's label says "Publisher & Creator" and the box is shorter
+  // AREDL: with no creators listed, the publisher's label says "Publisher & Creator"
   const solo = !level.creators.length;
   const people: [string, ReactNode, string[]][] = [
     ["p", solo ? "Publisher & Creator" : "Publisher", level.publisher ? [level.publisher] : []],
@@ -355,10 +355,10 @@ function LevelPage() {
                 <ScrollArea>
                     <div className="grid mt-2 mr-4 grid-cols-[max-content_3fr] grid-rows-auto gap-4 text-justify">
                       {people.filter(([, , n]) => n.length).map(([key, label, names]) => (
-                        <div key={key} className="contents">
+                        <Fragment key={key}>
                           <span className="uppercase text-primary font-light">{label}</span>
                           <UserChips names={names} />
-                        </div>
+                        </Fragment>
                       ))}
                     </div>
                   </ScrollArea>

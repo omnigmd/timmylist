@@ -1,4 +1,4 @@
-import { Load } from "../components/Load";
+import { Button } from "../components/ui/button";
 import { ScrollArea } from "../components/ui/scroll";
 import { useEffect, useMemo, useState } from "react";
 import Markdown from "react-markdown";
@@ -18,7 +18,7 @@ import { DataTable } from "../components/ui/table";
 import { useAuth } from "../lib/auth";
 import { LevelRow, ListTabs, Rows, fmtDate, fmtTime } from "../components/aredl";
 import { LoginDialog } from "../components/Login";
-import { BTN_PRIMARY, BTN_SECONDARY, CloseButton, Dialog } from "../components/SettingsDialog";
+import { CloseButton, Dialog } from "../components/SettingsDialog";
 import { act, toast } from "../components/Toaster";
 import { meta } from "../lib/meta";
 
@@ -124,7 +124,7 @@ function CompletionTime({ value, onChange, errors, disabled, required }: { value
       </div>
       {open && (
         <Dialog title="Set completion time" className="w-max" onClose={() => setOpen(false)}
-          footer={<><CloseButton className={BTN_SECONDARY}>Cancel</CloseButton><CloseButton className={BTN_PRIMARY} onClick={save}>Save</CloseButton></>}>
+          footer={<><CloseButton variant="secondary">Cancel</CloseButton><CloseButton onClick={save}>Save</CloseButton></>}>
           <div className="flex flex-col lg:flex-row gap-4">
             {part("hours", "Hours:", 2)}<div className="mt-auto pb-4 hidden lg:block">:</div>
             {part("minutes", "Minutes:", 2, 59)}<div className="mt-auto pb-4 hidden lg:block">:</div>
@@ -189,7 +189,6 @@ function EditSubmission({ it, queue, name, level, open, onClose, onSaved }: { it
   const plat = !!level?.platformer, [time, setTime] = useState(it.ct || 0);
   const [cid, setCid] = useState(it.cid || ""), [raw, setRaw] = useState(it.raw || ""), [notes, setNotes] = useState(it.n || "");
   const [busy, setBusy] = useState(false);
-  const den = it.s === "declined", acc = it.s === "accepted";
   // AREDL: problems show next to the field labels (its form checks), the save itself as "Updating submission..." -> result
   const [tried, setTried] = useState(false);
   const now = { video_url: v.trim(), mobile: dev, mod_menu: mod, custom_copy_id: cid.replace(/\D/g, ""), raw_url: raw.trim(), user_notes: notes, completion_time: String(time) };
@@ -262,7 +261,7 @@ function EditSubmission({ it, queue, name, level, open, onClose, onSaved }: { it
             </div>
             <div className="flex flex-col"><FieldLabel htmlFor="e_raw" label="Raw Footage" errors={fe.raw_url} /><input id="e_raw" type="url" maxLength={300} disabled={locked} className={cn(FIELD, EDIT, "max-w-full")} placeholder="Link to your raw footage" value={raw} onChange={(e) => setRaw(e.target.value)} /></div>
             <div className="flex flex-col"><FieldLabel htmlFor="e_notes" label="Additional Notes" errors={fe.user_notes} /><textarea id="e_notes" disabled={locked} className={cn("flex w-full min-h-10 max-h-30 rounded-md bg-background-light hover:bg-background-semilight px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content", locked && "opacity-50 cursor-not-allowed", "max-w-full", EDIT)} placeholder="Anything you'd like the staff to know" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
-            {open ? <div className="flex justify-center"><button type="submit" disabled={busy || locked || bad} className={cn(BTN_PRIMARY, "flex justify-center disabled:cursor-not-allowed clamp-[text-lg-xl-clamp] p-4 w-1/2")}><p>Update submission</p></button></div> : <Closed list={plat ? "platformer" : "classic"} />}
+            {open ? <div className="flex justify-center"><Button type="submit" disabled={busy || locked || bad} className="flex disabled:cursor-not-allowed clamp-[text-lg-xl-clamp] p-4 w-1/2"><p>Update submission</p></Button></div> : <Closed list={plat ? "platformer" : "classic"} />}
             </fieldset>
           </form>
         </div>

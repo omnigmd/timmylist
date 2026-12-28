@@ -1,4 +1,5 @@
 import { ScrollArea } from "../components/ui/scroll";
+import { Button } from "../components/ui/button";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { CircleCheckBig, CircleX, GripVertical, Timer, Trophy, X } from "lucide-react";
@@ -237,23 +238,24 @@ function LevelRank() {
           </section>
           <section className={SEC}>
             <div className="mb-3 flex items-baseline justify-between gap-2 px-1"><h2 className="text-2xl font-bold text-foreground">Video</h2></div>
-            {!shown && <p className="text-center text-secondary-light italic py-6">Click a level to watch its verification.</p>}
-            {shown && (
-              <div className="flex flex-col gap-4">
-                {shown.video_url ? <VideoPlayer videoUrl={shown.video_url} /> : <div className="w-full aspect-video flex items-center justify-center bg-background rounded-2xl"><p className="text-secondary-foreground">No video available.</p></div>}
-                <div className="px-1"><h3 className="clamp-[text-base-3xl-clamp] font-semibold text-foreground wrap-break-word">{game.checked ? "#" + shown.position + " - " + shown.name : shown.name}</h3><p className="text-input clamp-[text-xs-lg-clamp]">ID: {shown.level_id ?? "Unknown"}</p></div>
-              </div>
-            )}
+            <ScrollArea className="grow" viewportClassName="px-0"><div className="flex flex-col gap-2 p-1 pr-4">
+              {!shown ? <p className="text-center text-secondary-light italic py-6">Click a level to watch its verification.</p> : (
+                <div className="flex flex-col gap-4">
+                  {shown.video_url ? <VideoPlayer videoUrl={shown.video_url} /> : <div className="w-full aspect-video flex items-center justify-center bg-background rounded-2xl"><p className="text-secondary-foreground">No video available.</p></div>}
+                  <div className="px-1"><h3 className="clamp-[text-base-3xl-clamp] font-semibold text-foreground wrap-break-word">{game.checked ? "#" + shown.position + " - " + shown.name : shown.name}</h3><p className="text-input clamp-[text-xs-lg-clamp]">ID: {shown.level_id ?? "Unknown"}</p></div>
+                </div>
+              )}
+            </div></ScrollArea>
           </section>
         </div>
         <div className="flex justify-center mt-4">
-          {game.checked ? <button type="button" className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 py-2 px-10 rounded-lg font-semibold" onClick={() => setGame(deal(cfg))}>Play Again</button>
-            : <button disabled={left.length > 0} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 py-2 px-10 rounded-lg font-semibold" onClick={submit}>Submit</button>}
+          {game.checked ? <Button type="button" className="px-10 rounded-lg font-semibold" onClick={() => setGame(deal(cfg))}>Play Again</Button>
+            : <Button disabled={left.length > 0} className="px-10 rounded-lg font-semibold" onClick={submit}>Submit</Button>}
         </div>
       </div>
       <div className="flex flex-col items-center">
         <div className="flex justify-center"><SaveButtons name="level-rank" value={{ currentGameState: game, personalBests: pbs, settings: cfg }} confirmReset onImport={load} onReset={() => setGame(deal(cfg))} /></div>
-        <div className="flex justify-center mt-5"><button type="button" className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg text-white h-10 bg-background-darker py-1 px-10 rounded-xl hover:bg-background-darker hover:brightness-110" onClick={() => setAskReturn(true)}>Return to Menu</button></div>
+        <div className="flex justify-center mt-5"><Button type="button" variant="secondary" className="bg-background-darker text-white py-1 px-10 rounded-xl hover:bg-background-darker hover:brightness-110" onClick={() => setAskReturn(true)}>Return to Menu</Button></div>
       </div>
       {askReturn && <Confirm title="Return to Menu" text="Returning to the menu will erase your current round progress. Are you sure?" onConfirm={() => { setGame(null); toast("Progress reset.", "warn"); }} onClose={() => setAskReturn(false)} />}
     </div>

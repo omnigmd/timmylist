@@ -1,4 +1,5 @@
 import { PagePending } from "../components/Load";
+import { Button } from "../components/ui/button";
 import { ScrollArea } from "../components/ui/scroll";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -16,7 +17,7 @@ import { Dropdown, MenuRadios } from "../components/Menu";
 import { Picker } from "../components/Picker";
 import { FORM_WINDOW, FormWindow, emailRule, passwordRule } from "../components/Login";
 import { DiscordIcon, GoogleIcon } from "../components/icons";
-import { BTN_DESTRUCTIVE, BTN_OUTLINE, BTN_PRIMARY, Confirm, Dialog, Toggle } from "../components/SettingsDialog";
+import { Confirm, Dialog, Toggle } from "../components/SettingsDialog";
 import { act, toast } from "../components/Toaster";
 import { Avatar } from "../components/Avatar";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,7 +35,6 @@ const FIELD = "rounded-md bg-background-light p-4 text-lg ring-offset-background
 const AREA = "flex w-full min-h-10 max-h-30 rounded-md bg-background-light hover:bg-background-semilight px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 field-sizing-content max-w-none";
 const NOTE = "text-secondary-light p-0 m-0 wrap-break-word leading-snug";
 const TEXT = "text-secondary-light mb-2 wrap-break-word leading-relaxed";
-const WRAP_BTN = "inline-flex cursor-pointer items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg px-4 py-2 w-fit h-fit whitespace-normal";
 const A_LINK = "text-primary font-semibold hover:underline";
 
 function Section({ title, children, className, danger }: { title: string; children: ReactNode; className?: string; danger?: boolean }) {
@@ -55,7 +55,7 @@ function Account({ icon, name, who, onConnect, onEdit, children }: { icon: React
         <div className="flex gap-2 ml-4 w-2xs items-center">
           <div className="flex flex-col justify-center min-w-0">
             <h3 className="text-lg font-semibold">{name}</h3>
-            {who || <button type="button" className={cn(BTN_PRIMARY, "w-fit")} onClick={onConnect}><Plus />Connect</button>}
+            {who || <Button type="button" className="w-fit" onClick={onConnect}><Plus />Connect</Button>}
           </div>
           {who && onEdit && <button type="button" aria-label={"Change " + name} className="ml-2 size-8 cursor-pointer hover:text-secondary-light" onClick={onEdit}><Pencil /></button>}
         </div>
@@ -250,15 +250,15 @@ function SignedIn() {
             </div>
             <div className="flex w-1/3 flex-col gap-4 items-center">
               <Avatar name={name} src={prof.avatar || AVATAR_DEFAULT} badge={badge} smallBadge className="size-32" />
-              <button type="button" className={BTN_PRIMARY} onClick={refreshAvatar}><RefreshCcw />Refresh Avatar</button>
+              <Button type="button" onClick={refreshAvatar}><RefreshCcw />Refresh Avatar</Button>
             </div>
           </div>
           <div className="flex flex-col w-full">
             <form.Field name="country">{(f) => <FieldLabel htmlFor="country" label="Country:" errors={errs(f.state.meta, tried)} />}</form.Field>
             <p className={NOTE}>{ccLocked ? "Note: You have already set your country. Please contact a staff member to be able to change it." : "Note: You can only set your country once. After it has been set, you will have to contact a staff member to change it again."}</p>
-            <button type="button" id="country" disabled={ccLocked} className={cn(ccLocked ? BTN_OUTLINE.replace("cursor-pointer ", "") : BTN_OUTLINE, "w-fit max-w-none", ccLocked && "opacity-50 cursor-not-allowed")} onClick={() => setPick("country")}>
+            <Button type="button" id="country" variant="outline" disabled={ccLocked} className={cn("w-fit max-w-none", ccLocked && "opacity-50 cursor-not-allowed")} onClick={() => setPick("country")}>
               <span className="text-secondary-foreground flex gap-2 items-center">{!cc ? "None" : <><img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain" src={"/assets/flags/" + cc + ".svg"} alt="" />{country ? country[1] : "Unknown"}</>}</span>
-            </button>
+            </Button>
           </div>
           <div className="flex flex-col w-full gap-2">
             {banned ? <>Leaderboard status: <p className="text-secondary-light">You have been banned from the list.</p></> : (<>
@@ -332,8 +332,8 @@ function SignedIn() {
               <div className="flex flex-col w-full gap-2">
                 <p className="text-secondary-light wrap-break-word leading-relaxed">You can request here for your account to be merged with a placeholder account (one that was created automatically after the data migration from the previous website, or because you created/verified/published a level on the list).</p>
                 <div className="flex flex-col lg:flex-row w-full max-w-full gap-2">
-                  <button type="button" className={cn(BTN_OUTLINE, "w-fit gap-1 text-secondary-foreground")} onClick={() => setPick("merge")}>Selected User:<span className="text-secondary-light">{merge || "None"}</span></button>
-                  <button type="button" className={cn(BTN_PRIMARY, "w-full")} onClick={() => { if (merge) act({ loading: "Submitting merge request...", error: "Failed to submit merge request: ", success: () => "Submitted merge request for " + merge }, () => A.call<{ target: string }>("mergeReq", { target: merge })); }}>Submit merge request</button>
+                  <Button type="button" variant="outline" className="w-fit gap-1 text-secondary-foreground" onClick={() => setPick("merge")}>Selected User:<span className="text-secondary-light">{merge || "None"}</span></Button>
+                  <Button type="button" className="w-full" onClick={() => { if (merge) act({ loading: "Submitting merge request...", error: "Failed to submit merge request: ", success: () => "Submitted merge request for " + merge }, () => A.call<{ target: string }>("mergeReq", { target: merge })); }}>Submit merge request</Button>
                 </div>
               </div>
             </Section>
@@ -377,7 +377,7 @@ function SignedIn() {
           <label htmlFor="api-key-lifetime">API Key lifetime (in minutes):</label>
           <input id="api-key-lifetime" type="text" className={cn(FIELD, "w-full h-fit whitespace-normal")} placeholder="API Key lifetime (in minutes) (up to 1 year)" value={life} onChange={(e) => { const v = e.target.value; if (/^\d*$/.test(v)) setLife(v && Number(v) > 525600 ? "525600" : v); }} />
           <div className="flex flex-wrap flex-row gap-3 my-2">
-            <button type="button" className={cn(WRAP_BTN, "bg-primary text-primary-foreground hover:bg-accent")} onClick={async () => {
+            <Button type="button" className="w-fit h-fit whitespace-normal" onClick={async () => {
               // AREDL: without a lifetime nothing happens; else "Creating API key..." then "API key created and copied to clipboard. Expiration date: …"
               if (!Number(life)) return;
               let exp = 0;
@@ -387,8 +387,8 @@ function SignedIn() {
                 exp = k.exp; await navigator.clipboard.writeText(k.key);
                 return { ok: true };
               });
-            }}>Create and copy API Key to clipboard</button>
-            <button type="button" className={cn(WRAP_BTN, "bg-destructive text-destructive-foreground")} onClick={revoke}>Log out all sessions and revoke all API Keys</button>
+            }}>Create and copy API Key to clipboard</Button>
+            <Button type="button" variant="destructive" className="w-fit h-fit whitespace-normal" onClick={revoke}>Log out all sessions and revoke all API Keys</Button>
           </div>
         </div>
       </Section>
@@ -396,7 +396,7 @@ function SignedIn() {
       <Section title="Account Deletion" danger className="">
         <div>
           <p className={TEXT}>You can choose to delete your account here. The list staff will remove your account and your profile, and clear your Discord data. Some logs may still be retained for abuse prevention. Do note that your records and any levels you verified stay on the Timmylist, and your name will be converted back to a placeholder player instead.{delAt ? " You asked for your account to be deleted on " + new Date(delAt).toLocaleDateString() + "." : ""}</p>
-          <button type="button" className={cn(WRAP_BTN, "bg-destructive text-destructive-foreground self-end")} onClick={() => setAsk(true)}>Delete Account</button>
+          <Button type="button" variant="destructive" className="w-fit h-fit whitespace-normal self-end" onClick={() => setAsk(true)}>Delete Account</Button>
         </div>
       </Section>
 
@@ -519,7 +519,7 @@ function ThemeSection() {
             </section>
           </div>
         </div>
-        <button type="button" className={BTN_OUTLINE} onClick={() => commit(hexToHsv(DEFAULT_HEX))}>Reset to default</button>
+        <Button type="button" variant="outline" onClick={() => commit(hexToHsv(DEFAULT_HEX))}>Reset to default</Button>
       </div>
     </section>
   );

@@ -11,12 +11,9 @@ const MENU_ITEM =
   "relative flex text-secondary-light cursor-pointer select-none items-center rounded-sm m-2 px-2 py-1.5 text-lg outline-none transition-colors focus:bg-primary focus:text-primary-foreground hover:bg-primary hover:text-primary-foreground data-highlighted:bg-primary data-highlighted:text-primary-foreground data-disabled:pointer-events-none data-disabled:opacity-50";
 export const MENU_RADIO =
   "relative flex select-none items-center rounded-sm py-1.5 pl-8 pr-2 outline-none transition-colors focus:bg-muted focus:text-foreground text-secondary-light hover:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50 text-lg cursor-pointer";
-export const MENU_SEPARATOR = "shrink-0 bg-border h-0.5 w-full my-px";
-// the CHALLENGES/GAMES panel (navigation menu content) and its links
+// the CHALLENGES/GAMES panel (navigation menu content)
 export const NAV_CONTENT =
   "absolute top-full right-0 mt-2 w-max rounded-xl shadow-md font-medium bg-background-light p-2 data-[motion^=from-]:animate-in data-[motion^=to-]:animate-out data-[motion^=from-]:fade-in data-[motion^=to-]:fade-out data-[motion=from-end]:slide-in-from-right-2 data-[motion=from-start]:slide-in-from-left-2 data-[motion=to-end]:slide-out-to-right-2 data-[motion=to-start]:slide-out-to-left-2 min-w-55 flex flex-col border";
-export const NAV_ITEM =
-  "inline-flex cursor-pointer items-center whitespace-nowrap rounded-md ring-offset-background transition-all focus:outline-none focus:ring-2 disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg hover:bg-accent hover:text-primary-foreground focus:ring-primary h-10 px-4 py-2 justify-start text-lg font-semibold text-secondary-light";
 
 // AREDL's Radix DropdownMenu: a trigger plus the menu panel under it (sideOffset 4). Radix handles the opening and
 // closing animation, arrow keys, typing to jump to an item, flipping near the screen edge and giving focus back.

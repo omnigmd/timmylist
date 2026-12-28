@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
+import { Button } from "../components/ui/button";
 import { Settings, SquareArrowRight } from "lucide-react";
 import { useAuth } from "../lib/auth";
-import { BTN_OUTLINE } from "../components/SettingsDialog";
 import { NotFound } from "../components/NotFound";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { get, orNotFound, type Level } from "../lib/api";
@@ -40,10 +40,8 @@ function ClanPage() {
       levels={levels}
       foot={
         <div className="flex flex-col items-center text-center mt-4">
-          {mine && <Link to="/clan" className={BTN_OUTLINE + " m-2"}><Settings size={20} className="mr-2" />Clan Settings</Link>}
-          <Link to="/leaderboard" search={((o: { list?: string }) => ({ ...(o.list === "platformer" ? { list: "platformer" } : {}), clan: c.tag || undefined })) as never} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg border border-input bg-background hover:bg-accent hover:text-primary-foreground h-10 px-4 py-2 m-2">
-            <SquareArrowRight size={20} className="mr-2" />Clan members leaderboard
-          </Link>
+          {mine && <Button asChild variant="outline" className="m-2"><Link to="/clan"><Settings size={20} className="mr-2" /> Clan Settings</Link></Button>}
+          <Button asChild variant="outline" className="m-2"><Link to="/leaderboard" search={((o: { list?: string }) => ({ ...(o.list === "platformer" ? { list: "platformer" } : {}), clan: c.tag || undefined })) as never} preload="intent" preloadDelay={200}><SquareArrowRight size={20} className="mr-2" />Clan members leaderboard</Link></Button>
         </div>
       }
     />

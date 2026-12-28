@@ -1,17 +1,15 @@
 // Pieces every AREDL game page uses: the IMPORT / EXPORT / RESET row, "Return to Menu", switches, inputs,
 // a YouTube embed, and saving the game in the browser.
+import { Button } from "./ui/button";
 import { Confirm, Toggle } from "./SettingsDialog";
 import { toast } from "./Toaster";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { VideoPlayer } from "./VideoPlayer";
 import { CircleCheckBig } from "lucide-react";
 import { UserChip } from "./aredl";
-import { cn } from "../lib/cn";
 import type { Level } from "../lib/api";
 
-const ROW_BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg h-10 px-4 w-fit clamp-[px-6-12-clamp] py-3 font-semibold rounded-xl text-foreground hover:brightness-110";
-export const MENU_BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg h-10 bg-background-darker hover:bg-background-darker hover:text-primary-foreground text-white py-1 px-10 rounded-xl hover:brightness-110";
 
 // Saved game state in localStorage (wrapped: private windows and blocked storage just don't save).
 export function useSaved<T>(key: string, initial: T): [T, (v: T | ((p: T) => T)) => void] {
@@ -45,9 +43,9 @@ export function SaveButtons({ name, value, onImport, onReset, empty, emptyMsg = 
   };
   return (
     <div className="flex flex-wrap justify-center clamp-[gap-3-6-clamp] w-full max-w-lg mt-10">
-      <button type="button" className={cn(ROW_BTN, "bg-secondary hover:bg-secondary")} onClick={importData}>IMPORT</button>
-      <button type="button" disabled={none} className={cn(ROW_BTN, "bg-confirm-transparent hover:bg-confirm-transparent")} onClick={exportData}>EXPORT</button>
-      <button type="button" disabled={none} className={cn(ROW_BTN, "bg-destructive-transparent hover:bg-destructive-transparent")} onClick={() => { if (confirmReset) setAsking(true); else { onReset(); toast("Progress reset.", "warn"); } }}>RESET</button>
+      <Button type="button" className="w-fit clamp-[px-6-12-clamp] py-3 font-semibold rounded-xl bg-secondary text-foreground hover:bg-secondary hover:brightness-110" onClick={importData}>IMPORT</Button>
+      <Button type="button" disabled={none} className="w-fit clamp-[px-6-12-clamp] py-3 font-semibold rounded-xl bg-confirm-transparent text-foreground hover:bg-confirm-transparent hover:brightness-110" onClick={exportData}>EXPORT</Button>
+      <Button type="button" disabled={none} className="w-fit clamp-[px-6-12-clamp] py-3 font-semibold rounded-xl bg-destructive-transparent text-foreground hover:bg-destructive-transparent hover:brightness-110" onClick={() => { if (confirmReset) setAsking(true); else { onReset(); toast("Progress reset.", "warn"); } }}>RESET</Button>
       {asking && <Confirm title="Reset Progress" text="Are you sure you want to reset your progress? This cannot be undone." onConfirm={() => { onReset(); toast("Progress reset.", "warn"); }} onClose={() => setAsking(false)} />}
     </div>
   );
@@ -112,10 +110,6 @@ export function LevelHistory({ entries, title = "Level History", empty = "No lev
   );
 }
 
-export function GameCard({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("bg-background-dark rounded-xl shadow-lg backdrop-blur-md", className)}>{children}</div>;
-}
-
 /** a two-player level, which AREDL's games leave out unless "Include 2P (Duo) Levels" is on */
 export const isDuo = (l: Level) => l.tags.includes("2P") || /\(2P\)/i.test(l.name);
 // The levels a game can pick from: the classic main list, and the legacy list right below it when it is included
@@ -142,5 +136,3 @@ export function outOfRange(start: number | null, end: number | null, last: numbe
   return null;
 }
 export const shuffle = <T,>(a: T[], rnd: () => number = Math.random) => { const x = a.slice(); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
-// Same random numbers for everyone on a given day (the daily Timmydle).
-export function seeded(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

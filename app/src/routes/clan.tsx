@@ -1,4 +1,5 @@
 import { Load, PagePending } from "../components/Load";
+import { Button } from "../components/ui/button";
 import { ScrollArea } from "../components/ui/scroll";
 import { useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -13,7 +14,7 @@ import { useRequireAuth } from "../lib/authToast";
 import { Avatar } from "../components/Avatar";
 import { Dropdown, MenuItem, MenuLabel, MenuSep } from "../components/Menu";
 import { Picker } from "../components/Picker";
-import { BTN_DESTRUCTIVE, BTN_PRIMARY, Confirm, Tip } from "../components/SettingsDialog";
+import { Confirm, Tip } from "../components/SettingsDialog";
 import { act, toast, type ToastMessages } from "../components/Toaster";
 import { meta } from "../lib/meta";
 
@@ -150,11 +151,11 @@ function InClan({ clan, me, busy, run }: { clan: NonNullable<Mine["clan"]>; me: 
           </fieldset>
         </div>
         <div className="flex mb-4 lg:flex-col lg:mr-4 gap-2 ">
-          <button type="button" disabled={busy} onClick={() => setInvite(true)} className={cn(BTN_PRIMARY, clan.role === 0 && "hidden")}><Plus className="w-4 h-4 mr-2" /><p>Invite Member</p></button>
-          {!leader && <button type="button" disabled={busy} onClick={() => setAsk({ kind: "leave" })} className={BTN_DESTRUCTIVE}><LogOut className="w-4 h-4 mr-2" /><p>Leave Clan</p></button>}
+          <Button type="button" disabled={busy} onClick={() => setInvite(true)} className={cn(clan.role === 0 && "hidden")}><Plus className="w-4 h-4 mr-2" /><p>Invite Member</p></Button>
+          {!leader && <Button type="button" disabled={busy} onClick={() => setAsk({ kind: "leave" })} variant="destructive"><LogOut className="w-4 h-4 mr-2" /><p>Leave Clan</p></Button>}
           {leader && (
             <Tip text="You cannot delete a clan unless you are the only member left in it." side="left">
-              <button type="button" disabled={busy} onClick={() => { if (alone) setAsk({ kind: "delete" }); }} className={cn(BTN_DESTRUCTIVE, !alone && "cursor-not-allowed hover:scale-100 bg-destructive-transparent opacity-70")}><Trash className="w-4 h-4 mr-2" /><p>Delete Clan</p></button>
+              <Button type="button" disabled={busy} onClick={() => { if (alone) setAsk({ kind: "delete" }); }} variant="destructive" className={cn(!alone && "cursor-not-allowed hover:scale-100 bg-destructive-transparent opacity-70")}><Trash className="w-4 h-4 mr-2" /><p>Delete Clan</p></Button>
             </Tip>
           )}
         </div>
@@ -166,9 +167,9 @@ function InClan({ clan, me, busy, run }: { clan: NonNullable<Mine["clan"]>; me: 
           { head: "Joined on", className: "hidden lg:table-cell", cell: (m) => (m.joined ? new Date(m.joined).toDateString() : "-") },
           { head: "Actions", cell: (m) => clan.role > m.role && m.name.toLowerCase() !== me.toLowerCase() && (
             <Dropdown align="end" trigger={() => (
-              <button type="button" disabled={busy} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg hover:bg-accent hover:text-primary-foreground focus:ring-primary h-8 w-8 p-0">
+              <Button type="button" disabled={busy} variant="ghost" className="h-8 w-8 p-0">
                 <span className="sr-only">Open menu</span><Ellipsis className="h-4 w-4" />
-              </button>
+              </Button>
             )}>
               <MenuLabel>Actions</MenuLabel>
               {leader && (
@@ -212,8 +213,8 @@ function NoClan({ invites, busy, run }: { invites: Mine["invites"]; busy: boolea
               { head: "Invited on", cell: (i) => <p>{i.at ? new Date(i.at).toLocaleString() : "-"}</p> },
               { head: "Actions", cell: (i) => (
                 <div className="flex gap-2">
-                  <Tip text="Accept invite" side="top"><button type="button" disabled={busy} className={cn(BTN_PRIMARY, "bg-confirm hover:bg-confirm")} onClick={() => setAsk({ kind: "accept", inv: i })}><Check /></button></Tip>
-                  <Tip text="Reject invite" side="top"><button type="button" disabled={busy} className={cn(BTN_PRIMARY, "bg-destructive hover:bg-destructive")} onClick={() => setAsk({ kind: "reject", inv: i })}><X /></button></Tip>
+                  <Tip text="Accept invite" side="top"><Button type="button" disabled={busy} className="bg-confirm hover:bg-confirm" onClick={() => setAsk({ kind: "accept", inv: i })}><Check /></Button></Tip>
+                  <Tip text="Reject invite" side="top"><Button type="button" disabled={busy} className="bg-destructive hover:bg-destructive" onClick={() => setAsk({ kind: "reject", inv: i })}><X /></Button></Tip>
                 </div>
               ) },
             ]} />

@@ -1,36 +1,27 @@
 // AREDL's dialogs and form controls, built on the same Radix UI parts AREDL uses (Dialog, RadioGroup, Checkbox,
 // Switch, Tooltip, ScrollArea) with AREDL's exact classes, so they open, close, animate, trap focus and work from the
 // keyboard like on aredl.net.
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Checkbox as RCheckbox, Dialog as RDialog, RadioGroup, Switch, Tooltip } from "radix-ui";
 import { ArrowDownAZ, ArrowUpZA, Check, CircleQuestionMark, X } from "lucide-react";
 import { cn } from "../lib/cn";
+import { Button, type ButtonProps } from "./ui/button";
 import { ScrollArea } from "./ui/scroll";
 
-const BTN = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg";
-export const BTN_PRIMARY = BTN + " bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2";
-export const BTN_SECONDARY = BTN + " bg-secondary text-secondary-foreground hover:text-primary-foreground h-10 px-4 py-2";
-export const BTN_DESTRUCTIVE = BTN + " bg-destructive text-destructive-foreground h-10 px-4 py-2";
-export const BTN_OUTLINE = BTN + " border border-input bg-background hover:bg-accent hover:text-primary-foreground h-10 px-4 py-2";
-export const BTN_GHOST = BTN.replace("focus:ring-secondary", "focus:ring-primary") + " hover:bg-accent hover:text-primary-foreground h-10 px-4 py-2";
 export const H3 = "text-xl font-semibold mb-2";
 
 const OVERLAY = "fixed inset-0 z-50 bg-black/80  data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0";
 const CONTENT = "fixed left-[50%] top-[50%] z-50 flex min-h-0 flex-col w-[90vw] max-w-[90vw] lg:max-w-[80vw] translate-x-[-50%] translate-y-[-50%] gap-4 overflow-hidden bg-background-semilight py-6 px-2-6-clamp shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-lg max-h-[90vh]";
 
-// Lets anything inside a dialog close it with the closing animation (the parent unmounts it once the animation ends).
-const CloseCtx = createContext<() => void>(() => {});
-export const useDialogClose = () => useContext(CloseCtx);
-
 /** AREDL's dialog: header, content and footer scroll together; with `noScroll` (its "disableDialogScroll") the content brings its own scrolling part */
-export function Dialog({ title, sub, subClass, onClose, children, footer, className, titleClass, footerClass, style, focusSelf, top, headClass, inner, noScroll, bare }: { title: string; sub?: ReactNode; subClass?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; className?: string; titleClass?: string; footerClass?: string; style?: React.CSSProperties; focusSelf?: boolean; top?: ReactNode; headClass?: string; inner?: string; noScroll?: boolean; /** no box around the title and text (AREDL's Edit Submission window) */ bare?: boolean }) {
+export function Dialog({ title, sub, subClass, onClose, children, footer, className, titleClass, footerClass, style, focusSelf, top, headClass, inner, noScroll, bare }: { title: string; sub?: ReactNode; /** null: AREDL's bare description, in the window's own text style */ subClass?: string | null; onClose: () => void; children: ReactNode; footer?: ReactNode; className?: string; titleClass?: string; footerClass?: string; style?: React.CSSProperties; focusSelf?: boolean; top?: ReactNode; headClass?: string; inner?: string; noScroll?: boolean; /** no box around the title and text (AREDL's Edit Submission window) */ bare?: boolean }) {
   const [open, setOpen] = useState(true);
   const close = () => { setOpen(false); setTimeout(onClose, 190); };
   const head = (
     <>
       {top}
       <RDialog.Title className={cn("mb-1 text-secondary-foreground text-2xl font-semibold leading-none tracking-tight", titleClass)}>{title}</RDialog.Title>
-      {sub && <RDialog.Description className={cn("text-sm text-muted-foreground", subClass)}>{sub}</RDialog.Description>}
+      {sub && <RDialog.Description className={subClass === null ? undefined : cn("text-sm text-muted-foreground", subClass)}>{sub}</RDialog.Description>}
     </>
   );
   const body = (
@@ -45,35 +36,30 @@ export function Dialog({ title, sub, subClass, onClose, children, footer, classN
       <RDialog.Portal>
         <RDialog.Overlay className={OVERLAY} />
         <RDialog.Content style={style} {...(sub ? {} : { "aria-describedby": undefined })} onOpenAutoFocus={focusSelf ? (e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); } : undefined} className={cn(CONTENT, className)}>
-          <CloseCtx.Provider value={close}>
-            <div className={cn("mx-4 pr-2 flex min-h-0 flex-1 flex-col overflow-hidden", inner)}>
-              {noScroll ? body : <ScrollArea className="flex-1">{body}</ScrollArea>}
-            </div>
-            <RDialog.Close className="cursor-pointer absolute right-3 top-3 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
-              <X className="h-6 w-6" />
-              <span className="sr-only">Close</span>
-            </RDialog.Close>
-          </CloseCtx.Provider>
+          <div className={cn("mx-4 pr-2 flex min-h-0 flex-1 flex-col overflow-hidden", inner)}>
+            {noScroll ? body : <ScrollArea className="flex-1">{body}</ScrollArea>}
+          </div>
+          <RDialog.Close className="cursor-pointer absolute right-3 top-3 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
+            <X className="h-6 w-6" />
+            <span className="sr-only">Close</span>
+          </RDialog.Close>
         </RDialog.Content>
       </RDialog.Portal>
     </RDialog.Root>
   );
 }
 
-// a footer button that closes the dialog (with its animation) after doing its job
-export function CloseButton({ className, onClick, children }: { className: string; onClick?: () => void; children: ReactNode }) {
-  const close = useDialogClose();
-  return <button type="button" className={className} onClick={() => { onClick?.(); close(); }}>{children}</button>;
-}
+// AREDL's <DialogClose asChild><Button>: a footer button that does its job and then closes the window
+export const CloseButton = (props: ButtonProps) => <RDialog.Close asChild><Button {...props} /></RDialog.Close>;
 
 const RADIO = "relative flex h-5 w-5 items-center justify-center rounded-full border border-secondary-foreground bg-background focus:outline-none focus:ring-primary focus:ring-1 disabled:cursor-not-allowed disabled:opacity-50";
 // AREDL's radio group: arrow keys move between the choices, like Radix
-export function Radios<T extends string>({ value, onChange, options, className }: { value: T; onChange: (v: T) => void; options: readonly (readonly [T, string])[]; className?: string }) {
+export function Radios<T extends string>({ value, onChange, options, className, firstClass }: { value: T; onChange: (v: T) => void; options: readonly (readonly [T, string])[]; className?: string; /** for the first choice's circle */ firstClass?: string }) {
   return (
     <RadioGroup.Root value={value} onValueChange={(v) => onChange(v as T)} className={cn("flex flex-col gap-2", className)}>
       {options.map(([k, l], i) => (
         <div key={k} className="flex items-center space-x-2">
-          <RadioGroup.Item value={k} id={k} className={cn(RADIO, i === 0 && "clamp-[text-sm-lg-clamp]")}>
+          <RadioGroup.Item value={k} id={k} className={cn(RADIO, i === 0 && firstClass)}>
             <RadioGroup.Indicator className="absolute inset-0 flex items-center justify-center rounded-full"><div className="h-2.5 w-2.5 rounded-full bg-primary" /></RadioGroup.Indicator>
           </RadioGroup.Item>
           <label htmlFor={k} className="text-sm">{l}</label>
@@ -149,7 +135,7 @@ export function Help({ text }: { text: string }) {
 export function Confirm({ title = "Confirm", text = "Are you sure you want to perform this action?", button = "Confirm", destructive, onConfirm, onClose }: { title?: string; text?: string; button?: string; destructive?: boolean; onConfirm: () => void; onClose: () => void }) {
   return (
     <Dialog title={title} sub={text} onClose={onClose}
-      footer={<><CloseButton className={BTN_SECONDARY}>Cancel</CloseButton><CloseButton className={destructive ? BTN_DESTRUCTIVE : BTN_PRIMARY} onClick={onConfirm}>{button}</CloseButton></>}>
+      footer={<><CloseButton variant="secondary">Cancel</CloseButton><CloseButton variant={destructive ? "destructive" : "default"} onClick={onConfirm}>{button}</CloseButton></>}>
       {null}
     </Dialog>
   );

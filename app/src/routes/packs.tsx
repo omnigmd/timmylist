@@ -7,7 +7,7 @@ import { Tooltip } from "radix-ui";
 
 const PACK_TIP = "z-50 overflow-hidden rounded-md border py-1.5 text-sm text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 px-3 bg-background-light border-none";
 import { useAuth } from "../lib/auth";
-import { BTN_PRIMARY, BTN_SECONDARY, CheckBox, CloseButton, Dialog, H3, Radios, SortArrow } from "../components/SettingsDialog";
+import { CheckBox, CloseButton, Dialog, H3, Radios, SortArrow } from "../components/SettingsDialog";
 import { Funnel, SquarePlus, X } from "lucide-react";
 import { get, levelPrefix, type Level, type Pack } from "../lib/api";
 import { SearchBar, ListTabs } from "../components/aredl";
@@ -68,7 +68,7 @@ function PackSettings({ platformer, value, onApply, onClose }: { platformer: boo
   const put = (id: string, v?: boolean) => { const n = { ...states }; if (v === undefined) delete n[id]; else n[id] = v; setStates(n); };
   return (
     <Dialog title="Packs Search Settings" sub="Sort and filter options for packs." onClose={onClose}
-      footer={<><CloseButton className={BTN_PRIMARY} onClick={() => onApply(o)}>Apply</CloseButton><CloseButton className={BTN_SECONDARY}>Cancel</CloseButton></>}>
+      footer={<><CloseButton onClick={() => onApply(o)}>Apply</CloseButton><CloseButton variant="secondary">Cancel</CloseButton></>}>
       <div className="grid gap-4 md:grid-cols-6">
         <div className="md:col-span-2">
           <h3 className={H3}>Sort Type <SortArrow desc={o.reverse} onClick={() => setO({ ...o, reverse: !o.reverse })} /></h3>
@@ -123,83 +123,81 @@ function Packs() {
     return TIERS.map((t) => ({ t, packs: packs.filter((p) => !!p.platformer === (mode === "platformer") && (p.tier || "iron") === t.key && ok(p)).sort(order) })).filter((g) => g.packs.length);
   }, [packs, mode, q, sort, reverse, filters, done]);
   return (
-    <div>
-      <div className="flex overflow-x-scroll snap-x snap-mandatory gap-x-2 lg:flex-1 lg:overflow-x-hidden lg:snap-none h-[calc(100vh-120px)]">
-        <main className="bg-background-dark rounded-xl flex-col flex shrink-0 w-screen snap-start overflow-y-hidden lg:snap-none lg:shrink lg:basis-1/2 lg:min-w-0 lg:flex-col lg:w-max lg:flex-1 h-full lg:overflow-x-hidden">
-          <div className="px-4 lg:px-12 pt-4">
-            <div className="flex flex-col lg:flex-row items-center lg:gap-8 pb-2">
-              <h1 className="text-secondary-foreground text-[3rem] font-semibold">Packs</h1>
-              <ListTabs className="my-2" size="md" value={mode} onChange={(m) => nav({ to: "/packs", search: (old: Record<string, unknown>) => ({ ...old, list: m === "platformer" ? m : undefined, filters: undefined }), replace: true } as never)} />
-            </div>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center w-full">
-                <SearchBar value={q} onChange={(search) => setSearch({ search })} />
-                <Funnel size={32} role="button" aria-label="Filters" className="mx-2 transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer" onClick={() => setFilter(true)} />
-                {filter && <PackSettings platformer={mode === "platformer"} value={sp} onClose={() => setFilter(false)} onApply={(o) => setSearch({ ...o, search: "" })} />}
-              </div>
+    <div className="flex overflow-x-scroll snap-x snap-mandatory gap-x-2 lg:flex-1 lg:overflow-x-hidden lg:snap-none h-[calc(100vh-120px)]">
+      <main className="bg-background-dark rounded-xl flex-col flex shrink-0 w-screen snap-start overflow-y-hidden lg:snap-none lg:shrink lg:basis-1/2 lg:min-w-0 lg:flex-col lg:w-max lg:flex-1 h-full lg:overflow-x-hidden">
+        <div className="px-4 lg:px-12 pt-4">
+          <div className="flex flex-col lg:flex-row items-center lg:gap-8 pb-2">
+            <h1 className="text-secondary-foreground text-[3rem] font-semibold">Packs</h1>
+            <ListTabs className="my-2" size="md" value={mode} onChange={(m) => nav({ to: "/packs", search: (old: Record<string, unknown>) => ({ ...old, list: m === "platformer" ? m : undefined, filters: undefined }), replace: true } as never)} />
+          </div>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center w-full">
+              <SearchBar value={q} onChange={(search) => setSearch({ search })} />
+              <Funnel size={32} role="button" aria-label="Filters" className="mx-2 transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer" onClick={() => setFilter(true)} />
+              {filter && <PackSettings platformer={mode === "platformer"} value={sp} onClose={() => setFilter(false)} onApply={(o) => setSearch({ ...o, search: "" })} />}
             </div>
           </div>
-          <ScrollArea className="lg:h-[calc(100vh-260px)] m-2 pt-4">
-              {!groups.length && <div className="px-4 lg:px-8 py-8"><NotFoundInline text="No packs found." /></div>}
-              <div className="flex flex-col md:grid md:grid-cols-2 gap-3 px-4 lg:px-8">
-                {groups.map(({ t, packs: ps }) => (
-                  <div key={t.key} className="gap-3 bg-background-dark rounded-xl ">
-                    <div className="flex justify-between w-full p-2 rounded-t-xl" style={{ background: t.bg }}>
-                      <h2 className="text-shadow-3">{t.label}</h2>
-                    </div>
-                    <ScrollArea className="my-2 pr-1 h-[60vh] lg:h-[40vh]">
-                        <div className="flex flex-col gap-2">
-                          {ps.map((p) => {
-                            const on = params.id === p.name || params.id === packSlug(p.name);
-                            const beat = (l: { id: string | number }) => !!done?.has(String(l.id)), have = p.levels.filter(beat).length;
-                            return (
-                              <Tooltip.Root key={p.name}>
-                              <Tooltip.Trigger asChild>
-                              <Link
-                                ref={on ? active : undefined}
-                                onClick={slideToInfo}
-                                to="/packs/$id"
-                                params={{ id: p.name }}
-                                search={((old: unknown) => old) as never}
-                                className={cn("transition-all bg-background-dark hover:bg-background-light p-2 cursor-pointer rounded-lg text-left", on && "bg-primary hover:bg-primary text-primary-foreground hover:text-primary-foreground")}
-                                style={p.color && !on ? { boxShadow: "inset 4px 0 0 " + p.color } : undefined}
-                              >
-                                <div className="flex justify-between">
-                                  <p className="text-xl font-semibold">{p.name}</p>
-                                  {/* AREDL: how many of the pack's levels you've beaten */}
-                                  <p>{have}/{p.levels.length}</p>
-                                </div>
-                                <div className="h-2 w-full"><ProgressBar value={have} max={p.levels.length} height={5} barClass={on ? "bg-primary-foreground" : undefined} animate /></div>
-                              </Link>
-                              </Tooltip.Trigger>
-                              {/* AREDL: hovering a pack shows its levels to the right */}
-                              <Tooltip.Portal>
-                                <Tooltip.Content side="right" sideOffset={4} className={PACK_TIP}>
-                                  <h3 className="text-xl font-semibold my-2">{p.name}</h3>
-                                  <ul className="flex flex-col gap-1">
-                                    {[...p.levels].sort((a, b) => (a.position || 1e9) - (b.position || 1e9)).map((l) => (
-                                      <li key={l.id} className={cn("group bg-background-dark hover:bg-primary hover:text-primary-foreground transition-all p-2 rounded-lg pointer-cursor", beat(l) && "bg-confirm/30 hover:bg-confirm/80")}>
-                                        <Link className="flex gap-2 items-center justify-center " to="/list/$id" params={{ id: String(l.id) }}>
-                                          <span className={cn(beat(l) ? "text-secondary-foreground" : "text-secondary-light", "group-hover:text-secondary-foreground transition-colors")}>{l.position ? "#" + l.position : "-"}</span>
-                                          <p className="grow">{l.name}</p>
-                                        </Link>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                </Tooltip.Content>
-                              </Tooltip.Portal>
-                              </Tooltip.Root>
-                            );
-                          })}
-                        </div>
-                      </ScrollArea>
+        </div>
+        <ScrollArea className="lg:h-[calc(100vh-260px)] m-2 pt-4">
+            {!groups.length && <div className="px-4 lg:px-8 py-8"><NotFoundInline text="No packs found." /></div>}
+            <div className="flex flex-col md:grid md:grid-cols-2 gap-3 px-4 lg:px-8">
+              {groups.map(({ t, packs: ps }) => (
+                <div key={t.key} className="gap-3 bg-background-dark rounded-xl ">
+                  <div className="flex justify-between w-full p-2 rounded-t-xl" style={{ background: t.bg }}>
+                    <h2 className="text-shadow-3">{t.label}</h2>
                   </div>
-                ))}
-              </div>
-            </ScrollArea>
-        </main>
-        <aside className="h-full w-screen snap-start bg-background-dark rounded-xl p-4 pt-8 flex shrink-0 lg:w-max lg:snap-none lg:shrink lg:basis-1/2 lg:min-w-0 lg:flex-1"><Outlet /></aside>
-      </div>
+                  <ScrollArea className="my-2 pr-1 h-[60vh] lg:h-[40vh]">
+                      <div className="flex flex-col gap-2">
+                        {ps.map((p) => {
+                          const on = params.id === p.name || params.id === packSlug(p.name);
+                          const beat = (l: { id: string | number }) => !!done?.has(String(l.id)), have = p.levels.filter(beat).length;
+                          return (
+                            <Tooltip.Root key={p.name}>
+                            <Tooltip.Trigger asChild>
+                            <Link
+                              ref={on ? active : undefined}
+                              onClick={slideToInfo}
+                              to="/packs/$id"
+                              params={{ id: p.name }}
+                              search={((old: unknown) => old) as never}
+                              className={cn("transition-all bg-background-dark hover:bg-background-light p-2 cursor-pointer rounded-lg text-left", on && "bg-primary hover:bg-primary text-primary-foreground hover:text-primary-foreground")}
+                              style={p.color && !on ? { boxShadow: "inset 4px 0 0 " + p.color } : undefined}
+                            >
+                              <div className="flex justify-between">
+                                <p className="text-xl font-semibold">{p.name}</p>
+                                {/* AREDL: how many of the pack's levels you've beaten */}
+                                <p>{have}/{p.levels.length}</p>
+                              </div>
+                              <div className="h-2 w-full"><ProgressBar value={have} max={p.levels.length} height={5} barClass={on ? "bg-primary-foreground" : undefined} animate /></div>
+                            </Link>
+                            </Tooltip.Trigger>
+                            {/* AREDL: hovering a pack shows its levels to the right */}
+                            <Tooltip.Portal>
+                              <Tooltip.Content side="right" sideOffset={4} className={PACK_TIP}>
+                                <h3 className="text-xl font-semibold my-2">{p.name}</h3>
+                                <ul className="flex flex-col gap-1">
+                                  {[...p.levels].sort((a, b) => (a.position || 1e9) - (b.position || 1e9)).map((l) => (
+                                    <li key={l.id} className={cn("group bg-background-dark hover:bg-primary hover:text-primary-foreground transition-all p-2 rounded-lg pointer-cursor", beat(l) && "bg-confirm/30 hover:bg-confirm/80")}>
+                                      <Link className="flex gap-2 items-center justify-center " to="/list/$id" params={{ id: String(l.id) }}>
+                                        <span className={cn(beat(l) ? "text-secondary-foreground" : "text-secondary-light", "group-hover:text-secondary-foreground transition-colors")}>{l.position ? "#" + l.position : "-"}</span>
+                                        <p className="grow">{l.name}</p>
+                                      </Link>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </Tooltip.Content>
+                            </Tooltip.Portal>
+                            </Tooltip.Root>
+                          );
+                        })}
+                      </div>
+                    </ScrollArea>
+                </div>
+              ))}
+            </div>
+          </ScrollArea>
+      </main>
+      <aside className="h-full w-screen snap-start bg-background-dark rounded-xl p-4 pt-8 flex shrink-0 lg:w-max lg:snap-none lg:shrink lg:basis-1/2 lg:min-w-0 lg:flex-1"><Outlet /></aside>
     </div>
   );
 }

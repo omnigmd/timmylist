@@ -1,4 +1,5 @@
 // AREDL's "Badges" window (BadgesDialog): Single / Global / Tags badges on the left, the chosen one's details on the right.
+import { Button } from "./ui/button";
 import { useEffect, useState, type ReactNode } from "react";
 import { Popover } from "radix-ui";
 import { RefreshCcw } from "lucide-react";
@@ -8,7 +9,7 @@ import { useAuth } from "../lib/auth";
 import { Avatar } from "./Avatar";
 import { BadgeIcon, BadgeInfo, unlockedOn } from "./Badge";
 import { Load } from "./Load";
-import { BTN_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, Dialog } from "./SettingsDialog";
+import { Dialog } from "./SettingsDialog";
 import { act } from "./Toaster";
 import { ProgressBar } from "./ui/progress";
 import { ScrollArea } from "./ui/scroll";
@@ -117,13 +118,13 @@ export function BadgesDialog({ name, onClose }: { name: string; onClose: () => v
                 <h2>Preview</h2>
                 <Avatar name={name} badge={badge} smallBadge className="size-32" />
                 <div className="flex gap-2 justify-around mt-8">
-                  <button type="button" className={BTN_PRIMARY} disabled={busy || !badge.unlocked} onClick={() => select(badge.code)}>Select Badge</button>
-                  <button type="button" className={BTN_SECONDARY} onClick={() => { LAST.delete(who); setPicked(data.featured_badge?.code ?? null); }}>Cancel</button>
+                  <Button type="button" disabled={busy || !badge.unlocked} onClick={() => select(badge.code)}>Select Badge</Button>
+                  <Button type="button" variant="secondary" onClick={() => { LAST.delete(who); setPicked(data.featured_badge?.code ?? null); }}>Cancel</Button>
                 </div>
               </div>
             )}
             <div className="mt-auto flex flex-col gap-2">
-              {mine && <button type="button" className={cn(BTN_OUTLINE, "gap-2")} disabled={busy} onClick={sync}><RefreshCcw /> Sync Badges</button>}
+              {mine && <Button type="button" variant="outline" className="gap-2" disabled={busy} onClick={sync}><RefreshCcw /> Sync Badges</Button>}
             </div>
           </div>
         </div>

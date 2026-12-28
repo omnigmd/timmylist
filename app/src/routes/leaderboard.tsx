@@ -1,4 +1,5 @@
 import { ScrollArea } from "../components/ui/scroll";
+import { Button } from "../components/ui/button";
 import { Pager, Picker } from "../components/Picker";
 import { useMemo, useState } from "react";
 import { Link, createFileRoute, stripSearchParams, useNavigate } from "@tanstack/react-router";
@@ -10,7 +11,7 @@ import { get, readAt, type LeaderboardPage, type LevelRef } from "../lib/api";
 import { Flag, LevelChip, ListTabs, SearchBar, Tabs, fmtNum } from "../components/aredl";
 import { DataTable, type Column } from "../components/ui/table";
 import { COUNTRIES } from "../lib/countries";
-import { BTN_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, CheckBox, CloseButton, Dialog, H3, Radios, } from "../components/SettingsDialog";
+import { CloseButton, Dialog, H3, Radios } from "../components/SettingsDialog";
 import { Avatar } from "../components/Avatar";
 import { useRelative } from "../lib/time";
 import { meta } from "../lib/meta";
@@ -95,7 +96,7 @@ function LeaderboardSettings({ value, clans, onApply, onClose }: { value: Search
   return (
     <>
       <Dialog title="Leaderboard Settings" onClose={onClose} className="p-8"
-        footer={<><CloseButton className={BTN_PRIMARY} onClick={() => onApply(o)}>Apply</CloseButton><CloseButton className={BTN_SECONDARY}>Cancel</CloseButton></>}>
+        footer={<><CloseButton onClick={() => onApply(o)}>Apply</CloseButton><CloseButton variant="secondary">Cancel</CloseButton></>}>
         <div className="grid lg:grid-flow-col gap-2 lg:gap-12 mt-4">
           <div>
             <h3 className={H3}>Sort By</h3>
@@ -106,15 +107,15 @@ function LeaderboardSettings({ value, clans, onApply, onClose }: { value: Search
           {o.type === "users" && (<>
           <div>
             <h3 className={H3 + " "}>Selected Country</h3>
-            <button type="button" className={BTN_OUTLINE} onClick={() => setPick("country")}>
+            <Button type="button" variant="outline" onClick={() => setPick("country")}>
               <span className="text-secondary-foreground flex gap-2 items-center">{o.country ? <><img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain" src={"/assets/flags/" + o.country + ".svg"} alt="" />{cname(o.country)}</> : "🌍 Global"}</span>
-            </button>
+            </Button>
           </div>
           <div>
             <h3 className={H3 + " "}>Selected Clan</h3>
-            <button type="button" className={BTN_OUTLINE} onClick={() => setPick("clan")}>
+            <Button type="button" variant="outline" onClick={() => setPick("clan")}>
               <span className="text-secondary-foreground flex gap-2 items-center">{o.clan || "None"}</span>
-            </button>
+            </Button>
           </div>
           </>)}
         </div>

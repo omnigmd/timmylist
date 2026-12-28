@@ -1,11 +1,11 @@
 import { useState } from "react";
+import { Button } from "./ui/button";
 import { X } from "lucide-react";
 import { cn } from "../lib/cn";
 import { SearchBar } from "./aredl";
-import { BTN_PRIMARY, BTN_SECONDARY, Box, CloseButton, Dialog } from "./SettingsDialog";
+import { Box, CloseButton, Dialog } from "./SettingsDialog";
 import { ScrollArea } from "./ui/scroll";
 import { DataTable } from "./ui/table";
-import { PAGER_BASE, PAGER_ON, PAGER_OUTLINE, PAGER_SIZE } from "../lib/ui";
 
 // AREDL's ItemSelector: the "Select level / user / clan / country" window. The table with tick boxes scrolls on its own;
 // what you picked (with an x to take it out again) and Cancel / Save stay below it.
@@ -51,7 +51,7 @@ export function Picker({ kind, value, items, multi, sub, onSave, onClose }: { ki
   const line = <div className="flex items-center gap-2">{"Selected " + kind + (multi ? "s" : "") + ": "}{chosen}</div>;
   return (
     <Dialog title={K.title + (multi ? "s" : "")} sub={sub} onClose={onClose} noScroll headClass="pl-3"
-      footer={<><CloseButton className={BTN_SECONDARY}>Cancel</CloseButton><CloseButton className={BTN_PRIMARY} onClick={() => onSave(sel.join(","))}>Save</CloseButton></>}>
+      footer={<><CloseButton variant="secondary">Cancel</CloseButton><CloseButton onClick={() => onSave(sel.join(","))}>Save</CloseButton></>}>
       <ScrollArea className="flex-1 mr-1 pr-3">
         <div className="flex flex-col gap-2">
           <div className="flex flex-col gap-2 lg:gap-0 lg:flex-row lg:justify-between align-items">
@@ -76,21 +76,21 @@ export function Pager({ page, pages, setPage }: { page: number; pages: number; s
   const [editing, setEditing] = useState<"" | "start" | "end">("");
   const [val, setVal] = useState("");
   const go = (n: number) => { if (Number.isFinite(n) && n >= 1 && n <= pages) setPage(n); };
-  const num = (n: number) => <button key={n} type="button" className={cn(PAGER_BASE, n === page ? PAGER_ON : PAGER_OUTLINE, PAGER_SIZE)} onClick={() => go(n)} aria-current={n === page ? "page" : undefined}>{n}</button>;
+  const num = (n: number) => <Button key={n} type="button" variant={n === page ? "default" : "outline"} size="sm" onClick={() => go(n)} aria-current={n === page ? "page" : undefined}>{n}</Button>;
   const done = () => { go(parseInt(val, 10)); setEditing(""); };
   const dots = (at: "start" | "end", from: number) => editing === at
     ? <input key={at} autoFocus inputMode="numeric" aria-label="Page" className={PAGE_INPUT} value={val} onChange={(e) => { if (/^\d*$/.test(e.target.value)) setVal(e.target.value); }} onKeyUp={(e) => { if (e.key === "Enter") done(); }} onBlur={done} />
-    : <button key={at} type="button" className={cn(PAGER_BASE, PAGER_OUTLINE, PAGER_SIZE)} onClick={() => { setVal(String(from)); setEditing(at); }}>...</button>;
+    : <Button key={at} type="button" variant="outline" size="sm" onClick={() => { setVal(String(from)); setEditing(at); }}>...</Button>;
   const near: number[] = []; for (let n = Math.max(1, page - 1); n <= Math.min(pages, page + 1); n++) near.push(n);
   return (
     <div className="flex items-center justify-center space-x-2">
-      <button type="button" className={cn(PAGER_BASE, PAGER_OUTLINE, PAGER_SIZE)} disabled={page <= 1} onClick={() => go(page - 1)}>Previous</button>
+      <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => go(page - 1)}>Previous</Button>
       {page > 2 && num(1)}
       {page > 3 && dots("start", page - 1)}
       {near.map(num)}
       {page < pages - 2 && dots("end", page + 1)}
       {page < pages - 1 && num(pages)}
-      <button type="button" className={cn(PAGER_BASE, PAGER_OUTLINE, PAGER_SIZE)} disabled={page >= pages} onClick={() => go(page + 1)}>Next</button>
+      <Button type="button" variant="outline" size="sm" disabled={page >= pages} onClick={() => go(page + 1)}>Next</Button>
     </div>
   );
 }

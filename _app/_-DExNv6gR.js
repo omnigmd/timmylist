@@ -1,0 +1,1 @@
+import{Gr as e,Tr as t}from"./index-DeNzwJVD.js";var n=e(),r=()=>n.jsx(t,{});export{r as component};

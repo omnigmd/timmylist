@@ -1,4 +1,5 @@
 // Building blocks that AREDL uses on every page, with its exact Tailwind classes.
+import { Separator } from "./ui/separator";
 import type { ReactNode } from "react";
 import { Children, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { keepList } from "../lib/url";
@@ -155,7 +156,7 @@ const TIP = "z-50 overflow-hidden rounded-md border px-2 py-1.5 text-sm text-pop
 
 // AREDL's lists of rows: 4px between two rows, nothing after the last one
 export const Rows = ({ children }: { children: ReactNode }) => (
-  <div className="flex flex-col gap-1">{Children.toArray(children).map((c, i) => <div key={i}>{c}</div>)}</div>
+  <div style={{ display: "flex", flexDirection: "column", gap: 4, width: "100%", position: "relative", contain: "inline-size" }}>{Children.toArray(children).map((c, i) => <div key={i}>{c}</div>)}</div>
 );
 
 // AREDL's row: fades in once its picture has loaded (or after 2.5 seconds), and the whole row is a button.
@@ -214,7 +215,7 @@ export function LevelRow(props: {
                 <Tooltip.Trigger asChild><h3 className="clamp-[text-sm-2xl-clamp] font-medium transition-transform w-max text-right text-shadow-3">{total} people <Info size={28} className="inline-block ml-1" /></h3></Tooltip.Trigger>
                 <Tooltip.Portal>
                   <Tooltip.Content side="left" sideOffset={4} className={TIP}>
-                    {pub && <><h3>Publisher:</h3>{chips([pub])}<div role="none" className="shrink-0 bg-border h-0.5 w-full my-1" /></>}
+                    {pub && <><h3>Publisher:</h3>{chips([pub])}<Separator className="my-1" /></>}
                     {all.length > 0 && <><h3>Creator(s):</h3>{chips(all)}</>}
                   </Tooltip.Content>
                 </Tooltip.Portal>

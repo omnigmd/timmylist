@@ -1,8 +1,9 @@
 import { TagsSelector } from "../components/TagsSelector";
+import { Button } from "../components/ui/button";
 import { tagsFor, type Tag } from "../lib/tags";
 import { NumberInput } from "../components/ui/form";
 import { ScrollArea } from "../components/ui/scroll";
-import { BTN_DESTRUCTIVE, BTN_PRIMARY, BTN_SECONDARY, Box, CloseButton, Dialog, Radios, SortArrow } from "../components/SettingsDialog";
+import { Box, CloseButton, Dialog, Radios, SortArrow } from "../components/SettingsDialog";
 import { NLW_TIERS } from "../lib/nlw";
 import { sortLevels } from "../lib/sortLevels";
 import confetti from "canvas-confetti";
@@ -11,7 +12,6 @@ import { z } from "zod";
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
 import { Funnel, MousePointer2 } from "lucide-react";
 import { Pager } from "../components/Picker";
-import { PAGER_SIZE } from "../lib/ui";
 import { cn } from "../lib/cn";
 import { get, levelPrefix, type Level } from "../lib/api";
 import { SearchBar } from "../components/aredl";
@@ -84,16 +84,16 @@ function WheelSettings({ value, tags, onApply, onClose }: { value: Search; tags:
   const put = (k: string, side: "min" | "max", v: string) => setF({ ranges: f.ranges.map((r) => (r.property === k ? { ...r, range: { ...r.range, [side]: v ? Number(v) : undefined } } : r)) });
   const H = "clamp-[text-lg-xl-clamp] font-semibold mb-2";
   return (
-    <Dialog title="Wheel Spinner Search Settings" sub="Sort and filter options for levels to select from for the wheel spinner." onClose={onClose} footerClass="mb-1"
+    <Dialog title="Wheel Spinner Search Settings" sub="Sort and filter options for levels to select from for the wheel spinner." subClass={null} onClose={onClose} footerClass="mb-1"
       footer={<>
-        <CloseButton className={BTN_PRIMARY} onClick={() => onApply(o)}>Apply</CloseButton>
-        <CloseButton className={BTN_SECONDARY}>Cancel</CloseButton>
-        <CloseButton className={BTN_DESTRUCTIVE} onClick={() => onApply(DEFAULTS)}>Reset all</CloseButton>
+        <CloseButton onClick={() => onApply(o)}>Apply</CloseButton>
+        <CloseButton variant="secondary">Cancel</CloseButton>
+        <CloseButton variant="destructive" onClick={() => onApply(DEFAULTS)}>Reset all</CloseButton>
       </>}>
       <div className="grid gap-4 md:grid-cols-6">
         <div className="md:col-span-2">
           <h3 id="sort-label" className={H}>Sort Type <SortArrow desc={o.reverse} onClick={() => setO({ ...o, reverse: !o.reverse })} /></h3>
-          <Radios className="bg-background-dark lg:h-[30vh] p-4 rounded-xl" value={o.sort} onChange={(sort) => setO({ ...o, sort })} options={[["rank", "Timmylist Rank"], ["enjoyment", "EDEL Enjoyment"]] as const} />
+          <Radios firstClass="clamp-[text-sm-lg-clamp]" className="bg-background-dark lg:h-[30vh] p-4 rounded-xl" value={o.sort} onChange={(sort) => setO({ ...o, sort })} options={[["rank", "Timmylist Rank"], ["enjoyment", "EDEL Enjoyment"]] as const} />
         </div>
         <div className="md:col-span-2">
           <h3 className={H + " "}>Filters</h3>
@@ -241,11 +241,11 @@ function Wheel() {
               <p className="text-secondary-light italic mt-4">Please select at least one level to spin.</p>
             )}
             {!round ? (
-              <button type="button" onClick={spin} disabled={n <= 1} className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 mt-4 px-6 py-3 rounded-lg font-semibold transition-opacity">Spin the Wheel</button>
+              <Button type="button" onClick={spin} disabled={n <= 1} className="mt-4 px-6 py-3 rounded-lg font-semibold transition-opacity">Spin the Wheel</Button>
             ) : <div className="mt-4 h-10 text-sm text-secondary-light">{spinning ? "Spinning..." : ""}</div>}
             {winner && (
               <Dialog title="Winner" onClose={closeResult} className="w-lg" titleClass="text-2xl text-shadow-3" style={winner.thumbnail ? { backgroundImage: "url(" + JSON.stringify(winner.thumbnail) + ")", backgroundSize: "cover", backgroundPosition: "center center" } : undefined}
-                footer={<><CloseButton className={BTN_SECONDARY}>Close</CloseButton><CloseButton className={BTN_PRIMARY} onClick={() => setSel((s) => s.filter((x) => x.level !== String(winner.id)))}>Remove</CloseButton></>}>
+                footer={<><CloseButton variant="secondary">Close</CloseButton><CloseButton onClick={() => setSel((s) => s.filter((x) => x.level !== String(winner.id)))}>Remove</CloseButton></>}>
                 <h2 className="text-3xl my-4 font-semibold text-white text-shadow-3">{levelPrefix(winner)}{winner.name}</h2>
               </Dialog>
             )}
@@ -259,8 +259,8 @@ function Wheel() {
                   {filter && <WheelSettings value={search} tags={tagsFor(false)} onApply={(o) => { go(() => o); setPage(1); }} onClose={() => setFilter(false)} />}
                 </div>
                 <div className="flex w-full items-center justify-end gap-3">
-                  <button type="button" className={cn("inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent", PAGER_SIZE, "text-xs px-4 py-2")} onClick={() => setSel((s) => shuffle([...s, ...shown.filter((l) => !s.some((x) => x.level === String(l.id))).map((l) => ({ level: String(l.id), weight: 1 }))]))}>Select All</button>
-                  <button type="button" className={cn("inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-destructive text-destructive-foreground", PAGER_SIZE, "text-xs px-4 py-2")} onClick={() => { go(() => DEFAULTS); setPage(1); }}>Clear All</button>
+                  <Button type="button" size="sm" className="text-xs px-4 py-2" onClick={() => setSel((s) => shuffle([...s, ...shown.filter((l) => !s.some((x) => x.level === String(l.id))).map((l) => ({ level: String(l.id), weight: 1 }))]))}>Select All</Button>
+                  <Button type="button" variant="destructive" size="sm" className="text-xs px-4 py-2" onClick={() => { go(() => DEFAULTS); setPage(1); }}>Clear All</Button>
                 </div>
               </div>
               <ScrollArea className="mb-2" style={{ height: "425px" }}>
@@ -286,7 +286,7 @@ function Wheel() {
       </div>
       <LevelHistory title="Spin History" empty="No spins yet." check={false} status entries={history.map((id) => ({ level: all.find((x) => String(x.id) === String(id)) ?? UNKNOWN }))} />
       {/* AREDL: a full-width button under the history; clearing it says "Spin history reset." */}
-      {history.length > 0 && <button type="button" className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-all focus:outline-none focus:ring-2 focus:ring-secondary disabled:pointer-events-none disabled:opacity-50 hover:scale-105 hover:shadow-lg bg-primary text-primary-foreground hover:bg-accent h-10 px-4 py-2 w-full max-w-180" onClick={() => { setHistory([]); toast("Spin history reset.", "warn"); }}>Clear Spin History</button>}
+      {history.length > 0 && <Button type="button" className="w-full max-w-180" onClick={() => { setHistory([]); toast("Spin history reset.", "warn"); }}>Clear Spin History</Button>}
     </div>
   );
 }

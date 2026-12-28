@@ -1,18 +1,19 @@
 // The login window. AREDL only has Discord, so this is put together from the parts of AREDL's own form windows (Create pack, Edit
 // level): the header with a title and a line of text, a tab switch, its buttons, its labelled fields and one wide button at the
 // bottom. LOGIN in the header opens it over the page you are on, and /login shows the same thing as a page.
+import { Separator } from "./ui/separator";
+import { Button } from "./ui/button";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useForm } from "@tanstack/react-form";
 import { KeyRound } from "lucide-react";
 import { z } from "zod";
-import { cn } from "../lib/cn";
 import { readLast, useAuth, type LastLogin } from "../lib/auth";
 import { Tabs } from "./aredl";
 import { Avatar } from "./Avatar";
 import { DiscordIcon, GoogleIcon } from "./icons";
 import { Logo } from "./Logo";
-import { BTN_OUTLINE, BTN_PRIMARY, Dialog } from "./SettingsDialog";
+import { Dialog } from "./SettingsDialog";
 import { act, toast } from "./Toaster";
 import { SubscribeButton, TextField } from "./ui/form";
 
@@ -132,12 +133,12 @@ function Screen({ tab, setTab }: { tab: "in" | "up"; setTab: (t: "in" | "up") =>
           </div>
         )}
         <div className="flex flex-col sm:flex-row w-full gap-2">
-          <button type="button" disabled={busy} className={cn(BTN_PRIMARY, "w-full gap-2")} onClick={A.login}><DiscordIcon size={20} />{word} with Discord</button>
-          <button type="button" disabled={busy} className={cn(BTN_OUTLINE, "w-full gap-2 text-secondary-foreground")} onClick={() => google(A.google)}><GoogleIcon size={18} />{word} with Google</button>
+          <Button type="button" disabled={busy} className="w-full gap-2" onClick={A.login}><DiscordIcon size={20} />{word} with Discord</Button>
+          <Button type="button" disabled={busy} variant="outline" className="w-full gap-2 text-secondary-foreground" onClick={() => google(A.google)}><GoogleIcon size={18} />{word} with Google</Button>
         </div>
         {/* AREDL's line with a word in the middle (a level's updates between its records) */}
         <div className="flex items-center gap-3">
-          <div role="none" className="shrink-0 bg-border h-0.5 w-full flex-1" /><p className="text-xs font-semibold uppercase text-secondary-light">or</p><div role="none" className="shrink-0 bg-border h-0.5 w-full flex-1" />
+          <Separator className="flex-1" /><p className="text-xs font-semibold uppercase text-secondary-light">or</p><Separator className="flex-1" />
         </div>
       </div>
       {tab === "in" ? <LoginForm fill={fill} onReset={() => setReset(true)} /> : <SignUpForm />}

@@ -1,11 +1,12 @@
 import { ScrollArea } from "./ui/scroll";
+import { Separator } from "./ui/separator";
+import { Button } from "./ui/button";
 import { useEffect, useState } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useRouterState, type LinkProps } from "@tanstack/react-router";
 import { ChevronDown, Menu } from "lucide-react";
 import { cn } from "../lib/cn";
 import { Collapsible, NavigationMenu } from "radix-ui";
-import { btn, mobileLink, navActive, navLink } from "../lib/ui";
-import { Dropdown, MENU_SEPARATOR, MenuItem, NAV_CONTENT, NAV_ITEM } from "./Menu";
+import { Dropdown, MenuItem, NAV_CONTENT } from "./Menu";
 import { DiscordIcon } from "./icons";
 import { useAuth } from "../lib/auth";
 import { LoginDialog } from "./Login";
@@ -14,37 +15,79 @@ import { AVATAR_DEFAULT, avatarUrl } from "../lib/avatar";
 import { Bell } from "lucide-react";
 import { get, type Level } from "../lib/api";
 
-// The games, in AREDL's order (separators group them the same way)
-const GAMES: ([string, string] | null)[] = [
-  ["Bounty Board", "/games/bounty-board"], null,
-  ["Roulette", "/games/roulette"], ["Alphabet", "/games/alphabet"], null,
-  ["Timmydle", "/games/timmydle"], ["Higher or Lower", "/games/higher-lower"], ["Level Rank", "/games/level-rank"], ["Wheel Spinner", "/games/wheel-spinner"],
+// AREDL's navigation: links, and groups of links with separators (CHALLENGES/GAMES, STAFF)
+type Leaf = { type: "link"; label: string; to: LinkProps; staff?: boolean };
+type Group = { type: "group"; label: string; items: (Leaf | { type: "separator"; key: string })[] };
+const NAV: (Leaf | Group)[] = [
+  { type: "link", label: "TIMMY LIST", to: { to: "/list" } },
+  { type: "link", label: "LEADERBOARD", to: { to: "/leaderboard" } },
+  { type: "link", label: "PACKS", to: { to: "/packs" } },
+  {
+    type: "group", label: "CHALLENGES/GAMES", items: [
+      { type: "link", label: "BOUNTY BOARD", to: { to: "/games/bounty-board" } },
+      { type: "separator", key: "games-gd" },
+      { type: "link", label: "ROULETTE", to: { to: "/games/roulette" } },
+      { type: "link", label: "ALPHABET", to: { to: "/games/alphabet" } },
+      { type: "separator", key: "games-site" },
+      { type: "link", label: "TIMMYDLE", to: { to: "/games/timmydle" } },
+      { type: "link", label: "HIGHER OR LOWER", to: { to: "/games/higher-lower" } },
+      { type: "link", label: "LEVEL RANK", to: { to: "/games/level-rank" } },
+      { type: "link", label: "WHEEL SPINNER", to: { to: "/games/wheel-spinner" } },
+    ],
+  },
+  { type: "link", label: "SUBMIT A RECORD", to: { to: "/submissions" } },
+  { type: "link", label: "STAFF", to: { to: "/staff" }, staff: true },
 ];
 
-const NAV: { label: string; to: string }[] = [
-  { label: "TIMMY LIST", to: "/list" },
-  { label: "LEADERBOARD", to: "/leaderboard" },
-  { label: "PACKS", to: "/packs" },
-];
-
+function NavLeaf({ leaf, active, onClick }: { leaf: Leaf; active: boolean; onClick: () => void }) {
+  return (
+    <NavigationMenu.Item>
+      <NavigationMenu.Link asChild>
+        <Button asChild variant="ghost" className={cn("text-lg font-semibold", active ? "text-primary-foreground bg-primary hover:bg-primary hover:text-primary-foreground" : "text-secondary-light")}>
+          <Link {...leaf.to} onClick={onClick} preload="intent" preloadDelay={200}>{leaf.label}</Link>
+        </Button>
+      </NavigationMenu.Link>
+    </NavigationMenu.Item>
+  );
+}
 // AREDL's Radix NavigationMenu item: opens on hover or click, with Radix's motion and keyboard handling
-function GamesMenu() {
+function NavGroup({ group, onClick }: { group: Group; onClick: () => void }) {
   return (
     <NavigationMenu.Item className="relative">
       <NavigationMenu.Trigger className="group inline-flex h-10 w-max items-center justify-center rounded-md px-4 py-2 hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50 data-[active]:bg-accent/50 data-[state=open]:bg-accent/50 group bg-transparent text-lg font-semibold hover:scale-105 hover:shadow-xl transition-all text-secondary-light">
-        CHALLENGES/GAMES{" "}
+        {group.label}{" "}
         <ChevronDown className="relative top-px ml-1 size-5 transition duration-200 group-data-[state=open]:rotate-180" aria-hidden="true" />
       </NavigationMenu.Trigger>
       <NavigationMenu.Content className={NAV_CONTENT}>
-        {GAMES.map((g, i) =>
-          g ? (
-            <NavigationMenu.Link key={g[1]} asChild><Link to={g[1]} className={NAV_ITEM}>{g[0].toUpperCase()}</Link></NavigationMenu.Link>
-          ) : (
-            <div key={"sep" + i} role="none" className={MENU_SEPARATOR} />
-          ),
-        )}
+        {group.items.map((i) => i.type === "separator" ? <Separator key={i.key} className="my-px" /> : (
+          <Button key={i.label} asChild variant="ghost" className="justify-start text-lg font-semibold text-secondary-light">
+            <Link {...i.to} onClick={onClick} preload="intent" preloadDelay={200}>{i.label}</Link>
+          </Button>
+        ))}
       </NavigationMenu.Content>
     </NavigationMenu.Item>
+  );
+}
+function MobileLeaf({ leaf, onClick }: { leaf: Leaf; onClick: () => void }) {
+  return <Button asChild variant="ghost" className="w-full justify-end text-lg font-semibold text-secondary-light"><Link {...leaf.to} onClick={onClick}>{leaf.label}</Link></Button>;
+}
+function MobileGroup({ group, open, onOpenChange, onClick }: { group: Group; open: boolean; onOpenChange: (v: boolean) => void; onClick: () => void }) {
+  return (
+    <Collapsible.Root open={open} onOpenChange={onOpenChange} className="w-full">
+      <Collapsible.Trigger asChild className="flex w-fit items-center cursor-pointer! rounded-sm m-1 text-sm font-medium transition-all">
+        <button type="button" className="w-full px-4 py-2 flex items-center justify-end gap-2 text-lg font-semibold text-secondary-light min-w-0">
+          <span className="min-w-0 truncate text-right text-secondary-light">{group.label}</span>
+          <ChevronDown className={cn("h-4 w-4 transition-transform shrink-0", open && "rotate-180")} />
+        </button>
+      </Collapsible.Trigger>
+      <Collapsible.Content className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
+        <div className="p-2">
+          <div className="flex flex-col items-end gap-1 py-1 border-r mr-2">
+            {group.items.map((i) => i.type === "separator" ? <Separator key={i.key} className="my-px" /> : <MobileLeaf key={i.label} leaf={i} onClick={onClick} />)}
+          </div>
+        </div>
+      </Collapsible.Content>
+    </Collapsible.Root>
   );
 }
 
@@ -63,7 +106,6 @@ function UserMenu({ name }: { name: string }) {
       <MenuItem asChild><Link to="/profile/user/$name" params={{ name }}>PROFILE</Link></MenuItem>
       <MenuItem asChild>{clanTag ? <Link to="/profile/clan/$tag" params={{ tag: clanTag }}>CLAN</Link> : <Link to="/clan">CLAN</Link>}</MenuItem>
       <MenuItem asChild><Link to="/settings">SETTINGS</Link></MenuItem>
-      {A.isAdmin && <MenuItem asChild><Link to="/staff">STAFF</Link></MenuItem>}
       <MenuItem asChild><Link to="/logout" search={{ redirectTo: pathname } as never}>LOGOUT</Link></MenuItem>
     </Dropdown>
   );
@@ -130,7 +172,7 @@ function BellMenu() {
                       <p className="text-left text-sm ">{noteText(n, levelName)}</p>
                     </div>
                   ))}
-                  <button type="button" disabled={clearing} className={cn(btn, "my-1 mx-4")} onClick={clearAll}>Clear all</button>
+                  <Button type="button" disabled={clearing} className="my-1 mx-4" onClick={clearAll}>Clear all</Button>
                 </>
               ) : (
                 <div className="flex flex-1 items-center justify-center">
@@ -154,19 +196,28 @@ export function Header() {
   // LOGIN opens the login screen (Discord, Google, username); it also opens for an account that still has to pick its username.
   useEffect(() => { if (A.needsName) setLogin(true); }, [A.needsName]);
   const [mobile, setMobile] = useState(false);
-  const [games, setGames] = useState(false);
+  const [groups, setGroups] = useState<Record<string, boolean>>({});
+  const close = () => setMobile(false);
   const loc = useRouterState({ select: (s) => s.location.pathname });
   // The page is served from a prerendered "/" shell, so the active tab is set after hydration (attributes aren't patched by it).
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
   const path = mounted ? loc : "/";
-  useEffect(() => { setMobile(false); }, [path]);
+  // AREDL: a link is lit when the page is in its part of the site
+  const isActive = (to: LinkProps) => String(to.to).split("/")[1] === path.split("/")[1];
+  const nav = NAV.filter((n) => n.type === "group" || !n.staff || A.isAdmin);
+  const account: Leaf[] = me ? [
+    { type: "link", label: "PROFILE", to: { to: "/profile/user/$name", params: { name: me.username } } },
+    { type: "link", label: "CLAN", to: { to: "/clan" } },
+    { type: "link", label: "SETTINGS", to: { to: "/settings" } },
+    { type: "link", label: "LOGOUT", to: { to: "/logout", search: { redirectTo: loc } } as LinkProps },
+  ] : out ? [{ type: "link", label: "LOGIN", to: { to: "/login", search: { redirectTo: loc } } as LinkProps }] : [];
   // /login already shows the login screen: LOGIN goes to its username box instead of opening a second one
   const openLogin = () => { if (path === "/login") document.getElementById("login-username")?.focus(); else setLogin(true); };
 
   return (
     <header className="flex justify-between items-start xl:items-center p-4 border-b mb-2 xl:mb-4">
-      <Link to="/" className="relative inline-block xl:min-w-37.5">
+      <Link to="/" className="relative inline-block xl:w-37.5">
         <Logo className="block w-auto max-w-37.5 max-h-[51.8px]" />
       </Link>
       <nav className="text-secondary-light font-semibold uppercase">
@@ -178,57 +229,21 @@ export function Header() {
         <div className="hidden xl:flex items-center justify-start">
           <NavigationMenu.Root aria-label="Main" className="relative z-30 flex max-w-max flex-1 items-center justify-start">
             <NavigationMenu.List className="group flex-1 list-none justify-center space-x-1 flex flex-row items-center gap-1">
-              {NAV.map((n) => (
-                <NavigationMenu.Item key={n.to}>
-                  <NavigationMenu.Link asChild><Link to={n.to} className={(path === n.to || path.startsWith(n.to + "/")) ? navActive : navLink}>{n.label}</Link></NavigationMenu.Link>
-                </NavigationMenu.Item>
-              ))}
-              <GamesMenu />
-              <NavigationMenu.Item>
-                <NavigationMenu.Link asChild><Link to="/submissions" className={path.startsWith("/submissions") ? navActive : navLink}>SUBMIT A RECORD</Link></NavigationMenu.Link>
-              </NavigationMenu.Item>
+              {nav.map((n) => n.type === "link" ? <NavLeaf key={n.label} leaf={n} active={isActive(n.to)} onClick={close} /> : <NavGroup key={n.label} group={n} onClick={close} />)}
             </NavigationMenu.List>
           </NavigationMenu.Root>
         </div>
         <div className={cn("xl:hidden w-full overflow-hidden grid transition-[grid-template-rows,opacity] duration-300 ease-out", mobile ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
           <div className="min-h-0">
             <div className="flex flex-col items-end gap-1">
-              {NAV.map((n) => (
-                <Link key={n.to} to={n.to} className={mobileLink}>{n.label}</Link>
-              ))}
-              <Collapsible.Root open={games} onOpenChange={setGames} className="w-full">
-                <Collapsible.Trigger className="flex w-fit items-center cursor-pointer! rounded-sm m-1 text-sm font-medium transition-all w-full px-4 py-2 flex items-center justify-end gap-2 text-lg font-semibold text-secondary-light min-w-0">
-                  <span className="min-w-0 truncate text-right text-secondary-light">CHALLENGES/GAMES</span>
-                  <ChevronDown className={cn("h-4 w-4 transition-transform shrink-0", games && "rotate-180")} />
-                </Collapsible.Trigger>
-                <Collapsible.Content className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
-                  <div className="p-2">
-                    <div className="flex flex-col items-end gap-1 py-1 border-r mr-2">
-                      {GAMES.map((g, i) => g
-                        ? <Link key={g[1]} to={g[1]} className={mobileLink}>{g[0].toUpperCase()}</Link>
-                        : <div key={"sep" + i} role="none" className={MENU_SEPARATOR} />)}
-                    </div>
-                  </div>
-                </Collapsible.Content>
-              </Collapsible.Root>
-              <Link to="/submissions" className={mobileLink}>SUBMIT A RECORD</Link>
-              <div className="shrink-0 bg-border h-0.5 w-full my-4" />
-              {me ? (
-                <>
-                  <Link to="/profile/user/$name" params={{ name: me.username }} className={mobileLink}>PROFILE</Link>
-                  <Link to="/clan" className={mobileLink}>CLAN</Link>
-                  <Link to="/settings" className={mobileLink}>SETTINGS</Link>
-                  {A.isAdmin && <Link to="/staff" className={mobileLink}>STAFF</Link>}
-                  <Link to="/logout" search={{ redirectTo: loc } as never} className={mobileLink}>LOGOUT</Link>
-                </>
-              ) : out && (
-                <Link to="/login" search={{ redirectTo: loc } as never} className={mobileLink}>LOGIN</Link>
-              )}
+              {nav.map((n) => n.type === "link" ? <MobileLeaf key={n.label} leaf={n} onClick={close} /> : <MobileGroup key={n.label} group={n} open={groups[n.label] ?? false} onOpenChange={(v) => setGroups((g) => ({ ...g, [n.label]: v }))} onClick={close} />)}
+              <Separator className="my-4" />
+              {account.map((n) => <MobileLeaf key={n.label} leaf={n} onClick={close} />)}
             </div>
           </div>
         </div>
       </nav>
-      <div className="hidden xl:flex flex-row items-center gap-2">
+      <div className="hidden xl:flex shrink-0 flex-row items-center gap-2">
         {me ? (
           <>
             <Link to="/settings" hash="accounts" aria-label="Discord account" title="Discord account" className="w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110 flex items-center justify-center"><DiscordIcon size={28} /></Link>
@@ -240,7 +255,7 @@ export function Header() {
             <button type="button" onClick={A.login} aria-label="Log in with Discord" title="Log in with Discord" className="w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110 flex items-center justify-center">
               <DiscordIcon size={28} />
             </button>
-            <div className="flex items-center"><button type="button" onClick={openLogin} className={btn}>LOGIN</button></div>
+            <div className="flex items-center"><Button type="button" onClick={openLogin}>LOGIN</Button></div>
           </>
         )}
       </div>
