@@ -11,4 +11,7 @@ export const queryClient = new QueryClient({
 });
 
 // after anything is saved, forget cached reads so no page shows data from before the change
-export function clearReads() { queryClient.removeQueries({ queryKey: ["v2"] }); }
+let saved = 0, since = 0;
+export function clearReads(/** the server's clock */ time?: number) { saved = Date.now(); since = time || saved; queryClient.removeQueries({ queryKey: ["v2"] }); }
+/** when something was saved here less than a minute ago: that time (the browser and other servers may still have older answers), otherwise 0 */
+export const justSaved = () => (Date.now() - saved < 60_000 ? since : 0);

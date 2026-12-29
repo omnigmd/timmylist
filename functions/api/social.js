@@ -944,8 +944,8 @@ async function gdIds(env, origin, sa) {
 //   staff/shifts     { s: { <sid>: { u, n, a, b } }, w: { <wid>: { u, n, d, h, m, len } } }   times in ms (UTC); recurring: weekday d (0 = Sunday, UTC), h:m start, len hours
 //   levelinfo/<lvl>  { u: { <id>: { t, d, x, bn, at } }, n: { <id>: { k, x, bn, at } } }
 // AREDL's permissions (its explanations are in app/src/lib/staff.ts). Admins have all of them, a role gives the ones it is made with
-const STAFF_PERMS = ["level_modify", "level_custom_copies_modify", "level_updates_modify", "level_notes_modify", "level_tags_modify", "tag_modify", "record_modify", "pack_modify", "placeholder_create", "user_modify", "user_ban", "role_assign", "role_modify", "merge_review", "direct_merge", "clan_modify",
-  "submission_review", "submission_edit_non_self_claimed", "submission_edit_with_raw_footage", "submission_see_statistics", "submission_see_other_reviewer_statistics", "shift_manage", "shift_create_own", "submission_status_manage", "maintenance_run", "view_audit_log"].map((p) => [p, p]);
+const STAFF_PERMS = ["level_modify", "level_custom_copies_modify", "level_updates_modify", "level_notes_modify", "level_tags_modify", "tag_modify", "record_modify", "pack_tier_modify", "pack_modify", "placeholder_create", "user_modify", "user_ban", "role_assign", "role_modify", "merge_review", "direct_merge", "clan_modify",
+  "submission_review", "submission_edit_non_self_claimed", "submission_edit_with_raw_footage", "submission_see_statistics", "submission_see_other_reviewer_statistics", "shift_manage", "shift_create_own", "submission_status_manage", "maintenance_run", "bounty_manage", "view_audit_log"].map((p) => [p, p]);
 const STAFF_PERM_IDS = STAFF_PERMS.map((p) => p[0]);
 const UPD_TYPES = ["buff", "nerf", "balance", "bugfix", "other"], NOTE_KINDS = ["public", "reviewer", "other"];
 let ROLES = { t: 0, v: null };

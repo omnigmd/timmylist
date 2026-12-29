@@ -45,7 +45,7 @@ export function planMerge({ M, docs, from, to, by, now, newId, rename }) {
   for (const r of (M.ALL || M.BASE).filter((x) => low(x.user) === f)) {
     const have = mine.get(r.lvl);
     if (!have || (!okV(have.video) && okV(r.video))) {
-      const e = [[["lvl"], r.lvl], [["user"], to], [["video"], okV(r.video) ? r.video : ""], [["ts"], now + 1], [["by"], by], [["mg"], from], ...(r.dev === "Mobile" ? [[["dev"], "Mobile"]] : []), ...(+r.ct > 0 ? [[["ct"], +r.ct]] : []), ...(r.hv ? [[["hv"], true]] : [])];
+      const e = [[["lvl"], r.lvl], [["user"], to], [["video"], okV(r.video) ? r.video : ""], [["ts"], now + 1], [["by"], by], [["mg"], from], ...(r.dev === "Mobile" ? [[["dev"], "Mobile"]] : []), ...(+r.ct > 0 ? [[["ct"], +r.ct]] : []), ...(r.cv === false ? [[["cv"], false]] : []), ...(r.hv ? [[["hv"], true]] : [])];
       if (!have) e.push(+r.at > 0 ? [["at"], +r.at] : [["nd"], true]); // nd: the date isn't known, don't use today's
       W.push(["approved/" + newId(), e]); mine.set(r.lvl, r);
     }

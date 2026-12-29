@@ -121,7 +121,7 @@ function LeaderboardSettings({ value, clans, onApply, onClose }: { value: Search
         </div>
       </Dialog>
       {pick === "country" && <Picker kind="country" value={o.country ?? ""} items={COUNTRIES.map(([c, n]) => ({ key: c, label: n, img: "/assets/flags/" + c + ".svg" }))} onClose={() => setPick(null)} onSave={(v) => setO({ ...o, country: v || null })} />}
-      {pick === "clan" && <Picker kind="clan" value={o.clan ?? ""} items={clans.map((c) => ({ key: c.tag, label: "[" + c.tag + "]" }))} onClose={() => setPick(null)} onSave={(v) => setO({ ...o, clan: v || null })} />}
+      {pick === "clan" && <Picker kind="clan" value={o.clan ?? ""} items={clans.map((c) => ({ key: c.tag, label: "[" + c.tag + "]" + (c.name && c.name !== c.tag ? " " + c.name : "") }))} onClose={() => setPick(null)} onSave={(v) => setO({ ...o, clan: v || null })} />}
     </>
   );
 }

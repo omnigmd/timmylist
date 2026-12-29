@@ -97,25 +97,29 @@ function tagsOf(l) {
 const creatorsOf = (l) => (Array.isArray(l.creators) ? l.creators.map((c) => (typeof c === "string" ? c : c && c.name) || "") : String(l.creators || "").split(","));
 
 // Things that are the same for every player.
-export function common({ levels, records, packs, board, team, grants, bounties }) {
-  const L = levels, cl = L.filter((l) => l.mode !== "plat"), pl = L.filter((l) => l.mode === "plat");
-  const cr = {}, pr = {}; cl.forEach((l, i) => { cr[l.id] = i + 1; }); pl.forEach((l, i) => { pr[l.id] = i + 1; });
+// `posAt(level, time)`: the position a level had back then (history.js)
+export function common({ levels, records, packs, board, team, grants, bounties, posAt }) {
+  // AREDL lists the levels of a badge by position
+  const L = [...levels].sort((a, b) => (a.rank || 1e9) - (b.rank || 1e9) || (low(a.name) < low(b.name) ? -1 : 1)), cl = L.filter((l) => l.mode !== "plat"), pl = L.filter((l) => l.mode === "plat");
+  // positions go on from the main list to the legacy list; pending levels have none
+  const ranks = (l) => { const o = {}; [...l.filter((x) => x.rank > 0), ...levels.filter((x) => l.includes(x) && x.legacy)].forEach((x, i) => { o[x.id] = i + 1; }); return o; }, cr = ranks(cl), pr = ranks(pl);
   const byId = new Map(L.map((l) => [String(l.id), l]));
   const lvl = (id) => byId.get(String(id)) || null;
+  // "First Victor": who completed a level first; players with the very same time share it (AREDL, 12/27/2026)
   const first = {};
-  records.forEach((r, i) => { const l = lvl(r.lvl); if (!l || low(r.user) === low(l.verifier)) return; const at = +r.at || +r.ts || 0, f = first[r.lvl];
-    if (!f || (at && f.at && at < f.at)) first[r.lvl] = { u: low(r.user), at, i }; });
+  records.forEach((r) => { const l = lvl(r.lvl), u = low(r.user); if (!l || u === low(l.verifier)) return; const at = +r.at || +r.ts || 0, f = first[r.lvl];
+    if (!f || (at && f.at && at < f.at)) first[r.lvl] = { at, who: new Set([u]) }; else if (at && at === f.at) f.who.add(u); });
   const rank = {}; (board || []).forEach((b) => { if (b.rank) rank[low(b.name)] = b.rank; });
   const allTags = {}; cl.forEach((l) => { (Array.isArray(l.tags) ? l.tags : String(l.tags || "").split(",")).forEach((t) => { t = low(t); if (t && VERSION.indexOf(t) < 0 && LENGTH.indexOf(t) < 0) allTags[t] = 1; }); });
   // "Equilibrium": every NLW tier the list uses (at least 5, so one rated level is not enough)
   const tiers = [...new Set(L.map((l) => low(l.nlw)).filter(Boolean))];
-  // "World Record": the player with the fastest accepted time on each platformer level
-  const wr = {}; records.forEach((r) => { const l = lvl(r.lvl), t = +r.ct || 0; if (!l || l.mode !== "plat" || t <= 0) return; const b = wr[r.lvl]; if (!b || t < b.t || (t === b.t && (+r.at || 0) < b.at)) wr[r.lvl] = { u: low(r.user), t, at: +r.at || 0, name: l.name }; });
+  // "World Record": the fastest verified time on each platformer level, shared when it is the same
+  const wr = {}; records.forEach((r) => { const l = lvl(r.lvl), t = +r.ct || 0; if (!l || l.mode !== "plat" || t <= 0 || r.cv === false) return; const b = wr[r.lvl], u = low(r.user), at = +r.at || 0; if (!b || t < b.t) wr[r.lvl] = { t, who: new Map([[u, at]]) }; else if (t === b.t) b.who.set(u, at); });
   const adm = {}; ["zzephyrgmd", "omni"].forEach((n) => { adm[n] = 1; });
   (team || []).forEach((t) => { if (t && /owner|admin|mod/i.test(t.role || "")) (t.names || []).forEach((n) => { adm[low(n)] = 1; }); });
   const P = (packs || []).map((k) => ({ name: k.name || "Pack", tier: PACKTIER.indexOf(k.tier) >= 0 ? k.tier : "iron", levels: (k.levels || []).filter((i) => !!lvl(i)) })).filter((k) => k.levels.length);
   const enjoy = (id) => { const l = lvl(id), e = l ? l.edel : null; return e === "" || e == null || !isFinite(+e) ? null : +e; }; // the level's EDEL rating
-  return { L, R: records, lvl, cr, pr, first, rank, allTags: Object.keys(allTags), tiers, wr, P, adm, grants: grants || {}, bounties: bounties || [], enjoy };
+  return { L, R: records, lvl, cr, pr, first, rank, allTags: Object.keys(allTags), tiers, wr, P, adm, grants: grants || {}, bounties: bounties || [], enjoy, posAt: posAt || (() => 0) };
 }
 
 // Every badge for one player: { key: { tiers: [{ ok, at, x }] } }
@@ -129,12 +133,12 @@ export function compute(g, name) {
   const counted = (arr, nums) => nums.map((n) => ({ ok: arr.length >= n, at: arr.length >= n ? nth(arr, n) : 0, v: Math.min(arr.length, n), n }));
   const out = {};
   const tagged = g.allTags.length > 0 && g.allTags.every((t) => list.some((x) => tagsOf(x.l).indexOf(t) >= 0));
-  const letters = {}; list.forEach((x) => { const c = String(x.l.name || "").trim().charAt(0).toUpperCase(); if (/[A-Z]/.test(c)) letters[c] = 1; });
-  const fv = g.L.filter((l) => { const f = g.first[l.id]; return f && f.u === u; });
+  const letters = {}; list.forEach((x) => { const c = /[a-z]/i.exec(String(x.l.name || "")); if (c) letters[c[0].toUpperCase()] = 1; }); // the first letter in the name
+  const fv = g.L.filter((l) => g.first[l.id] && g.first[l.id].who.has(u));
   const cre = g.L.filter((l) => low(l.publisher) === u || creatorsOf(l).some((c) => low(c) === u));
   const ver = g.L.filter((l) => low(l.verifier) === u);
   const eqN = Math.max(5, g.tiers.length), eqV = g.tiers.filter((t) => list.some((x) => low(x.l.nlw) === t)).length;
-  const best = Object.values(g.wr).filter((w) => w.u === u).sort((a, b) => a.at - b.at);
+  const best = Object.values(g.wr).filter((w) => w.who.has(u)).map((w) => ({ at: w.who.get(u) })).sort((a, b) => a.at - b.at);
   const hi = list.filter((x) => { const e = g.enjoy(x.id); return e !== null && e >= 90; }), lo = list.filter((x) => { const e = g.enjoy(x.id); return e !== null && e <= 40; });
   const one = (ok, at, x, v, n) => ({ tiers: [{ ok: !!ok, at: ok ? at || 0 : 0, x: ok ? x || "" : "", v: ok ? n || 1 : Math.min(v || 0, (n || 1)), n: n || 1 }] });
   out.tagged = one(tagged, 0, "", g.allTags.filter((t) => list.some((x) => tagsOf(x.l).indexOf(t) >= 0)).length, g.allTags.length);
@@ -149,22 +153,23 @@ export function compute(g, name) {
   out.wr = one(best.length, best.length ? best[0].at : 0, "");
   const pk = g.P.map((p) => { const all = p.levels.every((id) => id in comp), ats = p.levels.map((id) => comp[id] || 0);
     return { p, ok: all, at: all && ats.every(Boolean) ? Math.max(...ats) : 0 }; }).filter((x) => x.ok).sort((a, b) => a.at - b.at);
-  const bk = {}; g.bounties.forEach((b) => { const kd = b.kind || "bounty", l = lvl(b.lvl); if (!(b.lvl in comp) || (l && low(l.verifier) === u)) return; (bk[kd] = bk[kd] || []).push({ at: comp[b.lvl] || 0 }); });
+  const bk = {}; g.bounties.forEach((b) => { const kd = b.kind || "bounty", at = b.done.get(u); if (at === undefined) return; (bk[kd] = bk[kd] || []).push({ at }); }); // done: who completed it, and when
   Object.keys(bk).forEach((kd) => bk[kd].sort((a, b) => a.at - b.at));
-  const byPub = {}; list.forEach((x) => { const p = low(x.l.publisher) || low(creatorsOf(x.l)[0]) || low(x.l.verifier); if (p) (byPub[p] = byPub[p] || []).push(x); });
-  const fanArr = Object.values(byPub).sort((a, b) => b.length - a.length)[0] || [];
+  const byPub = {}, at = new Map(g.L.map((l, i) => [l.id, i])), hardest = (a) => Math.min(...a.map((x) => at.get(x.id))); list.forEach((x) => { const p = low(x.l.publisher) || low(creatorsOf(x.l)[0]) || low(x.l.verifier); if (p) (byPub[p] = byPub[p] || []).push(x); });
+  const fanArr = Object.values(byPub).sort((a, b) => b.length - a.length || hardest(a) - hardest(b))[0] || [], fanOf = fanArr.map((x) => at.get(x.id)).sort((a, b) => a - b).map((i) => g.L[i].name).join(", ");
   GLOBAL.forEach((G) => {
     const nums = G.t.map((t) => t[1]); let tiers;
     if (G.kind === "top" || G.kind === "ptop") {
-      const rk = G.kind === "top" ? g.cr : g.pr;
-      tiers = nums.map((n) => { const q = list.filter((x) => { const r1 = rk[x.id] || 0; return r1 && r1 <= n; }).sort((a, b) => a.at - b.at || (rk[a.id] || 0) - (rk[b.id] || 0));
-        return q.length ? { ok: true, at: q[0].at || 0, x: "Awarded for completing " + q[0].l.name + (G.kind === "top" && q[0].at ? " on " + new Date(q[0].at).toDateString() : "") + "." } : { ok: false }; });
+      // AREDL: the position a level has now or the one it had when it was completed, whichever is higher; the badge names the hardest one
+      const plat = G.kind === "ptop", rk = plat ? g.pr : g.cr, mine = list.filter((x) => (x.l.mode === "plat") === plat).map((x) => { const now = rk[x.id] || 0, then = g.posAt(x.l, x.at); return { ...x, best: Math.min(now || 1e9, then || 1e9), hard: now || then || 1e9 }; });
+      tiers = nums.map((n) => { const q = mine.filter((x) => x.best <= n); if (!q.length) return { ok: false }; const h = [...q].sort((a, b) => a.hard - b.hard)[0]; // `mine` is in the order of completion
+        return { ok: true, at: q[0].at || 0, x: "Awarded for completing " + h.l.name + (!plat && h.at ? " on " + new Date(h.at).toDateString() : "") + "." }; });
     } else if (G.kind === "count") tiers = counted(list, nums);
     else if (G.kind === "rank") { const r = g.rank[u] || 0; tiers = nums.map((n) => ({ ok: r > 0 && r <= n, at: 0 })); }
     else if (G.kind === "packs") tiers = counted(pk, nums);
     else if (G.kind === "ptier") tiers = nums.map((n) => { const q = pk.filter((x) => PACKTIER.indexOf(x.p.tier) >= n); return q.length ? { ok: true, at: q[0].at || 0 } : { ok: false }; });
     else if (G.kind.charAt(0) === "b") tiers = counted(bk[G.kind.slice(1)] || [], nums);
-    else if (G.kind === "fan") tiers = counted(fanArr, nums).map((t, i) => (t.ok ? { ...t, x: "Awarded for completing " + fanArr.slice(0, nums[i]).map((x) => x.l.name).join(", ") + "." } : t));
+    else if (G.kind === "fan") tiers = counted(fanArr, nums).map((t) => (t.ok ? { ...t, x: "Awarded for completing " + fanOf + "." } : t));
     out[G.k] = { tiers };
   });
   TAGS.forEach((t) => { const arr = list.filter((x) => { const ts = tagsOf(x.l); return t.match.some((m) => ts.indexOf(m) >= 0); }); out[t.k] = { tiers: counted(arr, t.t.map((z) => z[1])) }; });

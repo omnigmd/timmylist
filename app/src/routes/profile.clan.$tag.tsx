@@ -7,6 +7,8 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { get, orNotFound, type Level } from "../lib/api";
 import { GroupProfile, type Group } from "../components/GroupProfile";
 import { meta } from "../lib/meta";
+import { usePageScope } from "../lib/staffMode";
+import { AddMemberTool } from "../lib/onPage";
 
 type Clan = Group & { tag: string | null; name: string | null; description: string | null; leader: string | null };
 
@@ -24,7 +26,7 @@ export const Route = createFileRoute("/profile/clan/$tag")({
 function ClanPage() {
   const { c, platformer, levels } = Route.useLoaderData();
   // AREDL: your own clan's page has a "Clan Settings" button
-  const A = useAuth();
+  const A = useAuth(), edit = usePageScope()("clan_modify") && c.tag ? c.tag : undefined;
   const [mine, setMine] = useState(false);
   useEffect(() => { setMine(false); if (A.user && A.profile) A.call<{ clan?: { tag?: string } | null }>("clanLead", { op: "mine" }).then((j) => setMine(!!j.clan?.tag && j.clan.tag === c.tag), () => {}); }, [A.user, A.profile?.username, c.tag]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -38,8 +40,10 @@ function ClanPage() {
       classic={c}
       platformer={platformer}
       levels={levels}
+      editTag={edit}
       foot={
         <div className="flex flex-col items-center text-center mt-4">
+          {edit && <AddMemberTool key={edit} tag={edit} />}
           {mine && <Button asChild variant="outline" className="m-2"><Link to="/clan"><Settings size={20} className="mr-2" /> Clan Settings</Link></Button>}
           <Button asChild variant="outline" className="m-2"><Link to="/leaderboard" search={((o: { list?: string }) => ({ ...(o.list === "platformer" ? { list: "platformer" } : {}), clan: c.tag || undefined })) as never} preload="intent" preloadDelay={200}><SquareArrowRight size={20} className="mr-2" />Clan members leaderboard</Link></Button>
         </div>

@@ -7,7 +7,7 @@ import { dayTime, useScope, useStaff } from "../lib/staff";
 import { Avatar } from "../components/Avatar";
 import { Load } from "../components/Load";
 import { ListTabs } from "../components/aredl";
-import { NotFoundInline } from "../components/NotFound";
+import { ApiError, NotFoundInline } from "../components/NotFound";
 import { Pager } from "../components/Picker";
 import { RoleTags, ShiftTag, UserTags } from "../components/staff/chips";
 import { useStaffForm } from "../components/staff/form";
@@ -28,7 +28,7 @@ function UserStats() {
     <Panel>
       <ScrollArea className="w-full p-4 lg:h-[calc(100vh-150px)]">
         <div className="flex max-sm:flex-col gap-2"><h1 className="text-secondary-foreground">User statistics</h1><ListTabs value={list} onChange={setList} /></div>
-        {!data ? (q.isError ? <NotFoundInline text={(q.error as Error).message} /> : <div className="p-24"><Load /></div>) : !u ? <NotFoundInline text="This user hasn't reviewed any submissions yet." /> : (
+        {!data ? (q.isError ? <ApiError error={q.error} /> : <div className="p-24"><Load /></div>) : !u ? <NotFoundInline text="This user hasn't reviewed any submissions yet." /> : (
           <>
             <div className="border rounded-xl p-4 px-8 gap-4 flex my-2">
               <Avatar name={u.name} className="size-24 sm:size-32" smallBadge />

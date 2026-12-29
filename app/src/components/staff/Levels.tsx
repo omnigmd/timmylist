@@ -33,7 +33,7 @@ const person = (n: string): StaffUser | null => (n ? { name: n } : null), FULL =
 export const ranked = (all: FullLevel[], platformer: boolean) => all.filter((l) => l.status === "MainList" && l.platformer === platformer);
 type Near = { name: string; position: number; status?: Status } | null;
 const PreviewRow = ({ l }: { l: NonNullable<Near> }) => (
-  <div className="p-1.5 rounded-md my-0.5 flex w-full items-center transition-colors cursor-pointer bg-background-light hover:bg-secondary-light">
+  <div className="p-1.5 rounded-md my-0.5 flex w-full items-center transition-colors cursor-pointer bg-background-light hover:bg-secondary-light focus:bg-primary focus:text-primary-foreground outline-none">
     <p className="w-30 text-center clamp-[text-xl-2xl-clamp] lg:clamp-[text-sm-lg-clamp]">{(l.status ?? "MainList") === "MainList" ? "#" + l.position : "- (#" + l.position + ")"}</p>
     <p className="text-start clamp-[text-xl-2xl-clamp] lg:clamp-[text-sm-lg-clamp] truncate">{l.name}</p>
   </div>
@@ -118,7 +118,7 @@ function EditForm({ level: l, thumbnail, onClose }: { level: FullLevel; thumbnai
         </SheetFields>
         <div className="rounded-xl outline-1 outline-white w-fit mx-4 p-2">
           <Info className="inline w-5 mb-1 text-secondary-foreground" /> Note<br />
-          Verification(s) can be edited on the <Link to="/staff/records" search={{ ...listParam(list) as object, level: { id: l.id, name: l.name } } as never} className="underline text-blue-500 hover:text-blue-700" target="_blank">records page for this level</Link>.
+          Verification(s) can be edited on the <Link to="/staff/records" search={{ ...listParam(list) as object, level: l.id } as never} className="underline text-blue-500 hover:text-blue-700" target="_blank">records page for this level</Link>.
         </div>
         <SheetFooter><form.AppForm><form.SubscribeButton label="Edit level" classname="w-11/12" /></form.AppForm></SheetFooter>
       </form>
@@ -236,7 +236,7 @@ function MoveForm({ level: l, all, onClose }: { level: FullLevel; all: FullLevel
 }
 
 // ---------- Other IDs ----------
-const TYPES = ["BugFix", "GlobedCopy", "Ldm", "StartPos", "Other"];
+const TYPES = ["BugFix", "Ldm", "GlobedCopy", "StartPos", "Other"];
 export function OtherIds({ level: l, onClose }: { level: FullLevel; onClose: () => void }) {
   const [open, setOpen] = useState(false), [edit, setEdit] = useState<LevelCopy | null>(null), [gone, setGone] = useState<LevelCopy | null>(null), del = useStaffSave<{ id: number; copy_id: number }>("adCopyDel", { loading: "Deleting ID...", error: "Failed to delete ID: ", success: "ID deleted successfully" });
   return (
@@ -282,25 +282,26 @@ function CopySheet({ level: l, copy: c, open, onOpenChange }: SheetState & { lev
 // ---------- Notes and Updates ----------
 type Entry = { id: string; t?: string; k?: string; d?: string; x: string; bn?: string; at?: number };
 export type LevelInfo = { updates: Entry[]; notes: Entry[] };
-const NOTE = { public: "PublicNotes", reviewer: "ReviewerNotes", other: "Other" } as Record<string, string>, UPDATE = { buff: "Buff", nerf: "Nerf", balance: "Balance", bugfix: "BugFix", other: "Other" } as Record<string, string>;
+const NOTE = { reviewer: "ReviewerNotes", public: "PublicNotes", other: "Other" } as Record<string, string>, UPDATE = { buff: "Buff", nerf: "Nerf", balance: "Balance", bugfix: "BugFix", other: "Other" } as Record<string, string>;
 const date = (d?: string) => (d ? new Date(d + "T00:00:00").toLocaleDateString() : "N/A");
-export const useInfo = (l: FullLevel | null, on: boolean) => useStaff<LevelInfo>("adGetInfo", { id: l?.id }, on && !!l);
+type OfLevel = { level: Pick<FullLevel, "id"> };
+export const useInfo = (l: Pick<FullLevel, "id"> | null, on: boolean) => useStaff<LevelInfo>("adGetInfo", { id: l?.id }, on && !!l);
 /** "Level Notes" or "Level Updates" on the level's page: a table and a pencil that opens the window */
-export function InfoTable({ level: l, what, info }: { level: FullLevel; what: "note" | "update"; info?: LevelInfo }) {
+export function InfoTable({ level: l, what, info }: OfLevel & { what: "note" | "update"; info?: LevelInfo }) {
   const up = what === "update", [open, setOpen] = useState(false), rows = up ? info?.updates : info?.notes, type = (e: Entry) => (up ? UPDATE[e.t || "other"] : NOTE[e.k || "other"]) || "Other";
-  const cols = [{ head: "Date", cell: (e: Entry) => (up || e.d ? date(e.d) : day(e.at)) }, { head: "Type", cell: type }, { head: up ? "Changelog / Notes" : "Note", cell: (e: Entry) => <p className="whitespace-pre-wrap wrap-break-word">{e.x || "N/A"}</p> }];
+  const when = { head: "Date", cell: (e: Entry) => (up || e.d ? date(e.d) : day(e.at)) }, kind = { head: "Type", cell: type }, note = { head: up ? "Changelog / Notes" : "Note", cell: (e: Entry) => <p className="whitespace-pre-wrap wrap-break-word">{e.x}</p> };
   return (
     <div className="mt-6 mr-4 ml-2 text-left">
       <div className="flex mb-2"><h2 className="transition-colors text-3xl font-medium px-0.5 hover:text-secondary-light">{up ? "Level Updates" : "Level Notes"}</h2><Pencil role="button" tabIndex={0} aria-label={up ? "Edit updates" : "Edit notes"} className="size-6 ml-auto hover:text-secondary-light transition-colors cursor-pointer" onClick={() => setOpen(true)} onKeyDown={(e) => { if (e.key === "Enter") setOpen(true); }} /></div>
-      {!rows ? <div className="p-4"><Load /></div> : rows.length === 0 ? "This level does not have any " + (up ? "updates." : "notes.") : <DataTable rows={rows} id={(e) => e.id} className={{ head: "h-10 px-2", cell: "p-2" }} columns={cols} />}
-      {open && <InfoDialog level={l} up={up} rows={rows || []} cols={[...cols.slice(0, 2), cols[2], { head: "Added by", cell: (e: Entry) => (e.bn ? <UserTags showFullName highContrast item={{ name: e.bn }} /> : "N/A") }]} onClose={() => setOpen(false)} />}
+      {!rows ? <div className="p-4"><Load /></div> : rows.length === 0 ? "This level does not have any " + (up ? "updates." : "notes.") : <DataTable rows={rows} id={(e) => e.id} className={{ head: "clamp-[text-xs-sm-clamp] px-0.5 lg:p-2 bg-transparent hover:!bg-transparent", cell: "px-0.5 py-2 lg:px-2" }} rowClass={() => "bg-transparent hover:!bg-transparent"} columns={[when, kind, note]} />}
+      {open && <InfoDialog level={l} up={up} rows={rows || []} cols={up ? [kind, note, when] : [kind, note, { head: "Added by", cell: (e: Entry) => (e.bn ? <UserTags showFullName highContrast item={{ name: e.bn }} /> : "N/A") }, when]} onClose={() => setOpen(false)} />}
     </div>
   );
 }
-function InfoDialog({ level: l, up, rows, cols, onClose }: { level: FullLevel; up: boolean; rows: Entry[]; cols: { head: string; cell: (e: Entry) => React.ReactNode }[]; onClose: () => void }) {
+function InfoDialog({ level: l, up, rows, cols, onClose }: OfLevel & { up: boolean; rows: Entry[]; cols: { head: string; cell: (e: Entry) => React.ReactNode }[]; onClose: () => void }) {
   const N = up ? "Update" : "Note", what = up ? "update" : "note", [open, setOpen] = useState(false), [edit, setEdit] = useState<Entry | null>(null), [gone, setGone] = useState<Entry | null>(null), del = useStaffSave<Record<string, unknown>>("adInfoDel", { loading: "Deleting " + what + "...", error: "Failed to delete " + what + ": ", success: N + " deleted successfully" });
   return (
-    <Dialog title={up ? "Updates" : "Notes"} className="w-6xl" headClass="pl-3" noScroll onClose={onClose} sub={up ? "Updates for this level. They separate the records before and after it on the level's page, and can say what was nerfed, buffed, balanced or fixed." : "Notes for this level. Notes can be used to provide additional information about the level for reviewers to see on the submissions review page, as well as public notes."}>
+    <Dialog title={up ? "Updates" : "Notes"} className="w-6xl" headClass="pl-3" noScroll onClose={onClose} sub={up ? "Updates that this level has received. They are shown on the level's records page, where they separate the records from before and after the update by its date. The changelog can say what was changed, or what kind of update it is when it doesn't entirely fit one of the types." : "Notes for this level. Notes can be used to provide additional information about the level for reviewers to see on the submissions review page, as well as public notes."}>
       <ScrollArea className="flex-1 min-h-0 mr-1 pr-3">
         <Button disabled={del.isPending} className="my-4" onClick={() => { setEdit(null); setOpen(true); }}><Plus /> Add {N}</Button>
         <DataTable rows={rows} id={(e) => e.id} columns={[...cols, { head: "", cell: (e: Entry) => <div className="flex items-center gap-1"><RowButton tip={"Edit " + N} icon={Pencil} disabled={del.isPending} onClick={() => { setEdit(e); setOpen(true); }} /><RowButton tip={"Delete " + N} icon={Trash} variant="destructive" disabled={del.isPending} onClick={() => setGone(e)} /></div> }]} />
@@ -310,7 +311,7 @@ function InfoDialog({ level: l, up, rows, cols, onClose }: { level: FullLevel; u
     </Dialog>
   );
 }
-function InfoSheet({ level: l, up, entry: e, open, onOpenChange }: SheetState & { level: FullLevel; up: boolean; entry: Entry | null }) {
+function InfoSheet({ level: l, up, entry: e, open, onOpenChange }: SheetState & OfLevel & { up: boolean; entry: Entry | null }) {
   const N = up ? "Update" : "Note", what = up ? "update" : "note", names = up ? UPDATE : NOTE, keys = Object.keys(names), verb = e ? "Updating " : up ? "Adding " : "Creating ";
   const save = useStaffSave<Record<string, unknown>>("adInfoSave", { loading: verb + what + "...", error: "Failed to " + (e ? "update" : up ? "add" : "create") + " " + what + ": ", success: N + (e ? " updated" : up ? " added" : " created") + " successfully" }, () => onOpenChange(false));
   const form = useStaffForm({

@@ -1,0 +1,1 @@
+import{ki as e}from"./index-DzMm9wit.js";var t=e;export{t as component};

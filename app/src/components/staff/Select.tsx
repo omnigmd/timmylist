@@ -8,6 +8,7 @@ import { Box, CloseButton, Dialog } from "../SettingsDialog";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll";
 import { Load } from "../Load";
+import { ApiError } from "../NotFound";
 import { DataTable } from "../ui/table";
 import { TAGS } from "../../lib/tags";
 import { PERMISSIONS, useScope, useStaff, useStaffSave, useUsers, zones, type ClanRef, type LevelTag, type Role, type StaffUser, type Zone } from "../../lib/staff";
@@ -16,10 +17,10 @@ import { ClanTags, LevelTagTags, PermissionTags, UserTags, ZoneTags } from "./ch
 
 type Common<T> = { /** only one can be picked */ single?: boolean; initial: T[]; onSave: (picked: T[]) => void; onClose: () => void };
 
-export function ItemSelector<T>({ title, items, idOf, head, cell, tags, search, per, isLoading, whole, below, single, initial, onSave, onClose }: Common<T> & {
+export function ItemSelector<T>({ title, items, idOf, head, cell, tags, search, per, isLoading, error, whole, below, single, initial, onSave, onClose }: Common<T> & {
   title: string; items: T[]; idOf: (x: T) => string; head: string; cell: (x: T) => ReactNode;
   /** the "Selected ...:" line */ tags?: (picked: T[], drop: (x: T) => void) => ReactNode;
-  /** does this one match what was typed */ search?: (x: T, q: string) => boolean; per?: number; isLoading?: boolean;
+  /** does this one match what was typed */ search?: (x: T, q: string) => boolean; per?: number; isLoading?: boolean; /** the list couldn't be read */ error?: unknown;
   /** something else than a table */ whole?: (picked: T[], flip: (x: T) => void) => ReactNode;
   /** under the table: what was typed, how many were found, and how to pick something else */ below?: (q: string, found: number, pick: (x: T) => void) => ReactNode;
 }) {
@@ -31,7 +32,7 @@ export function ItemSelector<T>({ title, items, idOf, head, cell, tags, search, 
   return (
     <Dialog title={title} onClose={onClose} noScroll headClass="pl-3" footer={<><CloseButton variant="secondary">Cancel</CloseButton><CloseButton onClick={() => onSave(sel)}>Save</CloseButton></>}>
       <ScrollArea className="min-h-0 flex-1 mr-1 pr-3">
-        {whole ? (isLoading ? <Load /> : whole(sel, flip)) : (
+        {error ? <ApiError error={error} /> : whole ? (isLoading ? <Load /> : whole(sel, flip)) : (
           <div className="flex flex-col gap-2">
             <div className="flex flex-col gap-2 lg:gap-0 lg:flex-row lg:justify-between align-items">
               <div className="flex-1">{search && <SearchBar value={q} onChange={(v) => { setQ(v); setPage(1); }} />}</div>
@@ -55,7 +56,7 @@ export function UserSelector({ single, onlyPlaceholder, onlyVerified, showFullNa
   const all = users || (q.data?.users || []).filter((u) => (onlyPlaceholder ? u.placeholder : !onlyVerified || !u.placeholder));
   const make = useStaffSave<{ name: string }, { user: StaffUser }>("adUserAdd", { loading: "Creating placeholder user...", success: "Placeholder user created!", error: "Failed to create placeholder user: " });
   return (
-    <ItemSelector title={"Select user" + s(single)} items={all} idOf={(u) => u.name} head="Name" per={10} isLoading={!users && q.isPending} single={single}
+    <ItemSelector title={"Select user" + s(single)} items={all} idOf={(u) => u.name} head="Name" per={10} isLoading={!users && q.isPending} error={q.error} single={single}
       search={(u, t) => u.name.toLowerCase().includes(t) || (u.username || "").toLowerCase().includes(t)}
       cell={(u) => <UserTags className="bg-transparent text-secondary-foreground" disableClick highContrast item={u} showFullName={showFullName} />}
       tags={(l, drop) => <Picked what={"user" + s(single)}>{l.length ? <UserTags items={l} highContrast disableClick onRemove={drop} showFullName={showFullName} /> : "None"}</Picked>}
@@ -70,14 +71,14 @@ export function UserSelector({ single, onlyPlaceholder, onlyVerified, showFullNa
 export function ClanSelector({ single, ...p }: Common<ClanRef>) {
   const q = useStaff<{ clans: ClanRef[] }>("adGetClans");
   return (
-    <ItemSelector title={"Select clan" + s(single)} items={q.data?.clans || []} idOf={(c) => c.id} head="Name" per={20} isLoading={q.isPending} single={single}
+    <ItemSelector title={"Select clan" + s(single)} items={q.data?.clans || []} idOf={(c) => c.id} head="Name" per={20} isLoading={q.isPending} error={q.error} single={single}
       search={(c, t) => (c.tag + " " + c.name).toLowerCase().includes(t)} cell={(c) => <ClanTags className="bg-transparent text-secondary-foreground" disableClick highContrast showFullName item={c} />}
       tags={(l, drop) => <Picked what={"clan" + s(single)}>{l.length ? <ClanTags disableClick highContrast items={l} onRemove={drop} /> : "None"}</Picked>} {...p} />
   );
 }
 export function RoleSelector({ single, except, ...p }: Common<Role> & { /** for "Inherits From Role": not the role being edited, and only roles that have permissions */ except?: string | true }) {
   const q = useStaff<{ roles: Role[] }>("adGetRoles"), list = (q.data?.roles || []).filter((r) => !r.fixed && r.id !== except && !(except && r.id.startsWith("t:"))).sort((a, b) => b.level - a.level);
-  return <ItemSelector title={"Select Role" + s(single)} items={list} idOf={(r) => r.id} head="Role" isLoading={q.isPending} single={single} cell={(r) => <div className="flex items-center gap-2"><p className="text-secondary-foreground bg-transparent">{r.name}</p></div>} {...p} />;
+  return <ItemSelector title={"Select Role" + s(single)} items={list} idOf={(r) => r.id} head="Role" isLoading={q.isPending} error={q.error} single={single} cell={(r) => <div className="flex items-center gap-2"><p className="text-secondary-foreground bg-transparent">{r.name}</p></div>} {...p} />;
 }
 export function PermissionSelector({ single, allowed, ...p }: Common<string> & { allowed?: (x: string) => boolean }) {
   return (

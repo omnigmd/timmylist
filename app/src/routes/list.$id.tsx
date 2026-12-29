@@ -7,7 +7,7 @@ import { PartnerDialog } from "../components/PartnerDialog";
 import { tagDescription, useTags } from "../lib/tags";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { keepList, pageNo, text, useUrl } from "../lib/url";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useParams } from "@tanstack/react-router";
 import { Collapsible } from "radix-ui";
 import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, Info, MessageCircleWarning, Smartphone } from "lucide-react";
 import { Box, Dialog, Tip } from "../components/SettingsDialog";
@@ -16,7 +16,10 @@ import { cn } from "../lib/cn";
 import { get, orNotFound, type Change, type Level, type LevelDetails, type LevelUpdate, type Record as Rec } from "../lib/api";
 import { VideoIcon } from "../components/VideoIcon";
 import { Pager } from "../components/Picker";
-import { TEXT_SHADOW, tierOf } from "../lib/packs";
+import { TEXT_SHADOW } from "../lib/packs";
+import { usePageScope } from "../lib/staffMode";
+import { LevelIdTool, LevelTables, LevelTools, RemovedLevel } from "../lib/onPage";
+import { Button } from "../components/ui/button";
 import { useAuth } from "../lib/auth";
 import { PLATFORMER_SINCE, timeline } from "../lib/timeMachine";
 import { usePageBackground } from "../components/Background";
@@ -39,8 +42,14 @@ export const Route = createFileRoute("/list/$id")({
     return { meta: meta({ title, description: l?.description?.trim() || "No description was provided for this level yet.", image: l?.thumbnail ?? undefined, imageAlt: "Thumbnail for " + title }) };
   },
   component: LevelPage,
-  notFoundComponent: () => <NotFound text="Level not found" />,
+  notFoundComponent: Missing,
 });
+
+/** a level that was taken off the list still has its page for the staff */
+function Missing() {
+  const { id = "" } = useParams({ strict: false }) as { id?: string }, may = usePageScope();
+  return /^r-?\d+$/.test(id) && may("level_modify") ? <RemovedLevel key={id} id={id} /> : <NotFound text="Level not found" />;
+}
 
 // a level tag; hovering shows AREDL's description of the tag
 function TagTip({ text, children }: { text?: string; children: ReactNode }) {
@@ -211,6 +220,7 @@ function Records({ level }: { level: LevelDetails }) {
   const setPage = (n: number) => setRec((o) => ({ ...o, page: n }));
   const [upds, setUpds] = useState<LevelUpdate[]>([]);
   useEffect(() => { setUpds([]); A.call<{ updates?: LevelUpdate[] }>("lvlInfo", { lv: String(level.id) }).then((r) => setUpds(r.updates || []), () => {}); }, [level.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const may = usePageScope(), staffSearch = { ...(level.platformer ? { list: "platformer" } : {}), level: Number(level.id) } as never;
   const recs = useMemo(() => level.records.filter((r) => !r.is_verification), [level]);
   const shown = recs.filter((r) => !q.trim() || r.submitted_by.name.toLowerCase().includes(q.trim().toLowerCase()));
   const pages = Math.max(1, Math.ceil(shown.length / PER)), rows = shown.slice((page - 1) * PER, page * PER);
@@ -228,6 +238,12 @@ function Records({ level }: { level: LevelDetails }) {
       <div className="w-full h-full bg-background-dark rounded-xl items-center flex flex-col">
         <div className="flex flex-col w-11/12 mt-7 gap-2">
           <h2 className="border-b border-secondary-light pb-2 clamp-[text-xl-2xl-clamp] font-medium">{shown.length ? "Records (" + shown.length + ")" : "No records"}</h2>
+          {may("submission_edit_non_self_claimed") && (
+            <div className="flex gap-2 w-full justify-center">
+              {may("submission_review") && <Link to="/staff/submissions" search={staffSearch}><Button className="w-full gap-2" variant="secondary">Submissions <ExternalLink /></Button></Link>}
+              {may("record_modify") && <Link to="/staff/records" search={staffSearch}><Button className="w-full gap-2" variant="secondary">Records <ExternalLink /></Button></Link>}
+            </div>
+          )}
           {recs.length > 0 && (
             <>
               <SearchBar value={q} key={level.id} onChange={(v) => setRec({ search: v, page: 1 })} />
@@ -248,7 +264,7 @@ function Records({ level }: { level: LevelDetails }) {
                       </div>
                       <div className="flex flex-col flex-1">
                         <UserChip name={x.rec.submitted_by.name} className="py-0.5 px-1 ml-1 clamp-[text-xs-base-clamp] bg-transparent text-secondary-foreground" />
-                        <p className="clamp-[text-xs-base-clamp] text-secondary-light leading-none mb-1 ml-2">{x.rec.completion_time ? fmtTime(x.rec.completion_time) : fmtDate(x.rec.achieved_at)}</p>
+                        <p className="clamp-[text-xs-base-clamp] text-secondary-light leading-none mb-1 ml-2">{x.rec.completion_time && x.rec.completion_time_verified !== false ? fmtTime(x.rec.completion_time) : fmtDate(x.rec.achieved_at)}</p>
                       </div>
                       <div className="flex justify-end gap-2 items-center">
                         {x.rec.mobile && <Tip text="Mobile"><Smartphone aria-label="Mobile" /></Tip>}
@@ -273,7 +289,7 @@ function Records({ level }: { level: LevelDetails }) {
 function LevelPage() {
   const { level, changes, all } = Route.useLoaderData();
   usePageBackground(level.thumbnail);
-  const allTags = useTags(!!level.platformer);
+  const allTags = useTags(!!level.platformer), may = usePageScope();
   const copies = level.custom_copies || [], listed = copies.filter((c) => c.published !== false), allowed = listed.filter((c) => c.status !== "Banned").length;
   const idl = useIdl(!!level.legacy && !level.platformer).find((l) => l.name === level.name), idlPos = idl ? (level.legacy ? idl.position : idl.formerRank) ?? -1 : -1;
   // AREDL: a level without an NLW tier shows its estimated placement while it is pending, and no box at all once it is placed
@@ -297,7 +313,10 @@ function LevelPage() {
       <div className="flex shrink-0 snap-start w-screen lg:shrink lg:basis-2/4 lg:min-w-0 lg:w-max lg:snap-none lg:flex-col lg:flex-2">
         <div className="flex flex-col items-center w-full h-full bg-background-dark rounded-2xl clamp-[p-3-5-clamp]">
           <div className="flex flex-col items-start w-full">
-            <h1 className="flex justify-between border-b text-secondary-foreground border-secondary-light pb-2 w-full text-4xl box-border overflow-hidden text-ellipsis font-medium mb-2">{level.name}</h1>
+            <h1 className="flex justify-between border-b text-secondary-foreground border-secondary-light pb-2 w-full text-4xl box-border overflow-hidden text-ellipsis font-medium mb-2">
+              {level.name}
+              {(may("level_modify") || may("level_tags_modify")) && <LevelTools key={level.id} id={level.id} name={level.name} upcoming={level.upcoming} thumbnail={level.thumbnail} />}
+            </h1>
           </div>
           <ScrollArea className="h-[calc(100vh-220px)] w-full">
               <div className="flex flex-col items-start w-full">
@@ -309,7 +328,7 @@ function LevelPage() {
                     <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
                       {level.packs.length ? level.packs.map((p) => (
                         <Link key={p.name} to="/packs/$id" params={{ id: p.name }} search={keepList}>
-                          <div className="group rounded-sm px-2 py-1 bg-background-light text-secondary-foreground hover:opacity-90 cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors" style={{ background: tierOf(p.tier).bg, textShadow: TEXT_SHADOW }}><p>{p.name}</p></div>
+                          <div className="group rounded-sm px-2 py-1 bg-background-light text-secondary-foreground hover:opacity-90 cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors" style={{ background: p.tier_color, textShadow: TEXT_SHADOW }}><p>{p.name}</p></div>
                         </Link>
                       )) : <p className="text-secondary-foreground" />}
                     </div>
@@ -332,7 +351,7 @@ function LevelPage() {
                 <div className="flex mr-4 mb-2">
                   <Stat label="LEVEL ID">
                     <div className="flex flex-col items-center">
-                      <span className={cn(VAL, listed.length > 0 && "leading-none")}>{level.level_id ?? "-"}</span>
+                      <span className={cn(VAL, listed.length > 0 && "leading-none")}>{level.level_id ?? "-"}{may("level_custom_copies_modify") && !level.upcoming && <LevelIdTool key={level.id} id={level.id} />}</span>
                       {!!listed.length && <button type="button" onClick={() => setShowCopies(true)} className="w-fit clamp-[text-2xs-lg-clamp] font-medium leading-tight border-b-2 text-secondary-light hover:text-secondary-foreground transition-colors cursor-pointer">{allowed ? "+ " + allowed + " custom cop" + (allowed > 1 ? "ies" : "y") : "Show banned copies"}</button>}
                     </div>
                   </Stat>
@@ -366,6 +385,7 @@ function LevelPage() {
                       ))}
                     </div>
                   </ScrollArea>
+                {(may("level_notes_modify") || may("level_updates_modify")) && !level.upcoming && <LevelTables key={level.id} id={level.id} />}
                 <PositionHistory level={level} all={all} changes={changes} />
               </div>
             </ScrollArea>

@@ -7,7 +7,7 @@ import type { Level } from "../lib/api";
 import { Avatar } from "../components/Avatar";
 import { Load } from "../components/Load";
 import { ListTabs, Tabs } from "../components/aredl";
-import { NotFoundInline } from "../components/NotFound";
+import { ApiError } from "../components/NotFound";
 import { useStaffForm } from "../components/staff/form";
 import { FilterBar, Panel, listParam, paged, useFilters } from "../components/staff/parts";
 import { Daily, Distribution, Donut, Numbers, Scatter, TopLevels, bucket, count, days, none, showDay, useStats, utcDay, type Counted, type Decision, type GroupBy, type Grouping, type Totals, type Who } from "../components/staff/Charts";
@@ -45,7 +45,7 @@ function StatsPage() {
             <Tabs size="md" className="max-sm:[&>[role=tablist]]:grid max-sm:[&>[role=tablist]]:grid-cols-2 max-sm:[&>[role=tablist]]:gap-y-0" value={tab} onChange={setTab} tabs={[{ value: "submissions", label: "Current Queue" }, { value: "records", label: "All records" }, { value: "daily", label: "Per-day stats" }, { value: "leaderboard", label: "Mod Leaderboard" }]} />
           </div>
         </div>
-        {!data ? (q.isError ? <NotFoundInline text={(q.error as Error).message} /> : <div className="p-24"><Load /></div>)
+        {!data ? (q.isError ? <ApiError error={q.error} /> : <div className="p-24"><Load /></div>)
           : tab === "submissions" ? view(data.inQueue, "submissions") : tab === "records" ? view(data.byLevel, "records") : tab === "daily" ? <PerDay data={data} levels={data.levels as Level[]} /> : <Reviewers data={data} list={list} />}
       </ScrollArea>
     </Panel>

@@ -9,7 +9,7 @@ import type { Level } from "../lib/api";
 import { Load } from "../components/Load";
 import { Pager } from "../components/Picker";
 import { ListTabs, Tabs } from "../components/aredl";
-import { NotFoundInline } from "../components/NotFound";
+import { ApiError } from "../components/NotFound";
 import { Confirm, Dialog } from "../components/SettingsDialog";
 import { FieldsDisabledProvider, submits } from "../components/useAppForm";
 import { useStaffForm } from "../components/staff/form";
@@ -73,7 +73,7 @@ function SubmissionSettings() {
   return (
     <div className="flex flex-col gap-4 py-4 items-center w-full">
       <ListTabs value={list} onChange={setList} />
-      {v ? <SettingsForm key={list + JSON.stringify(v)} list={list} v={v} /> : <div className="p-12">{q.isError ? <NotFoundInline text={(q.error as Error).message} /> : <Load />}</div>}
+      {v ? <SettingsForm key={list + JSON.stringify(v)} list={list} v={v} /> : <div className="p-12">{q.isError ? <ApiError error={q.error} /> : <Load />}</div>}
     </div>
   );
 }

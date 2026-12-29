@@ -146,12 +146,3 @@ export const packInfoNode = ({ pack, tier, thumbs }) =>
       ListOfLevelsNode(pack.levels, thumbs, "LEVELS IN THIS PACK"),
     ],
   });
-// AREDL's pack tiers (the same names and gradients as app/src/lib/packs.ts)
-export const TIERS = {
-  iron: { name: "Iron Tier", color: "linear-gradient(25deg, rgba(186,169,175,1) 0%, rgba(246,246,246,1) 50%, rgba(186,169,175,1) 100%)" },
-  silver: { name: "Gold Tier", color: "linear-gradient(25deg, rgba(255,155,92,1) 0%, rgba(255,239,128,1) 50%, rgba(255,155,92,1) 100%)" },
-  cobalt: { name: "Ruby Tier", color: "linear-gradient(25deg, rgba(219,46,79,1) 0%, rgba(248,132,103,1) 50%, rgba(219,46,79,1) 100%)" },
-  sapphire: { name: "Sapphire Tier", color: "linear-gradient(25deg, rgba(84,54,208,1) 0%, rgba(81,162,227,1) 50%, rgba(84,54,208,1) 100%)" },
-  pearl: { name: "Pearl Tier", color: "linear-gradient(25deg, rgba(211,142,103,1) 0%, rgba(252,222,182,1) 50%, rgba(211,142,103,1) 100%)" },
-  diamond: { name: "Diamond Tier", color: "linear-gradient(25deg, rgba(136,181,255,1) 0%, rgba(237,254,255,1) 45%, rgba(255,255,255,1) 50%, rgba(226,246,255,1) 55%, rgba(136,181,255,1) 100%)" },
-};

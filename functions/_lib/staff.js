@@ -9,6 +9,8 @@ import { loadModel, loadPts, isPlat, ptsOf } from "./data.js";
 import { mergeSummary, planMerge } from "./merge.js";
 import { LIST_FIELDS } from "./store.js";
 import { catalog } from "./badges.js";
+import { okColor, tierIn, tiersOn } from "./tiers.js";
+import { bountyState } from "./bounties.js";
 
 const low = (s) => String(s == null ? "" : s).trim().toLowerCase();
 const arr = (v) => (Array.isArray(v) ? v : []);
@@ -196,7 +198,7 @@ export function staffActions(H) {
       }
       // accepted or denied
       const again = s.where === "decided" && s.status === to, tuid = s.uid || "noacc_" + low(was.user).replace(/[^a-z0-9_-]/g, "_");
-      if (to === "Accepted" && (!again || changed)) await fsSaveAll(sa, [["approved/s" + sid(), [[["lvl"], was.lvl], [["user"], oneLine(was.user, 30)], [["video"], d.video], [["ts"], now], [["by"], name], [["dev"], d.dev === "Mobile" ? "Mobile" : "PC"], ...(d.ct ? [[["ct"], d.ct]] : [])]]]);
+      if (to === "Accepted" && (!again || changed)) await fsSaveAll(sa, [["approved/s" + sid(), [[["lvl"], was.lvl], [["user"], oneLine(was.user, 30)], [["video"], d.video], [["ts"], now], [["by"], name], [["dev"], d.dev === "Mobile" ? "Mobile" : "PC"], ...(d.ct ? [[["ct"], d.ct]] : []), ...(was.ts ? [[["sa"], was.ts]] : [])]]]);
       const src = { lvl: was.lvl, user: was.user, uid: s.uid, by: s.by || was.user, video: d.video, raw: d.raw, dev: d.dev, mod: d.mod, cid: d.cid, ct: d.ct, notes: was.notes, ts: was.ts };
       if (again) await fsSet(sa, "recuser/" + tuid, [[["d", id, "r"], nRn], ...(changed ? [[["d", id, "v"], d.video], [["d", id, "raw"], d.raw], [["d", id, "dev"], d.dev], [["d", id, "mod"], d.mod], [["d", id, "cid"], d.cid], [["d", id, "ct"], d.ct || undefined]] : [])]);
       else await recDecideCore(sa, { id, decision: FROM_STATUS[to], reason: nRn, ln: (l && l.name) || "" }, uid, name, c.defer, c.bot, { src, pn: nPn, tuid, q: viaQueue });
@@ -250,13 +252,13 @@ export function staffActions(H) {
   // ---------- records ----------
   const recId = (r) => r.lvl + "~" + low(r.user);
   const recBy = (M, id) => { const i = String(id || "").indexOf("~"); return i > 0 ? record(M, String(id).slice(0, i), String(id).slice(i + 1)) : null; };
-  const recRow = (M, r) => { const l = lvOf(M, r.lvl); return { id: recId(r), level: levelRef(l, r.lvl), user: user(r.user), created: +r.cr || +r.at || 0, updated: +r.up || +r.at || 0, achieved: +r.at || 0, mobile: r.dev === "Mobile", ct: +r.ct || 0, video: String(r.video || ""), hidden: !!r.hv, verification: !!l && low(l.verifier) === low(r.user) }; };
+  const recRow = (M, r) => { const l = lvOf(M, r.lvl); return { id: recId(r), level: levelRef(l, r.lvl), user: user(r.user), created: +r.cr || +r.at || 0, updated: +r.up || +r.at || 0, achieved: +r.at || 0, mobile: r.dev === "Mobile", ct: +r.ct || 0, ct_verified: r.cv !== false, video: String(r.video || ""), hidden: !!r.hv, verification: !!l && low(l.verifier) === low(r.user) }; };
   /** what the records form sends: checked, in the names the records are saved with */
   const recIn = (b, l) => {
     const v = lim(b.video, 400); if (v && !okVideo(v)) throw bad("Enter a valid completion link.");
     const ct = okTime(b.ct); if (isPlat(l) && !ct) throw bad("Completion time is required for platformer records.");
     const at = Math.round(Number(b.achieved) || 0); if (at && (at < 0 || at > Date.now() + DAY)) throw bad("The achieved date can't be in the future.");
-    return { video: v.slice(0, 300), dev: b.mobile ? "Mobile" : "PC", ct, at, hv: !!b.hidden };
+    return { video: v.slice(0, 300), dev: b.mobile ? "Mobile" : "PC", ct, at, hv: !!b.hidden, cv: b.ct_verified !== false };
   };
   const verifierWrites = (M, l, name, on) => { // "Verification": this record is the level's verification
     const mine = low(l.verifier) === low(name); if (on === mine) return [];
@@ -280,14 +282,14 @@ export function staffActions(H) {
       const who = old ? old.user : oneLine(body.user, 30).trim(); if (!who) throw bad("No submitter selected.");
       if (!old && record(M, l.id, who)) throw bad(who + " already has a record on " + l.name + ".", 409);
       const v = recIn(body, l), now = Date.now(), W = [], add = (e) => W.push(["approved/s" + sid() + W.length, [[["lvl"], l.id], [["user"], who], [["by"], name], ...e]]);
-      if (!old) add([[["video"], v.video], [["ts"], now], [["dev"], v.dev], ...(v.ct ? [[["ct"], v.ct]] : []), ...(v.at ? [[["at"], v.at]] : []), ...(v.hv ? [[["hv"], true]] : [])]);
+      if (!old) add([[["video"], v.video], [["ts"], now], [["dev"], v.dev], ...(v.ct ? [[["ct"], v.ct]] : []), ...(v.at ? [[["at"], v.at]] : []), ...(v.hv ? [[["hv"], true]] : []), ...(v.cv ? [] : [[["cv"], false]])]);
       else {
-        add([[["video"], v.video], ...(v.video ? [] : [[["nv"], true]]), [["ts"], now], [["dev"], v.dev], [["hv"], v.hv], ...(v.ct ? [[["ct"], v.ct]] : [])]);
+        add([[["video"], v.video], ...(v.video ? [] : [[["nv"], true]]), [["ts"], now], [["dev"], v.dev], [["hv"], v.hv], ...(v.ct ? [[["ct"], v.ct]] : []), ...(body.ct_verified === undefined ? [] : [[["cv"], v.cv]])]);
         if (v.at && v.at !== (+old.at || 0)) add([[["dt"], true], [["at"], v.at], [["ts"], now + 1]]);
       }
       if (body.verification !== undefined) W.push(...verifierWrites(M, l, who, !!body.verification));
       await fsSaveAll(sa, W); await refresh(c);
-      const was = old && recRow(M, old), diff = {}; for (const [k, a, b] of old ? [["video_url", was.video, v.video], ["mobile", was.mobile, v.dev === "Mobile"], ["completion_time", was.ct, v.ct || was.ct], ["achieved_at", was.achieved, v.at || was.achieved], ["hide_video", was.hidden, v.hv], ["is_verification", was.verification, body.verification === undefined ? was.verification : !!body.verification]] : []) if (a !== b) diff[k] = [k === "achieved_at" && a ? new Date(a).toISOString() : a, k === "achieved_at" && b ? new Date(b).toISOString() : b];
+      const was = old && recRow(M, old), diff = {}; for (const [k, a, b] of old ? [["video_url", was.video, v.video], ["mobile", was.mobile, v.dev === "Mobile"], ["completion_time", was.ct, v.ct || was.ct], ["completion_time_verified", was.ct_verified, body.ct_verified === undefined ? was.ct_verified : v.cv], ["achieved_at", was.achieved, v.at || was.achieved], ["hide_video", was.hidden, v.hv], ["is_verification", was.verification, body.verification === undefined ? was.verification : !!body.verification]] : []) if (a !== b) diff[k] = [k === "achieved_at" && a ? new Date(a).toISOString() : a, k === "achieved_at" && b ? new Date(b).toISOString() : b];
       await c.defer(old ? modLog(sa, name, "recEdit", who, l.name, { list: listOf(l), diff }) : auditPost(c, "recAdd", who, l.name, { list: listOf(l), diff: { video_url: [null, v.video] } }));
       return { id: l.id + "~" + low(who) };
     },
@@ -843,23 +845,70 @@ export function staffActions(H) {
     async adInfoDel(c) { const b = c.body, up = b.what === "update", key = up ? "u" : "n"; c.need(up ? "level_updates_modify" : "level_notes_modify"); const l = lvOf(await model(c), b.id), doc = l ? (await fsGet(c.sa, "levelinfo/" + l.id)) || {} : {}, old = (doc[key] || {})[String(b.one)]; if (!old) return { gone: true }; await fsSet(c.sa, "levelinfo/" + l.id, [[[key, String(b.one)], undefined]]); await c.defer(modLog(c.sa, c.name, up ? "updDel" : "noteDel", l.name, old.t || old.k || "", { list: listOf(l), diff: { [up ? "changelog" : "note"]: [old.x || "", null] } })); return {}; },
   });
 
-  // ---------- packs, pending levels, badges ----------
-  const TIERS = ["iron", "silver", "cobalt", "sapphire", "pearl", "diamond"], hex = (v) => (/^#[0-9a-f]{6}$/i.test(String(v || "")) ? String(v).toLowerCase() : "");
-  const packOut = (M, k) => ({ name: String(k.name || ""), tier: k.tier || "iron", color: hex(k.color), description: String(k.desc || ""), levels: arr(k.levels).map((i) => M.lvById.get(i)).filter(Boolean).map((l) => levelRef(l)), gone: arr(k.levels).filter((i) => !M.lvById.has(i)).length }), soonOut = (x) => ({ name: String(x.name || ""), verifier: String(x.by || ""), note: String(x.note || ""), estimate: String(x.est || "") });
+  // ---------- packs and their tiers, bounties, pending levels, badges ----------
+  // approved/cfg_packs { packs: [{ name, tier, color, desc, levels: [ids] }], tiers: { classic: [{ id, name, color, placement }], platformer: [...] } (see tiers.js) }
+  const hex = (v) => (/^#[0-9a-f]{6}$/i.test(String(v || "")) ? String(v).toLowerCase() : "");
+  const packOut = (M, k) => { const lv = arr(k.levels).map((i) => M.lvById.get(i)).filter(Boolean); return { name: String(k.name || ""), tier: tierIn(M.tiers[listOf(lv[0])], k.tier).id, color: hex(k.color), description: String(k.desc || ""), levels: lv.map((l) => levelRef(l)), gone: arr(k.levels).length - lv.length }; }, soonOut = (x) => ({ name: String(x.name || ""), verifier: String(x.by || ""), note: String(x.note || ""), estimate: String(x.est || "") });
+  /** the name, description and levels of a pack form, checked */
+  function packForm(M, b) {
+    const n = oneLine(b.name, 61).trim(), lv = [...new Set(arr(b.levels).map((i) => lvOf(M, i)).filter(Boolean))];
+    if (!n) throw bad("No pack name provided."); if (n.length > 60) throw bad("Pack names are at most 60 characters."); if (/[<>]/.test(n)) throw bad("Pack names can't use < or >."); if (!lv.length) throw bad("Select the levels of the pack."); if (lv.some((l) => isPlat(l) !== isPlat(lv[0]))) throw bad("The levels of a pack have to be on the same list.");
+    return { n, lv, list: listOf(lv[0]), v: { name: n, levels: lv.map((l) => l.id), desc: lim(b.description, 300) } };
+  }
+  const BOUNTY_KINDS = ["bounty", "weekly", "monthly", "event"], BOUNTY_LEVELS = ["easy", "medium", "hard"], Cap = (s) => s[0].toUpperCase() + s.slice(1);
+  const bountyOut = (M, b) => { const s = bountyState(M, b); return s ? { id: String(b.id), type: Cap(BOUNTY_KINDS.includes(b.kind) ? b.kind : "bounty"), difficulty: Cap(BOUNTY_LEVELS.includes(b.diff) ? b.diff : "medium"), level: levelRef(s.level), start: +b.ts || 0, end: +b.until || null, target: +b.goal || null, is_target_public: !b.hg, completions: s.done.length } : null; };
+  const editBounties = (c, fn) => fsEdit(c.sa, "approved/cfg_bounties", async (doc) => { const all = await fn(JSON.parse(JSON.stringify((doc && arr(doc.list)) || []))); return all ? [[["cfg"], "bounties"], [["list"], all], [["ts"], Date.now()]] : null; });
+  const tierName = (M, list, id) => tierIn(M.tiers[list], id).name, taken = (n) => bad("There already is a pack called " + n + ".", 409, "taken");
   Object.assign(ACT, {
-    async adGetPacks(c) { c.need("pack_modify"); const M = await model(c); return { packs: arr(M.packsRaw).filter((k) => k && k.name).map((k) => packOut(M, k)) }; },
+    async adGetPacks(c) { if (!c.st.perms.has("pack_tier_modify")) c.need("pack_modify"); const M = await model(c); return { packs: arr(M.packsRaw).filter((k) => k && k.name).map((k) => packOut(M, k)), tiers: M.tiers }; },
     async adPackSave(c) { // { was?, name, tier, color, description, levels: [ids] }
-      c.need("pack_modify"); slow(c, "pack", 60); const b = c.body, M = await model(c), n = oneLine(b.name, 61).trim(), tier = TIERS.includes(b.tier) ? b.tier : "", lv = [...new Set(arr(b.levels).map((i) => lvOf(M, i)).filter(Boolean))]; let was = null;
-      if (!n) throw bad("No pack name provided."); if (n.length > 60) throw bad("Pack names are at most 60 characters."); if (/[<>]/.test(n)) throw bad("Pack names can't use < or >."); if (!tier) throw bad("No pack tier selected."); if (!lv.length) throw bad("Select the levels of the pack."); if (lv.some((l) => isPlat(l) !== isPlat(lv[0]))) throw bad("The levels of a pack have to be on the same list.");
-      const v = { name: n, tier, levels: lv.map((l) => l.id), desc: lim(b.description, 300), color: hex(b.color) };
-      await editList(c, "packs", () => arr(M.packsRaw), (l) => { const i = b.was ? l.findIndex((k) => low(k.name) === low(b.was)) : -1; if (b.was && i < 0) throw fail(404, "gone", "That pack no longer exists."); if (l.some((k, j) => j !== i && low(k.name) === low(n))) throw bad("There already is a pack called " + n + ".", 409, "taken"); was = i >= 0 ? l[i] : null; if (i >= 0) l[i] = Object.assign({}, l[i], v); else l.push(v); return l; });
-      await refresh(c); const names = (ids) => arr(ids).map((i) => (lvOf(M, i) || {}).name || String(i)), diff = {}; for (const [k, a, z] of [["name", was && was.name, n], ["tier", was && (was.tier || "iron"), tier], ["color", was && hex(was.color), v.color], ["description", was && (was.desc || ""), v.desc], ["levels", was && names(was.levels), names(v.levels)]]) if (JSON.stringify(a) !== JSON.stringify(z)) diff[k] = [was ? a : null, z];
+      c.need("pack_modify"); slow(c, "pack", 60); const b = c.body, M = await model(c), { n, lv, list, v } = packForm(M, b), tier = M.tiers[list].find((x) => x.id === b.tier); let was = null; if (!tier) throw bad("No pack tier selected.");
+      Object.assign(v, { tier: tier.id, color: hex(b.color) });
+      await editList(c, "packs", () => arr(M.packsRaw), (l) => { const i = b.was ? l.findIndex((k) => low(k.name) === low(b.was)) : -1; if (b.was && i < 0) throw fail(404, "gone", "That pack no longer exists."); if (l.some((k, j) => j !== i && low(k.name) === low(n))) throw taken(n); was = i >= 0 ? l[i] : null; if (i >= 0) l[i] = Object.assign({}, l[i], v); else l.push(v); return l; });
+      await refresh(c); const names = (ids) => arr(ids).map((i) => (lvOf(M, i) || {}).name || String(i)), diff = {}; for (const [k, a, z] of [["name", was && was.name, n], ["tier", was && tierName(M, list, was.tier), tier.name], ["color", was && hex(was.color), v.color], ["description", was && (was.desc || ""), v.desc], ["levels", was && names(was.levels), names(v.levels)]]) if (JSON.stringify(a) !== JSON.stringify(z)) diff[k] = [was ? a : null, z];
       await c.defer(modLog(c.sa, c.name, was ? "packEdit" : "packAdd", n, "", { list: listOf(lv[0]), diff })); return {};
     },
-    async adPackDel(c) { c.need("pack_modify"); slow(c, "pack", 60); const M = await model(c); let k = null; await editList(c, "packs", () => arr(M.packsRaw), (l) => { k = l.find((x) => low(x.name) === low(c.body.name)); return k ? l.filter((x) => x !== k) : null; }); if (k) { await refresh(c); const o = packOut(M, k); await c.defer(modLog(c.sa, c.name, "packDel", o.name, "", { list: o.levels[0] && o.levels[0].platformer ? "platformer" : "classic", diff: { tier: [o.tier, null], levels: [o.levels.map((l) => l.name), null] } })); } return {}; },
+    // "New pack tier" and "Edit pack tier": { id?, list, name, color, placement, pack?: { name, description, levels }: the first pack of a new tier }
+    async adTierSave(c) {
+      c.need("pack_tier_modify"); slow(c, "tier", 30); const b = c.body, M = await model(c), list = b.list === "platformer" ? "platformer" : "classic", n = oneLine(b.name, 101).trim(), color = okColor(b.color), at = Math.round(Number(b.placement)), id = b.id ? String(b.id) : "t" + sid(); let was = null, first = null;
+      if (!n) throw bad("No tier name provided."); if (n.length > 100) throw bad("Tier names are at most 100 characters."); if (/[<>]/.test(n)) throw bad("Tier names can't use < or >."); if (!color) throw bad("Select the color of the tier."); if (!(at >= 1 && at <= 1000)) throw bad("The placement order has to be at least 1.");
+      if (!b.id) { c.need("pack_modify"); first = packForm(M, b.pack || {}); if (first.list !== list) throw bad("The levels of the pack have to be on the same list as its tier."); }
+      await fsEdit(c.sa, "approved/cfg_packs", (doc) => {
+        const all = tiersOn(doc && doc.tiers, list), i = b.id ? all.findIndex((x) => x.id === id) : -1, v = { id, name: n, color, placement: at }; if (b.id && i < 0) throw fail(404, "gone", "That pack tier no longer exists.");
+        was = i >= 0 ? all[i] : null; if (i >= 0) all[i] = v; else all.push(v);
+        const packs = first && JSON.parse(JSON.stringify(doc && Array.isArray(doc.packs) ? doc.packs : arr(M.packsRaw))); if (packs) { if (packs.some((k) => low(k.name) === low(first.n))) throw taken(first.n); packs.push(Object.assign(first.v, { tier: id, color: "" })); }
+        return [[["cfg"], "packs"], [["tiers", list], all], ...(packs ? [[["packs"], packs]] : []), [["ts"], Date.now()]];
+      });
+      await refresh(c); const diff = {}; for (const [k, z] of [["name", n], ["color", color], ["placement", at]]) if (!was || was[k] !== z) diff[k] = [was ? was[k] : null, z];
+      await c.defer((async () => { await modLog(c.sa, c.name, was ? "tierEdit" : "tierAdd", n, "", { list, diff }); if (first) await modLog(c.sa, c.name, "packAdd", first.n, "", { list, diff: { name: [null, first.n], tier: [null, n], levels: [null, first.lv.map((l) => l.name)] } }); })()); return { id };
+    },
+    async adTierDel(c) { // { id, list }
+      c.need("pack_tier_modify"); slow(c, "tier", 30); const M = await model(c), list = c.body.list === "platformer" ? "platformer" : "classic", id = String(c.body.id || ""), t = M.tiers[list].find((x) => x.id === id); if (!t) return { gone: true };
+      const inside = arr(M.packsRaw).map((k) => packOut(M, k)).filter((k) => k.levels.length && listOf(M.lvById.get(k.levels[0].id)) === list && k.tier === id); if (inside.length) throw bad("There " + (inside.length > 1 ? "are still " + inside.length + " packs" : "is still 1 pack") + " in it. Delete or move " + (inside.length > 1 ? "them" : "it") + " first.", 409, "used");
+      if (M.tiers[list].length < 2) throw bad("There has to be at least one pack tier.", 409, "last");
+      await fsEdit(c.sa, "approved/cfg_packs", (doc) => [[["cfg"], "packs"], [["tiers", list], tiersOn(doc && doc.tiers, list).filter((x) => x.id !== id)], [["ts"], Date.now()]]);
+      await refresh(c); await c.defer(modLog(c.sa, c.name, "tierDel", t.name, "", { list, diff: { color: [t.color, null], placement: [t.placement, null] } })); return {};
+    },
+    async adPackDel(c) { c.need("pack_modify"); slow(c, "pack", 60); const M = await model(c); let k = null; await editList(c, "packs", () => arr(M.packsRaw), (l) => { k = l.find((x) => low(x.name) === low(c.body.name)); return k ? l.filter((x) => x !== k) : null; }); if (k) { await refresh(c); const o = packOut(M, k); await c.defer(modLog(c.sa, c.name, "packDel", o.name, "", { list: o.levels[0] && o.levels[0].platformer ? "platformer" : "classic", diff: { tier: [tierName(M, listOf(M.lvById.get((o.levels[0] || {}).id)), o.tier), null], levels: [o.levels.map((l) => l.name), null] } })); } return {}; },
     async adPackMove(c) { // the order the packs are shown in: { name, to: its new place, from 0 }
       c.need("pack_modify"); slow(c, "pack", 60); const M = await model(c); await editList(c, "packs", () => arr(M.packsRaw), (l) => { const i = l.findIndex((x) => low(x.name) === low(c.body.name)), to = Math.max(0, Math.min(l.length - 1, Math.round(Number(c.body.to)))); if (i < 0 || !(to >= 0) || i === to) return null; const [k] = l.splice(i, 1); l.splice(to, 0, k); return l; }); await refresh(c); return {};
     },
+    // the Bounty Board: approved/cfg_bounties { list } (see bounties.js)
+    async adGetBounties(c) { c.need("bounty_manage"); const M = await model(c); return { bounties: arr(M.bounties).filter((b) => b && b.id).map((b) => bountyOut(M, b)).filter(Boolean) }; },
+    async adBountySave(c) { // "Post Bounty" and "Edit Bounty": { id?, type, difficulty, level, start, end, target, is_target_public }
+      c.need("bounty_manage"); slow(c, "bounty", 30); const b = c.body, M = await model(c), l = lvOf(M, b.level), kind = low(b.type), diff0 = low(b.difficulty), start = Math.round(Number(b.start)), end = b.end ? Math.round(Number(b.end)) : 0, goal = b.target === null || b.target === undefined || b.target === "" ? 0 : Number(b.target), id = b.id ? String(b.id) : "b" + sid(); let was = null;
+      if (!BOUNTY_KINDS.includes(kind)) throw bad("No bounty type selected."); if (!BOUNTY_LEVELS.includes(diff0)) throw bad("No bounty difficulty selected."); if (!l) throw bad("No level selected.");
+      if (!(start > Date.UTC(2000, 0, 1) && start < Date.now() + 1500 * DAY)) throw bad("No start date selected."); if (end && !(end > start)) throw bad("End date must be after start date."); if (goal && !(Number.isInteger(goal) && goal > 0 && goal <= 100000)) throw bad("Target submissions must be a positive integer.");
+      const v = { id, kind, diff: diff0, lvl: l.id, ts: start, until: end, goal, hg: !b.is_target_public, dated: true };
+      await editBounties(c, (all) => { const i = b.id ? all.findIndex((x) => String(x.id) === id) : -1; if (b.id && i < 0) throw fail(404, "gone", "That bounty no longer exists."); was = i >= 0 ? all[i] : null; if (i >= 0) all[i] = Object.assign({}, all[i], v); else all.push(Object.assign(v, { by: c.name })); return all; });
+      await refresh(c); const say = (x) => { const o = bountyOut(M, x); return { bounty_type: o ? o.type : x.kind, bounty_difficulty: o ? o.difficulty : x.diff, level: o ? o.level.name : "", start_date: new Date(+x.ts || 0).toISOString(), end_date: +x.until ? new Date(+x.until).toISOString() : null, target_submissions: +x.goal || null, is_target_public: !x.hg }; }, A = was ? say(was) : {}, Z = say(v), diff = {}; for (const k of Object.keys(Z)) if (A[k] !== Z[k]) diff[k] = [was ? A[k] : null, Z[k]];
+      await c.defer(modLog(c.sa, c.name, was ? "bountyEdit" : "bountyAdd", l.name, Z.bounty_type, { list: listOf(l), diff })); return { id };
+    },
+    async adBountyDel(c) {
+      c.need("bounty_manage"); slow(c, "bounty", 30); const M = await model(c); let was = null; await editBounties(c, (all) => { was = all.find((x) => String(x.id) === String(c.body.id)); return was ? all.filter((x) => x !== was) : null; }); if (!was) return { gone: true };
+      await refresh(c); const l = lvOf(M, was.lvl), o = bountyOut(M, was); await c.defer(modLog(c.sa, c.name, "bountyDel", (l && l.name) || "", o ? o.type : String(was.kind || ""), { list: listOf(l), diff: { bounty_difficulty: [o ? o.difficulty : was.diff, null] } })); return {};
+    },
+    async adBountySync(c) { c.need("bounty_manage"); slow(c, "sync", 6); await refresh(c); const M = await model(c), b = arr(M.bounties).find((x) => String(x.id) === String(c.body.id)); if (!b) throw fail(404, "gone", "That bounty no longer exists."); return { completions: (bountyState(M, b) || { done: [] }).done.length }; }, // they are counted from the records, so this reads the records again
     async adGetSoon(c) { c.need("level_modify"); const M = await model(c); return { soon: arr(M.soonRaw).filter((x) => x && x.name).map(soonOut) }; },
     async adSoonSave(c) { // { was?, name, verifier, note, estimate }: a level that isn't finished yet, only shown in the Pending list
       c.need("level_modify"); slow(c, "soon", 60); const b = c.body, M = await model(c), n = oneLine(b.name, 61).trim(), v = { name: n, by: okName(b.verifier, "verifier"), note: lim(b.note, 300), est: NLWE.includes(b.estimate) ? b.estimate : "" }; let was = null; if (!n) throw bad("No level name provided."); if (n.length > 60) throw bad("Level names are at most 60 characters."); if (M.LEVELS.some((l) => low(l.name) === low(n))) throw bad(n + " is already on the list.", 409, "taken");
@@ -873,15 +922,15 @@ export function staffActions(H) {
       for (const k of Object.keys(M.grants || {})) for (const code of Object.keys(M.grants[k] || {})) { const g = M.grants[k][code]; if (g) out.push({ name: nm.get(k) || k, code, tier: Number(g.i) || 0, t: Number(g.t) || 0, by: String(g.by || "") }); }
       return { grants: out.sort((a, b) => b.t - a.t), catalog: catalog() };
     },
-    async adBadgeSave(c) { // { name, code, tier }
+    async adBadgeSave(c) { // { name, code, tier, keep?: never take a higher tier back }
       c.need("user_modify"); slow(c, "badge", 60); const u = await findUser(c, c.body.name), k = low(u.name), b = catalog().find((x) => x.code === c.body.code), i = Math.round(Number(c.body.tier) || 0); if (!b) throw bad("Select a badge."); if (!(i >= 0 && i < b.tiers.length)) throw bad("Select a tier.");
-      const was = (((await model(c)).grants || {})[k] || {})[b.code]; if (was && (Number(was.i) || 0) === i) return { same: true };
+      const was = (((await model(c)).grants || {})[k] || {})[b.code]; if (was && ((Number(was.i) || 0) === i || (c.body.keep && Number(was.i) > i))) return { same: true };
       await fsSet(c.sa, "approved/cfg_badges", [[["cfg"], "badges"], [["grants", k, b.code], { i, t: Date.now(), by: c.name }], [["ts"], Date.now()]]); await refresh(c);
       await c.defer(modLog(c.sa, c.name, was ? "badgeEdit" : "badgeAdd", u.name, b.tiers[i].title, { diff: { badge: [was ? (b.tiers[Number(was.i) || 0] || {}).title || "" : null, b.tiers[i].title] } })); return {};
     },
-    async adBadgeDel(c) { // they keep it only if they earn it on their own
-      c.need("user_modify"); slow(c, "badge", 60); const k = low(c.body.name), M = await model(c), was = ((M.grants || {})[k] || {})[c.body.code]; if (!was) return { gone: true }; const b = catalog().find((x) => x.code === c.body.code), n = b ? (b.tiers[Number(was.i) || 0] || b.tiers[0]).title : String(c.body.code);
-      await fsSet(c.sa, "approved/cfg_badges", [[["cfg"], "badges"], [["grants", k, String(c.body.code)], undefined], [["ts"], Date.now()]]); await refresh(c); await c.defer(modLog(c.sa, c.name, "badgeDel", oneLine(c.body.name, 40), n, { diff: { badge: [n, null] } })); return {};
+    async adBadgeDel(c) { // { name, code, tier?: only this tier and the ones above it, given?: say so when it wasn't given by the staff }: they keep it only if they earn it on their own
+      c.need("user_modify"); slow(c, "badge", 60); const k = low(c.body.name), M = await model(c), was = ((M.grants || {})[k] || {})[c.body.code], down = Math.round(Number(c.body.tier)) - 1; if (!was || (c.body.given && down >= (Number(was.i) || 0))) { if (c.body.given) throw bad("it wasn't given by the staff.", 409, "earned"); return { gone: true }; } const b = catalog().find((x) => x.code === c.body.code), n = b ? (b.tiers[Number(was.i) || 0] || b.tiers[0]).title : String(c.body.code);
+      await fsSet(c.sa, "approved/cfg_badges", [[["cfg"], "badges"], [["grants", k, String(c.body.code)], down >= 0 ? Object.assign({}, was, { i: down }) : undefined], [["ts"], Date.now()]]); await refresh(c); await c.defer(modLog(c.sa, c.name, "badgeDel", oneLine(c.body.name, 40), n, { diff: { badge: [n, null] } })); return {};
     },
   });
   /*NEXT*/

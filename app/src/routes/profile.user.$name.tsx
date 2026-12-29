@@ -5,7 +5,7 @@ import { ScrollArea } from "../components/ui/scroll";
 import { Tooltip } from "radix-ui";
 import { useEffect, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { Info } from "lucide-react";
+import { ExternalLink, Info } from "lucide-react";
 import { get, orNotFound, type Level, type Pack, type Profile, type TeamGroup } from "../lib/api";
 import { Flag, LevelRow, ListTabs, NO_ROWS, PackRow, TabPanel, Tabs, fmtDate, fmtTime, pointsText } from "../components/aredl";
 import { ProgressBar } from "../components/ui/progress";
@@ -21,6 +21,8 @@ import { keepList } from "../lib/url";
 import { ThemedImg } from "../components/ThemedImg";
 import { BadgesDialog } from "../components/BadgesDialog";
 import { meta } from "../lib/meta";
+import { usePageScope } from "../lib/staffMode";
+import { UserTools } from "../lib/onPage";
 
 // AREDL keeps the open tabs in the address (?list=platformer&breakdown=nlw&tab=packs); defaults are left out
 type ProfileSearch = { list?: "platformer"; breakdown?: "nlw"; tab?: "created" | "packs" };
@@ -186,7 +188,11 @@ function ProfilePage() {
   const [bglv, setBglv] = useState("");
   const [bio, setBio] = useState("");
   const [placeholder, setPlaceholder] = useState(false);
-  useEffect(() => { setBglv(""); setBio(""); setPlaceholder(false); A.call<{ bglv?: string; bio?: string; ph?: number }>("profGet", { u: user.name }).then((r) => { setBglv(r.bglv || ""); setBio(r.bio || ""); setPlaceholder(!!r.ph); }, () => {}); }, [user.name]);
+  useEffect(() => { setBglv(""); setBio(""); setPlaceholder(false); }, [user.name]);
+  // read again when the page is (after the staff changed something)
+  useEffect(() => { let on = true; A.call<{ bglv?: string; bio?: string; ph?: number }>("profGet", { u: user.name }).then((r) => { if (on) { setBglv(r.bglv || ""); setBio(r.bio || ""); setPlaceholder(!!r.ph); } }, () => {}); return () => { on = false; }; }, [user.name, classic]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the staff's tools on a profile, like on AREDL
+  const may = usePageScope(), stats = may("submission_see_other_reviewer_statistics") && may("submission_see_statistics"), staffLink = (s: Record<string, string>) => ({ ...(mode === "platformer" ? { list: "platformer" } : {}), ...s }) as never;
   const lv = (id: number | string | undefined) => levels.find((l) => String(l.id) === String(id));
   const legacy = (id: number | string | undefined) => !!lv(id)?.legacy;
   const recs = user.records.filter((r) => r.level);
@@ -209,13 +215,14 @@ function ProfilePage() {
           <div className="flex flex-col w-full lg:w-2/6 lg:px-2">
             <ScrollArea className="lg:p-4 lg:h-[calc(100vh-150px)]">
                 <div className="flex flex-col items-center text-center w-full mt-4">
-                  <Avatar name={user.name} badge={user.featured_badge} className="size-40 mb-2" smallBadge editEmpty={!!A.profile && A.profile.username.toLowerCase() === user.name.toLowerCase()} onBadgeClick={() => setBadges(true)} />
+                  <Avatar name={user.name} badge={user.featured_badge} className="size-40 mb-2" smallBadge editEmpty={(!!A.profile && A.profile.username.toLowerCase() === user.name.toLowerCase()) || may("user_modify")} onBadgeClick={() => setBadges(true)} />
                   {badges && <BadgesDialog name={user.name} onClose={() => setBadges(false)} />}
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <Flag cc={user.country} keep />
                     <p className="clamp-[text-2xl-4xl-clamp] lg:clamp-[text-2xl-3xl-clamp] leading-[1.5!important] font-medium text-secondary-foreground">{user.name}</p>
                     {rolesOf(user.name, team).map((r) => <Tip key={r.title} text={r.title}><img className="h-8" src={r.icon} alt={"User role " + r.title} /></Tip>)}
                   </div>
+                  {(may("user_modify") || may("user_ban") || stats) && <UserTools key={user.name} name={user.name} />}
                   <span className={cn("clamp-[text-xl-3xl-clamp] lg:clamp-[text-xl-2xl-clamp] leading-[1!important] text-primary uppercase", user.clan?.tag && "hover:scale-110 transition-all")}>
                     {user.clan?.tag ? <Link to="/profile/clan/$tag" params={{ tag: user.clan.tag }}>Clan: {user.clan.tag}</Link> : <>Clan: None</>}
                   </span>
@@ -238,6 +245,13 @@ function ProfilePage() {
                   )}
                 </div>
                 <p className="text-center text-secondary-light mt-2">{bio || <>This user hasn&apos;t provided a description yet.</>}</p>
+                {may("submission_edit_non_self_claimed") && (
+                  <div className="flex flex-wrap gap-2 w-full justify-center">
+                    {may("submission_review") && <Link to="/staff/submissions" search={staffLink({ submitter: user.name })}><Button className="w-full gap-2" variant="secondary">Submissions <ExternalLink /></Button></Link>}
+                    {may("record_modify") && <Link to="/staff/records" search={staffLink({ submitter: user.name })}><Button className="w-full gap-2" variant="secondary">Records <ExternalLink /></Button></Link>}
+                    {may("submission_review") && stats && <Link to="/staff/submissions" search={staffLink({ reviewer: user.name })}><Button className="w-full gap-2" variant="secondary">Reviewed <ExternalLink /></Button></Link>}
+                  </div>
+                )}
                 <ListTabs className="w-10/12 mx-auto" size="md" counts={[total(classic), total(platformer)]} value={mode} onChange={setMode} />
                 <div className="flex justify-center items-center mt-6 gap-2">
                   <UserPoints label="Level Points" value={R && user.level_points} />

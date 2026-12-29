@@ -6,6 +6,7 @@ import { Copy, ExternalLink, Info, Trash } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { useSetUrl, type Mode } from "../../lib/url";
 import { Tip } from "../SettingsDialog";
+import { DiscordIcon } from "../icons";
 import { toast } from "../Toaster";
 import { Button, type ButtonProps } from "../ui/button";
 
@@ -27,6 +28,10 @@ export function CopyLinkButton({ label, path, done }: { label: string; path: str
 export const ResetFilters = ({ onClick }: { onClick: () => void }) => (
   <Button type="button" className="mt-2" onClick={onClick} variant="destructive"><Trash className="w-4 h-4 mr-2" /><p>Reset filters</p></Button>
 );
+/** opens the player's profile in the Discord app */
+export function DiscordLink({ id }: { id: string }) {
+  return <Tip text={"Open discord profile (might not work depending on your OS or their privacy settings). Discord ID: " + id} side="top"><a href={"discord://-/users/" + id} aria-label="Open Discord profile"><DiscordIcon className="hover:text-secondary-light transition-colors" /></a></Tip>;
+}
 /** AREDL's boxes above a submission: blue for something to know, red for a problem */
 export function Notice({ bad, className, children, action }: { bad?: boolean; className?: string; children: ReactNode; action?: ReactNode }) {
   return (

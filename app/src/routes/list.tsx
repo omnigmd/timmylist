@@ -19,6 +19,10 @@ import { useIdl } from "../lib/idl";
 import { meta } from "../lib/meta";
 import { sortLevels } from "../lib/sortLevels";
 import { PLATFORMER_SINCE, earliest, listAt } from "../lib/timeMachine";
+import { useStaff } from "../lib/staff";
+import { usePageScope } from "../lib/staffMode";
+import { AddLevelTool } from "../lib/onPage";
+import type { FullLevel } from "../components/staff/Levels";
 
 // AREDL's search, sort and filters, kept in the address with AREDL's own names; whatever is at its default is left out
 const RANGES = ["position", "records", "edel_enjoyment", "gddl_tier"] as const;
@@ -160,6 +164,8 @@ export const Route = createFileRoute("/list")({
   component: ListLayout,
 });
 
+type Row = Level & { idl: number };
+type Section = { rows: Row[]; /** AREDL's grey dividers */ label: string; tier: string };
 function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
   const sp = Route.useSearch();
   const nav = useNavigate();
@@ -187,7 +193,10 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
   const tm = sp.time_machine ? new Date(sp.time_machine) : null;
   // AREDL: a legacy level shows its place on the Insane Demon List after its name
   const idlList = useIdl(mode === "classic" && levels.some((l) => l.legacy)), idl = useMemo(() => new Map(idlList.map((l) => [l.name, l.position])), [idlList]);
-  const base = useMemo(() => (tm ? listAt(levels, changes, tm) : levels), [levels, changes, sp.time_machine]);
+  // like AREDL, the staff see the removed levels too, under all the others
+  const may = usePageScope(), edits = may("level_modify"), removed = useStaff<{ removed: FullLevel[] }>("adGetLevels", {}, edits).data?.removed;
+  const gone = useMemo(() => new Map((edits ? removed ?? [] : []).map((l) => ["r" + l.key, { id: "r" + l.key, position: null, name: l.name, points: 0, pending: false, platformer: l.platformer, level_id: l.level_id, verifier: l.verifier, publisher: l.publisher, creators: l.creators, tags: l.tags, song: { name: l.song_name, newgrounds_id: l.song, url: null }, thumbnail: null, url: "", nlw_tier: l.nlw_tier || null, edel_enjoyment: l.edel, gddl_tier: l.gddl } as Level])), [edits, removed]);
+  const base = useMemo(() => [...(tm ? listAt(levels, changes, tm) : levels), ...gone.values()], [levels, changes, sp.time_machine, gone]);
   const shown = useMemo(() => {
     const { search, sort, reverse, filters: f } = sp, n = search === "" ? NaN : Number(search);
     const inRange = (x: number | null | undefined, { min, max }: { min?: number; max?: number }) => (min === undefined && max === undefined) || (x != null && (min === undefined || x >= min) && (max === undefined || x <= max));
@@ -201,11 +210,18 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
       && (!f.favorited_by_user || favs.includes(String(l.id))));
     return out.sort((a, b) => sortLevels(a, b, sort, reverse));
   }, [base, mode, sp.search, sp.sort, sp.reverse, sp.filters, done, clanDone, favs, idl]); // eslint-disable-line react-hooks/exhaustive-deps
-  // NLW View: one section per tier, hardest first (pending levels under their estimate); levels with no tier are left out, like AREDL
-  const sections = useMemo(() => (view.nlw_view_enabled ? NLW_TIERS.map((t) => ({ tier: t as string, label: "", rows: shown.filter((l) => (l.nlw_tier ?? l.nlw_tier_estimate) === t) })).filter((s) => s.rows.length) : sp.sort !== "rank" ? [{ tier: "", label: "", rows: shown }] : [{ tier: "", label: "", rows: shown.filter((l) => l.position) }, { tier: "", label: "Legacy", rows: shown.filter((l) => !l.position && l.legacy) }, { tier: "", label: "Pending", rows: shown.filter((l) => !l.position && !l.legacy) }].filter((s) => s.rows.length)), [shown, view.nlw_view_enabled, sp.sort]);
+  const sections = useMemo(() => {
+    const out: Section[] = [], put = (rows: Row[], label = "", tier = "") => { if (rows.length) out.push({ rows, label, tier }); }, on = shown.filter((l) => !gone.has(String(l.id)));
+    // NLW View: one section per tier, hardest first (pending levels under their estimate); levels with no tier are left out, like AREDL
+    if (view.nlw_view_enabled) for (const t of NLW_TIERS) put(on.filter((l) => (l.nlw_tier ?? l.nlw_tier_estimate) === t), "", t);
+    else if (sp.sort !== "rank") put(on);
+    else { put(on.filter((l) => l.position)); put(on.filter((l) => !l.position && l.legacy), "Legacy"); put(on.filter((l) => !l.position && !l.legacy), "Pending"); }
+    put(shown.filter((l) => gone.has(String(l.id))), "Removed");
+    return out;
+  }, [shown, gone, view.nlw_view_enabled, sp.sort]);
   // bring the open level into view inside the list only (scrollIntoView would also nudge the phone layout sideways)
   useEffect(() => centerIn(active.current), [params.id, sp.search]);
-  const row = (l: Level & { idl: number }) => {
+  const row = (l: Row) => {
     const on = String(l.id) === params.id, showTier = view.nlw_view_enabled || view.always_show_nlw_color_enabled, tier = showTier ? NLW_BORDER[l.nlw_tier ?? l.nlw_tier_estimate ?? ""] : undefined;
     const fav = favs.includes(String(l.id)), beaten = !!done?.has(String(l.id)), clan = view.show_clan_completions && clanDone?.has(String(l.id)) && !done?.has(String(l.id));
     return (
@@ -251,6 +267,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
           {open === "time" && <TimeMachine value={sp.time_machine} platformer={mode === "platformer"} first={mode === "platformer" ? PLATFORMER_SINCE : earliest(changes) ?? new Date()} onClose={() => setOpen("")} onApply={(iso) => setSearch({ time_machine: iso })} />}
         </div>
         <ScrollArea className="h-[calc(100vh-305px)] w-full">
+            {edits && <AddLevelTool key={mode} list={mode} />}
             {sections.map((s) => (
               <div key={s.tier || s.label || "all"}>
                 {/* AREDL: under the main list come the LEGACY and PENDING lists, each with a grey divider */}

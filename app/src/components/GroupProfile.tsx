@@ -16,6 +16,7 @@ import { oneOf, useList, useUrl } from "../lib/url";
 import { useAppForm } from "./useAppForm";
 import { useStore } from "@tanstack/react-form";
 import { usePageBackground } from "./Background";
+import { ClanTool, MemberTool, MemberWindow } from "../lib/onPage";
 
 /** One country or clan on one list (classic or platformer), as /api/v2/countries/{cc} and /clans/{tag} give it */
 export type Group = {
@@ -57,7 +58,7 @@ function GroupRecords({ kind, group, members, level, onClose }: { kind: "country
   );
 }
 
-export function GroupProfile({ head, title, sub, classic, platformer, levels, kind, foot, groupName }: { groupName?: string; head: ReactNode; title: string; sub?: ReactNode; classic: Group; platformer: Group; levels: Level[]; kind: "country" | "clan"; foot?: ReactNode }) {
+export function GroupProfile({ head, title, sub, classic, platformer, levels, kind, foot, groupName, editTag }: { groupName?: string; /** the clan's tag, when this person may edit the clan */ editTag?: string; head: ReactNode; title: string; sub?: ReactNode; classic: Group; platformer: Group; levels: Level[]; kind: "country" | "clan"; foot?: ReactNode }) {
   const [tab, setTab] = useUrl<"completed" | "created">("tab", "completed", oneOf<"completed" | "created">("completed", "created"));
   const [mode, setMode] = useList();
   const group = mode === "platformer" ? platformer : classic; // like AREDL, both lists are there and the page shows the chosen one
@@ -70,7 +71,7 @@ export function GroupProfile({ head, title, sub, classic, platformer, levels, ki
   const done = group.completed, made = group.created;
   // AREDL shows the group's hardest level, faded, as the page background
   usePageBackground(done[0] ? lv(done[0].level.id)?.thumbnail : null);
-  const [rec, setRec] = useState<{ id: number | string; name: string } | null>(null);
+  const [rec, setRec] = useState<{ id: number | string; name: string } | null>(null), [member, setMember] = useState<string | null>(); // whose window the staff has open
   const people = (id: number | string) => { const l = lv(id); return { publisher: l?.publisher ?? null, creators: l?.creators ?? [] }; };
   return (
     <main className="h-full flex justify-center">
@@ -82,6 +83,7 @@ export function GroupProfile({ head, title, sub, classic, platformer, levels, ki
                   {head}
                   <div className={"flex items-center justify-center gap-2 " + (kind === "clan" ? "mb-1" : "mb-2")}>
                     <p className={"clamp-[text-2xl-4xl-clamp] lg:clamp-[text-2xl-3xl-clamp] font-medium text-secondary-foreground " + (kind === "clan" ? "leading-[1.5!important]" : "leading-[1!important]")}>{title}</p>
+                    {editTag && <ClanTool key={editTag} tag={editTag} />}
                   </div>
                 </div>
                 {sub}
@@ -102,9 +104,11 @@ export function GroupProfile({ head, title, sub, classic, platformer, levels, ki
                             </div>
                             <p className="text-md text-gray-500">{(m.contributed_points ?? 0) > 0 ? "+" + Math.round(m.contributed_points! * 10) / 10 + " points" : ""}</p>
                           </div>
+                          {editTag && <MemberTool tag={editTag} name={m.name} onOpen={() => setMember(m.name)} />}
                         </Link>
                       ))}
                     </div>
+                    {editTag && member !== undefined && <MemberWindow tag={editTag} name={member} onClose={() => setMember(null)} />}
                   </>
                 )}
                 {foot}

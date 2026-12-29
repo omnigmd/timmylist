@@ -6,13 +6,15 @@ import { Link, useRouterState, type LinkProps } from "@tanstack/react-router";
 import { ChevronDown, Menu } from "lucide-react";
 import { cn } from "../lib/cn";
 import { Collapsible, NavigationMenu } from "radix-ui";
-import { Dropdown, MenuItem, NAV_CONTENT } from "./Menu";
+import { Dropdown, MenuItem, MenuSep, NAV_CONTENT } from "./Menu";
 import { DiscordIcon } from "./icons";
 import { useAuth } from "../lib/auth";
 import { Logo } from "./Logo";
 import { AVATAR_DEFAULT, avatarUrl } from "../lib/avatar";
 import { Bell } from "lucide-react";
 import { get, type Level } from "../lib/api";
+import { setStaffMode, useStaffMode } from "../lib/staffMode";
+import { Toggle } from "./SettingsDialog";
 
 // AREDL's navigation: links, and groups of links with separators (CHALLENGES/GAMES, STAFF)
 type Leaf = { type: "link"; label: string; to: LinkProps; staff?: boolean };
@@ -92,7 +94,7 @@ function MobileGroup({ group, open, onOpenChange, onClick }: { group: Group; ope
 
 // AREDL's account menu: the avatar opens PROFILE / CLAN / SETTINGS / LOGOUT
 function UserMenu({ name }: { name: string }) {
-  const A = useAuth();
+  const A = useAuth(), staffMode = useStaffMode();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [clanTag, setClanTag] = useState<string | null>(null);
   // the clan you're in (same source as the /clan page)
@@ -102,6 +104,15 @@ function UserMenu({ name }: { name: string }) {
       label="Account"
       trigger={() => <img role="button" tabIndex={0} aria-label="Account menu" className="focus:outline-none size-12 rounded-full cursor-pointer transition-transform hover:scale-110" src={avatarUrl(name)} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = AVATAR_DEFAULT; }} alt="Avatar" />}
     >
+      {A.isStaff && (
+        <>
+          <div className="flex items-center justify-between px-4 py-2">
+            <Toggle id="staff-mode" checked={staffMode} onChange={setStaffMode} />
+            <label htmlFor="staff-mode" className="text-secondary-light">{staffMode ? "STAFF MODE" : "USER MODE"}</label>
+          </div>
+          <MenuSep />
+        </>
+      )}
       <MenuItem asChild><Link to="/profile/user/$name" params={{ name }}>PROFILE</Link></MenuItem>
       <MenuItem asChild>{clanTag ? <Link to="/profile/clan/$tag" params={{ tag: clanTag }}>CLAN</Link> : <Link to="/clan">CLAN</Link>}</MenuItem>
       <MenuItem asChild><Link to="/settings">SETTINGS</Link></MenuItem>
@@ -191,7 +202,7 @@ export function Header() {
   // while the login is being checked: who was here last time, and no LOGIN button (AREDL never flashes it either)
   const me = A.user ? A.profile : A.ready ? null : A.remembered;
   const out = A.ready && (!A.user || A.needsName);
-  const [mobile, setMobile] = useState(false);
+  const [mobile, setMobile] = useState(false), staffMode = useStaffMode();
   const [groups, setGroups] = useState<Record<string, boolean>>({});
   const close = () => setMobile(false);
   const loc = useRouterState({ select: (s) => s.location.pathname }), href = useRouterState({ select: (s) => s.location.href });
@@ -201,7 +212,7 @@ export function Header() {
   const path = mounted ? loc : "/";
   // AREDL: a link is lit when the page is in its part of the site
   const isActive = (to: LinkProps) => String(to.to).split("/")[1] === path.split("/")[1];
-  const nav = NAV.filter((n) => n.type === "group" || !n.staff || A.isStaff);
+  const nav = NAV.filter((n) => n.type === "group" || !n.staff || (A.isStaff && staffMode));
   // LOGIN opens the login page, which comes back to the page you were on
   const login = { to: "/login", search: path === "/login" ? true : path === "/" ? {} : { redirectTo: href } } as LinkProps;
   const account: Leaf[] = me ? [
@@ -234,6 +245,12 @@ export function Header() {
             <div className="flex flex-col items-end gap-1">
               {nav.map((n) => n.type === "link" ? <MobileLeaf key={n.label} leaf={n} onClick={close} /> : <MobileGroup key={n.label} group={n} open={groups[n.label] ?? false} onOpenChange={(v) => setGroups((g) => ({ ...g, [n.label]: v }))} onClick={close} />)}
               <Separator className="my-4" />
+              {me && A.isStaff && (
+                <div className="flex items-center justify-between px-4 py-2 w-full">
+                  <Toggle checked={staffMode} onChange={setStaffMode} />
+                  <span className="text-secondary-light">{staffMode ? "STAFF MODE" : "USER MODE"}</span>
+                </div>
+              )}
               {account.map((n) => <MobileLeaf key={n.label} leaf={n} onClick={close} />)}
             </div>
           </div>

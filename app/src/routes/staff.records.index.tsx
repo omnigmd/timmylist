@@ -19,7 +19,7 @@ import { toast } from "../components/Toaster";
 // AREDL's list of records: filters, "Create record", and every record with its date, device and verification mark
 export const Route = createFileRoute("/staff/records/")({ component: Records });
 
-export type RecRow = { id: string; level: StaffLevel; user: StaffUser; created: number; updated: number; achieved: number; mobile: boolean; ct: number; video: string; hidden: boolean; verification: boolean };
+export type RecRow = { id: string; level: StaffLevel; user: StaffUser; created: number; updated: number; achieved: number; mobile: boolean; ct: number; /** "Completion Time Verified" */ ct_verified: boolean; video: string; hidden: boolean; verification: boolean };
 type Filters = { level: number | null; submitter: string | null; mobile: boolean | null; verification: boolean | null; sort: string; reverseSort: boolean };
 const DEF: Filters = { level: null, submitter: null, mobile: null, verification: null, sort: "UpdatedAt", reverseSort: false };
 const PER_PAGE = 20;
@@ -29,7 +29,7 @@ function Records() {
   const all = useMemo(() => (q.data?.rows || []).filter((r) => !!r.level.platformer === (list === "platformer")), [q.data, list]);
   const found = useMemo(() => {
     const at = (r: RecRow) => (F.sort === "CreatedAt" ? r.created : F.sort === "AchievedAt" ? r.achieved : F.sort === "CompletionTime" ? r.ct || 9e15 : r.updated), up = F.sort === "CompletionTime" ? !F.reverseSort : F.reverseSort;
-    return all.filter((r) => (F.level == null || r.level.id === Number(F.level)) && (!F.submitter || r.user.name.toLowerCase() === F.submitter.toLowerCase()) && (F.mobile == null || r.mobile === F.mobile) && (F.verification == null || r.verification === F.verification)).sort((a, b) => (at(a) - at(b)) * (up ? 1 : -1));
+    return all.filter((r) => (F.level == null || r.level.id === Number(F.level)) && (!F.submitter || r.user.name.toLowerCase() === F.submitter.toLowerCase()) && (F.mobile == null || r.mobile === F.mobile) && (F.verification == null || r.verification === F.verification)).sort((a, b) => (F.sort === "CompletionTime" ? Number(b.ct_verified) - Number(a.ct_verified) : 0) || (at(a) - at(b)) * (up ? 1 : -1)); // AREDL: verified times first, both ways
   }, [all, JSON.stringify(F)]); // eslint-disable-line react-hooks/exhaustive-deps
   const p = paged(found, f.page, PER_PAGE), [creating, setCreating] = useState(false), [many, setMany] = useState(false), [gone, setGone] = useState<RecRow | null>(null);
   const del = useStaffSave<{ id: string }>("adRecDel", { loading: "Deleting record...", success: "Record deleted successfully!", error: "Failed to delete record: " });
@@ -110,15 +110,15 @@ export const recSchema = (list: Mode, own: boolean) => z.object({
   submitted_by: own ? z.any() : z.custom<StaffUser | null>((u) => !!u, "No submitter selected."), level: own ? z.any() : z.custom<Level | null>((l) => !!l, "No level selected."),
   video_url: z.url().nullable(), mobile: z.boolean({ error: "No device selected." }),
   completion_time: list === "platformer" ? z.number({ error: "Completion time is required for platformer submissions." }).min(1, "Completion time is required for platformer submissions.") : z.any(),
-  is_verification: z.boolean(), hide_video: z.boolean(), achieved_at: z.number().nullable(),
+  is_verification: z.boolean(), hide_video: z.boolean(), completion_time_verified: z.boolean(), achieved_at: z.number().nullable(),
 });
 function NewRecord({ open, onOpenChange, list, levels }: SheetState & { list: Mode; levels: Level[] }) {
   const add = useStaffSave<Record<string, unknown>>("adRecSave", { loading: "Creating record...", success: "Record created successfully!", error: "Failed to create record: " }, () => { onOpenChange(false); form.reset(); });
   const form = useStaffForm({
     formId: "new-record-staff",
-    defaultValues: { submitted_by: null as StaffUser | null, level: null as Level | null, video_url: null as string | null, mobile: false as boolean | null, completion_time: null as number | null, is_verification: false, hide_video: false, achieved_at: null as number | null },
+    defaultValues: { submitted_by: null as StaffUser | null, level: null as Level | null, video_url: null as string | null, mobile: false as boolean | null, completion_time: null as number | null, is_verification: false, hide_video: false, completion_time_verified: true, achieved_at: null as number | null },
     validators: { onChangeAsyncDebounceMs: 500, onChange: recSchema(list, false) as never },
-    onSubmit: ({ value: v }) => add.mutateAsync({ user: v.submitted_by!.name, lvl: v.level!.id, video: v.video_url || "", mobile: v.mobile, ct: v.completion_time, ...(v.is_verification ? { verification: true } : {}), hidden: v.hide_video, achieved: v.achieved_at }).catch(() => {}),
+    onSubmit: ({ value: v }) => add.mutateAsync({ user: v.submitted_by!.name, lvl: v.level!.id, video: v.video_url || "", mobile: v.mobile, ct: v.completion_time, ...(v.is_verification ? { verification: true } : {}), hidden: v.hide_video, ...(list === "platformer" ? { ct_verified: v.completion_time_verified } : {}), achieved: v.achieved_at }).catch(() => {}),
   });
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="New record" sub="Manually add a record to the list, with the record specific fields if any.">
@@ -137,6 +137,7 @@ function NewRecord({ open, onOpenChange, list, levels }: SheetState & { list: Mo
           <SheetFields>
             <form.AppField name="is_verification">{(x) => <x.CheckboxField label="Verification" switchLabel="Whether this submission should be considered the level's verification or not." />}</form.AppField>
             <form.AppField name="hide_video">{(x) => <x.CheckboxField label="Hide Video" switchLabel="Whether the video for this submission should be hidden on the public website or not." />}</form.AppField>
+            {list === "platformer" && <form.AppField name="completion_time_verified">{(x) => <x.CheckboxField label="Completion Time Verified" switchLabel="Whether the completion time of this record was checked. Without it, the record is listed below the verified ones on the level's page, and its time isn't shown there." />}</form.AppField>}
             <form.AppField name="achieved_at">{(x) => <x.DateTimeField label="Achieved date" labelNotes="When this record was achieved. Defaults to now. This is used for records ordering" />}</form.AppField>
           </SheetFields>
           <SheetFooter><form.AppForm><form.SubscribeButton label="Create record" classname="w-11/12" /></form.AppForm></SheetFooter>

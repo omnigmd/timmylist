@@ -4,7 +4,9 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { CircleCheckBig } from "lucide-react";
 import { get, type LeaderboardPage, type Level } from "../lib/api";
 import { LevelRow, Rows, pointsText } from "../components/aredl";
-import { TEXT_SHADOW, packSlug, tierOf } from "../lib/packs";
+import { TEXT_SHADOW, packSlug } from "../lib/packs";
+import { usePageScope } from "../lib/staffMode";
+import { PackTool } from "../lib/onPage";
 import { useDone, type PackFull } from "./packs";
 import { ProgressBar } from "../components/ui/progress";
 import { Victors } from "../components/Victors";
@@ -27,7 +29,7 @@ function PackPage() {
   const { pack: p, levels, board } = Route.useLoaderData();
   const done = useDone();
   const badgeOf = (n: string) => board.find((b) => b.name.toLowerCase() === n.toLowerCase())?.featured_badge ?? null;
-  const t = tierOf(p.tier);
+  const may = usePageScope(), t = { id: p.tier, name: p.tier_name, color: p.tier_color };
   const lv = (lid: number | string) => levels.find((l) => String(l.id) === String(lid));
   const nb = done ? p.levels.filter((l) => done.has(String(l.id))).length : 0;
   return (
@@ -40,12 +42,13 @@ function PackPage() {
                 {p.name}
                 {!!p.levels.length && nb === p.levels.length && <CircleCheckBig className="text-primary" size={48} />}
               </h2>
+              {may("pack_modify") && <PackTool key={p.name} name={p.name} tier={t} list={p.platformer ? "platformer" : "classic"} />}
             </div>
             <div className="flex flex-col my-2 gap-4 lg:flex-row lg:justify-between w-full">
               <div className="flex gap-2 items-center">
                 <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
-                  <div className="group rounded-sm bg-background-light px-2 py-1 font-medium text-secondary-foreground" style={{ background: t.bg, textShadow: TEXT_SHADOW }}>
-                    <p>{t.label}</p>
+                  <div className="group rounded-sm bg-background-light px-2 py-1 font-medium text-secondary-foreground" style={{ background: t.color, textShadow: TEXT_SHADOW }}>
+                    <p>{t.name}</p>
                   </div>
                 </div>
                 <p>+{Math.round(p.points * 10) / 10} points</p>

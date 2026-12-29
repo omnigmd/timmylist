@@ -142,10 +142,10 @@ function SearchField({ searchClassName, searchInputClassName, ...wrapper }: Wrap
 
 export type DropdownProps = WrapperProps & { placeholder: string; classname?: string; allowNull?: boolean; dropdownOpen?: boolean; setDropdownOpen?: (open: boolean) => void; preventCloseAutoFocus?: boolean };
 /** what DropdownField and DropdownBooleanField share: the box with the chosen name, and the menu under it */
-function FieldMenu({ text, chosen, value, options, onChange, classname, dropdownOpen, setDropdownOpen, preventCloseAutoFocus }: Pick<DropdownProps, "classname" | "dropdownOpen" | "setDropdownOpen" | "preventCloseAutoFocus"> & { text: string; chosen: boolean; value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }) {
+function FieldMenu({ text, chosen, value, options, onChange, classname, menuClass, dropdownOpen, setDropdownOpen, preventCloseAutoFocus }: Pick<DropdownProps, "classname" | "dropdownOpen" | "setDropdownOpen" | "preventCloseAutoFocus"> & { menuClass?: string; text: string; chosen: boolean; value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }) {
   const field = useFieldContext(), disabled = useFieldsDisabled();
   return (
-    <Dropdown align="start" open={dropdownOpen} onOpenChange={setDropdownOpen} preventCloseAutoFocus={preventCloseAutoFocus} trigger={(open) => (
+    <Dropdown align="start" className={menuClass} open={dropdownOpen} onOpenChange={setDropdownOpen} preventCloseAutoFocus={preventCloseAutoFocus} trigger={(open) => (
       <button type="button" disabled={disabled} className="focus:outline-none">
         <InteractableDataWrapper id={field.name} disabled={disabled} open={open} className={cn(chosen ? "text-secondary-foreground" : "text-secondary-light", classname, disabled && DISABLED)}>{text}</InteractableDataWrapper>
       </button>
@@ -158,7 +158,7 @@ function DropdownField({ options, optionsDisplay, placeholder, classname, allowN
   const field = useFieldContext<string | number | null>(), names = optionsDisplay ?? options.map(String), at = options.indexOf(field.state.value ?? "");
   return (
     <FieldWrapper {...wrapper}>
-      <FieldMenu text={at >= 0 ? names[at] : placeholder} chosen={!!field.state.value} value={String(field.state.value ?? "")} onChange={(v) => field.handleChange(options.find((o) => String(o) === v) ?? null)}
+      <FieldMenu menuClass="max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))] overflow-x-hidden overflow-y-auto" text={at >= 0 ? names[at] : placeholder} chosen={!!field.state.value} value={String(field.state.value ?? "")} onChange={(v) => field.handleChange(options.find((o) => String(o) === v) ?? null)}
         options={[...(allowNull ? [{ value: "", label: placeholder }] : []), ...options.map((value, i) => ({ value: String(value), label: names[i] }))]} {...{ classname, dropdownOpen, setDropdownOpen, preventCloseAutoFocus }} />
     </FieldWrapper>
   );

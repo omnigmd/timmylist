@@ -14,10 +14,13 @@
 //   GET /api/v2/clans                -> clans with members and points
 //   GET /api/v2/openapi.json         -> OpenAPI 3.1 description
 //   GET /api/v2/docs                 -> the documentation page
-import { loadModel, loadPts, ptsOf, lower, ytId, countryName, isPlat, SITE } from "../../_lib/data.js";
+import { loadModel, wantSince, loadPts, ptsOf, lower, ytId, countryName, isPlat, SITE } from "../../_lib/data.js";
 import { common as badgeCommon, compute as badgeCompute, featured as badgeFeatured, allBadges } from "../../_lib/badges.js";
 import { onRequestPost as social } from "../social.js";
 import { TAGS } from "../../_lib/tags.js";
+import { tierIn } from "../../_lib/tiers.js";
+import { bountyState } from "../../_lib/bounties.js";
+import { positions } from "../../_lib/history.js";
 
 // The badge each player picked lives behind /api/social; ask it directly (it reads the database once every 5 minutes).
 let SOC = { t: 0, picked: {} };
@@ -48,7 +51,8 @@ async function unranked(env, origin) {
 async function badges(X, env, origin) {
   if (X._bg) return X._bg;
   const soc = await socialData(env, origin).catch(() => ({ picked: {} }));
-  const g = badgeCommon({ levels: X.M.LEVELS, records: X.M.BASE, packs: X.M.packs, board: (X.want === "classic" ? X : await model(env, origin)).board.map((s) => ({ name: s.name, rank: s.rank })), team: X.M.team, grants: X.M.grants, bounties: X.M.bounties });
+  const g = badgeCommon({ levels: X.M.LEVELS, records: X.M.BASE, packs: X.M.packs, board: (X.want === "classic" ? X : await model(env, origin)).board.map((s) => ({ name: s.name, rank: s.rank })), team: X.M.team, grants: X.M.grants, posAt: positions(X.M.LEVELS, X.M.changelog),
+    bounties: (X.M.bounties || []).flatMap((b) => { const s = bountyState(X.M, b); return s ? [{ kind: b.kind, done: new Map(s.done.map((r) => [lower(r.user), +r.at || 0])) }] : []; }) });
   const memo = new Map();
   const of = (name) => { const k = lower(name); if (!memo.has(k)) memo.set(k, badgeCompute(g, name)); return memo.get(k); };
   X._bg = { of, featured: (name) => badgeFeatured(of(name), soc.picked[lower(name)] || ""), all: (name) => allBadges(of(name)) };
@@ -89,7 +93,8 @@ async function model(env, origin, want = "classic") {
   }
   // AREDL: a pack lists its levels by position, and is worth half of their points, rounded to a tenth
   const order = (l) => (l.rank > 0 ? l.rank : (l.legacy ? 1e6 : 2e6) + M.LEVELS.indexOf(l)); // the main list, then legacy, then pending levels
-  const packOut = M.packs.map((pk) => { const ls = pk.levels.map(lv).filter((l) => l && inList(l)).sort((a, b) => order(a) - order(b)); if (!ls.length) return null; const total = ls.reduce((a, l) => a + pts(l), 0); return { name: pk.name, tier: pk.tier, color: pk.color || null, description: pk.desc || null, levels: ls, platformer: isPlat(ls[0]), points: Math.round(r2(total * 10) / 2) / 10 }; }).filter(Boolean);
+  const packOut = M.packs.map((pk) => { const ls = pk.levels.map(lv).filter((l) => l && inList(l)).sort((a, b) => order(a) - order(b)); if (!ls.length) return null; const total = ls.reduce((a, l) => a + pts(l), 0); const plat = isPlat(ls[0]), T = tierIn(M.tiers[plat ? "platformer" : "classic"], pk.tier);
+    return { name: pk.name, tier: T.id, tier_name: T.name, tier_color: T.color, tier_placement: T.placement, color: pk.color || null, description: pk.desc || null, levels: ls, platformer: plat, points: Math.round(r2(total * 10) / 2) / 10 }; }).filter(Boolean);
   for (const s of stats.values()) {
     s.level_points = r2(s.level_points);
     s.verified = M.LEVELS.filter((l) => inList(l) && lower(l.verifier) === s.key).length;
@@ -138,7 +143,7 @@ function recordOut(X, r) {
   const L = X.lv(r.lvl), k = lower(r.user), cl = X.clanOf(k);
   return { level: L ? { id: L.id, position: L.rank > 0 ? L.rank : null, name: L.name } : null, submitted_by: { name: r.user, country: X.cc(k), clan_tag: cl ? cl.tag || null : null },
     video_url: /^https?:\/\//.test(str(r.video)) ? r.video : null, youtube_id: ytId(r.video) || null, is_verification: !!(L && lower(L.verifier) === k), achieved_at: +r.at > 0 ? new Date(+r.at).toISOString() : null,
-    mobile: r.dev === "Mobile", completion_time: +r.ct > 0 ? +r.ct : null };
+    mobile: r.dev === "Mobile", completion_time: +r.ct > 0 ? +r.ct : null, completion_time_verified: r.cv !== false };
 }
 const createdBy = (X, k) => X.M.LEVELS.filter((l) => X.inList(l) && (lower(l.publisher) === k || list(l.creators).some((c) => lower(nameOf(c)) === k))).sort((a, b) => madeOrder(X, a, b)).map((l) => ({ id: l.id, position: l.rank > 0 ? l.rank : null, name: l.name }));
 // AREDL's order for created levels: placed ones by position, then the others by name
@@ -264,13 +269,13 @@ function openapi() {
     LevelRef: S({ id: { type: ["integer", "string"], description: "Level ID" }, position: nul(i("Position on the list, null for pending levels")), name: t("Level name") }),
     Song: S({ name: nul(t("Song as written on the site")), newgrounds_id: nul(i("Newgrounds song ID")), url: nul(t("Link to the song")) }),
     Level: S({ id: { type: ["integer", "string"], description: "Level ID" }, position: nul(i("Position on the list, null for pending levels")), name: t("Level name"), points: n("List points (#1 = 500.0)"), pending: b("true for levels in the Pending list"), legacy: b("true for levels in the Legacy list"), upcoming: b("true for pending levels that are still being made and have no level ID"), platformer: b("true for platformer levels"), level_id: nul(i("In-game level ID")), verifier: nul(t("Verifier")), publisher: nul(t("Publisher")), creators: arr(t("Creator")), tags: arr(t("Tag")), song: ref("Song"), thumbnail: nul(t("Thumbnail image URL")), video_url: nul(t("Video of the level: its verification, or another completion while that has no video")), youtube_id: nul(t("YouTube video ID of that video")), url: t("Link to the level on the site"), nlw_tier: nul(t("NLW tier")), nlw_tier_estimate: nul(t("Estimated placement of a pending level: Top 75, Top 150, an NLW tier, 2P or Unknown")), edel_enjoyment: nul(n("EDEL enjoyment rating")), gddl_tier: nul(n("GDDL tier")), requires_raw_footage: b("true when records on this pending level need raw footage"), custom_copies: arr(S({ id: i("Level ID of the copy"), type: nul(t("LDM, BugFix, GlobedCopy, StartPos or Other")), notes: nul(t("Notes")), status: t("Allowed or Banned"), published: b("false when the copy is left out of the Custom Copies window") })) }),
-    Record: S({ level: nul(ref("LevelRef")), submitted_by: S({ name: t("Player name"), country: t("Two-letter country code"), clan_tag: nul(t("Clan tag")) }), video_url: nul(t("Completion video")), youtube_id: nul(t("YouTube video ID")), is_verification: b("true when this is the verification"), achieved_at: nul(t("When it was added (ISO 8601), null for old records")), mobile: b("true when it was beaten on a phone or tablet"), completion_time: nul(i("Platformer completion time in milliseconds")) }),
+    Record: S({ level: nul(ref("LevelRef")), submitted_by: S({ name: t("Player name"), country: t("Two-letter country code"), clan_tag: nul(t("Clan tag")) }), video_url: nul(t("Completion video")), youtube_id: nul(t("YouTube video ID")), is_verification: b("true when this is the verification"), achieved_at: nul(t("When it was added (ISO 8601), null for old records")), mobile: b("true when it was beaten on a phone or tablet"), completion_time: nul(i("Platformer completion time in milliseconds")), completion_time_verified: b("false when the staff couldn't check the time; such records are listed below the others") }),
     LevelDetails: { allOf: [ref("Level"), S({ description: nul(t("Level description")), verification: nul(ref("Record")), records_count: i("Records including the verification"), records: arr(ref("Record")), packs: arr(S({ name: t("Pack name"), tier: t("Pack tier") })) })] },
     LeaderboardEntry: S({ name: t("Player name"), account_status: i("0 normal, 1 unranked but counting for the country and clan, 2 unranked, 3 banned"), discord_avatar_decoration: nul(t("Discord avatar decoration asset of the player (from their linked Discord account, kept current through AREDL). Picture: https://cdn.discordapp.com/avatar-decoration-presets/<asset>.png")), rank: nul(i("Rank (tied players share a rank)")), country: t("Two-letter country code"), country_name: t("Country name"), clan: nul(S({ tag: nul(t("Clan tag")), name: nul(t("Clan name")) })), total_points: n("Level points plus pack points"), level_points: n("Points from completed levels"), pack_points: n("Half of the points of every finished pack"), extremes: i("Main list levels completed"), verifications: i("Levels verified"), hardest: nul(ref("LevelRef")), url: t("Profile link") }),
     Profile: { allOf: [ref("LeaderboardEntry"), S({ ranks: { type: ["object", "null"], description: "rank (with packs), raw_rank (points only), extremes_rank and hardest_rank, and the same four among players of the country (country_rank ...). null when unranked", additionalProperties: i("Place, ties share one") }, records: arr(ref("Record")), packs: arr(S({ name: t("Pack name"), tier: t("Pack tier"), points: n("Pack points") })), created: arr(ref("LevelRef")) })] },
     LeaderboardPage: S({ data: arr(ref("LeaderboardEntry")), page: i("Current page"), per_page: i("Rows per page"), pages: i("Number of pages"), total: i("Rows in total") }),
     Country: S({ rank: i("Rank"), country: t("Two-letter country code"), country_name: t("Country name"), level_points: n("Points of every level its players completed, each level once"), total_points: n("Same as level_points"), players: i("Players"), extremes: i("Different levels completed by its players"), hardest: nul(ref("LevelRef")) }),
-    Pack: S({ name: t("Pack name"), tier: t("iron, silver (Gold), cobalt (Ruby), sapphire, pearl or diamond"), points: n("Bonus points for finishing it"), levels: arr(Object.assign({}, ref("LevelRef"))), victors: arr(S({ name: t("Player"), country: t("Two-letter country code"), finished_at: nul(t("When the last level of the pack was added (ISO 8601)")) })) }),
+    Pack: S({ name: t("Pack name"), tier: t("ID of its tier: iron, silver (Gold), cobalt (Ruby), sapphire, pearl, diamond, or one the staff added"), tier_name: t("Name of the tier"), tier_color: t("CSS background of the tier"), tier_placement: i("Order of the tier among the tiers of its list"), points: n("Bonus points for finishing it"), levels: arr(Object.assign({}, ref("LevelRef"))), victors: arr(S({ name: t("Player"), country: t("Two-letter country code"), finished_at: nul(t("When the last level of the pack was added (ISO 8601)")) })) }),
     Clan: S({ tag: nul(t("Clan tag")), name: nul(t("Clan name")), description: nul(t("Description")), leader: nul(t("Leader")), members: arr(S({ name: t("Player"), role: i("2 leader, 1 vice-leader, 0 member"), total_points: n("Their own points"), contributed_points: n("Their share of the clan's points") })), level_points: n("Points of every level its members completed, each level once"), total_points: n("Same as level_points"), extremes: i("Different levels completed by its members"), hardest: nul(ref("LevelRef")) }),
     Submission: S({ id: t("Submission ID"), status: t("Pending, Claimed, UnderConsideration, UnderReview, Accepted or Denied"), level: nul(ref("LevelRef")), video_url: nul(t("Completion video")), raw_url: nul(t("Raw footage")), mobile: b("true when it was beaten on a phone or tablet"), mod_menu: nul(t("Mod menu")), custom_copy_id: nul(i("ID of the copy used")), completion_time: nul(i("Platformer completion time in milliseconds")), user_notes: nul(t("Your notes")), reviewer_notes: nul(t("Notes from the reviewer")), created_at: nul(t("When it was sent (ISO 8601)")), updated_at: nul(t("When it last changed (ISO 8601)")) }),
     Index: S({ name: t("API name"), version: t("Version"), docs: t("Documentation link"), endpoints: arr(S({ method: t("HTTP method"), path: t("Path"), description: t("What it does") })) })
@@ -326,6 +331,11 @@ function openapi() {
 }
 
 export async function onRequest(ctx) {
+  // ?since=<time>: the page that just saved something asks for the list from after that; such an answer isn't kept anywhere
+  const since = Number(new URL(ctx.request.url).searchParams.get("since")) || 0; if (!since) return answer(ctx);
+  await wantSince(since); const r = await answer(ctx), h = new Headers(r.headers); h.set("Cache-Control", "no-store"); return new Response(r.body, { status: r.status, headers: h });
+}
+async function answer(ctx) {
   const req = ctx.request, url = new URL(req.url);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "GET" && req.method !== "HEAD") return err(405, "Only GET is supported.");
@@ -364,12 +374,12 @@ export async function onRequest(ctx) {
       if (!parts[1]) { const main = M.LEVELS.filter((l) => l.rank > 0), leg = M.LEVELS.filter((l) => l.legacy), pend = M.LEVELS.filter((l) => !(l.rank > 0) && !l.legacy).concat(M.SOON); let ls = main; if (q.get("legacy") !== "false") ls = ls.concat(leg); if (q.get("pending") !== "false") ls = ls.concat(pend); return json(ls.map((l) => levelBrief(X, l))); }
       const L = findLevel(X, parts[1]); if (!L) return err(404, "Level not found.");
       // AREDL's order: oldest record first; on a platformer level the fastest time first
-      const recs = M.BASE.filter((r) => r.lvl === L.id).sort((a, b) => (isPlat(L) ? (+a.ct || 9e15) - (+b.ct || 9e15) : 0) || (+a.at || 0) - (+b.at || 0)).map((r) => recordOut(X, r));
+      const recs = M.BASE.filter((r) => r.lvl === L.id).sort((a, b) => (isPlat(L) ? (a.cv === false) - (b.cv === false) || (+a.ct || 9e15) - (+b.ct || 9e15) : 0) || (+a.at || 0) - (+b.at || 0)).map((r) => recordOut(X, r));
       if (parts[2] === "records") return json(recs);
       if (parts[2]) return err(404, "Unknown endpoint.");
       const ver = recs.find((r) => r.is_verification) || null;
       return json(Object.assign(levelBrief(X, L), { description: L.desc || null, verification: ver, records_count: recs.length, records: recs.filter((r) => !r.is_verification),
-        packs: X.packOut.filter((p) => p.levels.some((l) => l.id === L.id)).map((p) => ({ name: p.name, tier: p.tier })) }));
+        packs: X.packOut.filter((p) => p.levels.some((l) => l.id === L.id)).map((p) => ({ name: p.name, tier: p.tier, tier_color: p.tier_color })) }));
     }
     case "leaderboard": {
       let b = X.board; const nf = lower(q.get("name_filter") || "").trim(), c = lower(q.get("country") || "").trim();
@@ -402,7 +412,7 @@ export async function onRequest(ctx) {
       }
       return json(out);
     }
-    case "packs": return json(X.packOut.map((p) => ({ name: p.name, tier: p.tier, color: p.color, description: p.description, platformer: p.platformer, points: p.points, levels: p.levels.map((l) => ({ id: l.id, position: l.rank > 0 ? l.rank : null, name: l.name, points: X.pts(l) })),
+    case "packs": return json(X.packOut.map((p) => ({ name: p.name, tier: p.tier, tier_name: p.tier_name, tier_color: p.tier_color, tier_placement: p.tier_placement, color: p.color, description: p.description, platformer: p.platformer, points: p.points, levels: p.levels.map((l) => ({ id: l.id, position: l.rank > 0 ? l.rank : null, name: l.name, points: X.pts(l) })),
       victors: [...X.stats.values()].filter((st) => st.packs.includes(p)).map((st) => { const at = Math.max(0, ...st.records.filter((r) => p.levels.some((l) => l.id === X.lv(r.lvl)?.id)).map((r) => +r.at || 0)); return { name: st.name, country: X.cc(st.key), finished_at: at > 0 ? new Date(at).toISOString() : null }; }).sort((a, b) => (a.finished_at || "~").localeCompare(b.finished_at || "~")) })));
     case "changelog": return json(M.changelog.map((c) => change(M, c)).reverse());
     case "team": return json((M.team || []).filter((t) => t && t.role).map((t) => ({ role: String(t.role), members: (t.names || []).filter(Boolean).map(String) })));
@@ -426,11 +436,10 @@ export async function onRequest(ctx) {
     case "bounties": {
       // The Bounty Board: bounties, weekly, monthly and event levels posted by the list team.
       const B = await badges(X, ctx.env, url.origin);
-      const out = (M.bounties || []).map((b) => { const L = X.lv(b.lvl); if (!L) return null;
-        const who = M.BASE.filter((r) => X.lv(r.lvl) === L && lower(r.user) !== lower(L.verifier));
+      const iso = (at) => (+at > 0 ? new Date(+at).toISOString() : null), out = (M.bounties || []).map((b) => { const s = bountyState(M, b); if (!s) return null;
         return { id: String(b.id || ""), kind: ["bounty", "weekly", "monthly", "event"].includes(b.kind) ? b.kind : "bounty", difficulty: ["easy", "medium", "hard"].includes(b.diff) ? b.diff : "medium",
-          level: levelBrief(X, L), goal: +b.goal || 0, reward: b.reward ? String(b.reward) : null, ends_at: +b.until > 0 ? new Date(+b.until).toISOString() : null, added_at: +b.ts > 0 ? new Date(+b.ts).toISOString() : null, posted_by: b.by ? String(b.by) : null,
-          completions: who.map((r) => ({ name: r.user, featured_badge: B.featured(r.user), country: X.cc(lower(r.user)), achieved_at: +r.at > 0 ? new Date(+r.at).toISOString() : null, video_url: /^https?:\/\//.test(str(r.video)) ? r.video : null })) };
+          level: levelBrief(X, s.level), goal: b.hg ? 0 : +b.goal || 0, is_target_public: !b.hg, reward: b.reward ? String(b.reward) : null, ends_at: iso(s.end), added_at: iso(b.ts), posted_by: b.by ? String(b.by) : null,
+          completions: s.done.map((r) => ({ name: r.user, featured_badge: B.featured(r.user), country: X.cc(lower(r.user)), achieved_at: iso(r.at), video_url: /^https?:\/\//.test(str(r.video)) ? r.video : null })) };
       }).filter(Boolean);
       return json(out);
     }

@@ -7,7 +7,7 @@
 const CHECK = 60e3, RETRY = 20e3, FULL = 6 * 3600e3, BLIND = 10 * 60e3, MARGIN = 10 * 60e3;
 const COLS = [
   // every saved list edit and record, without the uploaded pictures (/thumbs hands those out)
-  { id: "approved", mask: ["cfg", "lvl", "user", "video", "ts", "at", "rm", "dt", "nd", "order", "patch", "added", "removed", "idmap", "packs", "soon", "clans", "players", "k", "cl", "team", "avatars", "grants", "list", "dev", "ct", "names", "nv", "hv", "oldids", "gone", "classic", "platformer"] },
+  { id: "approved", mask: ["cfg", "lvl", "user", "video", "ts", "at", "rm", "dt", "nd", "order", "patch", "added", "removed", "idmap", "packs", "tiers", "soon", "clans", "players", "k", "cl", "team", "avatars", "grants", "list", "dev", "ct", "cv", "names", "nv", "hv", "oldids", "gone", "classic", "platformer", "sa"] },
   { id: "profiles", mask: ["avatar", "cc", "ts", "uid"] },
   { id: "discord", mask: ["deco", "id", "ts"] },
 ];
@@ -130,6 +130,14 @@ async function check(p, db) {
   return changed ? { docs, mark: now, full: db.full, blind: false } : null;
 }
 
+/** Somebody saved something at `since`: when another worker of this data center has read the database after that, use what it read.
+    This never asks Firestore anything. True when there is something newer now. */
+export async function readSince(since) {
+  if (!DB || !(since > DB.seen)) return false;
+  const h = await kept("head"); if (!h || !(h.seen > DB.seen)) return false;
+  if (h.ver !== DB.ver) { const b = await kept("body"); if (!b || b.ver !== h.ver) return false; DB = b; }
+  Object.assign(DB, { seen: h.seen, next: h.seen + (DB.blind ? BLIND : CHECK), good: true }); return true;
+}
 /** The saved documents. `fresh`: read all of them now. null when nothing could be read and there is no copy either. */
 export async function readDb(p, fresh) {
   if (!fresh && DB && Date.now() < DB.next) return DB;

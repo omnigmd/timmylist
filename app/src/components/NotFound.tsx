@@ -21,6 +21,17 @@ export function NotFound({ text }: { text?: string }) {
   );
 }
 
+/** AREDL's ApiErrorComponent: what a part of a page shows when it couldn't be read */
+export function ApiError({ error }: { error: unknown }) {
+  const e = error as { status?: number; message?: string } | null;
+  return (
+    <div className="flex w-full self-center items-center justify-center m-auto flex-row">
+      <h1 className="text-5xl w-fit p-2 text-primary">{e?.status ?? "500"}</h1>
+      <p className="text-xl border-l-2 border-secondary-light p-2 text-secondary-foreground">{e?.message}</p>
+    </div>
+  );
+}
+
 // AREDL: "An error occured:" (its spelling) and the message, cut to 240 characters with the whole of it on hover
 export function ErrorPage({ error }: { error: unknown }) {
   const msg = error instanceof Error ? error.message : typeof error === "string" ? error : "An unexpected error occurred.";

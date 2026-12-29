@@ -13,6 +13,8 @@ import { Dialog } from "./SettingsDialog";
 import { act } from "./Toaster";
 import { ProgressBar } from "./ui/progress";
 import { ScrollArea } from "./ui/scroll";
+import { usePageScope } from "../lib/staffMode";
+import { BadgeTools } from "../lib/onPage";
 
 const POPOVER =
   "p-4 text-popover-foreground shadow-md outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 flex flex-col gap-2 px-0 py-2 bg-background-semilight rounded-xl z-60 border border-secondary-light";
@@ -53,7 +55,7 @@ const LAST = new Map<string, string>();
 
 export function BadgesDialog({ name, onClose }: { name: string; onClose: () => void }) {
   const A = useAuth(), who = name.toLowerCase(), path = "/users/" + encodeURIComponent(name) + "/badges";
-  const mine = A.profile?.username.toLowerCase() === who;
+  const mine = A.profile?.username.toLowerCase() === who, staff = usePageScope()("user_modify");
   const [data, setData] = useState<BadgeSet | null>(null), [err, setErr] = useState("");
   const [picked, setPicked] = useState<string | null>(null), [busy, setBusy] = useState(false);
   useEffect(() => { get<BadgeSet>(path).then((d) => { setPicked(LAST.get(who) ?? d.featured_badge?.code ?? null); setData(d); }, (e) => setErr(String(e.message || e))); }, [path, who]);
@@ -124,7 +126,8 @@ export function BadgesDialog({ name, onClose }: { name: string; onClose: () => v
               </div>
             )}
             <div className="mt-auto flex flex-col gap-2">
-              {mine && <Button type="button" variant="outline" className="gap-2" disabled={busy} onClick={sync}><RefreshCcw /> Sync Badges</Button>}
+              {staff && badge && <BadgeTools name={name} badge={badge} busy={busy} onDone={() => { get<BadgeSet>(path).then(setData, () => {}); }} />}
+              {(mine || staff) && <Button type="button" variant="outline" className="gap-2" disabled={busy} onClick={sync}><RefreshCcw /> Sync Badges</Button>}
             </div>
           </div>
         </div>

@@ -8,15 +8,14 @@ import { levelPrefix } from "../lib/api";
 import { useList, type Mode } from "../lib/url";
 import { useAuth } from "../lib/auth";
 import { MOD_MENUS, day, dayTime, useLevels, useScope, useStaff, useStaffSave, type StaffLevel, type StaffUser, type SubStatus } from "../lib/staff";
-import { DiscordIcon } from "../components/icons";
 import { Load } from "../components/Load";
-import { NotFoundInline } from "../components/NotFound";
+import { ApiError } from "../components/NotFound";
 import { Tabs } from "../components/aredl";
 import { Dialog, Tip } from "../components/SettingsDialog";
 import { FieldsDisabledProvider, submits } from "../components/useAppForm";
 import { useStaffForm } from "../components/staff/form";
 import { CopyTag, StatusTag, UserTags } from "../components/staff/chips";
-import { Notice, fmtTime, listParam } from "../components/staff/parts";
+import { DiscordLink, Notice, fmtTime, listParam } from "../components/staff/parts";
 import { Sheet, SheetFields, SheetFooter, type SheetState } from "../components/staff/Sheet";
 import { Button } from "../components/ui/button";
 import { Separator } from "../components/ui/separator";
@@ -49,14 +48,10 @@ const joinNote = (reason: string | null, note: string | null) => (reason && reas
 const LINK = "text-blue-500 underline break-all hover:text-blue-700";
 const Field = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="flex flex-col"><h3 className="font-bold">{label}</h3>{children}</div>;
 const Url = ({ url }: { url?: string }) => (url ? <a href={url} target="_blank" rel="noopener noreferrer" className={LINK}>{url}</a> : <>N/A</>);
-export function DiscordLink({ id }: { id: string }) {
-  return <Tip text={"Open discord profile (might not work depending on your OS or their privacy settings). Discord ID: " + id} side="top"><a href={"discord://-/users/" + id} aria-label="Open Discord profile"><DiscordIcon className="hover:text-secondary-light transition-colors" /></a></Tip>;
-}
-
 function Page() {
   const { id } = Route.useParams(), q = useStaff<Answer>("adGetSub", { id });
   if (q.isPending) return <div className="flex min-h-[60vh] items-center justify-center"><Load /></div>;
-  if (!q.data) return <NotFoundInline text={(q.error as Error)?.message || "Not found"} />;
+  if (!q.data) return <ApiError error={q.error} />;
   return <Review key={id} data={q.data} />;
 }
 

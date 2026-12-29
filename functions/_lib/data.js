@@ -1,10 +1,11 @@
 // The list everything on the server works with. It is rebuilt from the starting list that ships inside classic.html, plus
 // everything staff saved online (the "approved" collection in Firestore: edited/added/removed levels, packs, clans, players,
 // accepted records), read through store.js. When there is nothing to read at all, the copy in snapshot.js is shown.
-import { readDb, shared, docObj, timed } from "./store.js";
+import { readDb, readSince, shared, docObj, timed } from "./store.js";
 import { SNAPSHOT } from "./snapshot.js";
 import { COUNTRIES, OTHERS } from "./countries.js";
 import { TAGS } from "./tags.js";
+import { tiersOn } from "./tiers.js";
 export const SITE = "https://www.timmylist.org";
 export const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const lower = (s) => String(s == null ? "" : s).toLowerCase();
@@ -82,6 +83,8 @@ const DEFAULT_CLANS = [{ tag: "TML", name: "Timmylist Team", members: ["zZephyrG
 /** is this level on the platformer list? */
 export const isPlat = (l) => /plat/i.test(String((l && l.mode) || ""));
 let MODEL = { t: 0, v: null, id: "", until: 0 };
+/** somebody who just saved something wants to see it: the next loadModel gives the list from after `since`, when a worker here has it */
+export async function wantSince(since) { if (since > 0 && since < Date.now() + 5000 && MODEL.v && MODEL.v.seen < since && (await readSince(since).catch(() => false))) MODEL.t = 0; }
 export async function loadModel(env, origin, fresh) {
   if (!fresh && MODEL.v && MODEL.t > Date.now()) return MODEL.v;
   const pg = await loadPage(env, origin), db = pg.pid ? await readDb(pg, fresh) : null;
@@ -104,7 +107,7 @@ function build(pg, docs, aredl) {
   let ALL = null, BASE = (Array.isArray(st.records) ? st.records : []).map((r) => Object.assign({}, r));
   let changelog = Array.isArray(st.changelog) ? st.changelog.slice() : [], team = Array.isArray(st.team) ? st.team : [], avatars = Object.assign({}, st.avatars || {}), grants = {}, bounties = [];
   let soon = Array.isArray(st.soon) ? st.soon : [];
-  let packs = Array.isArray(st.packs) ? st.packs : null, clans = Array.isArray(st.clans) ? st.clans : null, players = st.players || {};
+  let packs = Array.isArray(st.packs) ? st.packs : null, tiers = null, clans = Array.isArray(st.clans) ? st.clans : null, players = st.players || {};
   let tags = TAGS, addedKeys = new Set(), people = {}, removed = [], levelsTs = 0;
   const IDMAP = {}; // IDs levels had before
   let online = false, teamTs = 0, bans = {}, until = Date.now() + 3600e3;
@@ -147,7 +150,7 @@ function build(pg, docs, aredl) {
     if (cfg.badges && cfg.badges.grants && typeof cfg.badges.grants === "object") grants = cfg.badges.grants;
     if (cfg.bounties && Array.isArray(cfg.bounties.list)) bounties = cfg.bounties.list;
     if (cfg.soon && Array.isArray(cfg.soon.soon)) soon = cfg.soon.soon;
-    if (cfg.packs && cfg.packs.packs) packs = cfg.packs.packs;
+    if (cfg.packs && cfg.packs.packs) packs = cfg.packs.packs; if (cfg.packs && cfg.packs.tiers) tiers = cfg.packs.tiers;
     if (cfg.clans && cfg.clans.clans) clans = cfg.clans.clans;
     if (cfg.players && cfg.players.players) players = cfg.players.players;
     const pf = docs.profiles || {}, dd = decosOf(docs.discord || {}, aredl);
@@ -167,11 +170,12 @@ function build(pg, docs, aredl) {
       const u = lower(o.user), has = BASE.some((r) => r.lvl === o.lvl && lower(r.user) === u);
       if (o.dt) { if (has && +o.at > 0) for (const r of BASE) if (r.lvl === o.lvl && lower(r.user) === u) { r.at = +o.at; r.up = +o.ts || 0; } continue; }
       if (o.rm) { if (has) BASE = BASE.filter((r) => !(r.lvl === o.lvl && lower(r.user) === u)); }
-      else if (!has) BASE.push({ lvl: o.lvl, user: String(o.user).slice(0, 30), video: /^https?:\/\//.test(o.video || "") ? o.video : "", at: o.nd ? 0 : +(o.at || o.ts) || 0, dev: o.dev === "Mobile" ? "Mobile" : "", ct: +o.ct > 0 ? Math.round(+o.ct) : 0, cr: +o.ts || 0, up: +o.ts || 0, ...(o.hv ? { hv: true } : {}) });
+      else if (!has) BASE.push({ lvl: o.lvl, user: String(o.user).slice(0, 30), video: /^https?:\/\//.test(o.video || "") ? o.video : "", at: o.nd ? 0 : +(o.at || o.ts) || 0, dev: o.dev === "Mobile" ? "Mobile" : "", ct: +o.ct > 0 ? Math.round(+o.ct) : 0, cr: +o.ts || 0, up: +o.ts || 0, ...(+o.sa > 0 ? { sa: +o.sa } : {}), ...(o.hv ? { hv: true } : {}), ...(o.cv === false ? { cv: false } : {}) });
       else for (const r of BASE) if (r.lvl === o.lvl && lower(r.user) === u) {
         r.up = +o.ts || 0;
         if (o.nv) r.video = ""; // staff took the video out
         if (o.hv !== undefined) r.hv = !!o.hv;
+        if (o.cv === false) r.cv = false; else if (o.cv) delete r.cv; // AREDL's "Completion Time Verified", on unless staff turned it off
         if (/^https?:\/\//.test(o.video || "")) r.video = o.video;
         if (o.dev) r.dev = o.dev === "Mobile" ? "Mobile" : "";
         if (+o.ct > 0) r.ct = Math.round(+o.ct); // a platformer time that was beaten
@@ -195,7 +199,7 @@ function build(pg, docs, aredl) {
     let h = 7; for (const ch of k) h = (h * 31 + ch.codePointAt(0)) % 900000000;
     SOON.push({ id: -(100000000 + h), name, verifier: String(x.by || "").trim().slice(0, 40), publisher: "", creators: [], tags: [], desc: String(x.note || "").trim().slice(0, 300), nlwe: x.est || "", unverified: true, upcoming: true, rank: 0 });
   }
-  const m = { bans, teamTs, decos, SOON, LEVELS, BASE, ALL: ALL || BASE, packs: (packs || DEFAULT_PACKS).map((k) => ({ name: k.name, tier: k.tier || "iron", color: /^#[0-9a-f]{6}$/i.test(k.color || "") ? k.color : null, desc: String(k.desc || "").slice(0, 300), levels: [...new Set((k.levels || []).filter((i) => lvById.has(i)).map((i) => lvById.get(i).id))] })).filter((k) => k.name && k.levels.length), clans: (clans || DEFAULT_CLANS), players, pg, online, lvById, changelog, team, avatars, grants, bounties, tags, addedKeys, people, removed, levelsTs, packsRaw: packs || DEFAULT_PACKS, soonRaw: soon };
+  const m = { bans, teamTs, decos, SOON, LEVELS, BASE, ALL: ALL || BASE, packs: (packs || DEFAULT_PACKS).map((k) => ({ name: k.name, tier: k.tier || "iron", color: /^#[0-9a-f]{6}$/i.test(k.color || "") ? k.color : null, desc: String(k.desc || "").slice(0, 300), levels: [...new Set((k.levels || []).filter((i) => lvById.has(i)).map((i) => lvById.get(i).id))] })).filter((k) => k.name && k.levels.length), clans: (clans || DEFAULT_CLANS), players, pg, online, lvById, changelog, team, avatars, grants, bounties, tags, addedKeys, people, removed, levelsTs, packsRaw: packs || DEFAULT_PACKS, soonRaw: soon, tiers: { classic: tiersOn(tiers, "classic"), platformer: tiersOn(tiers, "platformer") } };
   return { v: m, until };
 }
 

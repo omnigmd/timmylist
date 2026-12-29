@@ -314,11 +314,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (t) h.Authorization = "Bearer " + t;
         const r = await fetch("/api/social", { method: "POST", headers: h, body: JSON.stringify(Object.assign({ a }, body)) });
         const j = await r.json().catch(() => ({ ok: false, message: "Something went wrong." }));
-        if (!r.ok && j) j.ok = false; // refusals come as { error, message }: never mistake one for a success
+        if (!r.ok && j) { j.ok = false; j.status = r.status; } // refusals come as { error, message }: never mistake one for a success
         // only something that was saved makes the cached pages out of date; plain reads must not touch them
         const o = body as Record<string, unknown>;
         const reads = /^(profGet|myRecords|mine|unranked|mergeMine|mySet|lvlInfo|notifs?|queueCount|subOpen|adGet[A-Z]\w*)$/.test(a) || (a === "bell" && !o.clear) || (a === "clanLead" && o.op === "mine");
-        if (j && j.ok && !reads) clearReads();
+        if (j && j.ok && !reads) clearReads(Date.parse(r.headers.get("date") || "") || undefined);
         return j;
       },
     };

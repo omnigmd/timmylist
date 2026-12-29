@@ -56,12 +56,14 @@ export function MenuRadios({ value, onChange, options, className = MENU_RADIO }:
   );
 }
 
+const MENU_CHECK =
+  "relative flex select-none items-center rounded-sm py-1.5 pl-8 pr-2 outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 text-lg cursor-pointer";
 /** items that can be ticked on and off; the menu stays open */
 export function MenuChecks({ value, onChange, options }: { value: string[]; onChange: (v: string[]) => void; options: { value: string; label: ReactNode }[] }) {
   return (
     <>
       {options.map((o) => (
-        <DropdownMenu.CheckboxItem key={o.value} checked={value.includes(o.value)} onSelect={(e) => e.preventDefault()} onCheckedChange={() => onChange(value.includes(o.value) ? value.filter((v) => v !== o.value) : [...value, o.value])} className={MENU_RADIO}>
+        <DropdownMenu.CheckboxItem key={o.value} checked={value.includes(o.value)} onSelect={(e) => e.preventDefault()} onCheckedChange={() => onChange(value.includes(o.value) ? value.filter((v) => v !== o.value) : [...value, o.value])} className={MENU_CHECK}>
           <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center"><DropdownMenu.ItemIndicator><Check className="h-4 w-4" /></DropdownMenu.ItemIndicator></span>
           {o.label}
         </DropdownMenu.CheckboxItem>

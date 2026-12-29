@@ -7,17 +7,16 @@ import { dayTime, useStaff, useStaffSave, type StaffUser } from "../lib/staff";
 import type { Level } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { Load } from "../components/Load";
-import { NotFoundInline } from "../components/NotFound";
+import { ApiError } from "../components/NotFound";
 import { Box } from "../components/SettingsDialog";
 import { FieldsDisabledProvider, submits } from "../components/useAppForm";
 import { useStaffForm } from "../components/staff/form";
 import { UserTags } from "../components/staff/chips";
-import { Notice, fmtTime, listParam } from "../components/staff/parts";
+import { DiscordLink, Notice, fmtTime, listParam } from "../components/staff/parts";
 import { Sheet, SheetFields, SheetFooter, type SheetState } from "../components/staff/Sheet";
 import { Button } from "../components/ui/button";
 import { Separator } from "../components/ui/separator";
 import { VideoPlayer } from "../components/VideoPlayer";
-import { DiscordLink } from "./staff.submissions.$id";
 import { recSchema, type RecRow } from "./staff.records.index";
 
 // AREDL's record page: the video, everything about the record, "Edit Record" and its submission
@@ -28,7 +27,7 @@ function Page() {
   const { id } = Route.useParams(), q = useStaff<{ record: Rec; own: boolean }>("adGetRec", { id }), A = useAuth(), [list, setList] = useList(), [editing, setEditing] = useState(false), r = q.data?.record;
   useEffect(() => { const m = r?.level.platformer ? "platformer" : "classic"; if (r && m !== list) setList(m); }, [r?.level.platformer]); // eslint-disable-line react-hooks/exhaustive-deps
   if (q.isPending) return <div className="flex min-h-[60vh] items-center justify-center"><Load /></div>;
-  if (!r) return <NotFoundInline text={(q.error as Error)?.message || "Not found"} />;
+  if (!r) return <ApiError error={q.error} />;
   const own = !!q.data?.own && !A.isAdmin, row = "flex items-center gap-2";
   return (
     <>
@@ -58,6 +57,7 @@ function Page() {
                 </div>
                 <div className={row}><h3 className="font-bold">Verification:</h3><Box on={r.verification} label="Verification" className="pointer-events-none" /></div>
                 <div className={row}><h3 className="font-bold">Hidden video:</h3><Box on={r.hidden} label="Hidden video" className="pointer-events-none" /></div>
+                {!!r.ct && <div className={row}><h3 className="font-bold">Completion Time Verified:</h3><Box on={r.ct_verified} label="Completion Time Verified" className="pointer-events-none" /></div>}
                 <div className="flex gap-2"><h3 className="font-bold">Achieved on:</h3>{dayTime(r.achieved)}</div>
               </div>
             </div>
@@ -76,10 +76,10 @@ function Page() {
 
 function EditRecord({ open, onOpenChange, rec: r, list, own }: SheetState & { rec: Rec; list: Mode; own: boolean }) {
   const save = useStaffSave<Record<string, unknown>>("adRecSave", { loading: "Updating record...", success: "Record updated successfully!", error: "Failed to update record: " }, () => onOpenChange(false));
-  const values = { submitted_by: r.user as StaffUser | null, level: r.level as unknown as Level | null, video_url: (r.video || null) as string | null, mobile: r.mobile as boolean | null, completion_time: (r.ct || null) as number | null, is_verification: r.verification, hide_video: r.hidden, achieved_at: (r.achieved || null) as number | null };
+  const values = { submitted_by: r.user as StaffUser | null, level: r.level as unknown as Level | null, video_url: (r.video || null) as string | null, mobile: r.mobile as boolean | null, completion_time: (r.ct || null) as number | null, is_verification: r.verification, hide_video: r.hidden, completion_time_verified: r.ct_verified, achieved_at: (r.achieved || null) as number | null };
   const form = useStaffForm({
     formId: "edit-record-staff", defaultValues: values, validators: { onChangeAsyncDebounceMs: 500, onChange: recSchema(list, true) as never },
-    onSubmit: ({ value: v }) => save.mutateAsync({ id: r.id, video: v.video_url || "", mobile: v.mobile, ct: v.completion_time, verification: v.is_verification, hidden: v.hide_video, achieved: v.achieved_at }).catch(() => {}),
+    onSubmit: ({ value: v }) => save.mutateAsync({ id: r.id, video: v.video_url || "", mobile: v.mobile, ct: v.completion_time, verification: v.is_verification, hidden: v.hide_video, ...(list === "platformer" ? { ct_verified: v.completion_time_verified } : {}), achieved: v.achieved_at }).catch(() => {}),
   });
   useEffect(() => { form.reset(values); }, [JSON.stringify(values)]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -97,6 +97,7 @@ function EditRecord({ open, onOpenChange, rec: r, list, own }: SheetState & { re
           <SheetFields>
             <form.AppField name="is_verification">{(x) => <x.CheckboxField label="Verification" switchLabel="Whether this submission should be considered the level's verification or not." />}</form.AppField>
             <form.AppField name="hide_video">{(x) => <x.CheckboxField label="Hide Video" switchLabel="Whether the video for this submission should be hidden on the public website or not." />}</form.AppField>
+            {list === "platformer" && <form.AppField name="completion_time_verified">{(x) => <x.CheckboxField label="Completion Time Verified" switchLabel="Whether the completion time of this record was checked. Without it, the record is listed below the verified ones on the level's page, and its time isn't shown there." />}</form.AppField>}
             <form.AppField name="achieved_at">{(x) => <x.DateTimeField label="Achieved date" labelNotes="When this record was achieved. This is used for records ordering" />}</form.AppField>
           </SheetFields>
           <SheetFooter><form.AppForm><form.SubscribeButton label="Save changes" classname="w-11/12" /></form.AppForm></SheetFooter>

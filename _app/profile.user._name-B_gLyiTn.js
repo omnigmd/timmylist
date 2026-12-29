@@ -1,0 +1,1 @@
+import{Vi as e,hi as t}from"./index-DzMm9wit.js";var n=e(),r=()=>n.jsx(t,{text:`User not found.`});export{r as notFoundComponent};

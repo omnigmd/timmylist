@@ -16,7 +16,9 @@ import { useList } from "../lib/url";
 import { centerIn, slideToInfo } from "../lib/ui";
 import { NotFoundInline } from "../components/NotFound";
 import { Picker } from "../components/Picker";
-import { TIERS, packSlug } from "../lib/packs";
+import { byTier, packSlug } from "../lib/packs";
+import { usePageScope } from "../lib/staffMode";
+import { NewTierTool, TierTool } from "../lib/onPage";
 import { meta } from "../lib/meta";
 
 export type PackFull = Pack & { color?: string | null; description?: string | null; victors: { name: string; country: string; finished_at: string | null }[] };
@@ -120,8 +122,9 @@ function Packs() {
     const ok = (p: Pack) => p.name.toLowerCase().includes(q.toLowerCase()) && (!filters.progress_only || p.levels.some(beat))
       && Object.keys(filters.levels).every((id) => p.levels.some((l) => String(l.id) === id) === filters.levels[id]);
     const order = (a: Pack, b: Pack) => (sort === "name" ? a.name.localeCompare(b.name) : b.points - a.points) * (reverse ? -1 : 1);
-    return TIERS.map((t) => ({ t, packs: packs.filter((p) => !!p.platformer === (mode === "platformer") && (p.tier || "iron") === t.key && ok(p)).sort(order) })).filter((g) => g.packs.length);
+    return byTier(packs.filter((p) => !!p.platformer === (mode === "platformer") && ok(p)).sort(order));
   }, [packs, mode, q, sort, reverse, filters, done]);
+  const tiers = usePageScope()("pack_tier_modify"); // may this person change the tiers?
   return (
     <div className="flex overflow-x-scroll snap-x snap-mandatory gap-x-2 lg:flex-1 lg:overflow-x-hidden lg:snap-none h-[calc(100vh-120px)]">
       <main className="bg-background-dark rounded-xl flex-col flex shrink-0 w-screen snap-start overflow-y-hidden lg:snap-none lg:shrink lg:basis-1/2 lg:min-w-0 lg:flex-col lg:w-max lg:flex-1 h-full lg:overflow-x-hidden">
@@ -136,15 +139,17 @@ function Packs() {
               <Funnel size={32} role="button" aria-label="Filters" className="mx-2 transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer" onClick={() => setFilter(true)} />
               {filter && <PackSettings platformer={mode === "platformer"} value={sp} onClose={() => setFilter(false)} onApply={(o) => setSearch({ ...o, search: "" })} />}
             </div>
+            {tiers && <NewTierTool list={mode} />}
           </div>
         </div>
         <ScrollArea className="lg:h-[calc(100vh-260px)] m-2 pt-4">
             {!groups.length && <div className="px-4 lg:px-8 py-8"><NotFoundInline text="No packs found." /></div>}
             <div className="flex flex-col md:grid md:grid-cols-2 gap-3 px-4 lg:px-8">
-              {groups.map(({ t, packs: ps }) => (
-                <div key={t.key} className="gap-3 bg-background-dark rounded-xl ">
-                  <div className="flex justify-between w-full p-2 rounded-t-xl" style={{ background: t.bg }}>
-                    <h2 className="text-shadow-3">{t.label}</h2>
+              {groups.map(({ packs: ps, ...t }) => (
+                <div key={t.id} className="gap-3 bg-background-dark rounded-xl ">
+                  <div className="flex justify-between w-full p-2 rounded-t-xl" style={{ background: t.color }}>
+                    <h2 className="text-shadow-3">{t.name}</h2>
+                    {tiers && <TierTool tier={t} list={mode} />}
                   </div>
                   <ScrollArea className="my-2 pr-1 h-[60vh] lg:h-[40vh]">
                       <div className="flex flex-col gap-2">

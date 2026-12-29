@@ -8,7 +8,7 @@ export const NAV: (PanelPage | "line")[] = [
   { label: "SHIFTS", to: "/staff/shifts", need: ["submission_review", "shift_manage", "shift_create_own"] },
   "line",
   { label: "LEVELS", to: "/staff/levels", need: ["level_modify", "level_updates_modify", "level_notes_modify", "level_tags_modify", "level_custom_copies_modify"] },
-  { label: "PACKS", to: "/staff/packs", need: ["pack_modify"] },
+  { label: "PACKS", to: "/staff/packs", need: ["pack_modify", "pack_tier_modify"] },
   { label: "PENDING", to: "/staff/pending", need: ["level_modify"] },
   { label: "TAGS", to: "/staff/tags", need: ["tag_modify"] },
   "line",

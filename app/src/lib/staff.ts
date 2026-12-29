@@ -1,6 +1,7 @@
 // What the admin panel reads and saves: every page asks /api/social for its own list (functions/_lib/staff.js), through TanStack Query
 // like the rest of the site, and shows AREDL's pop-ups when something is saved.
 import { useMemo } from "react";
+import { useRouter } from "@tanstack/react-router";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "./auth";
 import { get, type Level } from "./api";
@@ -27,6 +28,7 @@ export const PERMISSIONS: { [k: string]: string } = {
   level_tags_modify: "Allows adding and removing tags on levels",
   tag_modify: "Allows creating, editing, and deleting tags",
   record_modify: "Allows editing existing records for a level",
+  pack_tier_modify: "Allows editing pack tiers",
   pack_modify: "Allows editing pack and their levels",
   placeholder_create: "Allows creating an empty placeholder user account",
   user_modify: "Allows editing user names, country, etc",
@@ -45,6 +47,7 @@ export const PERMISSIONS: { [k: string]: string } = {
   shift_create_own: "Allows editing your own shifts",
   submission_status_manage: "Allows opening/closing new submissions and editing submissions claim settings.",
   maintenance_run: "Allows manually running scheduled actions",
+  bounty_manage: "Allows editing weekly, monthly, event and bounty levels",
   view_audit_log: "Allows viewing the website audit log",
 };
 
@@ -54,19 +57,19 @@ export function useStaff<T>(a: `adGet${string}`, body: Record<string, unknown> =
   const A = useAuth();
   return useQuery(queryOptions({
     queryKey: ["staff", a, body], enabled: on && A.ready && !!A.user, staleTime: 15_000,
-    queryFn: async () => { const r = await A.call<T>(a, body); if (!r?.ok) throw new Error(r?.message || "Something went wrong."); return r as T & Answer; },
+    queryFn: async () => { const r = await A.call<T>(a, body); if (!r?.ok) throw Object.assign(new Error(r?.message || "Something went wrong."), { status: (r as { status?: number } | null)?.status }); return r as T & Answer; },
   }));
 }
-/** saves something: AREDL's pop-ups while it runs, then every list of the panel is read again */
+/** saves something: AREDL's pop-ups while it runs, then every list of the panel and the page you are on are read again */
 export function useStaffSave<V extends Record<string, unknown>, R = Answer>(a: string, messages: ToastMessages<R & Answer>, done?: (r: R & Answer, v: V) => void) {
-  const A = useAuth(), qc = useQueryClient();
+  const A = useAuth(), qc = useQueryClient(), router = useRouter();
   return useMutation({
     mutationFn: async (v: V) => {
       const r = await act<R & Answer>(messages, () => A.call<R>(a, v) as Promise<R & Answer>);
       if (r.ok === false) throw new Error(r.message || "Something went wrong.");
       return r;
     },
-    onSuccess: (r, v) => { done?.(r, v); return qc.invalidateQueries({ queryKey: ["staff"] }); },
+    onSuccess: (r, v) => { done?.(r, v); router.invalidate(); return qc.invalidateQueries({ queryKey: ["staff"] }); },
   });
 }
 

@@ -9,12 +9,12 @@ const TYPES: Record<string, [string, Action]> = {
   mergeOk: ["MergeRequest", "Update"], mergeNo: ["MergeRequest", "Update"], rename: ["User", "Update"], adminAdd: ["RoleUser", "Create"], adminRemove: ["RoleUser", "Delete"], banRemove: ["UserBan", "Update"],
   sugPromote: ["PendingLevel", "Create"], sugRemove: ["PendingLevel", "Delete"], restore: ["Backup", "Update"],
 };
-const PARTS: [RegExp, string][] = [[/^user/, "User"], [/^ban/, "UserBan"], [/^role/, "Role"], [/^clanMem/, "ClanMember"], [/^clan/, "Clan"], [/^(shift|recur)/, "Shift"], [/^tag/, "Tag"], [/^pack/, "Pack"], [/^soon/, "PendingLevel"], [/^badge/, "Badge"], [/^note/, "LevelNote"], [/^upd/, "LevelUpdate"], [/^copy/, "LevelCustomCopy"]];
+const PARTS: [RegExp, string][] = [[/^user/, "User"], [/^ban/, "UserBan"], [/^role/, "Role"], [/^clanMem/, "ClanMember"], [/^clan/, "Clan"], [/^(shift|recur)/, "Shift"], [/^tag/, "Tag"], [/^pack/, "Pack"], [/^tier/, "PackTier"], [/^bounty/, "Bounty"], [/^soon/, "PendingLevel"], [/^badge/, "Badge"], [/^note/, "LevelNote"], [/^upd/, "LevelUpdate"], [/^copy/, "LevelCustomCopy"]];
 export function kindOf(act: string): [string, Action] {
   if (TYPES[act]) return TYPES[act]; const p = PARTS.find(([r]) => r.test(act)), e = /(Add|Edit|Del)$/.exec(act);
   return p ? [p[1], e ? A[e[1].toLowerCase()] : "Update"] : ["Website", "Update"];
 }
-export const ENTITIES = ["User", "UserBan", "Level", "Record", "Submission", "SubmissionSettings", "Pack", "PendingLevel", "Role", "RoleUser", "Clan", "ClanMember", "MergeRequest", "Shift", "Tag", "LevelCustomCopy", "LevelNote", "LevelUpdate", "Badge", "Backup", "Website"];
+export const ENTITIES = ["User", "UserBan", "Level", "Record", "Submission", "SubmissionSettings", "Pack", "PackTier", "Bounty", "PendingLevel", "Role", "RoleUser", "Clan", "ClanMember", "MergeRequest", "Shift", "Tag", "LevelCustomCopy", "LevelNote", "LevelUpdate", "Badge", "Backup", "Website"];
 /** the thing itself and what it belongs to, as AREDL shows them (a record is shown as its level, with the player as its parent) */
 export function namesOf(e: LogEntry): { entity: string; parent: string; user?: string; level?: string; record?: boolean } {
   const [type] = kindOf(e.act);
@@ -23,7 +23,7 @@ export function namesOf(e: LogEntry): { entity: string; parent: string; user?: s
   if (type === "UserBan" || type === "Badge") return { entity: type === "Badge" ? e.n : "List Banned", parent: e.w, user: e.w };
   if (type === "Shift") return { entity: new Date(e.t).toLocaleString(), parent: e.w, user: e.w };
   if (type === "Level") return { entity: e.w || e.n, parent: "", level: e.w };
-  if (type.startsWith("Level")) return { entity: e.n, parent: e.w, level: e.w };
+  if (type.startsWith("Level") || type === "Bounty") return { entity: e.n, parent: e.w, level: e.w };
   const from = type === "Backup" && /^Backup from (\d{4}-\d\d-\d\dT.+)$/.exec(e.w);
   if (from) return { entity: "Backup from " + new Date(from[1]).toLocaleString(), parent: "" };
   return { entity: e.w || e.n || "-", parent: e.w ? e.n : "" };

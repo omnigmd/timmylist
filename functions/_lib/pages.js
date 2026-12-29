@@ -51,11 +51,11 @@ export async function metaOf({ env, origin, path, waitUntil }) {
   }
   m = /^\/packs(?:\/([^/]+))?$/.exec(path);
   if (m) {
-    const all = (await read(env, origin, "packs", waitUntil)) || [], want = m[1] ? text(m[1]) : "", tiers = ["iron", "silver", "cobalt", "sapphire", "pearl", "diamond"];
-    const by = all.filter((x) => !x.platformer).sort((a, b) => a.name.localeCompare(b.name));
-    const p = want ? all.find((x) => x.name === want || x.name === m[1]) : tiers.map((t) => by.find((x) => x.tier === t)).find(Boolean) || by[0]; // /packs opens the first pack
+    const all = (await read(env, origin, "packs", waitUntil)) || [], want = m[1] ? text(m[1]) : "";
+    const by = all.filter((x) => !x.platformer).sort((a, b) => a.tier_placement - b.tier_placement || a.name.localeCompare(b.name));
+    const p = want ? all.find((x) => x.name === want || x.name === m[1]) : by[0]; // /packs opens the first pack
     if (!p) return { title: want ? "Unknown Pack" : "Packs", path };
-    const fp = fingerprint(JSON.stringify(["pack1", p.name, p.tier, p.levels]));
+    const fp = fingerprint(JSON.stringify(["pack2", p.name, p.tier_name, p.tier_color, p.levels]));
     return { title: p.name, desc: p.description || "", image: SITE + "/og/packs/" + encodeURIComponent(p.name) + ".webp?v=" + fp, alt: "Thumbnail for " + p.name, large: true, path: "/packs/" + encodeURIComponent(p.name) };
   }
   m = /^\/profile\/clan\/([^/]+)$/.exec(path);

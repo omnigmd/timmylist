@@ -1,7 +1,7 @@
 import { get, type Badge, type Level } from "./api";
 import { relative } from "./time";
 
-export type Bounty = { id: string; kind: "bounty" | "weekly" | "monthly" | "event"; difficulty: "easy" | "medium" | "hard"; level: Level; goal: number; reward: string | null; ends_at: string | null; added_at: string | null; posted_by: string | null; completions: { name: string; featured_badge?: Badge | null; country: string; achieved_at: string | null; video_url: string | null }[] };
+export type Bounty = { id: string; kind: "bounty" | "weekly" | "monthly" | "event"; difficulty: "easy" | "medium" | "hard"; level: Level; goal: number; /** false: only the staff see the goal */ is_target_public?: boolean; reward: string | null; ends_at: string | null; added_at: string | null; posted_by: string | null; completions: { name: string; featured_badge?: Badge | null; country: string; achieved_at: string | null; video_url: string | null }[] };
 
 /** the bounties on one list; like AREDL, ?list=platformer has the ones on platformer levels */
 export const bountiesOn = async (list?: string) => (await get<Bounty[]>("/bounties").catch(() => [] as Bounty[])).filter((b) => !!b.level.platformer === (list === "platformer"));

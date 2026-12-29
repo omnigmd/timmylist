@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useUrl } from "../lib/url";
 import { useStaff } from "../lib/staff";
 import { Load } from "../components/Load";
-import { NotFoundInline } from "../components/NotFound";
+import { ApiError } from "../components/NotFound";
 import { Toggle } from "../components/SettingsDialog";
 import { StatusTag } from "../components/staff/chips";
 import { Summary, type UserSummary } from "../components/staff/Summary";
@@ -19,7 +19,7 @@ function Request() {
   const { accept, reject, unclaim } = useMergeActions(() => { if (auto) claim.mutate({}, { onError: () => nav({ to: "/staff/merges" }) }); else nav({ to: "/staff/merges" }); });
   const busy = claim.isPending || accept.isPending || reject.isPending || unclaim.isPending, r = q.data?.request;
   if (q.isPending) return <div className="flex min-h-[60vh] items-center justify-center"><Load /></div>;
-  if (!q.data || !r) return <NotFoundInline text={(q.error as Error)?.message || "Not found"} />;
+  if (!q.data || !r) return <ApiError error={q.error} />;
   return (
     <>
       <div className="flex mr-auto ml-auto lg:mr-0 gap-2 my-2 w-fit border p-2 rounded-lg"><Toggle id="auto-claim" disabled={busy} checked={auto} onChange={(v) => setAuto(v)} /><label htmlFor="auto-claim">Auto-claim</label></div>
