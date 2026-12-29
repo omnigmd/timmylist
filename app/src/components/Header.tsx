@@ -9,7 +9,6 @@ import { Collapsible, NavigationMenu } from "radix-ui";
 import { Dropdown, MenuItem, NAV_CONTENT } from "./Menu";
 import { DiscordIcon } from "./icons";
 import { useAuth } from "../lib/auth";
-import { LoginDialog } from "./Login";
 import { Logo } from "./Logo";
 import { AVATAR_DEFAULT, avatarUrl } from "../lib/avatar";
 import { Bell } from "lucide-react";
@@ -192,13 +191,10 @@ export function Header() {
   // while the login is being checked: who was here last time, and no LOGIN button (AREDL never flashes it either)
   const me = A.user ? A.profile : A.ready ? null : A.remembered;
   const out = A.ready && (!A.user || A.needsName);
-  const [login, setLogin] = useState(false);
-  // LOGIN opens the login screen (Discord, Google, username); it also opens for an account that still has to pick its username.
-  useEffect(() => { if (A.needsName) setLogin(true); }, [A.needsName]);
   const [mobile, setMobile] = useState(false);
   const [groups, setGroups] = useState<Record<string, boolean>>({});
   const close = () => setMobile(false);
-  const loc = useRouterState({ select: (s) => s.location.pathname });
+  const loc = useRouterState({ select: (s) => s.location.pathname }), href = useRouterState({ select: (s) => s.location.href });
   // The page is served from a prerendered "/" shell, so the active tab is set after hydration (attributes aren't patched by it).
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
@@ -206,14 +202,14 @@ export function Header() {
   // AREDL: a link is lit when the page is in its part of the site
   const isActive = (to: LinkProps) => String(to.to).split("/")[1] === path.split("/")[1];
   const nav = NAV.filter((n) => n.type === "group" || !n.staff || A.isAdmin);
+  // LOGIN opens the login page, which comes back to the page you were on
+  const login = { to: "/login", search: path === "/login" ? true : path === "/" ? {} : { redirectTo: href } } as LinkProps;
   const account: Leaf[] = me ? [
     { type: "link", label: "PROFILE", to: { to: "/profile/user/$name", params: { name: me.username } } },
     { type: "link", label: "CLAN", to: { to: "/clan" } },
     { type: "link", label: "SETTINGS", to: { to: "/settings" } },
     { type: "link", label: "LOGOUT", to: { to: "/logout", search: { redirectTo: loc } } as LinkProps },
-  ] : out ? [{ type: "link", label: "LOGIN", to: { to: "/login", search: { redirectTo: loc } } as LinkProps }] : [];
-  // /login already shows the login screen: LOGIN goes to its username box instead of opening a second one
-  const openLogin = () => { if (path === "/login") document.getElementById("username")?.focus(); else setLogin(true); };
+  ] : out ? [{ type: "link", label: "LOGIN", to: login }] : [];
 
   return (
     <header className="flex justify-between items-start xl:items-center p-4 border-b mb-2 xl:mb-4">
@@ -255,11 +251,10 @@ export function Header() {
             <button type="button" onClick={A.login} aria-label="Log in with Discord" title="Log in with Discord" className="w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110 flex items-center justify-center">
               <DiscordIcon size={28} />
             </button>
-            <div className="flex items-center"><Button type="button" onClick={openLogin}>LOGIN</Button></div>
+            <div className="flex items-center"><Button asChild><Link {...login}>LOGIN</Link></Button></div>
           </>
         )}
       </div>
-      {login && path !== "/login" && <LoginDialog onClose={() => setLogin(false)} />}
     </header>
   );
 }

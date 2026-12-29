@@ -1,1 +1,0 @@
-import{Or as e,cr as t}from"./index-Dh_qY_dE.js";var n=e(),r=()=>n.jsx(t,{text:`Level not found`});export{r as notFoundComponent};

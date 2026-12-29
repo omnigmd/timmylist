@@ -14,12 +14,11 @@ const OVERLAY = "fixed inset-0 z-50 bg-black/80  data-[state=open]:animate-in da
 const CONTENT = "fixed left-[50%] top-[50%] z-50 flex min-h-0 flex-col w-[90vw] max-w-[90vw] lg:max-w-[80vw] translate-x-[-50%] translate-y-[-50%] gap-4 overflow-hidden bg-background-semilight py-6 px-2-6-clamp shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-lg max-h-[90vh]";
 
 /** AREDL's dialog: header, content and footer scroll together; with `noScroll` (its "disableDialogScroll") the content brings its own scrolling part */
-export function Dialog({ title, sub, subClass, onClose, children, footer, className, titleClass, footerClass, style, focusSelf, top, headClass, inner, noScroll, bare }: { title: string; sub?: ReactNode; /** null: AREDL's bare description, in the window's own text style */ subClass?: string | null; onClose: () => void; children: ReactNode; footer?: ReactNode; className?: string; titleClass?: string; footerClass?: string; style?: React.CSSProperties; focusSelf?: boolean; top?: ReactNode; headClass?: string; inner?: string; noScroll?: boolean; /** no box around the title and text (AREDL's Edit Submission window) */ bare?: boolean }) {
+export function Dialog({ title, sub, subClass, onClose, children, footer, className, titleClass, footerClass, style, focusSelf, headClass, inner, noScroll, bare }: { title: string; sub?: ReactNode; /** null: AREDL's bare description, in the window's own text style */ subClass?: string | null; onClose: () => void; children: ReactNode; footer?: ReactNode; className?: string; titleClass?: string; footerClass?: string; style?: React.CSSProperties; focusSelf?: boolean; headClass?: string; inner?: string; noScroll?: boolean; /** no box around the title and text (AREDL's Edit Submission window) */ bare?: boolean }) {
   const [open, setOpen] = useState(true);
   const close = () => { setOpen(false); setTimeout(onClose, 190); };
   const head = (
     <>
-      {top}
       <RDialog.Title className={cn("mb-1 text-secondary-foreground text-2xl font-semibold leading-none tracking-tight", titleClass)}>{title}</RDialog.Title>
       {sub && <RDialog.Description className={subClass === null ? undefined : cn("text-sm text-muted-foreground", subClass)}>{sub}</RDialog.Description>}
     </>

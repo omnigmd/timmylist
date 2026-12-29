@@ -1,1 +1,0 @@
-import{Ar as e,Or as t,cr as n,jr as r}from"./index-Dh_qY_dE.js";var i=r(e()),a=t();function o(){return i.useEffect(()=>{document.title=`Unknown Pack`},[]),a.jsx(n,{text:`Pack not found.`})}export{o as notFoundComponent};

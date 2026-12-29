@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Markdown from "react-markdown";
 import { guidelineFiles, keepList, pageNo, text, useList, useUrl, type Mode } from "../lib/url";
 import { Pager } from "../components/Picker";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ExternalLink, Info, LockKeyhole } from "lucide-react";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
 import { cn } from "../lib/cn";
@@ -14,7 +14,6 @@ import { BAD_LINK, videoLink } from "../lib/videoLink";
 import { DataTable } from "../components/ui/table";
 import { useAuth } from "../lib/auth";
 import { LevelRow, ListTabs, Rows, fmtDate, fmtTime } from "../components/aredl";
-import { LoginDialog } from "../components/Login";
 import { Dialog } from "../components/SettingsDialog";
 import { act, toast } from "../components/Toaster";
 import { meta } from "../lib/meta";
@@ -229,13 +228,13 @@ function copyWarning(level: Level | undefined, raw: string) {
 const NEW: Omit<Values, "list"> = { level: null, video_url: null, completion_time: null, mobile: null, mod_menu: null, custom_copy_id: null, raw_url: null, user_notes: null };
 /** AREDL's form for a new record. `levels`: the ones of the chosen list. */
 function NewSubmission({ list, levels, onSent }: { list: Mode; levels: Level[]; onSent: () => void }) {
-  const A = useAuth(), [login, setLogin] = useState(false);
+  const A = useAuth(), nav = useNavigate();
   const form = useAppForm(formOptions({
     formId: "new-submission",
     defaultValues: { ...NEW, list } as Values,
     validators: { onChange: submissionSchema },
     onSubmit: async ({ value: v }) => {
-      if (!A.user || !A.profile) { setLogin(true); return; }
+      if (!A.user || !A.profile) { nav({ to: "/login", search: { redirectTo: location.pathname + location.search } }); return; }
       const user = A.profile.username, video = videoLink(v.video_url ?? ""), base = { lvl: Number(v.level!.id), user, video, ts: Date.now(), uid: A.user.uid, by: user };
       const more = details(v), ct = v.list === "platformer" ? v.completion_time : 0;
       const r = await act({ loading: "Submitting completion...", error: "Failed to submit completion: ", success: "Completion submitted successfully" }, async () => {
@@ -275,7 +274,6 @@ function NewSubmission({ list, levels, onSent }: { list: Mode; levels: Level[]; 
       </div>
       <p className="text-center text-secondary-foreground">By submitting this record, you acknowledge that it follows the <Link to="/guidelines" search={keepList} className="text-primary font-bold hover:underline transition-colors">submission guidelines</Link>.</p>
       <form.AppForm><form.SubscribeButton label="Submit Record" classname="clamp-[text-sm-2xl-clamp] p-6 w-1/2" /></form.AppForm>
-      {login && <LoginDialog onClose={() => setLogin(false)} />}
     </form>
   );
 }
