@@ -3,7 +3,9 @@ import { ScrollArea } from "../components/ui/scroll";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { CircleCheckBig } from "lucide-react";
 import { get, type LeaderboardPage, type Level } from "../lib/api";
-import { LevelRow, Rows, pointsText } from "../components/aredl";
+import { LevelRow, pointsText } from "../components/aredl";
+import { VirtualList } from "../components/VirtualList";
+import { useState } from "react";
 import { TEXT_SHADOW, packSlug } from "../lib/packs";
 import { usePageScope } from "../lib/staffMode";
 import { PackTool } from "../lib/onPage";
@@ -27,7 +29,7 @@ export const Route = createFileRoute("/packs/$id")({
 
 function PackPage() {
   const { pack: p, levels, board } = Route.useLoaderData();
-  const done = useDone();
+  const done = useDone(), [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const badgeOf = (n: string) => board.find((b) => b.name.toLowerCase() === n.toLowerCase())?.featured_badge ?? null;
   const may = usePageScope(), t = { id: p.tier, name: p.tier_name, color: p.tier_color };
   const lv = (lid: number | string) => levels.find((l) => String(l.id) === String(lid));
@@ -35,7 +37,7 @@ function PackPage() {
   return (
     <>
       <div className="flex flex-col gap-3 w-full">
-        <ScrollArea className="flex flex-col gap-3 items-start h-[calc(100vh-170px)] w-full">
+        <ScrollArea viewportRef={setScroller} className="flex flex-col gap-3 items-start h-[calc(100vh-170px)] w-full">
             <div className="flex justify-between">
               <h2 className="flex items-center gap-2 text-4xl">
                 {p.color && <i className="inline-block size-5 rounded-full" style={{ background: p.color }} aria-hidden="true" />}
@@ -58,13 +60,13 @@ function PackPage() {
             <div className="w-full"><ProgressBar value={nb} max={p.levels.length} animate /></div>
             <p className="mt-2">{p.description}</p>
             <h3 className="text-3xl/16 font-semibold">Levels</h3>
-            <div className="flex h-full min-h-0 w-full flex-col"><div className="min-h-0 flex-1 w-full">
-              <Rows>{p.levels.map((l) => (
-                <LevelRow key={l.id} id={l.id} position={l.position} name={l.name} sub={pointsText(l.position, l.points, lv(l.id)?.legacy)} thumb={lv(l.id)?.thumbnail} grey={(!!done && !done.has(String(l.id))) || !!lv(l.id)?.legacy} beaten={!!done?.has(String(l.id))} />
-              ))}</Rows>
-            </div></div>
+            <div className="flex h-full min-h-0 w-full flex-col">
+              <VirtualList items={p.levels} estimateSize={() => 100} overscan={10} getItemKey={(i) => String(p.levels[i].id)} className="min-h-0 flex-1 w-full" scrollElement={scroller} renderItem={(l) => (
+                <LevelRow id={l.id} position={l.position} name={l.name} sub={pointsText(l.position, l.points, lv(l.id)?.legacy)} thumb={lv(l.id)?.thumbnail} grey={(!!done && !done.has(String(l.id))) || !!lv(l.id)?.legacy} beaten={!!done?.has(String(l.id))} />
+              )} />
+            </div>
             <h3 className="text-3xl/16 font-semibold mt-4">{p.victors.length ? "Victors (" + p.victors.length + ")" : "No Victors"}</h3>
-            <Victors list={p.victors.map((v) => ({ name: v.name, badge: badgeOf(v.name), at: v.finished_at }))} />
+            <Victors list={p.victors.map((v) => ({ name: v.name, badge: badgeOf(v.name), at: v.finished_at }))} scrollElement={scroller} />
           </ScrollArea>
       </div>
     </>

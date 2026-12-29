@@ -36,7 +36,7 @@ export const levelPrefix = (l: { position: number | null; legacy?: boolean }) =>
 export type LevelUpdate = { id: string; t: string; d: string; x: string };
 /** AREDL's rank object: with packs, points only, levels beaten and hardest level; on the whole list and in the player's country */
 export type Ranks = { [k in "rank" | "raw_rank" | "extremes_rank" | "hardest_rank" | "country_rank" | "country_raw_rank" | "country_extremes_rank" | "country_hardest_rank"]: number };
-export type Profile = LeaderboardEntry & { ranks: Ranks | null; records: Record[]; packs: { name: string; tier: string; points: number }[]; created: LevelRef[] };
+export type Profile = LeaderboardEntry & { ranks: Ranks | null; records: Record[]; packs: { name: string; tier: string; points: number }[]; /** the levels they made: as one of the creators, as the publisher, or both */ created: (LevelRef & { created: boolean; published: boolean })[] };
 export type Pack = { name: string; /** the ID of its tier, and what that tier is called and looks like */ tier: string; tier_name: string; tier_color: string; tier_placement: number; points: number; platformer?: boolean; levels: (LevelRef & { points: number })[] };
 export type Change = { date: string | null; kind: "placed" | "pending" | "raised" | "lowered" | "swapped" | "removed" | "legacy" | "unlegacy" | null; level: { id: number | null; name: string | null }; from: number | null; to: number | null; above: { id: number; name: string } | null; below: { id: number; name: string } | null; other: { id: number; name: string } | null; platformer?: boolean };
 export type TeamGroup = { role: string; members: string[] };

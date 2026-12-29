@@ -92,8 +92,8 @@ function WheelSettings({ value, tags, onApply, onClose }: { value: Search; tags:
       </>}>
       <div className="grid gap-4 md:grid-cols-6">
         <div className="md:col-span-2">
-          <h3 id="sort-label" className={H}>Sort Type <SortArrow desc={o.reverse} onClick={() => setO({ ...o, reverse: !o.reverse })} /></h3>
-          <Radios firstClass="clamp-[text-sm-lg-clamp]" className="bg-background-dark lg:h-[30vh] p-4 rounded-xl" value={o.sort} onChange={(sort) => setO({ ...o, sort })} options={[["rank", "Timmylist Rank"], ["enjoyment", "EDEL Enjoyment"]] as const} />
+          <h3 id="sort-label" className={H}>Sort Type{" "}<SortArrow desc={o.reverse} onClick={() => setO({ ...o, reverse: !o.reverse })} /></h3>
+          <Radios firstClass="clamp-[text-sm-lg-clamp]" className="bg-background-dark lg:h-[30vh] p-4 rounded-xl" value={o.sort} onChange={(sort) => setO({ ...o, sort })} options={[["rank", "TML Rank"], ["enjoyment", "EDEL Enjoyment"]] as const} />
         </div>
         <div className="md:col-span-2">
           <h3 className={H + " "}>Filters</h3>
@@ -255,7 +255,7 @@ function Wheel() {
               <div className={cn("px-1 flex flex-col items-center justify-between gap-3 mb-4", round && "pointer-events-none opacity-50")}>
                 <div className="flex items-center gap-3">
                   <SearchBar value={search.search} onChange={(v) => { go(() => ({ search: v })); setPage(1); }} />
-                  <button type="button" className="contents" aria-label="Filters" onClick={() => setFilter(true)}><Funnel className={"w-8 h-8 text-secondary-light hover:text-secondary-foreground cursor-pointer transition-colors"} /></button>
+                  <Funnel role="button" aria-label="Filters" onClick={() => setFilter(true)} className={"w-8 h-8 text-secondary-light hover:text-secondary-foreground cursor-pointer transition-colors"} />
                   {filter && <WheelSettings value={search} tags={tags} onApply={(o) => { go(() => o); setPage(1); }} onClose={() => setFilter(false)} />}
                 </div>
                 <div className="flex w-full items-center justify-end gap-3">

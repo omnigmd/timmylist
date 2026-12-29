@@ -1,12 +1,13 @@
 // AREDL's country and clan profile pages: the flag (or clan tag), totals and members on the left,
 // the levels its players beat and made on the right.
 import { ScrollArea } from "./ui/scroll";
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { VirtualList } from "./VirtualList";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Tooltip } from "radix-ui";
 import { Link } from "@tanstack/react-router";
 import { Crown, Smartphone } from "lucide-react";
 import { get, type Badge, type LeaderboardEntry, type Level, type Record as Rec } from "../lib/api";
-import { Flag, LevelRow, ListTabs, NO_ROWS, Rows, TabPanel, Tabs, UserChip, fmtDate, fmtTime, pointsText } from "./aredl";
+import { Flag, LevelRow, ListTabs, NO_ROWS, TabPanel, Tabs, UserChip, fmtDate, fmtTime, pointsText } from "./aredl";
 import { cn } from "../lib/cn";
 import { GroupPoints, PROFILE_TIP, Rankings } from "./ProfileParts";
 import { VideoIcon } from "./VideoIcon";
@@ -23,8 +24,9 @@ export type Group = {
   level_points: number;
   /** clans: role 2 leader, 1 vice-leader, 0 member, and the share of the clan's points they bring in */
   members: (LeaderboardEntry & { featured_badge?: Badge | null; role?: number; contributed_points?: number })[];
-  completed: { level: { id: number | string; position: number | null; name: string; points: number }; first_by: string; achieved_at: string | null; verifier: string | null; video_url: string | null; mobile?: boolean; completion_time?: number | null }[];
-  created: { id: number | string; position: number | null; name: string; points: number }[];
+  completed: { level: { id: number | string; position: number | null; name: string; points: number }; first_by: string; is_verification: boolean; achieved_at: string | null; verifier: string | null; video_url: string | null; mobile?: boolean; completion_time?: number | null }[];
+  /** the levels its players made, with those of its players; `publisher` only on country pages */
+  created: { id: number | string; position: number | null; name: string; points: number; publisher: string | null; creators: string[] }[];
   ranks?: { points: number | null; count: number | null; hardest: number | null; level_points: number };
 };
 
@@ -34,8 +36,8 @@ function GroupRecords({ kind, group, members, level, onClose }: { kind: "country
   useEffect(() => { get<Rec[]>("/levels/" + encodeURIComponent(String(level.id)) + "/records").then((r) => setRecs(r.filter((x) => members.has(x.submitted_by.name.toLowerCase())).sort((a, b) => (Date.parse(a.achieved_at || "") || 9e15) - (Date.parse(b.achieved_at || "") || 9e15))), () => {}); }, [level.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const n = recs.length;
   return (
-    <Dialog noScroll className="w-2xl" title={(kind === "clan" ? "Clan" : "Country") + " Records for " + level.name} onClose={onClose}
-      sub={n + " member" + (n !== 1 ? "s" : "") + " of " + group + " " + (n !== 1 ? "have" : "has") + " completed this level."}>
+    <Dialog noScroll className="w-2xl" title={<>{(kind === "clan" ? "Clan" : "Country") + " Records for "}{level.name}</>} onClose={onClose}
+      sub={<>{n}{" member"}{n === 1 ? "" : "s"} {"of "}{group} {n === 1 ? "has" : "have"}{" completed this level."}</>}>
       <ScrollArea className="flex-1 mt-3">
         {recs.map((r) => (
           <div key={r.submitted_by.name} className="flex justify-between items-center">
@@ -58,7 +60,7 @@ function GroupRecords({ kind, group, members, level, onClose }: { kind: "country
   );
 }
 
-export function GroupProfile({ head, title, sub, classic, platformer, levels, kind, foot, groupName, editTag }: { groupName?: string; /** the clan's tag, when this person may edit the clan */ editTag?: string; head: ReactNode; title: string; sub?: ReactNode; classic: Group; platformer: Group; levels: Level[]; kind: "country" | "clan"; foot?: ReactNode }) {
+export function GroupProfile({ head, title, sub, classic, platformer, levels, kind, foot, groupName, editTag }: { /** the plain name of the country or clan */ groupName: string; /** the clan's tag, when this person may edit the clan */ editTag?: string; head: ReactNode; title: ReactNode; sub?: ReactNode; classic: Group; platformer: Group; levels: Level[]; kind: "country" | "clan"; foot?: ReactNode }) {
   const [tab, setTab] = useUrl<"completed" | "created">("tab", "completed", oneOf<"completed" | "created">("completed", "created"));
   const [mode, setMode] = useList();
   const group = mode === "platformer" ? platformer : classic; // like AREDL, both lists are there and the page shows the chosen one
@@ -66,13 +68,12 @@ export function GroupProfile({ head, title, sub, classic, platformer, levels, ki
   const legacy = (id: number | string) => !!lv(id)?.legacy;
   const total = (g: Group) => g.completed.filter((c) => !legacy(c.level.id)).length; // legacy levels are listed but not counted
   const members = useMemo(() => new Set(group.members.map((m) => m.name.toLowerCase())), [group]);
-  // the group's own verification, or else the first of its players to beat the level
-  const by1 = (c: Group["completed"][number]) => (c.verifier && members.has(c.verifier.toLowerCase()) ? { label: "Verified by:", name: c.verifier } : { label: "First completed by:", name: c.first_by });
+  // the group's first record on the level
+  const by1 = (c: Group["completed"][number]) => ({ label: c.is_verification ? "Verified by:" : "First completed by:", name: c.first_by });
   const done = group.completed, made = group.created;
   // AREDL shows the group's hardest level, faded, as the page background
   usePageBackground(done[0] ? lv(done[0].level.id)?.thumbnail : null);
   const [rec, setRec] = useState<{ id: number | string; name: string } | null>(null), [member, setMember] = useState<string | null>(); // whose window the staff has open
-  const people = (id: number | string) => { const l = lv(id); return { publisher: l?.publisher ?? null, creators: l?.creators ?? [] }; };
   return (
     <main className="h-full flex justify-center">
       <div className="flex flex-col items-center gap-4 w-full h-full bg-background-dark rounded-2xl py-4">
@@ -126,11 +127,11 @@ export function GroupProfile({ head, title, sub, classic, platformer, levels, ki
               </TabPanel>
               <TabPanel value="created" className="w-full h-[calc(100vh-240px)]">
                 {made.length ? (
-                  <RowTable enableSearch data={made.map((l) => ({ key: String(l.id), search: [l.name, people(l.id).publisher, ...people(l.id).creators], row: <LevelRow id={l.id} position={l.position} name={l.name} sub="" thumb={lv(l.id)?.thumbnail} grey={legacy(l.id)} people={people(l.id)} /> }))} />
+                  <RowTable enableSearch data={made.map((l) => ({ key: String(l.id), search: [l.name, l.publisher, ...l.creators], row: <LevelRow id={l.id} position={l.position} name={l.name} sub="" thumb={lv(l.id)?.thumbnail} grey={legacy(l.id)} people={l} /> }))} />
                 ) : <p className={NO_ROWS}>{kind === "clan" ? "No players in this clan have published or created any Timmy levels." : "No players in this country have created or published any Timmy levels."}</p>}
               </TabPanel>
             </Tabs>
-            {rec && <GroupRecords kind={kind} group={kind === "clan" ? groupName || title : title} members={members} level={rec} onClose={() => setRec(null)} />}
+            {rec && <GroupRecords kind={kind} group={groupName} members={members} level={rec} onClose={() => setRec(null)} />}
           </section>
         </div>
       </div>
@@ -143,7 +144,7 @@ export type TableRow = { key: string; row: ReactNode; search?: (string | null | 
 const TABLE = { search: null as string | null, sort: "Rank" as string | null, reverse: false as boolean | null };
 // AREDL's table of rows (TableWithThumbnails): the search and sort bar slides open when you hover the top and stays while it is in use
 export function RowTable({ data, enableSearch, enableSort }: { data: TableRow[]; enableSearch?: boolean; enableSort?: boolean }) {
-  const [sortOpen, setSortOpen] = useState(false), [reverseOpen, setReverseOpen] = useState(false);
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null), [sortOpen, setSortOpen] = useState(false), [reverseOpen, setReverseOpen] = useState(false);
   const form = useAppForm({ defaultValues: TABLE });
   const { search, sort, reverse } = useStore(form.store, (s) => s.values);
   const find = (search || "").trim().toLowerCase(), found = find ? data.filter((d) => d.search?.some((n) => n?.toLowerCase().includes(find))) : [...data];
@@ -152,7 +153,7 @@ export function RowTable({ data, enableSearch, enableSort }: { data: TableRow[];
   if (sort === "Date") found.sort((a, b) => (when(a) && when(b) ? when(b) - when(a) : (when(b) ? 1 : 0) - (when(a) ? 1 : 0)));
   if (reverse) found.reverse();
   return (
-    <ScrollArea className="h-full min-h-0 w-full">
+    <ScrollArea viewportRef={setScroller} className="h-full min-h-0 w-full">
       {enableSearch && (
         <div className="group relative z-10 px-2 shrink-0">
           <div className="absolute inset-x-0 top-0 h-8 z-0" />
@@ -170,7 +171,7 @@ export function RowTable({ data, enableSearch, enableSort }: { data: TableRow[];
         </div>
       )}
       {!found.length && <p className={NO_ROWS}>No results found.</p>}
-      <div className="min-h-0 flex-1 w-full"><Rows>{found.map((d) => <Fragment key={d.key}>{d.row}</Fragment>)}</Rows></div>
+      <VirtualList items={found} estimateSize={() => 100} renderItem={(d) => d.row} overscan={10} getItemKey={(i) => found[i].key} className="min-h-0 flex-1 w-full" scrollElement={scroller} />
     </ScrollArea>
   );
 }

@@ -3,7 +3,7 @@ import { Separator } from "../components/ui/separator";
 import { useTags } from "../lib/tags";
 import { NumberInput } from "../components/ui/input";
 import { ScrollArea } from "../components/ui/scroll";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, createFileRoute, stripSearchParams, useNavigate, useParams } from "@tanstack/react-router";
 import { z } from "zod";
 import { ClockFading, Funnel, Star } from "lucide-react";
@@ -11,9 +11,10 @@ import { cn } from "../lib/cn";
 import { get, type Change, type Level } from "../lib/api";
 import { SearchBar, ListTabs } from "../components/aredl";
 import { useList } from "../lib/url";
-import { centerIn, slideToInfo } from "../lib/ui";
+import { useCentered, slideToInfo } from "../lib/ui";
 import { useAuth } from "../lib/auth";
 import { Box, CloseButton, Dialog, Radios, SortArrow, SwitchRow } from "../components/SettingsDialog";
+import { useAppForm } from "../components/useAppForm";
 import { NLW_BORDER, NLW_HOVER, NLW_TEXT, NLW_TIERS } from "../lib/nlw";
 import { useIdl } from "../lib/idl";
 import { meta } from "../lib/meta";
@@ -82,9 +83,9 @@ function ListSettings({ value, view, platformer, onApply, onReset, onClose }: { 
       </>}>
       <div className="grid gap-4 md:grid-cols-6">
         <div className="md:col-span-2">
-          <h3 id="sort-label" className={H}>Sort Type <SortArrow desc={o.reverse} onClick={() => setO({ ...o, reverse: !o.reverse })} /></h3>
+          <h3 id="sort-label" className={H}>Sort Type{" "}<SortArrow desc={o.reverse} onClick={() => setO({ ...o, reverse: !o.reverse })} /></h3>
           <div className="mb-4 bg-background-dark p-4 rounded-xl">
-            <Radios firstClass="clamp-[text-sm-lg-clamp]" className="flex flex-col gap-2" value={o.sort} onChange={(sort) => setO({ ...o, sort })} options={[["rank", "Timmylist Rank"], ["enjoyment", "EDEL Enjoyment"], ["records", "Records count"], ["creation_date", "Creation Date"]] as const} />
+            <Radios firstClass="clamp-[text-sm-lg-clamp]" className="flex flex-col gap-2" value={o.sort} onChange={(sort) => setO({ ...o, sort })} options={[["rank", "TML Rank"], ["enjoyment", "EDEL Enjoyment"], ["records", "Records count"], ["creation_date", "Creation Date"]] as const} />
           </div>
           <h3 className={H}>Settings</h3>
           <div className="flex flex-col gap-3 bg-background-dark p-4 rounded-xl">
@@ -137,20 +138,17 @@ function ListSettings({ value, view, platformer, onApply, onReset, onClose }: { 
 
 // AREDL's "Time Machine" window
 function TimeMachine({ value, first, platformer, onApply, onClose }: { value?: string; first: Date; platformer: boolean; onApply: (iso?: string) => void; onClose: () => void }) {
-  const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  const [v, setV] = useState(() => local(value ? new Date(value) : new Date()));
+  const [v, setV] = useState(value), since = new Date(first.getTime() + first.getTimezoneOffset() * 60000).toLocaleString();
+  const form = useAppForm({ defaultValues: { time_machine: (value ? Date.parse(value) || Date.now() : Date.now()) as number | null }, listeners: { onChange: ({ formApi }) => { const t = formApi.state.values.time_machine; setV(t ? new Date(t).toISOString() : undefined); } } });
   return (
     <Dialog title="Time Machine" className="w-xl" onClose={onClose} footerClass="mb-1"
-      sub={"Enter the date you want to see the state of the list at. Note that the earliest available date is " + new Date(first.getTime() + first.getTimezoneOffset() * 60000).toLocaleString() + (platformer ? ", as that is when platformer was added on the website." : ", as that is when the Timmylist was first created.")}
+      sub={<>Enter the date you want to see the state of the list at. Note that the earliest available date is{" "}{since + (platformer ? ", as that is when platformer was added on the website." : ", as that is when the Timmylist was first created.")}</>}
       footer={<>
-        <CloseButton onClick={() => { const d = new Date(v); onApply(Number.isNaN(d.getTime()) ? undefined : d.toISOString()); }}>Apply</CloseButton>
+        <CloseButton onClick={() => onApply(v)}>Apply</CloseButton>
         <CloseButton variant="secondary">Cancel</CloseButton>
         <CloseButton variant="destructive" onClick={() => onApply(undefined)}>Reset</CloseButton>
       </>}>
-      <div className="flex flex-col">
-        <input id="time_machine" type="datetime-local" value={v} max={local(new Date())} onChange={(e) => setV(e.target.value)}
-          className="rounded-md bg-background-light p-4 text-lg ring-offset-background transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-secondary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 w-fit field-sizing-content max-w-lg cursor-text hover:bg-background-dark mx-auto lg:ml-0" />
-      </div>
+      <form.AppField name="time_machine">{(field) => <field.DateTimeField hideLabelAndErrors classname="hover:bg-background-dark mx-auto lg:ml-0" />}</form.AppField>
     </Dialog>
   );
 }
@@ -189,7 +187,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
   }, [me]);
   const toggleFav = (id: string) => { const n = favs.includes(id) ? favs.filter((x) => x !== id) : [...favs, id]; setFavs(n); try { localStorage.setItem(FAV_KEY, JSON.stringify(n)); } catch { /* not saved */ } };
   const params = useParams({ strict: false }) as { id?: string };
-  const active = useRef<HTMLAnchorElement>(null);
+  const active = useRef<HTMLAnchorElement>(null), scroller = useRef<HTMLDivElement>(null);
   const tm = sp.time_machine ? new Date(sp.time_machine) : null;
   // AREDL: a legacy level shows its place on the Insane Demon List after its name
   const idlList = useIdl(mode === "classic" && levels.some((l) => l.legacy)), idl = useMemo(() => new Map(idlList.map((l) => [l.name, l.position])), [idlList]);
@@ -219,8 +217,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
     put(shown.filter((l) => gone.has(String(l.id))), "Removed");
     return out;
   }, [shown, gone, view.nlw_view_enabled, sp.sort]);
-  // bring the open level into view inside the list only (scrollIntoView would also nudge the phone layout sideways)
-  useEffect(() => centerIn(active.current), [params.id, sp.search]);
+  useCentered(scroller, () => active.current, shown.some((l) => String(l.id) === params.id), sp.search + "|" + (params.id ?? ""));
   const row = (l: Row) => {
     const on = String(l.id) === params.id, showTier = view.nlw_view_enabled || view.always_show_nlw_color_enabled, tier = showTier ? NLW_BORDER[l.nlw_tier ?? l.nlw_tier_estimate ?? ""] : undefined;
     const fav = favs.includes(String(l.id)), beaten = !!done?.has(String(l.id)), clan = view.show_clan_completions && clanDone?.has(String(l.id)) && !done?.has(String(l.id));
@@ -237,7 +234,7 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
           (on ? "bg-primary hover:bg-primary text-primary-foreground hover:text-primary-foreground transition-none"
             : cn("bg-background-lighttransparent hover:bg-secondary-light", clan && "inset-ring-3 inset-ring-confirm/30 hover:inset-ring-0", showTier && l.nlw_tier && NLW_HOVER[l.nlw_tier], beaten && "bg-confirm/60 hover:bg-confirm/90"))}
       >
-        <p className="w-20 text-center clamp-[text-xl-2xl-clamp] lg:clamp-[text-sm-lg-clamp]">{l.position ? "#" + l.position : "-"}</p>
+        <p className="w-20 text-center clamp-[text-xl-2xl-clamp] lg:clamp-[text-sm-lg-clamp]">{l.position ? "#" + l.position : " - "}</p>
         <p className="text-start clamp-[text-xl-2xl-clamp] lg:clamp-[text-sm-lg-clamp] truncate ">{l.name}{" "}{l.idl !== -1 && <span className="text-secondary-light">(IDL #{l.idl})</span>}</p>
         <Star fill={fav ? "currentColor" : "none"} onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleFav(String(l.id)); }}
           className={cn("size-6.5 ml-auto cursor-pointer transition-opacity", fav ? "opacity-80 group-hover:opacity-100" : "opacity-0 group-hover:opacity-80 hover:opacity-100")} />
@@ -266,10 +263,11 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
             onApply={(o, v) => { setView(v); try { localStorage.setItem(VIEW_KEY, JSON.stringify(v)); } catch { /* not saved */ } setSearch(o); }} />}
           {open === "time" && <TimeMachine value={sp.time_machine} platformer={mode === "platformer"} first={mode === "platformer" ? PLATFORMER_SINCE : earliest(changes) ?? new Date()} onClose={() => setOpen("")} onApply={(iso) => setSearch({ time_machine: iso })} />}
         </div>
-        <ScrollArea className="h-[calc(100vh-305px)] w-full">
+        <ScrollArea viewportRef={scroller} className="h-[calc(100vh-305px)] w-full">
+            <div>
             {edits && <AddLevelTool key={mode} list={mode} />}
             {sections.map((s) => (
-              <div key={s.tier || s.label || "all"}>
+              <Fragment key={s.tier || s.label || "all"}>
                 {/* AREDL: under the main list come the LEGACY and PENDING lists, each with a grey divider */}
                 {s.label && (
                   <div className="py-2">
@@ -290,10 +288,11 @@ function Sidebar({ levels, changes }: { levels: Level[]; changes: Change[] }) {
                   </div>
                 )}
                 {s.rows.map(row)}
-              </div>
+              </Fragment>
             ))}
             {/* AREDL: a little surprise for anyone who travels back to 1987 */}
             {tm?.getFullYear() === 1987 && <img className="object-contain drop-shadow-2xl" src="https://aredl.net/assets/1987.webp" alt="1987 easter egg" />}
+            </div>
           </ScrollArea>
       </div>
     </section>

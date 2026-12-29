@@ -200,8 +200,6 @@ function ProfilePage() {
   const total = (p: Profile) => p.records.filter((r) => r.level && !legacy(r.level.id)).length; // legacy levels are listed but not counted
   const R = user.ranks;
   // what the player did on a level: AREDL's Publisher / Creator / Creator + Publisher label
-  const same = (a: string | null | undefined) => !!a && a.toLowerCase() === user.name.toLowerCase();
-  const madeAs = (id: number | string) => { const l = lv(id), p = same(l?.publisher), c = !!l?.creators.some(same); return p && c ? "Creator & Publisher" : p ? "Publisher" : "Creator"; };
   const made = user.created;
   const myPacks = [...user.packs].sort((a, b) => b.points - a.points);
   const packThumb = (name: string) => { const top = packs.find((p) => p.name === name)?.levels.slice().sort((a, b) => (a.position || 1e9) - (b.position || 1e9))[0]; return top ? lv(top.id)?.thumbnail : null; };
@@ -277,7 +275,7 @@ function ProfilePage() {
               <TabPanel value="created" className="w-full h-[calc(100vh-240px)]">
                 {made.length ? (
                   // AREDL: the names of the people who made a level count too
-                  <RowTable key={user.name} enableSearch data={made.map((l) => ({ key: String(l.id), search: [l.name, lv(l.id)?.publisher, ...(lv(l.id)?.creators ?? [])], row: <LevelRow id={l.id} position={l.position} name={l.name} sub="" thumb={lv(l.id)?.thumbnail} grey={legacy(l.id)} role={madeAs(l.id)} /> }))} />
+                  <RowTable key={user.name} enableSearch data={made.map((l) => ({ key: String(l.id), search: [l.name], row: <LevelRow id={l.id} position={l.position} name={l.name} sub="" thumb={lv(l.id)?.thumbnail} grey={legacy(l.id)} role={l.published ? (l.created ? "Creator & Publisher" : "Publisher") : "Creator"} /> }))} />
                 ) : <p className={NO_ROWS}>This player has not created any Timmy levels.</p>}
               </TabPanel>
               <TabPanel value="packs" className="w-full h-[calc(100vh-240px)]">

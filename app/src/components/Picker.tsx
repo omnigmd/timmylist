@@ -31,7 +31,7 @@ export function Picker({ kind, value, items, multi, sub, onSave, onClose }: { ki
   const picked = sel.flatMap((k) => items.find((i) => i.key === k) ?? []);
   const cell = (i: PickItem) =>
     kind === "level" ? <div className="flex items-center gap-2"><p className="text-secondary-light">{i.prefix}</p><p>{i.label}</p></div>
-    : kind === "country" ? <div className="flex items-center space-x-2"><img className={FLAG + " h-8 w-8"} src={i.img} alt="" /><p>{i.label}</p></div>
+    : kind === "country" ? <div className="flex items-center space-x-2"><img className={FLAG + " h-8 w-8"} src={i.img} alt={i.key.toUpperCase()} /><p>{i.label}</p></div>
     : <div className={TAGS}><div className={cn(TAG, "text-white border-secondary-light", "bg-transparent text-secondary-foreground")}><p>{i.label}</p></div></div>;
   const chosen = !picked.length ? "None" : kind === "country" ? picked.map((i) => (
     <div key={i.key} className="flex items-center gap-1 px-2 py-1 rounded-sm">

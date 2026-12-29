@@ -32,7 +32,7 @@ function Panel() {
       {manage && !b.goal && b.is_target_public === false && <HiddenGoal id={b.id} />}
       {b.goal > 0 && (
         <>
-          <p>This bounty will be closed after {b.goal} people have completed it.</p>
+          <p>{"This bounty will be closed after"}{" "}{b.goal}{" people have completed it."}</p>
           <ProgressBar height={20} value={n} max={b.goal} text={n + "/" + b.goal + " completions"} />
         </>
       )}

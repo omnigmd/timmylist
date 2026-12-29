@@ -33,7 +33,7 @@ function ClanPage() {
     <GroupProfile
       head={null}
       // AREDL: "[TAG] Name" (the name only when it differs from the tag), then the description or its fallback
-      title={"[" + (c.tag || c.name || "") + "]" + (c.name && c.name !== c.tag ? " " + c.name : "")}
+      title={<>[{c.tag || c.name}]{!!c.name && c.name !== c.tag && " " + c.name}</>}
       sub={<p className="text-center text-secondary-light">{c.description || "This clan hasn't provided a description yet"}</p>}
       kind="clan"
       groupName={c.name || c.tag || ""}

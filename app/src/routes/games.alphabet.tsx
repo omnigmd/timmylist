@@ -87,7 +87,7 @@ function Alphabet() {
   return (
     <div className="mt-8 lg:mt-10 flex items-start justify-center">
       <form id="start-alphabet" onSubmit={submits(form)} className="bg-background-dark clamp-[py-12-28-clamp] clamp-[px-6-28-clamp] rounded-xl shadow-lg w-full max-w-7xl lg:h-160 backdrop-blur-md">
-        <h1 className="text-center mb-10 text-secondary-foreground text-5xl font-bold">TIMMY LEVEL<br />ALPHABET</h1>
+        <h1 className="text-center mb-10 text-secondary-foreground text-5xl font-bold">{"TIMMY LEVEL "}<br />{" ALPHABET"}</h1>
         <form.AppField name="excludeTop">{(field) => <field.SegmentedRadioField allowClearOnReselect className="mb-6" options={opts.map((n) => ({ label: "Exclude Top " + n, value: String(n) }))} />}</form.AppField>
         <div className="flex justify-center gap-8 mb-6">
           <form.AppField name="includeTwoPlayer">{(field) => <field.SwitchField hideLabelAndErrors switchONLabel="Include 2P (Duo) Levels" switchOFFLabel="Include 2P (Duo) Levels" />}</form.AppField>

@@ -54,6 +54,7 @@ function Card({ b }: { b: Bounty }) {
   );
 }
 
+const DIFF = { easy: "Easy", medium: "Medium", hard: "Hard" };
 function BountyBoard() {
   const all = Route.useLoaderData(), mode = (Route.useSearch() as { list?: string }).list === "platformer" ? "platformer" : "classic";
   // the staff also see the goals that are hidden from everybody else
@@ -70,7 +71,7 @@ function BountyBoard() {
           <div className="flex justify-center border rounded-xl w-full flex-1 min-h-0">
             {columns.map(({ d, items }) => (
               <div key={d} className="pr-1 py-2 flex flex-col flex-1 basis-0 min-w-0 first:border-none border-l">
-                <h3 className="text-center clamp-[text-sm-2xl-clamp] font-semibold uppercase">{d}</h3>
+                <h3 className="text-center clamp-[text-sm-2xl-clamp] font-semibold uppercase">{DIFF[d]}</h3>
                 <ScrollArea className="w-full flex-1 min-h-0" viewportClassName="pt-2 [scrollbar-gutter:stable]">
                   <div className="flex flex-col w-full gap-4">
                     {items.some(isLive)

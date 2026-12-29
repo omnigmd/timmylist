@@ -1,1 +1,0 @@
-import{Wr as e,wr as t}from"./index-LQAADqcC.js";var n=e(),r=()=>n.jsx(t,{});export{r as component};

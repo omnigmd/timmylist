@@ -69,7 +69,7 @@ function Layout() {
     window.addEventListener("vite:preloadError", f);
     return () => window.removeEventListener("vite:preloadError", f);
   }, []);
-  useEffect(() => { applyTheme(readTheme()); try { document.documentElement.classList.toggle("no-thumbs", localStorage.getItem("tml-thumbs") === "0"); document.documentElement.classList.toggle("no-recdetails", localStorage.getItem("tml-recdetails") === "0"); } catch { /* ignore */ } }, []);
+  useEffect(() => { applyTheme(readTheme()); }, []);
   return (
     <QueryClientProvider client={queryClient}>
     <AuthProvider>

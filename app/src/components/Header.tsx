@@ -2,7 +2,7 @@ import { ScrollArea } from "./ui/scroll";
 import { Separator } from "./ui/separator";
 import { Button } from "./ui/button";
 import { useEffect, useState } from "react";
-import { Link, useRouterState, type LinkProps } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState, type LinkProps } from "@tanstack/react-router";
 import { ChevronDown, Menu } from "lucide-react";
 import { cn } from "../lib/cn";
 import { Collapsible, NavigationMenu } from "radix-ui";
@@ -197,8 +197,9 @@ function BellMenu() {
   );
 }
 
+const DISCORD = "w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110";
 export function Header() {
-  const A = useAuth();
+  const A = useAuth(), go = useNavigate();
   // while the login is being checked: who was here last time, and no LOGIN button (AREDL never flashes it either)
   const me = A.user ? A.profile : A.ready ? null : A.remembered;
   const out = A.ready && (!A.user || A.needsName);
@@ -224,7 +225,7 @@ export function Header() {
 
   return (
     <header className="flex justify-between items-start xl:items-center p-4 border-b mb-2 xl:mb-4">
-      <Link to="/" className="relative inline-block xl:w-37.5">
+      <Link to="/" className="relative inline-block min-w-37.5">
         <Logo className="block w-auto max-w-37.5 max-h-[51.8px]" />
       </Link>
       <nav className="text-secondary-light font-semibold uppercase">
@@ -256,19 +257,17 @@ export function Header() {
           </div>
         </div>
       </nav>
-      <div className="hidden xl:flex shrink-0 flex-row items-center gap-2">
+      <div className="hidden xl:flex flex-row items-center gap-2">
         {me ? (
           <>
-            <Link to="/settings" hash="accounts" aria-label="Discord account" title="Discord account" className="w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110 flex items-center justify-center"><DiscordIcon size={28} /></Link>
+            <DiscordIcon className={DISCORD} onClick={() => go({ to: "/settings", hash: "accounts" })} />
             <BellMenu />
             <div className="flex items-center"><UserMenu name={me.username} /></div>
           </>
         ) : out && (
           <>
-            <button type="button" onClick={A.login} aria-label="Log in with Discord" title="Log in with Discord" className="w-12 h-12 p-2.5 cursor-pointer bg-primary text-primary-foreground rounded-full transition-transform hover:scale-110 flex items-center justify-center">
-              <DiscordIcon size={28} />
-            </button>
-            <div className="flex items-center"><Button asChild><Link {...login}>LOGIN</Link></Button></div>
+            <DiscordIcon className={DISCORD} onClick={() => A.login()} />
+            <div className="flex items-center"><Button onClick={() => go(login as never)}>LOGIN</Button></div>
           </>
         )}
       </div>

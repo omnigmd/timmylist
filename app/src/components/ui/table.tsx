@@ -38,7 +38,7 @@ export function DataTable<T>({ columns, rows, id, link, onRow, selected, styledH
                     {columns.map((c, n) => (
                       <td key={n} className={cn(TD, to && "relative", cell, c.className)}>
                         <div className={CELL}>{c.cell(row)}</div>
-                        {to && <Link {...(to as { to: "/" })} preload="intent" preloadDelay={200} className="absolute inset-0 z-0 cursor-pointer" aria-label="Open row" tabIndex={n ? -1 : undefined} />}
+                        {to && <Link {...(to as { to: "/" })} preload="intent" preloadDelay={200} className="absolute inset-0 z-0 cursor-pointer" aria-label="Open row" />}
                       </td>
                     ))}
                   </tr>

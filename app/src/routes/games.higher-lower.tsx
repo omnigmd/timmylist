@@ -3,6 +3,7 @@ import { Button } from "../components/ui/button";
 import { CircleCheckBig } from "lucide-react";
 import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "../lib/cn";
+import { useSettings } from "../lib/settings";
 import { get, type Level } from "../lib/api";
 import { useSaved, shuffle, gamePool } from "../components/games";
 import { submits, useAppForm } from "../components/useAppForm";
@@ -40,11 +41,12 @@ function CountUp({ to, onDone }: { to: number; onDone: () => void }) {
 }
 
 function Card({ l, tag, show, onCounted, result, last }: { l?: Level; tag: string; show: boolean; onCounted?: () => void; result?: "correct" | "wrong"; last?: boolean }) {
+  const { thumbnails_enabled } = useSettings();
   if (!l) return <div className="h-full"><div className="h-full bg-background-darker" /></div>;
   return (
     <div className={cn("h-full", !last && "border-r border-white/10")}>
       <div className={cn("relative isolate h-full overflow-hidden bg-background-light", result === "correct" && "bg-[#7edb87]/12", result === "wrong" && "bg-destructive/8")}>
-        {l.thumbnail && <img className="lvl-thumb absolute inset-0 h-full w-full object-cover" src={l.thumbnail} alt={"Thumbnail for " + l.name} />}
+        {thumbnails_enabled && l.thumbnail && <img className="absolute inset-0 h-full w-full object-cover" src={l.thumbnail} alt={"Thumbnail for " + l.name} />}
         <div className="absolute inset-0 bg-linear-to-b from-black/10 via-black/25 to-black/75" />
         <div className="relative flex h-full flex-col justify-between p-5 lg:p-8">
           <div className="flex w-full justify-center"><span className="inline-flex rounded-full border border-white/12 bg-black/28 px-4 py-1.5 text-sm font-semibold tracking-[0.14em] text-white/95 shadow-[0_8px_18px_rgba(0,0,0,0.22)] backdrop-blur-sm lg:text-base">{tag}</span></div>

@@ -28,16 +28,6 @@ function CheckboxField({ switchLabel, disabled: off, ...wrapper }: WrapperProps 
   );
 }
 
-function DateTimeField({ placeholder, classname, forceDisabled, ...wrapper }: InputProps & { forceDisabled?: boolean }) {
-  // the box shows and takes your own time, the form keeps milliseconds
-  const field = useFieldContext<number | null>(), disabled = useFieldsDisabled() || forceDisabled, t = field.state.value;
-  const local = t ? new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
-  return (
-    <FieldWrapper {...wrapper}>
-      <Input className={cn("w-fit field-sizing-content max-w-lg", disabled ? "cursor-not-allowed" : "cursor-text", classname)} id={field.name} placeholder={placeholder} required={wrapper.required} type="datetime-local" value={local} onChange={(e) => field.handleChange(e.target.value ? new Date(e.target.value).getTime() || null : null)} disabled={disabled} />
-    </FieldWrapper>
-  );
-}
 function DateField({ placeholder, classname, forceDisabled, ...wrapper }: InputProps & { forceDisabled?: boolean }) {
   const field = useFieldContext<string | null>(), disabled = useFieldsDisabled() || forceDisabled;
   return (
@@ -260,5 +250,5 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (hex
 
 export const { useAppForm: useStaffForm } = createFormHook({
   fieldContext, formContext, formComponents: { SubscribeButton },
-  fieldComponents: { ...FIELDS, CheckboxField, DropdownMultipleField, DateField, DateTimeField, SliderField, SubmissionStatusField, AccountStatusField, ListField, UserField, UsersField, ClanField, RoleField, RolesField, PermissionsField, TimezoneField, LevelTagsField, LevelsField, ColorField },
+  fieldComponents: { ...FIELDS, CheckboxField, DropdownMultipleField, DateField, SliderField, SubmissionStatusField, AccountStatusField, ListField, UserField, UsersField, ClanField, RoleField, RolesField, PermissionsField, TimezoneField, LevelTagsField, LevelsField, ColorField },
 });

@@ -1,0 +1,1 @@
+import{Hi as e,gi as t}from"./index-rfLHWHN4.js";var n=e(),r=()=>n.jsx(t,{});export{r as component};

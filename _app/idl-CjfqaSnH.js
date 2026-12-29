@@ -1,1 +1,0 @@
-import{Sr as e}from"./index-LQAADqcC.js";var t=[];function n(n=!0){let{data:r}=e({queryKey:[`list_idl`],enabled:n,staleTime:36e5,retry:!1,queryFn:async()=>{let e=await fetch(`https://insanedemonlist.com/api/levels`);if(!e.ok)throw Error(`IDL failed to load`);let n=await e.json();return Array.isArray(n)?n:t}});return r??t}export{n as t};

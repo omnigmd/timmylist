@@ -22,7 +22,7 @@ export function Dropdown({ trigger, children, align = "end", className, label, o
   const [own, setOwn] = useState(false), [open, setOpen] = given !== undefined && onOpenChange ? [given, onOpenChange] : [own, setOwn];
   const close = () => setOpen(false);
   return (
-    <DropdownMenu.Root open={open} onOpenChange={setOpen} modal={false}>
+    <DropdownMenu.Root open={open} onOpenChange={setOpen}>
       <DropdownMenu.Trigger asChild>{trigger(open)}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align={align} sideOffset={4} aria-label={label} onCloseAutoFocus={preventCloseAutoFocus ? (e) => e.preventDefault() : undefined} className={cn(MENU_CONTENT, className)}>

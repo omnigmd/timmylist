@@ -1,7 +1,7 @@
 import { ScrollArea } from "../components/ui/scroll";
 import { Button } from "../components/ui/button";
 import { Pager, Picker } from "../components/Picker";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link, createFileRoute, stripSearchParams, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import { keepList } from "../lib/url";
@@ -61,7 +61,7 @@ function ranked<T extends Cols>(rows: T[], by: SortBy): { row: T; rank: number }
 }
 const GREY = "text-secondary-light font-bold text-[1.2rem]";
 const timmys = (n: number) => (n ? n + " timmy" + (n === 1 ? "" : "s") : "-");
-const Rank = ({ n }: { n: number }) => <h2 className="clamp-[text-lg-2xl-clamp]">#{n}</h2>;
+const Rank = ({ n }: { n: number }) => <h2 className="clamp-[text-lg-2xl-clamp]">{"#" + n}</h2>;
 /** what countries and clans have after their name */
 const groupColumns = <T extends Cols>(members: (c: T) => number, chip?: string): Column<{ row: T }>[] => [
   { head: "Points", className: LG, cell: ({ row: c }) => <h3 className={GREY}>{Math.round(c.level_points * 10) / 10} points</h3> },
@@ -70,21 +70,21 @@ const groupColumns = <T extends Cols>(members: (c: T) => number, chip?: string):
   { head: "Members", className: LG, cell: ({ row: c }) => <h3 className={GREY}>{members(c)}</h3> },
 ];
 /** a name with its points under it on phones, like AREDL */
-function NameCell({ name, points }: { name: string; points: number }) {
+function NameCell({ name, points }: { name: ReactNode; points: number }) {
   return (
     <>
       <h3 className="hidden lg:block font-bold text-[1.3rem]">{name}</h3>
       <div className="flex-col lg:hidden py-[0.2rem]">
         <h3 className="font-bold text-[1.1rem]">{name}</h3>
         <div className="h-1" />
-        <h3 className="text-secondary-light text-[1.2em]">{fmtNum(points)} pts</h3>
+        <h3 className="text-secondary-light text-[1.2em]">{fmtNum(points)}{" "}{"pts"}</h3>
       </div>
     </>
   );
 }
 const ClanChip = ({ tag, className }: { tag: string; className: string }) => (
   <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
-    <Link to="/profile/clan/$tag" params={{ tag }} search={keepList}><div className={cn("group rounded-sm cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors font-bold text-secondary-foreground bg-transparent p-1", className)}><p>[{tag}]</p></div></Link>
+    <Link to="/profile/clan/$tag" params={{ tag }} search={keepList}><div className={cn("group rounded-sm cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors font-bold text-secondary-foreground bg-transparent p-1", className)}><p>{"[" + tag + "]"}</p></div></Link>
   </div>
 );
 
@@ -180,7 +180,7 @@ function Leaderboard() {
                   </div>
                 </div>
                 {tab === "users" ? (
-                  <DataTable {...TABLE} rows={slice(users)} id={(u) => u.name} rowClass={() => "h-5 last:h-14"} link={(u) => ({ to: "/profile/user/$name", params: { name: u.name }, search: keepList })}
+                  <DataTable {...TABLE} rows={slice(users)} id={(u) => u.name} rowClass={() => "h-5"} link={(u) => ({ to: "/profile/user/$name", params: { name: u.name }, search: keepList })}
                     columns={[
                       { head: "Rank", cell: (u) => <Rank n={userRank(u)} /> },
                       { head: "Player", cell: (u) => (
@@ -197,7 +197,7 @@ function Leaderboard() {
                               <h3 className="font-bold text-[1.1rem]">{u.name}</h3>
                             </div>
                             <div className="h-1" />
-                            <h3 className="text-secondary-light text-[1.2em]">{fmtNum(sortBy === "RawPoints" ? u.level_points : u.total_points)} pts</h3>
+                            <h3 className="text-secondary-light text-[1.2em]">{fmtNum(sortBy === "RawPoints" ? u.level_points : u.total_points)}{" "}{"pts"}</h3>
                           </div>
                         </div>
                       ) },
@@ -209,14 +209,14 @@ function Leaderboard() {
                   <DataTable {...TABLE} rows={slice(cs)} id={({ row: c }) => c.country} link={({ row: c }) => ({ to: "/profile/country/$cc", params: { cc: c.country }, search: keepList })}
                     columns={[
                       { head: "Rank", cell: (r) => <Rank n={r.rank} /> },
-                      { head: "Country", cell: ({ row: c }) => <div className="flex items-center gap-3"><img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain" src={"/assets/flags/" + c.country + ".svg"} alt="" /><NameCell name={c.country_name} points={c.level_points} /></div> },
+                      { head: "Country", cell: ({ row: c }) => <div className="flex items-center gap-3"><img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain" src={"/assets/flags/" + c.country + ".svg"} alt={c.country.toUpperCase()} /><NameCell name={c.country_name} points={c.level_points} /></div> },
                       ...groupColumns<Country>((c) => c.players, "text-nowrap whitespace-nowrap"),
                     ]} />
                 ) : (
                   <DataTable {...TABLE} rows={slice(cl)} id={({ row: c }) => c.tag || c.name || ""} link={({ row: c }) => ({ to: "/profile/clan/$tag", params: { tag: c.tag || c.name || "" }, search: keepList })}
                     columns={[
                       { head: "Rank", cell: (r) => <Rank n={r.rank} /> },
-                      { head: "Clan", cell: ({ row: c }) => <NameCell name={"[" + (c.tag || c.name || "") + "]" + (c.name && c.name !== c.tag ? " " + c.name : "")} points={c.level_points} /> },
+                      { head: "Clan", cell: ({ row: c }) => <NameCell name={<>[{c.tag || c.name}]{" "}{c.name === c.tag ? "" : c.name}</>} points={c.level_points} /> },
                       ...groupColumns<Clan>((c) => c.members.length),
                     ]} />
                 )}

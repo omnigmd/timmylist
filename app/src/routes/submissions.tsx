@@ -13,7 +13,8 @@ import { get, type Level } from "../lib/api";
 import { BAD_LINK, videoLink } from "../lib/videoLink";
 import { DataTable } from "../components/ui/table";
 import { useAuth } from "../lib/auth";
-import { LevelRow, ListTabs, Rows, fmtDate, fmtTime } from "../components/aredl";
+import { LevelRow, ListTabs, fmtDate, fmtTime } from "../components/aredl";
+import { VirtualList } from "../components/VirtualList";
 import { Dialog } from "../components/SettingsDialog";
 import { act, toast } from "../components/Toaster";
 import { meta } from "../lib/meta";
@@ -281,7 +282,7 @@ function NewSubmission({ list, levels, onSent }: { list: Mode; levels: Level[]; 
 
 const flag = (v: unknown) => (typeof v === "boolean" ? v : undefined);
 /** AREDL's "Previous Submissions": its filters and page are in the address, and a row opens the Edit Submission window */
-function PreviousSubmissions({ list, levels, items, queue, open, reload }: { list: Mode; levels: Level[]; items: Item[]; queue: Queue | null; open: boolean; reload: () => void }) {
+function PreviousSubmissions({ list, levels, items, queue, open, reload, scrollElement }: { scrollElement: HTMLElement | null; list: Mode; levels: Level[]; items: Item[]; queue: Queue | null; open: boolean; reload: () => void }) {
   const [level, setLevel] = useUrl("level", "", text(), true), [status] = useUrl("status", "", text(), true), [mobile] = useUrl<boolean | null>("mobile", null, flag, true);
   const [page, setPage] = useUrl("page", 1, pageNo, true);
   const [edit, setEdit] = useState<Item | null>(null);
@@ -291,7 +292,7 @@ function PreviousSubmissions({ list, levels, items, queue, open, reload }: { lis
     listeners: { onChangeDebounceMs: 500, onChange: ({ formApi }) => { const v = formApi.state.values; setLevel(v.level ? String(v.level.id) : "", { status: v.status ?? undefined, mobile: v.mobile ?? undefined, page: undefined }); } },
   });
   const shown = useMemo(() => items.filter((i) => (!level || String(i.lvl) === level) && (!status || statusOf(i) === status) && (mobile === null || (!!i.dev && i.dev !== "PC") === mobile)), [items, level, status, mobile]);
-  const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE)), pager = <Pager page={page} pages={pages} setPage={setPage} />;
+  const now = shown.slice((page - 1) * PER_PAGE, page * PER_PAGE), pages = Math.max(1, Math.ceil(shown.length / PER_PAGE)), pager = <Pager page={page} pages={pages} setPage={setPage} />;
   return (
     <div className="w-full mt-1">
       <div className="flex p-2 flex-col gap-2 items-start lg:flex-row  lg:justify-between lg:items-end ">
@@ -304,17 +305,17 @@ function PreviousSubmissions({ list, levels, items, queue, open, reload }: { lis
       </div>
       {!shown.length ? <p className="mt-5 text-center text-secondary-light text-lg font-medium">No submissions found.</p> : (
         <>
-          <div className="flex h-full min-h-0 w-full flex-col"><div className="min-h-0 flex-1 w-full">
-            <Rows>{shown.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((i) => { const l = lv(i.lvl), st = statusOf(i); return (
-              <LevelRow key={i.id} id={i.lvl} position={l?.position ?? null} name={l?.name || i.ln || GONE} sub="" thumb={l?.thumbnail}
+          <div className="flex h-full min-h-0 w-full flex-col">
+            <VirtualList items={now} estimateSize={() => 100} overscan={10} getItemKey={(i) => now[i].id} className="min-h-0 flex-1 w-full" scrollElement={scrollElement} renderItem={(i) => { const l = lv(i.lvl), st = statusOf(i); return (
+              <LevelRow id={i.lvl} position={l?.position ?? null} name={l?.name || i.ln || GONE} sub="" thumb={l?.thumbnail}
                 label={"Open your submission for " + (l?.name || i.ln || "this level")} onClick={() => setEdit(i)}
                 extra={<>
                   {/* AREDL: the status label and when it last changed */}
                   <div className={cn("clamp-[px-1-4-clamp] py-1 backdrop-brightness-50 text-shadow-3 uppercase w-fit clamp-[text-2xs-lg-clamp] rounded-lg font-semibold", ROW_STATUS[st], "text-secondary-foreground saturate-250 brightness-100 border")}><p className="text-shadow-3">{camel(st)}</p></div>
                   <div className="flex flex-col justify-center clamp-[px-0-2-clamp] text-right clamp-[text-2xs-xl-clamp] font-medium text-shadow-3"><p className="clamp-[text-2xs-base-clamp] font-thin text-shadow-3 text-nowrap">Last updated on:</p>{i.ts ? fmtDate(new Date(i.ts).toISOString()) : ""}</div>
                 </>} />
-            ); })}</Rows>
-          </div></div>
+            ); }} />
+          </div>
           <div className="p-2">{pager}</div>
         </>
       )}
@@ -334,7 +335,7 @@ function Submissions() {
   const [queue, setQueue] = useState<number | null>(null);
   const [open, setOpen] = useState(true);
   const [mine, setMine] = useState<Item[] | null>(null);
-  const [q, setQ] = useState<Queue | null>(null);
+  const [q, setQ] = useState<Queue | null>(null), [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     let on = true;
     fetch("/api/social", { method: "POST", body: JSON.stringify({ a: "subOpen", list: mode }) }).then((r) => r.json()).then((j) => on && j?.ok && setOpen(j.open !== false)).catch(() => {});
@@ -347,7 +348,7 @@ function Submissions() {
   return (
     <div className="flex flex-col lg:flex-row gap-3">
       <div className="w-full lg:w-7/12 lg:h-[calc(100vh-150px)] bg-background-dark rounded-xl py-2">
-        <ScrollArea className="h-full">
+        <ScrollArea className="h-full" viewportRef={setScroller}>
           <div className="h-full items-center flex flex-col mx-3 clamp-[pt-4-14-clamp]">
             <h1 className="text-3xl font-bold text-secondary-foreground">RECORD SUBMISSION</h1>
             <p className="text-center text-secondary-light py-2">{queue == null ? "\u00a0" : "There are currently " + queue + " submissions in the queue."}</p>
@@ -357,7 +358,7 @@ function Submissions() {
                 {/* AREDL: while submissions are closed this box stands where the form is */}
                 {open ? <NewSubmission list={mode} levels={levels.filter((l) => !l.upcoming && !!l.platformer === (mode === "platformer"))} onSent={loadMine} /> : <Closed list={mode} />}
                 <h2>Previous Submissions</h2>
-                {A.user && mine && <PreviousSubmissions key={mode} list={mode} levels={levels} items={mine} queue={q} open={open} reload={loadMine} />}
+                {A.user && mine && <PreviousSubmissions key={mode} list={mode} levels={levels} items={mine} queue={q} open={open} reload={loadMine} scrollElement={scroller} />}
               </>
             ) : <p className="mt-10 text-xl text-secondary-foreground">You need to be logged in to submit a record.</p>}
           </div>

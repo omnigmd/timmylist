@@ -13,10 +13,10 @@ import { get, levelPrefix, type Level, type Pack } from "../lib/api";
 import { SearchBar, ListTabs } from "../components/aredl";
 import { ProgressBar } from "../components/ui/progress";
 import { useList } from "../lib/url";
-import { centerIn, slideToInfo } from "../lib/ui";
+import { slideToInfo, useCentered } from "../lib/ui";
 import { NotFoundInline } from "../components/NotFound";
 import { Picker } from "../components/Picker";
-import { byTier, packSlug } from "../lib/packs";
+import { byTier, packSlug, type Tier } from "../lib/packs";
 import { usePageScope } from "../lib/staffMode";
 import { NewTierTool, TierTool } from "../lib/onPage";
 import { meta } from "../lib/meta";
@@ -73,14 +73,14 @@ function PackSettings({ platformer, value, onApply, onClose }: { platformer: boo
       footer={<><CloseButton onClick={() => onApply(o)}>Apply</CloseButton><CloseButton variant="secondary">Cancel</CloseButton></>}>
       <div className="grid gap-4 md:grid-cols-6">
         <div className="md:col-span-2">
-          <h3 className={H3}>Sort Type <SortArrow desc={o.reverse} onClick={() => setO({ ...o, reverse: !o.reverse })} /></h3>
+          <h3 id="sort-label" className={H3}>Sort Type{" "}<SortArrow desc={o.reverse} onClick={() => setO({ ...o, reverse: !o.reverse })} /></h3>
           <Radios className="flex flex-col gap-2 bg-background-dark lg:h-[30vh] p-4 rounded-xl" value={o.sort} onChange={(sort) => setO({ ...o, sort })} options={[["name", "Pack Name"], ["points", "Points awarded"]] as const} />
         </div>
         <div className="md:col-span-2">
           <h3 className={H3 + " "}>Filters</h3>
           <div className="mb-4 bg-background-dark p-2 rounded-xl lg:h-[30vh]">
             <ScrollArea className="h-full">
-              <CheckBox checked={o.filters.progress_only} onChange={(progress_only) => setO({ ...o, filters: { ...o.filters, progress_only } })} label="Only show packs on which you have progress" />
+              <CheckBox id="progress" checked={o.filters.progress_only} onChange={(progress_only) => setO({ ...o, filters: { ...o.filters, progress_only } })} label="Only show packs on which you have progress" />
             </ScrollArea>
           </div>
         </div>
@@ -106,55 +106,21 @@ function PackSettings({ platformer, value, onApply, onClose }: { platformer: boo
   );
 }
 
-function Packs() {
-  const packs = Route.useLoaderData();
-  const params = useParams({ strict: false }) as { id?: string };
-  const [mode] = useList(), nav = useNavigate();
-  const sp = Route.useSearch(), { search: q, sort, reverse, filters } = sp;
-  const setSearch = (p: Partial<Search>) => nav({ to: ".", search: (old: Search) => ({ ...old, ...p }), replace: true } as never);
-  const [filter, setFilter] = useState(false);
-  const done = useDone();
-  // AREDL scrolls its lists to the open pack
-  const active = useRef<HTMLAnchorElement>(null);
-  useEffect(() => centerIn(active.current), [params.id, q]);
-  const groups = useMemo(() => {
-    const beat = (l: { id: string | number }) => !!done?.has(String(l.id));
-    const ok = (p: Pack) => p.name.toLowerCase().includes(q.toLowerCase()) && (!filters.progress_only || p.levels.some(beat))
-      && Object.keys(filters.levels).every((id) => p.levels.some((l) => String(l.id) === id) === filters.levels[id]);
-    const order = (a: Pack, b: Pack) => (sort === "name" ? a.name.localeCompare(b.name) : b.points - a.points) * (reverse ? -1 : 1);
-    return byTier(packs.filter((p) => !!p.platformer === (mode === "platformer") && ok(p)).sort(order));
-  }, [packs, mode, q, sort, reverse, filters, done]);
-  const tiers = usePageScope()("pack_tier_modify"); // may this person change the tiers?
+const isOpen = (p: { name: string }, id?: string) => id === p.name || id === packSlug(p.name);
+/** one tier with its packs, in its own scroll area */
+function TierBox({ tier: t, packs: ps, list, done, open, search, tools }: { tier: Tier; packs: PackFull[]; list: "classic" | "platformer"; done: Set<string> | null; open?: string; search: string; tools: boolean }) {
+  const scroller = useRef<HTMLDivElement>(null), active = useRef<HTMLAnchorElement>(null), on = ps.some((p) => isOpen(p, open));
+  useCentered(scroller, () => active.current, on, open + "|" + search);
   return (
-    <div className="flex overflow-x-scroll snap-x snap-mandatory gap-x-2 lg:flex-1 lg:overflow-x-hidden lg:snap-none h-[calc(100vh-120px)]">
-      <main className="bg-background-dark rounded-xl flex-col flex shrink-0 w-screen snap-start overflow-y-hidden lg:snap-none lg:shrink lg:basis-1/2 lg:min-w-0 lg:flex-col lg:w-max lg:flex-1 h-full lg:overflow-x-hidden">
-        <div className="px-4 lg:px-12 pt-4">
-          <div className="flex flex-col lg:flex-row items-center lg:gap-8 pb-2">
-            <h1 className="text-secondary-foreground text-[3rem] font-semibold">Packs</h1>
-            <ListTabs className="my-2" size="md" value={mode} onChange={(m) => nav({ to: "/packs", search: (old: Record<string, unknown>) => ({ ...old, list: m === "platformer" ? m : undefined, filters: undefined }), replace: true } as never)} />
-          </div>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center w-full">
-              <SearchBar value={q} onChange={(search) => setSearch({ search })} />
-              <Funnel size={32} role="button" aria-label="Filters" className="mx-2 transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer" onClick={() => setFilter(true)} />
-              {filter && <PackSettings platformer={mode === "platformer"} value={sp} onClose={() => setFilter(false)} onApply={(o) => setSearch({ ...o, search: "" })} />}
-            </div>
-            {tiers && <NewTierTool list={mode} />}
-          </div>
-        </div>
-        <ScrollArea className="lg:h-[calc(100vh-260px)] m-2 pt-4">
-            {!groups.length && <div className="px-4 lg:px-8 py-8"><NotFoundInline text="No packs found." /></div>}
-            <div className="flex flex-col md:grid md:grid-cols-2 gap-3 px-4 lg:px-8">
-              {groups.map(({ packs: ps, ...t }) => (
-                <div key={t.id} className="gap-3 bg-background-dark rounded-xl ">
+                <div data-open-tier={on || undefined} className="gap-3 bg-background-dark rounded-xl ">
                   <div className="flex justify-between w-full p-2 rounded-t-xl" style={{ background: t.color }}>
                     <h2 className="text-shadow-3">{t.name}</h2>
-                    {tiers && <TierTool tier={t} list={mode} />}
+                    {tools && <TierTool tier={t} list={list} />}
                   </div>
-                  <ScrollArea className="my-2 pr-1 h-[60vh] lg:h-[40vh]">
+                  <ScrollArea viewportRef={scroller} className="my-2 pr-1 h-[60vh] lg:h-[40vh]">
                       <div className="flex flex-col gap-2">
                         {ps.map((p) => {
-                          const on = params.id === p.name || params.id === packSlug(p.name);
+                          const on = isOpen(p, open);
                           const beat = (l: { id: string | number }) => !!done?.has(String(l.id)), have = p.levels.filter(beat).length;
                           return (
                             <Tooltip.Root key={p.name}>
@@ -198,7 +164,49 @@ function Packs() {
                       </div>
                     </ScrollArea>
                 </div>
-              ))}
+  );
+}
+
+function Packs() {
+  const packs = Route.useLoaderData();
+  const params = useParams({ strict: false }) as { id?: string };
+  const [mode] = useList(), nav = useNavigate();
+  const sp = Route.useSearch(), { search: q, sort, reverse, filters } = sp;
+  const setSearch = (p: Partial<Search>) => nav({ to: ".", search: (old: Search) => ({ ...old, ...p }), replace: true } as never);
+  const [filter, setFilter] = useState(false);
+  const done = useDone();
+  const groups = useMemo(() => {
+    const beat = (l: { id: string | number }) => !!done?.has(String(l.id));
+    const ok = (p: Pack) => p.name.toLowerCase().includes(q.toLowerCase()) && (!filters.progress_only || p.levels.some(beat))
+      && Object.keys(filters.levels).every((id) => p.levels.some((l) => String(l.id) === id) === filters.levels[id]);
+    const order = (a: Pack, b: Pack) => (sort === "name" ? a.name.localeCompare(b.name) : b.points - a.points) * (reverse ? -1 : 1);
+    return byTier(packs.filter((p) => !!p.platformer === (mode === "platformer") && ok(p)).sort(order));
+  }, [packs, mode, q, sort, reverse, filters, done]);
+  const tiers = usePageScope()("pack_tier_modify"); // may this person change the tiers?
+  // the tier of the open pack comes into view, and inside it the pack
+  const scroller = useRef<HTMLDivElement>(null), open = params.id ? groups.find((t) => t.packs.some((p) => isOpen(p, params.id)))?.id : undefined;
+  useCentered(scroller, () => scroller.current?.querySelector<HTMLElement>("[data-open-tier]"), !!open, open + "|" + q);
+  return (
+    <div className="flex overflow-x-scroll snap-x snap-mandatory gap-x-2 lg:flex-1 lg:overflow-x-hidden lg:snap-none h-[calc(100vh-120px)]">
+      <main className="bg-background-dark rounded-xl flex-col flex shrink-0 w-screen snap-start overflow-y-hidden lg:snap-none lg:shrink lg:basis-1/2 lg:min-w-0 lg:flex-col lg:w-max lg:flex-1 h-full lg:overflow-x-hidden">
+        <div className="px-4 lg:px-12 pt-4">
+          <div className="flex flex-col lg:flex-row items-center lg:gap-8 pb-2">
+            <h1 className="text-secondary-foreground text-[3rem] font-semibold">Packs</h1>
+            <ListTabs className="my-2" size="md" value={mode} onChange={(m) => nav({ to: "/packs", search: (old: Record<string, unknown>) => ({ ...old, list: m === "platformer" ? m : undefined, filters: undefined }), replace: true } as never)} />
+          </div>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center w-full">
+              <SearchBar value={q} onChange={(search) => setSearch({ search })} />
+              <Funnel size={32} role="button" aria-label="Filters" className="mx-2 transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer" onClick={() => setFilter(true)} />
+              {filter && <PackSettings platformer={mode === "platformer"} value={sp} onClose={() => setFilter(false)} onApply={(o) => setSearch({ ...o, search: "" })} />}
+            </div>
+            {tiers && <NewTierTool list={mode} />}
+          </div>
+        </div>
+        <ScrollArea viewportRef={scroller} className="lg:h-[calc(100vh-260px)] m-2 pt-4">
+            {!groups.length && <div className="px-4 lg:px-8 py-8"><NotFoundInline text="No packs found." /></div>}
+            <div className="flex flex-col md:grid md:grid-cols-2 gap-3 px-4 lg:px-8">
+              {groups.map(({ packs, ...t }) => <TierBox key={t.id} tier={t} packs={packs} list={mode} done={done} open={params.id} search={q} tools={tiers} />)}
             </div>
           </ScrollArea>
       </main>

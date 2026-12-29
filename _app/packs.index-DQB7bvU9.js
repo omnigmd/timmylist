@@ -1,1 +1,0 @@
-import{Tr as e,Wr as t}from"./index-LQAADqcC.js";var n=t(),r=()=>n.jsx(`div`,{className:`m-auto`,children:n.jsx(e,{text:`No packs found.`})});export{r as component};

@@ -166,10 +166,6 @@
 
 .text-shadow-3 { text-shadow: 0.2rem 0.2rem 0.5rem rgba(0, 0, 0, 0.5), 0.2rem 0.2rem 0.5rem rgba(0, 0, 0, 0.5), 0.2rem 0.2rem 0.5rem rgba(0, 0, 0, 0.5), 0.2rem 0.2rem 0.5rem rgba(0, 0, 0, 0.5), 0.2rem 0.2rem 0.5rem rgba(0, 0, 0, 0.5); }
 
-/* Settings > Display: level thumbnails off */
-.no-thumbs .lvl-thumb { display: none; }
-.no-recdetails .rec-details { display: none; }
-
 /* a browser that fills in a saved login paints the box white; keep AREDL's dark box */
 input:autofill,
 input:autofill:hover,

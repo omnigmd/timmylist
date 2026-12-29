@@ -39,7 +39,7 @@ function Welcome() {
           The Timmylist (TML) is a community based on ranking every Timmy level in Geometry Dash as accurately as we can.
         </p>
         <p className="mt-1 text-center">
-          <strong>Disclaimer:</strong> The Timmylist placements are decided based on various difficulty opinions from many players. Your opinions WILL differ from this list, <strong>do NOT take it as an objective fact.</strong>
+          <strong>Disclaimer:</strong>{" The Timmylist placements are decided based on various difficulty opinions from many players. Your opinions WILL differ from this list,"}{" "}<strong>do NOT take it as an objective fact.</strong>
         </p>
       </section>
       <Button asChild><Link to="/list">VIEW LIST</Link></Button>
@@ -49,26 +49,25 @@ function Welcome() {
 
 /* ---------- 2. changelog ---------- */
 function ChangeLine({ c, find }: { c: Change; find: (id: number | null) => Level | undefined }) {
-  const chip = (l: { id: number | null; name: string | null }) => <LevelChip id={find(l.id) ? l.id : null} name={l.name} level={find(l.id)} className="bg-transparent text-secondary-foreground" />;
-  const lvl = chip(c.level);
+  const chip = (l: { id: number | null; name: string | null }) => <LevelChip id={find(l.id) ? l.id : null} name={l.name} className="bg-transparent text-secondary-foreground" />;
+  const lvl = chip(c.level), place = (n: number | null) => <span>#{n}</span>;
   const around = (
     <>
-      {(c.above || c.below) && ", "}
-      {c.above && <>above {chip(c.above)} {c.below && "and "}</>}
-      {c.below && <>below {chip(c.below)}</>}
+      {c.above || c.below ? ", " : ""}
+      {c.above ? <>{"above "}{chip(c.above)}{" "}{c.below ? "and " : ""}</> : ""}
+      {c.below ? <>{"below "}{chip(c.below)}</> : ""}
     </>
   );
   return (
     <li className="text-secondary-light [&_span]:text-white my-1">
-      {lvl}{" "}
-      {c.kind === "placed" && <>was placed at <span>#{c.to}</span>{around}</>}
-      {c.kind === "raised" && <>was raised from <span>#{c.from}</span> to <span>#{c.to}</span>{around}</>}
-      {c.kind === "lowered" && <>was lowered from <span>#{c.from}</span> to <span>#{c.to}</span>{around}</>}
-      {c.kind === "removed" && <>was removed from the list</>}
-      {c.kind === "swapped" && c.other && <>and {chip(c.other)} have been swapped, with {lvl} now sitting above at <span>#{c.to}</span></>}
-      {c.kind === "legacy" && <>was moved from <span>#{c.from}</span> to <span>the legacy list</span></>}
-      {c.kind === "unlegacy" && <>was moved from <span>the legacy list</span> to <span>#{c.to}</span>{around}</>}
-      {c.kind === "pending" && <>was added as pending</>}
+      {c.kind === "placed" ? <>{lvl}{" was placed at "}{place(c.to)}{around}</>
+        : c.kind === "raised" ? <>{lvl}{" was raised from "}{place(c.from)}{" "}{"to "}{place(c.to)}{around}</>
+        : c.kind === "lowered" ? <>{lvl}{" was lowered from"}{" "}{place(c.from)}{" to"}{" "}{place(c.to)}{around}</>
+        : c.kind === "removed" ? <>{lvl}{" was removed from the list"}</>
+        : c.kind === "swapped" && c.other ? <>{lvl}{" and"}{" "}{chip(c.other)}{" "}{"have been swapped, with"}{" "}{chip(c.level)}{" "}{"now sitting above at"}{" "}{place(c.to)}</>
+        : c.kind === "legacy" ? <>{lvl}{" was moved from "}{place(c.from)}{" "}{"to "}<span>the legacy list</span></>
+        : c.kind === "unlegacy" ? <>{lvl}{" was moved from "}<span>the legacy list</span>{" to"}{" "}{place(c.to)}{around}</>
+        : <>{lvl}{" was added as pending"}</>}
     </li>
   );
 }
@@ -96,7 +95,7 @@ function Changelog({ changes, levels }: { changes: Change[]; levels: Level[] }) 
     <section className="my-4 p-8 rounded-xl bg-background-darker">
       <div className="flex flex-col lg:flex-row items-center gap-2 mb-4">
         <h2 className="text-2xl font-bold">CHANGELOG</h2>
-        <ListTabs className="my-2" size="md" value={list} onChange={(l) => { setList(l); setPage(1); }} />
+        <ListTabs plain className="my-2" size="md" value={list} onChange={(l) => { setList(l); setPage(1); }} />
       </div>
       <div>
         <ScrollArea className="w-full min-h-[30vh] max-h-[30vh] h-[30vh] my-4">
@@ -132,7 +131,7 @@ function Partner({ id, name }: { id: string; name: string }) {
 function Partners() {
   return (
     <section className="my-4 p-8 rounded-xl bg-background-darker">
-      <h2 className="text-2xl font-bold  mb-4">OTHER WEBSITES/PARTNERS</h2>
+      <h2 className="text-2xl font-bold mb-4">OTHER WEBSITES/PARTNERS</h2>
       <p className="text-secondary-light mb-4">
         You can find below different lists/websites/resources integrated on our website and/or partnered with us! Click on their icon for more information about them!
       </p>
@@ -148,14 +147,13 @@ function GitHub() {
       <section className="w-full lg:w-3/4 text-center lg:text-left">
         <h2 className="text-2xl font-bold text-secondary-foreground">THE TIMMYLIST GITHUB</h2>
         <p className="mt-4 text-secondary-light">
-          All of the Timmylist codebase can be found on our GitHub repository.
+          {"All of the Timmylist codebase can be found on our GitHub repository. "}
           <br />
           Head over there if you&apos;re curious about how the website works, want to report a bug, or even contribute to the project!
         </p>
       </section>
       <Button type="button" onClick={() => window.open("https://github.com/omnigmd/timmylist", "_blank", "noopener")} className="flex items-center gap-2 ml-1">
-        <GitHubIcon />
-        The Repository
+        <GitHubIcon />{" The Repository"}
       </Button>
     </div>
   );

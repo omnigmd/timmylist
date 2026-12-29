@@ -14,7 +14,7 @@ const OVERLAY = "fixed inset-0 z-50 bg-black/80  data-[state=open]:animate-in da
 const CONTENT = "fixed left-[50%] top-[50%] z-50 flex min-h-0 flex-col w-[90vw] max-w-[90vw] lg:max-w-[80vw] translate-x-[-50%] translate-y-[-50%] gap-4 overflow-hidden bg-background-semilight py-6 px-2-6-clamp shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-lg max-h-[90vh]";
 
 /** AREDL's dialog: header, content and footer scroll together; with `noScroll` (its "disableDialogScroll") the content brings its own scrolling part */
-export function Dialog({ title, sub, subClass, onClose, children, footer, className, titleClass, footerClass, style, focusSelf, headClass, inner, noScroll, bare }: { title: string; sub?: ReactNode; /** null: AREDL's bare description, in the window's own text style */ subClass?: string | null; onClose: () => void; children: ReactNode; footer?: ReactNode; className?: string; titleClass?: string; footerClass?: string; style?: React.CSSProperties; focusSelf?: boolean; headClass?: string; inner?: string; noScroll?: boolean; /** no box around the title and text (AREDL's Edit Submission window) */ bare?: boolean }) {
+export function Dialog({ title, sub, subClass, onClose, children, footer, className, titleClass, footerClass, style, focusSelf, headClass, inner, noScroll, bare }: { title: ReactNode; sub?: ReactNode; /** null: AREDL's bare description, in the window's own text style */ subClass?: string | null; onClose: () => void; children: ReactNode; footer?: ReactNode; className?: string; titleClass?: string; footerClass?: string; style?: React.CSSProperties; focusSelf?: boolean; headClass?: string; inner?: string; noScroll?: boolean; /** no box around the title and text (AREDL's Edit Submission window) */ bare?: boolean }) {
   const [open, setOpen] = useState(true);
   const close = () => { setOpen(false); setTimeout(onClose, 190); };
   const head = (
@@ -58,10 +58,10 @@ export function Radios<T extends string>({ value, onChange, options, className, 
     <RadioGroup.Root value={value} onValueChange={(v) => onChange(v as T)} className={cn("flex flex-col gap-2", className)}>
       {options.map(([k, l], i) => (
         <div key={k} className="flex items-center space-x-2">
-          <RadioGroup.Item value={k} id={k} className={cn(RADIO, i === 0 && firstClass)}>
+          <RadioGroup.Item value={k} id={k.toLowerCase()} className={cn(RADIO, i === 0 && firstClass)}>
             <RadioGroup.Indicator className="absolute inset-0 flex items-center justify-center rounded-full"><div className="h-2.5 w-2.5 rounded-full bg-primary" /></RadioGroup.Indicator>
           </RadioGroup.Item>
-          <label htmlFor={k} className="text-sm">{l}</label>
+          <label htmlFor={k.toLowerCase()} className="text-sm">{l}</label>
         </div>
       ))}
     </RadioGroup.Root>
@@ -77,13 +77,11 @@ export function Box({ on, onClick, id, className, label, disabled }: { on: boole
     </RCheckbox.Root>
   );
 }
-let uid = 0;
-export function CheckBox({ checked, onChange, label, id }: { checked: boolean; onChange: (v: boolean) => void; label: string; id?: string }) {
-  const [own] = useState(() => id || "cb" + ++uid);
+export function CheckBox({ checked, onChange, label, id }: { checked: boolean; onChange: (v: boolean) => void; label: string; id: string }) {
   return (
     <div className="flex items-center gap-2">
-      <Box id={own} on={checked} onClick={() => onChange(!checked)} />
-      <label htmlFor={own}>{label}</label>
+      <Box id={id} on={checked} onClick={() => onChange(!checked)} />
+      <label htmlFor={id}>{label}</label>
     </div>
   );
 }

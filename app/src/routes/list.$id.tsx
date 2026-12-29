@@ -74,7 +74,7 @@ function Stat({ label, children, info, partner }: { label: string; children: Rea
   return (
     <div className="flex-1 text-center uppercase p-1 border-r border-secondary-light last:border-none">
       <span className={cn("flex justify-center items-center text-primary clamp-[text-xs-lg-clamp] whitespace-nowrap", label !== "LEVEL ID" && "gap-1")}>
-        {label}
+        {label}{label !== "LEVEL ID" && " "}
         {info && <Tip text={info} side="top"><Info size={15} className="cursor-pointer" onClick={() => partner && setOpen(true)} /></Tip>}
       </span>
       {open && partner && <PartnerDialog id={partner} onClose={() => setOpen(false)} />}
@@ -107,7 +107,7 @@ function Copies({ copies, onClose }: { copies: NonNullable<LevelDetails["custom_
               <h4 className="font-semibold text-2xl">ID: {c.id}</h4>
               {banned(c) && <span className="text-sm font-medium uppercase text-destructive">Banned</span>}
             </div>
-            <p className="text-left text-secondary-light">Notes: {c.notes || "No description provided."}</p>
+            <p className="text-left text-secondary-light">Notes:{" "}{c.notes || "No description provided."}</p>
           </button>
         ))}
       </div>
@@ -174,9 +174,9 @@ function PositionHistory({ level, all, changes }: { level: Level; all: Level[]; 
   }, [level, all, changes, group, hide]);
   const cause = (x: HRow): ReactNode => {
     const other = OTHER[x.event], l = all.find((y) => y.id === x.cause?.id);
-    if (other) return x.n > 1 ? <> {x.n} levels were {other}</> : <><LevelChip id={l ? x.cause!.id : null} name={x.cause?.name} level={l} className="p-1 text-secondary-foreground bg-transparent font-semibold clamp-[text-xs-sm-clamp]" /> was {other}</>;
+    if (other) return x.n > 1 ? <>{" "}{x.n}{" levels were " + other}</> : <><LevelChip id={l ? x.cause!.id : null} name={x.cause?.name} level={l} className="p-1 text-secondary-foreground bg-transparent font-semibold clamp-[text-xs-sm-clamp]" />{" was " + other}</>;
     switch (x.event) {
-      case "Placed": return !x.first ? <>Placed at #{x.pos}</> : level.platformer ? <>Platformer was added to the Timmylist (Placed at #{x.pos})</> : <>The Timmylist was created (Placed at #{x.pos})</>;
+      case "Placed": return !x.first ? <>Placed at #{x.pos}</> : level.platformer ? <>Platformer was added to the Timmylist ({<>Placed at #{x.pos}</>})</> : <>The Timmylist was created ({<>Placed at #{x.pos}</>})</>;
       case "Pending": return "Added as pending";
       case "Removed": return "Removed from the list";
       case "MovedUp": return <>Moved up to #{x.pos}</>;
@@ -213,6 +213,7 @@ function PositionHistory({ level, all, changes }: { level: Level; all: Level[]; 
 // AREDL's records column: 50 a page, oldest first, with the level's updates (buffs, nerfs, fixes) placed between them by date
 const PER = 50;
 type Item = { rec: Rec } | { upd: LevelUpdate };
+const UPDATE: Record<string, string> = { buff: "Buff", nerf: "Nerf", balance: "Balance", bugfix: "BugFix", other: "Other" };
 const at = (s: string | null | undefined) => { const t = Date.parse(s || ""); return Number.isNaN(t) ? 0 : t; };
 function Records({ level }: { level: LevelDetails }) {
   const A = useAuth();
@@ -252,7 +253,7 @@ function Records({ level }: { level: LevelDetails }) {
                     <div key={"u" + x.upd.id} className="py-2">
                       <div className="flex items-center gap-3"><Separator className="flex-1" /><span className="text-xs font-semibold uppercase text-secondary-light">{at(x.upd.d) ? new Date(at(x.upd.d)).toLocaleDateString(undefined, /^\d{4}-\d\d-\d\d$/.test(x.upd.d) ? { timeZone: "UTC" } : undefined) : x.upd.d}</span><Separator className="flex-1" /></div>
                       <div className="py-2 text-center">
-                        <p className="font-semibold uppercase text-secondary-foreground">{x.upd.t} Update</p>
+                        <p className="font-semibold uppercase text-secondary-foreground">{UPDATE[x.upd.t] ?? x.upd.t} Update</p>
                         <p className="mt-1 text-secondary-light italic">{x.upd.x}</p>
                       </div>
                       <Separator />
@@ -269,7 +270,7 @@ function Records({ level }: { level: LevelDetails }) {
                       <div className="flex justify-end gap-2 items-center">
                         {x.rec.mobile && <Tip text="Mobile"><Smartphone aria-label="Mobile" /></Tip>}
                         {x.rec.video_url && (
-                          <a href={x.rec.video_url} target="_blank" rel="noopener" aria-label={"Watch " + x.rec.submitted_by.name + "'s completion"}>
+                          <a href={x.rec.video_url} target="_blank" rel="noopener" aria-label="Open completion video">
                             <VideoIcon url={x.rec.video_url} className="w-13 h-11 hover:scale-105 transition-transform" />
                           </a>
                         )}

@@ -178,7 +178,7 @@ function CopyCard({ id, copy }: { id: string; copy?: { type: string | null; note
         <h4 className="font-semibold text-2xl">ID: {id}</h4>
         <span className={cn("text-sm font-medium uppercase", copy?.status === "Banned" ? "text-destructive" : copy ? "text-confirm" : "text-claimed")}>{copy?.status ?? "Unknown"}</span>
       </div>
-      <p className="text-left text-secondary-light">Notes: {copy ? copy.notes || "No description provided." : "This custom copy ID has not been reviewed yet."}</p>
+      <p className="text-left text-secondary-light">Notes:{" "}{copy ? copy.notes || "No description provided." : "This custom copy ID has not been reviewed yet."}</p>
     </div>
   );
 }

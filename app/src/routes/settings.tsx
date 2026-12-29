@@ -22,6 +22,7 @@ import { Avatar } from "../components/Avatar";
 import { useQueryClient } from "@tanstack/react-query";
 import { applyTheme, readTheme, saveTheme, DEFAULT_HEX } from "../lib/theme";
 import { COUNTRIES } from "../lib/countries";
+import { saveSetting, useSettings } from "../lib/settings";
 import { meta } from "../lib/meta";
 
 // AREDL's Settings page, section for section: Profile, List Settings, Merge Request, Display Settings, Website Theme,
@@ -388,12 +389,11 @@ function PasswordDialog({ has, mail, onClose }: { has: boolean; mail: string; on
 
 // Display settings, kept in this browser like AREDL's
 function DisplaySettings() {
-  const flag = (k: string) => { try { return localStorage.getItem(k) !== "0"; } catch { return true; } };
-  const [on, setOn] = useState(() => ({ thumbs: flag("tml-thumbs"), recdetails: flag("tml-recdetails"), compact: flag("tml-compact") }));
+  const on = useSettings();
   const row = (k: keyof typeof on, id: string, label: string, text: string) => (
     <>
       <div className="flex items-center gap-2">
-        <Toggle id={id} checked={on[k]} onChange={(v) => { setOn({ ...on, [k]: v }); try { localStorage.setItem("tml-" + k, v ? "1" : "0"); } catch { /* not saved */ } if (k !== "compact") document.documentElement.classList.toggle("no-" + k, !v); }} />
+        <Toggle id={id} checked={on[k]} onChange={(v) => saveSetting(k, v)} />
         <label htmlFor={id}>{label} {on[k] ? "enabled" : "disabled"}</label>
       </div>
       <p className={TEXT}>{text}</p>
@@ -401,9 +401,9 @@ function DisplaySettings() {
   );
   return (
     <>
-      {row("thumbs", "thumbnailsEnabled", "Level thumbnails are", "You can disable the level thumbnails shown on the profile pages if they are causing lag or performance issues on your device.")}
-      {row("recdetails", "recordDetailsEnabled", "Record details are", "Displays additional records information on profile pages. This includes, for each record, the awarded points and either the date the record was achieved for classic mode or the completion time for platformer mode.")}
-      {row("compact", "pointsCompactEnabled", "Compact points display is", "Uses a more compact display for points on profile pages. Used to properly display points on smaller screens for high-ranked profiles.")}
+      {row("thumbnails_enabled", "thumbnailsEnabled", "Level thumbnails are", "You can disable the level thumbnails shown on the profile pages if they are causing lag or performance issues on your device.")}
+      {row("record_details_enabled", "recordDetailsEnabled", "Record details are", "Displays additional records information on profile pages. This includes, for each record, the awarded points and either the date the record was achieved for classic mode or the completion time for platformer mode.")}
+      {row("points_compact_enabled", "pointsCompactEnabled", "Compact points display is", "Uses a more compact display for points on profile pages. Used to properly display points on smaller screens for high-ranked profiles.")}
     </>
   );
 }
