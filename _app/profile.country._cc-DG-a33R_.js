@@ -1,1 +1,0 @@
-import{Er as e,Gr as t}from"./index-DeNzwJVD.js";var n=t(),r=()=>n.jsx(e,{text:`Country not found`});export{r as notFoundComponent};

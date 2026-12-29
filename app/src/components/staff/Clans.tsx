@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { LogOut, Pencil, Plus, Trash } from "lucide-react";
 import { z } from "zod";
 import { day, useStaffSave, type StaffUser } from "../../lib/staff";
-import { Avatar } from "../Avatar";
+import { PickedAvatar } from "../Avatar";
 import { Confirm } from "../SettingsDialog";
 import { FieldsDisabledProvider, submits } from "../useAppForm";
 import { Button } from "../ui/button";
@@ -50,7 +50,7 @@ function ClanForm({ clan: c, close, onPage, onSaved, onDeleted }: OnPage & { cla
         <div className="flex flex-col gap-1">
           {c.members.map((m) => (
             <div key={m.name} className="flex items-center gap-2 rounded-xl bg-background-dark px-3 py-2">
-              <Avatar name={m.name} className="size-9 mr-1" />
+              <PickedAvatar name={m.name} className="size-9 mr-1" />
               <div className="min-w-0 flex-1"><p className="truncate">{m.name}</p><p className="text-xs text-secondary-light">{CLAN_ROLES[m.role]}{m.joined ? " \u2022 Joined on " + day(m.joined) : ""}</p></div>
               <RowButton tip="Edit member" icon={Pencil} onClick={() => setMember(m)} />
             </div>
@@ -88,7 +88,7 @@ export function EditMember({ open, onOpenChange, clan, member: m, onPage }: Shee
         <FieldsDisabledProvider value={busy}>
           <form id="edit-clan-member-staff" onSubmit={submits(form)}>
             <SheetFields>
-              <h2 className="flex items-center"><Avatar name={m.name} className="size-15 mr-2" smallBadge />{m.name}</h2>
+              <h2 className="flex items-center"><PickedAvatar name={m.name} className="size-15 mr-2" smallBadge />{m.name}</h2>
               <form.AppField name="role">{(x) => <x.DropdownField label="Role" options={["0", "1", "2"]} optionsDisplay={CLAN_ROLES} required placeholder="Select a role" />}</form.AppField>
             </SheetFields>
             <SheetFooter>

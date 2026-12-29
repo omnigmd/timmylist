@@ -1,0 +1,1 @@
+import{Ki as e,Mi as t,Qn as n,Ui as r,Vi as i,x as a}from"./index-BGRzin03.js";import{t as o}from"./nav-ep-wMe7a.js";var s=e(r()),c=i();function l(){let{hasScope:e}=a(),r=t(),i=o.find(t=>t!==`line`&&t.need.some(e));return s.useEffect(()=>{r({to:i?.to||`/`,replace:!0})},[i?.to]),c.jsx(n,{})}export{l as component};

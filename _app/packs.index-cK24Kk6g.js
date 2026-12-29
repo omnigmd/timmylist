@@ -1,1 +1,0 @@
-import{Er as e,Gr as t}from"./index-DeNzwJVD.js";var n=t(),r=()=>n.jsx(`div`,{className:`m-auto`,children:n.jsx(e,{text:`No packs found.`})});export{r as component};

@@ -10,7 +10,7 @@ import { FieldsDisabledProvider, submits, useAppForm } from "../components/useAp
 import { DataTable } from "../components/ui/table";
 import { useAuth } from "../lib/auth";
 import { useRequireAuth } from "../lib/authToast";
-import { Avatar } from "../components/Avatar";
+import { PickedAvatar } from "../components/Avatar";
 import { Dropdown, MenuItem, MenuLabel, MenuSep } from "../components/Menu";
 import { Picker } from "../components/Picker";
 import { Confirm, Tip } from "../components/SettingsDialog";
@@ -42,7 +42,7 @@ const useClanForm = (defaultValues: z.input<typeof clanSchema>, send: (v: ClanVa
 function UserCell({ name }: { name: string }) {
   return (
     <div className="flex items-center">
-      <Avatar name={name} className="size-8 mr-2" />
+      <PickedAvatar name={name} className="size-8 mr-2" />
       <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
         <Link to="/profile/user/$name" params={{ name }}>
           <div className="group rounded-sm cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors text-secondary-foreground bg-transparent p-1"><p>{name}</p></div>

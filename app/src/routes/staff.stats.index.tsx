@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "../lib/cn";
 import { oneOf, useList, useSetUrl, useUrl, type Mode } from "../lib/url";
 import type { Level } from "../lib/api";
-import { Avatar } from "../components/Avatar";
+import { PickedAvatar } from "../components/Avatar";
 import { Load } from "../components/Load";
 import { ListTabs, Tabs } from "../components/aredl";
 import { ApiError } from "../components/NotFound";
@@ -110,7 +110,7 @@ function Reviewers({ data, list }: { data: { rows: Decision[]; who: Who[] }; lis
     return [...m.values()].sort((a, b) => b.reviewed - a.reviewed).map((r, i) => ({ ...r, i }));
   }, [data, F.since, F.until, F.only_active]);
   const form = useStaffForm({ defaultValues: F, listeners: { onChange: ({ formApi }) => f.set(formApi.state.values), onChangeDebounceMs: 500 } });
-  const person = (u: Who) => <div className="flex gap-2"><Avatar name={u.name} className="size-9 mr-1" /><div className="flex flex-col gap-1"><p className="text-base/1">{u.name}</p><p className="text-xs/1 text-muted-foreground">{u.username || u.name}</p></div></div>;
+  const person = (u: Who) => <div className="flex gap-2"><PickedAvatar name={u.name} className="size-9 mr-1" /><div className="flex flex-col gap-1"><p className="text-base/1">{u.name}</p><p className="text-xs/1 text-muted-foreground">{u.username || u.name}</p></div></div>;
   return (
     <div>
       <FilterBar onReset={() => { f.reset(); setUrl({ page: undefined }); form.reset(REV_DEF); }}>

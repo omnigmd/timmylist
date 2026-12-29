@@ -4,7 +4,7 @@ import { Gavel, Info, Pencil, Plus } from "lucide-react";
 import { z } from "zod";
 import { useUrl, text } from "../lib/url";
 import { day, useScope, useStaffSave, useUsers, type UserRow } from "../lib/staff";
-import { Avatar } from "../components/Avatar";
+import { PickedAvatar } from "../components/Avatar";
 import { Flag } from "../components/aredl";
 import { Pager } from "../components/Picker";
 import { FieldsDisabledProvider, submits } from "../components/useAppForm";
@@ -53,7 +53,7 @@ function Users() {
         columns={[
           { head: "User", cell: (u) => (
             <div className="flex gap-2">
-              <Avatar name={u.name} className="size-9 mr-1" />
+              <PickedAvatar name={u.name} className="size-9 mr-1" />
               <div className="flex flex-col gap-1"><p className="text-base/1">{u.name}</p><p className="text-xs/1 text-muted-foreground">{u.username || u.name}<span>{u.placeholder ? " (Placeholder)" : ""}</span></p></div>
             </div>
           ) },
@@ -73,7 +73,7 @@ function Users() {
           <div className="bg-background-darker p-2 space-y-1">
             <div className="flex justify-between">
               <div className="flex gap-2">
-                <Avatar name={u.name} className="size-9 mr-1" />
+                <PickedAvatar name={u.name} className="size-9 mr-1" />
                 <div className="flex flex-col gap-1"><p className="text-base/1">{u.name}</p><p className="text-xs/1 text-muted-foreground">{u.username || u.name}</p></div>
               </div>
               <div className="flex flex-col gap-1"><p className="text-xs text-primary">{u.placeholder ? " PLACEHOLDER" : ""}</p>{u.status > 0 && <AccountTag item={u.status} />}</div>

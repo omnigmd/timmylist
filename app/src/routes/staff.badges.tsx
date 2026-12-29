@@ -4,7 +4,7 @@ import { Pencil, Plus, Trash } from "lucide-react";
 import { z } from "zod";
 import { oneOf, useUrl } from "../lib/url";
 import { day, useStaff, useStaffSave, type StaffUser } from "../lib/staff";
-import { Avatar } from "../components/Avatar";
+import { PickedAvatar } from "../components/Avatar";
 import { Tabs } from "../components/aredl";
 import { Pager } from "../components/Picker";
 import { Confirm, Tip } from "../components/SettingsDialog";
@@ -62,7 +62,7 @@ function Badges() {
       {tab === "given" ? (
         <DataTable isLoading={q.isPending} rows={p1.rows} id={(g) => g.name + g.code} noHeadOnMobile
           columns={[
-            { head: "User", cell: (g) => <div className="flex items-center gap-2"><Avatar name={g.name} className="size-9 mr-1" /><p>{g.name}</p></div> }, { head: "Badge", cell: (g) => name(info(g), (of.get(g.code)?.tiers.length || 1) > 1 ? "Tier " + ROMAN[g.tier] : undefined) }, { head: "Category", cell: (g) => section(of.get(g.code)?.section || "") },
+            { head: "User", cell: (g) => <div className="flex items-center gap-2"><PickedAvatar name={g.name} className="size-9 mr-1" /><p>{g.name}</p></div> }, { head: "Badge", cell: (g) => name(info(g), (of.get(g.code)?.tiers.length || 1) > 1 ? "Tier " + ROMAN[g.tier] : undefined) }, { head: "Category", cell: (g) => section(of.get(g.code)?.section || "") },
             { head: "Description", cell: (g) => <p className="max-w-80">{info(g).description}</p> }, { head: "Given on", cell: (g) => day(g.t) }, { head: "Given by", cell: (g) => (g.by ? <UserTags highContrast item={{ name: g.by }} /> : "Unknown") }, { head: "", cell: buttons },
           ]}
           mobileRow={(g) => <div className="bg-background-darker p-2 space-y-1"><div className="flex items-center justify-between gap-2">{name(info(g), g.name)}{buttons(g)}</div><p className="text-xs text-secondary-light">{info(g).description}</p><p className="text-right text-secondary-light text-xs">Given on {day(g.t)}</p></div>} />

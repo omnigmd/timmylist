@@ -4,7 +4,7 @@ import { cn } from "../lib/cn";
 import { Tooltip } from "radix-ui";
 
 const BADGE_TIP = "z-50 rounded-md border px-2 py-1.5 text-sm text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 bg-background-light max-w-lg overflow-visible";
-import type { Badge } from "../lib/api";
+import { get, type Badge } from "../lib/api";
 import { BadgeIcon, BadgeInfo } from "./Badge";
 import { AVATAR_DEFAULT, avatarUrl } from "../lib/avatar";
 import { useQuery } from "@tanstack/react-query";
@@ -53,4 +53,10 @@ export function Avatar({ name, src, badge, className, smallBadge, onBadgeClick, 
       )}
     </div>
   );
+}
+
+/** The same picture for lists whose data doesn't say which badge a player picked: AREDL shows it there too */
+export function PickedAvatar(p: { name: string; className?: string; smallBadge?: boolean }) {
+  const q = useQuery({ queryKey: ["v2", "picked badges"], queryFn: () => get<Record<string, Badge>>("/featured"), staleTime: 60_000 });
+  return <Avatar {...p} badge={q.data?.[p.name.toLowerCase()] ?? null} />;
 }

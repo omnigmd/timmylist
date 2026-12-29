@@ -1,0 +1,1 @@
+import{ki as e}from"./index-BGRzin03.js";var t=e;export{t as component};

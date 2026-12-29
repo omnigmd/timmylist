@@ -1,6 +1,7 @@
 // AREDL's "Badges" window (BadgesDialog): Single / Global / Tags badges on the left, the chosen one's details on the right.
 import { Button } from "./ui/button";
 import { useEffect, useState, type ReactNode } from "react";
+import { useRouter } from "@tanstack/react-router";
 import { Popover } from "radix-ui";
 import { RefreshCcw } from "lucide-react";
 import { cn } from "../lib/cn";
@@ -54,7 +55,7 @@ const everyBadge = (d: BadgeSet) => [...d.single, ...d.global.flatMap((g) => g.t
 const LAST = new Map<string, string>();
 
 export function BadgesDialog({ name, onClose }: { name: string; onClose: () => void }) {
-  const A = useAuth(), who = name.toLowerCase(), path = "/users/" + encodeURIComponent(name) + "/badges";
+  const A = useAuth(), router = useRouter(), who = name.toLowerCase(), path = "/users/" + encodeURIComponent(name) + "/badges";
   const mine = A.profile?.username.toLowerCase() === who, staff = usePageScope()("user_modify");
   const [data, setData] = useState<BadgeSet | null>(null), [err, setErr] = useState("");
   const [picked, setPicked] = useState<string | null>(null), [busy, setBusy] = useState(false);
@@ -65,7 +66,8 @@ export function BadgesDialog({ name, onClose }: { name: string; onClose: () => v
   // AREDL: "Updating badge..." -> "Badge updated"; "Syncing badges..." -> "Synced N badges."
   const select = async (code: string) => {
     setBusy(true);
-    await act({ loading: "Updating badge...", error: "Failed to update badge: ", success: "Badge updated" }, () => A.call("profSet", { badge: code }));
+    const r = await act({ loading: "Updating badge...", error: "Failed to update badge: ", success: "Badge updated" }, () => A.call("profSet", { badge: code }));
+    if (r?.ok) { router.invalidate(); get<BadgeSet>(path).then(setData, () => {}); } // the picture behind the window has it right away
     setBusy(false);
   };
   const sync = async () => {

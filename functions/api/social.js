@@ -1231,7 +1231,7 @@ export async function onRequestPost(context) {
     if (a === "badgeAll") {
       const ip = request.headers.get("cf-connecting-ip") || "local";
       if (!rate(ip, "badgeall", 60, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
-      const e = await shared("badgesel", 300e3, () => readBadges(sa)), map = {};
+      const e = await shared("badgesel", 300e3, () => readBadges(sa), Number(body.since) || 0), map = {};
       for (const k of Object.keys(e)) { const x = e[k] || {}; if (x.n && x.b) { const b = String(x.b), ln = String(x.n).toLowerCase(), pn = playerOf(x.n); map[ln] = b; if (pn && (!map[pn] || pn !== ln)) map[pn] = b; } }
       return json({ ok: true, map });
     }

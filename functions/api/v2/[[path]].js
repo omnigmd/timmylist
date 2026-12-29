@@ -23,17 +23,18 @@ import { bountyState } from "../../_lib/bounties.js";
 import { positions } from "../../_lib/history.js";
 
 // The badge each player picked lives behind /api/social; ask it directly (it reads the database once every 5 minutes).
-let SOC = { t: 0, picked: {} };
+let SOC = { t: 0, at: 0, picked: {} };
 async function socialData(env, origin) {
   if (SOC.t > Date.now()) return SOC;
+  const at = Date.now(), since = SOC.since || 0;
   const ask = async (a) => {
     try {
-      const r = await social({ request: new Request(origin + "/api/social", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "api-v2" }, body: JSON.stringify({ a }) }), env });
+      const r = await social({ request: new Request(origin + "/api/social", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "api-v2" }, body: JSON.stringify({ a, since }) }), env });
       return r.ok ? await r.json() : {};
     } catch (e) { return {}; }
   };
   const b = await ask("badgeAll");
-  SOC = { t: Date.now() + 30000, picked: (b && b.map) || SOC.picked }; // the last answer when it can't be read right now
+  SOC = { t: Date.now() + 30000, at, picked: (b && b.map) || SOC.picked }; // the last answer when it can't be read right now
   return SOC;
 }
 // Settings > Leaderboard status. AREDL's account_status: 0 normal, 1 unranked but still counting for the country and clan
@@ -55,7 +56,8 @@ async function badges(X, env, origin) {
     bounties: (X.M.bounties || []).flatMap((b) => { const s = bountyState(X.M, b); return s ? [{ kind: b.kind, done: new Map(s.done.map((r) => [lower(r.user), +r.at || 0])) }] : []; }) });
   const memo = new Map();
   const of = (name) => { const k = lower(name); if (!memo.has(k)) memo.set(k, badgeCompute(g, name)); return memo.get(k); };
-  X._bg = { of, featured: (name) => badgeFeatured(of(name), soc.picked[lower(name)] || ""), all: (name) => allBadges(of(name)) };
+  const featured = (name) => { const p = soc.picked[lower(name)]; return p ? badgeFeatured(of(name), p) : null; };
+  X._bg = { of, featured, all: (name) => allBadges(of(name)), picked: () => Object.fromEntries(Object.keys(soc.picked).flatMap((k) => { const b = featured(k); return b ? [[k, b]] : []; })) };
   return X._bg;
 }
 
@@ -304,6 +306,7 @@ function openapi() {
     "/team": op("List", "List editors", "The list team, grouped by role.", ok(arr(S({ role: t("Role, e.g. Owner, Leaders, Verifiers"), members: arr(t("Player name")) })))),
     "/tags": op("List", "Tags", "The tags levels can have, with their description and category (?list=classic or platformer).", ok({ type: "array", items: { type: "object", properties: { id: { type: "string" }, list_id: { type: "string" }, name: { type: "string" }, description: { type: "string" }, category: { type: "string" } } } })),
     "/decorations": op("List", "Avatar decorations", "Discord avatar decorations of players who linked their Discord account, keyed by lowercase player name.", ok({ type: "object", additionalProperties: t("Decoration picture URL") })),
+    "/featured": op("List", "Featured badges", "The badge each player picked for their profile picture, keyed by lowercase player name. Players who didn't pick one aren't in it.", ok({ type: "object", additionalProperties: { type: "object" } })),
     "/packs": op("List - Pack Tiers", "Get packs", "Every pack with its tier, levels and bonus points.", ok(arr(ref("Pack"))))
   };
   const description = [
@@ -333,6 +336,7 @@ function openapi() {
 export async function onRequest(ctx) {
   // ?since=<time>: the page that just saved something asks for the list from after that; such an answer isn't kept anywhere
   const since = Number(new URL(ctx.request.url).searchParams.get("since")) || 0; if (!since) return answer(ctx);
+  if (SOC.at <= since + 1000) Object.assign(SOC, { t: 0, since }); // a badge picked just now
   await wantSince(since); const r = await answer(ctx), h = new Headers(r.headers); h.set("Cache-Control", "no-store"); return new Response(r.body, { status: r.status, headers: h });
 }
 async function answer(ctx) {
@@ -422,6 +426,7 @@ async function answer(ctx) {
       const own = M.tags !== TAGS, out = (pl ? M.tags.platformer : M.tags.classic).map((t) => ({ id: t.name, list_id: pl ? "platformer" : "classic", name: t.name, description: t.description, category: t.category }));
       return new Response(JSON.stringify(out), { headers: { "content-type": "application/json", "cache-control": "public, max-age=" + (own ? 60 : 3600), "access-control-allow-origin": "*" } });
     }
+    case "featured": return json((await badges(X, ctx.env, url.origin)).picked()); // the badge each player picked for their picture: { player name (lowercase): badge }
     case "decorations":
       // Discord avatar decorations of players who linked Discord: { player name (lowercase): picture URL }
       return new Response(JSON.stringify(M.decos || {}), { headers: { "content-type": "application/json", "cache-control": "public, max-age=60", "access-control-allow-origin": "*" } });

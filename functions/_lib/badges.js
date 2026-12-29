@@ -183,18 +183,12 @@ export function compute(g, name) {
 }
 // { value, max } for AREDL's progress bar; tiers with no count (rank, top-N, pack tier) are 0/1 or 1/1
 const prog = (t) => { const n = +t.n || 1; return { value: t.ok ? n : Math.max(0, Math.min(+t.v || 0, n)), max: n }; };
-const top = (res) => { let t = -1; res.tiers.forEach((x, i) => { if (x.ok) t = i; }); return t; };
 function parseKey(s) { const m = /^([a-z0-9_]+)(?::(\d+))?$/.exec(String(s || "")); return m && DEF[m[1]] ? { k: m[1], i: +(m[2] || 0) } : null; }
 
-// The badge on someone's picture: the one they picked (if they have it), otherwise their best.
+// The badge on someone's picture. AREDL: only the one they picked in their Badges window (and have); nobody gets one by themselves.
 export function featured(res, picked) {
-  const p = parseKey(picked);
-  if (p && res[p.k] && res[p.k].tiers[p.i] && res[p.k].tiers[p.i].ok) return info(p.k, p.i);
-  let best = null, bs = -1;
-  GLOBAL.forEach((G, gi) => { const t = top(res[G.k]); if (t < 0) return; const s = 2 + (t + 1) / G.t.length - gi * 1e-3; if (s > bs) { bs = s; best = info(G.k, t); } });
-  if (!best) SINGLE.some((s) => { if (res[s.k].tiers[0].ok) { best = info(s.k, 0); return true; } return false; });
-  if (!best) TAGS.forEach((t, ti) => { const x = top(res[t.k]); if (x < 0) return; const s = (x + 1) / t.t.length - ti * 1e-3; if (s > bs) { bs = s; best = info(t.k, x); } });
-  return best;
+  const p = parseKey(picked), t = p && res[p.k] && res[p.k].tiers[p.i];
+  return t && t.ok ? info(p.k, p.i) : null;
 }
 
 // Everything for the profile's Badges window, in AREDL's three sections.

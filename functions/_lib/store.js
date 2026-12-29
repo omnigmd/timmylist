@@ -41,13 +41,15 @@ async function keep(name, v) {
   try { const c = box(); if (c) await c.put(addr(name), new Response(JSON.stringify(v), { headers: { "content-type": "application/json", "cache-control": "public, max-age=2592000" } })); } catch (e) { /* only slower without it */ }
 }
 
-/** One answer for everyone, asked for again after `ms` (`load` gets the last one). When that fails, the last good one is used. */
+/** One answer for everyone, asked for again after `ms` (`load` gets the last one). When that fails, the last good one is used.
+    `since`: somebody changed it at that time, so look whether another worker of this data center has a newer one. */
 const MEM = new Map();
-export async function shared(name, ms, load) {
+export async function shared(name, ms, load, since) {
   let m = MEM.get(name);
-  if (m && Date.now() < m.next) return m.v;
+  if (m && Date.now() < m.next && !(since > m.t)) return m.v;
   const k = await kept(name);
   if (k && (!m || k.t > m.t)) { m = { v: k.v, t: k.t, next: k.t + ms }; MEM.set(name, m); if (Date.now() < m.next) return m.v; }
+  if (m && Date.now() < m.next) return m.v;
   if (m) m.next = Date.now() + Math.min(ms, RETRY); // while this request asks, the others go on with what they have
   try { const v = await load(m && m.v); await share(name, ms, v); return v; } catch (e) { if (m) return m.v; throw e; }
 }

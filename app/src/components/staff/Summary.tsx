@@ -2,7 +2,7 @@
 import { Link } from "@tanstack/react-router";
 import { Copy, ExternalLink } from "lucide-react";
 import type { StaffLevel } from "../../lib/staff";
-import { Avatar } from "../Avatar";
+import { PickedAvatar } from "../Avatar";
 import { toast } from "../Toaster";
 import { DiscordIcon } from "../icons";
 import { Tip } from "../SettingsDialog";
@@ -18,7 +18,7 @@ export function Summary({ user: u }: { user: UserSummary }) {
     <div className="flex flex-col gap-2 ">
       <div className="flex flex-col lg:flex-row gap-2">
         <div className="flex gap-2">
-          <Avatar name={u.name} className="size-12 mr-1" />
+          <PickedAvatar name={u.name} className="size-12 mr-1" />
           {u.cc && <img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain inline mr-1" src={"/assets/flags/" + u.cc.slice(0, 2) + ".svg"} alt={u.cc.toUpperCase()} />}
           <div className="flex flex-col gap-1">
             <p className="text-2xl">{u.clan && "[" + u.clan + "] "}{u.name}</p>

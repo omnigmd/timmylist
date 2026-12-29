@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { cn } from "../lib/cn";
 import { oneOf, pageNo, useList, useUrl } from "../lib/url";
 import { dayTime, useScope, useStaff } from "../lib/staff";
-import { Avatar } from "../components/Avatar";
+import { PickedAvatar } from "../components/Avatar";
 import { Load } from "../components/Load";
 import { ListTabs } from "../components/aredl";
 import { ApiError, NotFoundInline } from "../components/NotFound";
@@ -31,7 +31,7 @@ function UserStats() {
         {!data ? (q.isError ? <ApiError error={q.error} /> : <div className="p-24"><Load /></div>) : !u ? <NotFoundInline text="This user hasn't reviewed any submissions yet." /> : (
           <>
             <div className="border rounded-xl p-4 px-8 gap-4 flex my-2">
-              <Avatar name={u.name} className="size-24 sm:size-32" smallBadge />
+              <PickedAvatar name={u.name} className="size-24 sm:size-32" smallBadge />
               <div>
                 <h2>{u.name} <Link to="/profile/user/$name" params={{ name: u.name }} aria-label="Open their profile"><ExternalLink className={OPEN} /></Link></h2>
                 <span>{u.username || u.name}</span><p>Role(s)</p><RoleTags items={u.roles as never} />

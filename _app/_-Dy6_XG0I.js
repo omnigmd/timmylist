@@ -1,0 +1,1 @@
+import{Vi as e,hi as t}from"./index-BGRzin03.js";var n=e(),r=()=>n.jsx(t,{});export{r as component};
