@@ -69,7 +69,7 @@ function Days({ rows, by }: { rows: DayRow[]; by: GroupBy }) {
 }
 type Shift = { id: string; user: Who; start: number; end: number; done: number; goal: number; status: string };
 function Shifts({ user: u }: { user: Who }) {
-  const q = useStaff<{ shifts: Shift[] }>("adGetShifts"), [page, setPage] = useUrl<number>("shifts", 1, pageNo), rows = (q.data?.shifts || []).filter((s) => (s.user?.uid ? s.user.uid === u.uid : s.user?.name === u.name)), p = paged(rows, page, 10), pager = <Pager page={p.page} pages={p.pages} setPage={setPage} />;
+  const q = useStaff<{ shifts: Shift[] }>("adGetShifts"), [page, setPage] = useUrl<number>("shifts", 1, pageNo), rows = (q.data?.shifts || []).filter((s) => s.user?.name.toLowerCase() === u.name.toLowerCase()), p = paged(rows, page, 10), pager = <Pager page={p.page} pages={p.pages} setPage={setPage} />;
   return (
     <div className="border rounded-xl p-4 my-2">
       <h2 className="mb-4">Previous Shifts <Link to="/staff/shifts" search={{ user: u.name, tab: "all" } as never} aria-label="Open in Shifts"><ExternalLink className={OPEN} /></Link></h2>

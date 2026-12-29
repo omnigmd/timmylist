@@ -1,0 +1,1 @@
+import{Vi as e,gi as t}from"./index-71LS5DpC.js";var n=e(),r=()=>n.jsx(t,{text:`Country not found`});export{r as notFoundComponent};

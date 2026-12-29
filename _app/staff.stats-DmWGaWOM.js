@@ -1,0 +1,1 @@
+import{ki as e}from"./index-71LS5DpC.js";var t=e;export{t as component};

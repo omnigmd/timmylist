@@ -30,6 +30,14 @@ export function staffActions(H) {
   const lvOf = (M, id) => M.lvById.get(id) || M.lvById.get(Number(id)) || M.lvById.get(String(id)) || null;
   const user = (n, uid, username) => (n || username ? { name: String(n || username), ...(username && username !== n ? { username: String(username) } : {}), ...(uid ? { uid: String(uid) } : {}) } : null);
   const needRow = (M, l, plat) => !!l && isPlat(l) === plat;
+  /** what people are called now. Submissions, shifts and decisions keep the name of the day they were made, but names can be changed (AREDL stores the account there).
+      list: [uid, name][] -> (uid, name) => { name: on the list, username: of the account, uid } */
+  async function namer(c, list) {
+    const acc = new Map(), old = new Map(), real = (u) => okUid(u) && !String(u).startsWith("noacc_");
+    await Promise.all([...new Set(list.map(([u]) => String(u || "")).filter(real))].map(async (u) => { const n = await userName(c.sa, u); if (n) acc.set(u, n); }));
+    await Promise.all([...new Set(list.filter(([u, n]) => n && !acc.has(String(u || ""))).map(([, n]) => low(n)))].slice(0, 80).map(async (n) => { const u = await uidOf(c.sa, n).catch(() => null), now = u ? await userName(c.sa, u) : ""; if (now) old.set(n, [u, now]); }));
+    return (uid, name) => { const a = acc.get(String(uid || "")); if (a) return user(playerName(a), uid, a); const o = old.get(low(name)); return o ? user(playerName(o[1]), o[0], o[1]) : name ? user(playerName(name), real(uid) ? uid : "") : null; };
+  }
 
   // ---------- submissions ----------
   const queueDoc = async (c) => ((await fsGet(c.sa, "staff/queue")) || {}).q || {};
@@ -40,6 +48,10 @@ export function staffActions(H) {
   // where a submission is now: { where: "pending" | "decided", d: its details (the same names for both), status, q, uid }
   const details = (p) => ({ lvl: Number(p.lvl), user: String(p.user || p.u || ""), video: okVideo(p.video || p.v), raw: okVideo(p.raw), dev: p.dev === "Mobile" ? "Mobile" : "PC", mod: String(p.mod || ""), cid: String(p.cid || ""), ct: okTime(p.ct), notes: String(p.notes || p.n || ""), lk: !!p.lk, ts: Number(p.sts || p.ts) || 0 });
   async function findSub(c, id, uidHint) {
+    const s = await findSub0(c, id, uidHint); if (!s) return s;
+    s.acc = s.uid && !s.uid.startsWith("noacc_") ? await userName(c.sa, s.uid) : ""; if (s.acc) s.d.user = playerName(s.acc); return s;
+  }
+  async function findSub0(c, id, uidHint) {
     if (!okPid(id)) throw bad("That isn't a submission.");
     const p = await fsGet(c.sa, "pending/" + id);
     if (p) { const q = (await queueDoc(c))[id] || null; return { id, where: "pending", d: details(p), raw: p, by: String(p.by || ""), uid: okUid(p.uid) ? String(p.uid) : "", status: TO_STATUS[(q && q.s) || "pending"] || "Pending", q, hist: null }; }
@@ -52,7 +64,7 @@ export function staffActions(H) {
   }
   const histList = (x) => { try { const l = JSON.parse(String((x && x.h) || "[]")); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
   // AREDL's history rows, newest first: { t, status, user_notes, reviewer_notes, private_notes, reviewer, locked, ...details }
-  function historyOf(s) {
+  function historyOf(s, who) {
     const p = s.raw, own = { mobile: s.d.dev === "Mobile", mod: s.d.mod, cid: s.d.cid, ct: s.d.ct, video: s.d.video, raw: s.d.raw }, rows = [];
     const o = s.q && s.q.o ? details(s.q.o) : null, first = o ? { mobile: o.dev === "Mobile", mod: o.mod, cid: o.cid, ct: o.ct, video: o.video, raw: o.raw } : own;
     if (p.prevS) { if (p.prevSt) rows.push({ t: +p.prevSt, status: "Pending", user_notes: String(p.prevN || ""), ...first }); rows.push({ t: +p.prevT || 0, status: p.prevS === "accepted" ? "Accepted" : "Denied", reviewer_notes: String(p.prevR || ""), ...first }); }
@@ -61,16 +73,16 @@ export function staffActions(H) {
     for (const e of s.q ? arr(s.q.h) : histList(s.hist)) {
       if (e.d) { const d = details(Object.assign({}, e.d)); cur = { mobile: d.dev === "Mobile", mod: d.mod, cid: d.cid, ct: d.ct, video: d.video, raw: d.raw }; lk = d.lk; }
       st = e.s || oldStatus(String(e.x || "")) || st;
-      rows.push({ t: +e.t || 0, status: st, reviewer_notes: String(e.rn || ""), private_notes: String(e.pn || ""), reviewer: st === "Pending" && !e.s ? null : user(e.bn), locked: lk, ...cur });
+      rows.push({ t: +e.t || 0, status: st, reviewer_notes: String(e.rn || ""), private_notes: String(e.pn || ""), reviewer: st === "Pending" && !e.s ? null : who(e.by, e.bn), locked: lk, ...cur });
     }
-    if (s.where === "decided" && !(s.hist && histList(s.hist).some((e) => e.s === s.status))) rows.push({ t: +p.ts || 0, status: s.status, reviewer_notes: String(p.r || ""), private_notes: String((s.hist || {}).pn || ""), reviewer: user(p.by), ...own });
+    if (s.where === "decided" && !(s.hist && histList(s.hist).some((e) => e.s === s.status))) rows.push({ t: +p.ts || 0, status: s.status, reviewer_notes: String(p.r || ""), private_notes: String((s.hist || {}).pn || ""), reviewer: who("", p.by), ...own });
     return rows.reverse();
   }
-  const subRow = (M, sup, id, p, q) => {
+  const subRow = (M, sup, id, p, q, who) => {
     const d = details(p), l = lvOf(M, d.lvl);
-    return { id, uid: okUid(p.uid) ? String(p.uid) : "", created: d.ts, updated: Math.max(d.ts, Number(p.ed) || 0, Number(q && q.at) || 0), status: TO_STATUS[(q && q.s) || "pending"] || "Pending", level: levelRef(l, d.lvl), user: user(d.user, p.uid, p.by), reviewer: q && q.by ? user(q.bn, q.by) : null, mobile: d.dev === "Mobile", ct: d.ct, video: d.video, raw: !!d.raw, priority: inPrio(sup, p), notes: [d.notes, q && q.rn, q && q.pn].filter(Boolean).join("\n") };
+    return { id, uid: okUid(p.uid) ? String(p.uid) : "", created: d.ts, updated: Math.max(d.ts, Number(p.ed) || 0, Number(q && q.at) || 0), status: TO_STATUS[(q && q.s) || "pending"] || "Pending", level: levelRef(l, d.lvl), user: who(p.uid, d.user), reviewer: q && q.by ? who(q.by, q.bn) : null, mobile: d.dev === "Mobile", ct: d.ct, video: d.video, raw: !!d.raw, priority: inPrio(sup, p), notes: [d.notes, q && q.rn, q && q.pn].filter(Boolean).join("\n") };
   };
-  const decidedRow = (M, sup, id, r, uid) => { const d = details(Object.assign({}, r, { ts: r.sts || r.ts })), l = lvOf(M, d.lvl); return { id, uid, created: d.ts, updated: Number(r.ts) || d.ts, status: TO_STATUS[r.s] || "Denied", level: levelRef(l, d.lvl, String(r.ln || "")), user: user(d.user, uid), reviewer: user(r.by), mobile: d.dev === "Mobile", ct: d.ct, video: d.video, raw: !!d.raw, priority: inPrio(sup, { user: d.user }), notes: [d.notes, r.r].filter(Boolean).join("\n") }; };
+  const decidedRow = (M, sup, id, r, uid, who) => { const d = details(Object.assign({}, r, { ts: r.sts || r.ts })), l = lvOf(M, d.lvl); return { id, uid, created: d.ts, updated: Number(r.ts) || d.ts, status: TO_STATUS[r.s] || "Denied", level: levelRef(l, d.lvl, String(r.ln || "")), user: who(uid, d.user), reviewer: who("", r.by), mobile: d.dev === "Mobile", ct: d.ct, video: d.video, raw: !!d.raw, priority: inPrio(sup, { user: d.user }), notes: [d.notes, r.r].filter(Boolean).join("\n") }; };
   const allPending = async (c) => (await fsList(c.sa, "pending", 1800)).filter((p) => p.lvl != null).sort((x, y) => (x.ts || 0) - (y.ts || 0));
   const record = (M, lvl, u) => (M.ALL || M.BASE).find((r) => Number(r.lvl) === Number(lvl) && low(r.user) === low(u)) || null;
   /** the shift somebody is in right now, with how many submissions they decided in it */
@@ -80,9 +92,9 @@ export function staffActions(H) {
   };
   // staff/shifts: { s: { <id>: { u, n, a (start), b (end), g (target), c and st: completed count and status typed in by the staff, r: the weekly shift it comes from } },
   //                 w: { <id>: { u, n, d (0 = Monday), h, z (time zone), len (hours), g, at } } }
-  const shiftOut = (id, s, dec) => {
+  const shiftOut = (id, s, dec, who = (u, n) => user(n, u)) => {
     const now = Date.now(), done = s.c != null ? Number(s.c) || 0 : Object.values(dec).filter((d) => d && d.u === s.u && d.t >= s.a && d.t <= s.b).length, goal = Number(s.g) || 0;
-    return { id, user: user(s.n, s.u), start: s.a, end: s.b, done, goal, status: s.x ? "Excused" : s.st || (goal && done >= goal ? "Completed" : s.b > now ? "Running" : !goal ? "Completed" : "Expired") };
+    return { id, user: who(s.u, s.n), start: s.a, end: s.b, done, goal, status: s.x ? "Excused" : s.st || (goal && done >= goal ? "Completed" : s.b > now ? "Running" : !goal ? "Completed" : "Expired") };
   };
   /** submissions somebody claimed more than two hours ago without deciding go back in the queue */
   async function releaseClaims(c) {
@@ -121,23 +133,25 @@ export function staffActions(H) {
     async adGetSubs(c) {
       c.need("submission_review");
       const [M, pend, q, sup, done] = await Promise.all([model(c), allPending(c), queueDoc(c), supporters(c.sa), fsList(c.sa, "recuser", 1800)]);
-      const rows = pend.map((p) => subRow(M, sup, p._id, p, q[p._id])), have = new Set(rows.map((r) => r.id));
-      for (const u of done) for (const id of Object.keys(u.d || {})) { const r = u.d[id]; if (r && !r.sup && !have.has(id) && (r.s === "accepted" || r.s === "declined")) rows.push(decidedRow(M, sup, id, r, u._id)); }
+      const have = new Set(pend.map((p) => p._id)), old = done.flatMap((u) => Object.keys(u.d || {}).map((id) => [id, u.d[id], u._id])).filter(([id, r]) => r && !r.sup && !have.has(id) && (r.s === "accepted" || r.s === "declined"));
+      const who = await namer(c, [...pend.flatMap((p) => { const x = q[p._id]; return [[p.uid, p.user || p.u], ...(x && x.by ? [[x.by, x.bn]] : [])]; }), ...old.flatMap(([, r, u]) => [[u, r.user || r.u], ["", r.by]])]);
+      const rows = [...pend.map((p) => subRow(M, sup, p._id, p, q[p._id], who)), ...old.map(([id, r, u]) => decidedRow(M, sup, id, r, u, who))];
       return { rows };
     },
     async adGetSub(c) {
       c.need("submission_review");
       const id = String(c.body.id || ""), s = await findSub(c, id, c.body.uid); if (!s) throw fail(404, "gone", "That submission no longer exists.");
       const [M, sup, li, pend, did] = await Promise.all([model(c), supporters(c.sa), fsGet(c.sa, "levelinfo/" + s.d.lvl).catch(() => null), allPending(c), s.uid ? discordIdOf(c.sa, s.uid).catch(() => "") : ""]);
-      const l = lvOf(M, s.d.lvl), acc = s.by || (s.uid ? await userName(c.sa, s.uid) : ""), mine = (M.ALL || M.BASE).filter((r) => low(r.user) === low(s.d.user)), have = record(M, s.d.lvl, s.d.user), info = lvlInfoPub(li || {}, true);
+      const l = lvOf(M, s.d.lvl), mine = (M.ALL || M.BASE).filter((r) => low(r.user) === low(s.d.user)), have = record(M, s.d.lvl, s.d.user), info = lvlInfoPub(li || {}, true);
       // the queue: the ones nobody has claimed yet, those of supporters first
       let queue = null;
       if (s.where === "pending" && !(s.q && s.q.by)) { const qs = await queueDoc(c), pri = inPrio(sup, s.raw), line = pend.filter((p) => !(qs[p._id] && qs[p._id].by) && inPrio(sup, p) === pri && needRow(M, lvOf(M, p.lvl), !!l && isPlat(l))), at = line.findIndex((p) => p._id === id); if (at >= 0) queue = { position: at + 1, priority: pri }; }
       // the same video from somebody else
-      const v = s.d.video, dupes = v ? [...pend.filter((p) => p._id !== id && okVideo(p.video) === v && low(p.user) !== low(s.d.user)).map((p) => ({ id: p._id, level: levelRef(lvOf(M, p.lvl), p.lvl), user: user(p.user, p.uid, p.by), created: Number(p.ts) || 0 })), ...(M.ALL || M.BASE).filter((r) => r.video === v && low(r.user) !== low(s.d.user)).map((r) => ({ record: r.lvl + "~" + low(r.user), level: levelRef(lvOf(M, r.lvl), r.lvl), user: user(r.user), created: Number(r.at) || 0 }))].slice(0, 10) : [];
+      const v = s.d.video, dupes = v ? [...pend.filter((p) => p._id !== id && okVideo(p.video) === v && low(p.user) !== low(s.d.user) && !(s.uid && p.uid === s.uid)).map((p) => ({ id: p._id, level: levelRef(lvOf(M, p.lvl), p.lvl), user: user(p.user, p.uid, p.by), created: Number(p.ts) || 0 })), ...(M.ALL || M.BASE).filter((r) => r.video === v && low(r.user) !== low(s.d.user)).map((r) => ({ record: r.lvl + "~" + low(r.user), level: levelRef(lvOf(M, r.lvl), r.lvl), user: user(r.user), created: Number(r.at) || 0 }))].slice(0, 10) : [];
       const pn = s.where === "pending" ? (s.q && s.q.pn) || "" : (s.hist || {}).pn || "", rn = s.where === "pending" ? (s.q && s.q.rn) || "" : String(s.raw.r || "");
-      return { sub: { id, uid: s.uid, created: s.d.ts, status: s.status, decided: s.where === "decided", level: levelRef(l, s.d.lvl, String(s.raw.ln || "")), user: Object.assign(user(s.d.user, s.uid, acc), did ? { discord: did } : {}), video: s.d.video, raw: s.d.raw, mobile: s.d.dev === "Mobile", mod: s.d.mod, cid: s.d.cid, ct: s.d.ct, user_notes: s.d.notes, locked: s.d.lk, reviewer_notes: rn, private_notes: pn, reviewer: s.where === "pending" ? (s.q && s.q.by ? user(s.q.bn, s.q.by) : null) : user(s.raw.by) },
-        history: historyOf(s), records: mine.length, existing: have ? { id: have.lvl + "~" + low(have.user) } : null, dupes, queue, notes: info.notes.filter((n) => n.k !== "other"), updates: info.updates, own: !!s.uid && s.uid === c.uid };
+      const who = await namer(c, [[s.uid, s.d.user], [(s.q || {}).by, (s.q || {}).bn], ["", s.where === "decided" ? s.raw.by : ""], ...(s.q ? arr(s.q.h) : histList(s.hist)).map((e) => [e.by, e.bn])]);
+      return { sub: { id, uid: s.uid, created: s.d.ts, status: s.status, decided: s.where === "decided", level: levelRef(l, s.d.lvl, String(s.raw.ln || "")), user: Object.assign(who(s.uid, s.d.user) || user("Unknown"), did ? { discord: did } : {}), video: s.d.video, raw: s.d.raw, mobile: s.d.dev === "Mobile", mod: s.d.mod, cid: s.d.cid, ct: s.d.ct, user_notes: s.d.notes, locked: s.d.lk, reviewer_notes: rn, private_notes: pn, reviewer: s.where === "pending" ? (s.q && s.q.by ? who(s.q.by, s.q.bn) : null) : who("", s.raw.by) },
+        history: historyOf(s, who), records: mine.length, existing: have ? { id: have.lvl + "~" + low(have.user) } : null, dupes, queue, notes: info.notes.filter((n) => n.k !== "other"), updates: info.updates, own: !!s.uid && s.uid === c.uid };
     },
     // the review form and the "Edit submission" sheet: { id, uid?, status?, reviewer_notes?, private_notes?, d?: the details, delete_record? }
     async adSubSave(c) {
@@ -301,7 +315,7 @@ export function staffActions(H) {
     },
   });
   // ---------- merges: a player asks for a placeholder's records to become theirs, or the staff put two players together ----------
-  const mergeRow = (x, c) => ({ id: x._id, primary: user(x.name || "", x._id), secondary: user(x.target || ""), created: Number(x.ts) || 0, updated: Number(x.up || x.ts) || 0, status: x.st === "declined" ? "Denied" : x.st === "done" ? "Accepted" : x.by ? "Claimed" : "Pending", claimer: x.by ? user(x.bn, x.by) : null, mine: x.by === c.uid });
+  const mergeRow = (x, c, who) => ({ id: x._id, primary: who(x._id, x.name), secondary: user(x.target || ""), created: Number(x.ts) || 0, updated: Number(x.up || x.ts) || 0, status: x.st === "declined" ? "Denied" : x.st === "done" ? "Accepted" : x.by ? "Claimed" : "Pending", claimer: x.by ? who(x.by, x.bn) : null, mine: x.by === c.uid }), mergeNames = (c, l) => namer(c, l.flatMap((x) => [[x._id, x.name], ...(x.by ? [[x.by, x.bn]] : [])]));
   const summary = async (c, M, tbl, name, u) => { const s = mergeSummary(M, tbl, name), acc = u || (await uidOf(c.sa, name)) || (await accountOfPlayer(c, name)); return Object.assign(s, { username: acc ? await userName(c.sa, acc) : name, placeholder: !acc, discord: acc ? await discordIdOf(c.sa, acc).catch(() => "") : "", banned: !!M.bans[low(name)] }); };
   /** moves everything `from` has to `to`; `more`: other documents saved together with it */
   async function mergeInto(c, from, to, more) {
@@ -315,11 +329,11 @@ export function staffActions(H) {
   }
   const mergeReq = async (c) => { const id = String(c.body.id || ""); if (!/^[A-Za-z0-9_-]{4,64}$/.test(id)) throw bad("That isn't a merge request."); const q = await fsGet(c.sa, "mergereq/" + id); if (!q) throw fail(404, "gone", "That merge request no longer exists."); return Object.assign({ _id: id }, q); };
   Object.assign(ACT, {
-    async adGetMerges(c) { c.need("merge_review"); return { rows: (await fsList(c.sa, "mergereq", 400)).map((x) => mergeRow(x, c)).sort((a, b) => b.updated - a.updated) }; },
+    async adGetMerges(c) { c.need("merge_review"); const l = await fsList(c.sa, "mergereq", 400), who = await mergeNames(c, l); return { rows: l.map((x) => mergeRow(x, c, who)).sort((a, b) => b.updated - a.updated) }; },
     async adGetMerge(c) {
       c.need("merge_review"); const q = await mergeReq(c), [M, tbl] = await Promise.all([model(c), loadPts(c.env, c.origin)]), acc = await userName(c.sa, q._id);
       const [primary, secondary] = await Promise.all([summary(c, M, tbl, playerName(acc || q.name || ""), q._id), summary(c, M, tbl, String(q.target || ""))]);
-      return { request: mergeRow(Object.assign({}, q, { name: acc || q.name }), c), primary, secondary, account: !!acc };
+      return { request: mergeRow(q, c, await mergeNames(c, [q])), primary, secondary, account: !!acc };
     },
     async adGetSummary(c) { c.need("direct_merge"); const [M, tbl] = await Promise.all([model(c), loadPts(c.env, c.origin)]), n = oneLine(c.body.name, 40).trim(); if (!n) throw bad("Select a user."); return { user: await summary(c, M, tbl, n) }; },
     async adMergeClaim(c) { // the oldest one nobody has yet
@@ -555,14 +569,14 @@ export function staffActions(H) {
     },
   });
   // ---------- shifts ----------
-  const weekly = (id, w0, w = plan(w0)) => ({ id, user: user(w.n, w.u), weekday: Number(w.d) || 0, hour: Number(w.h) || 0, zone: w.z || "UTC", duration: Number(w.len) || 1, target: Number(w.g) || 0 });
+  const weekly = (id, w0, name, w = plan(w0)) => ({ id, user: name(w.u, w.n), weekday: Number(w.d) || 0, hour: Number(w.h) || 0, zone: w.z || "UTC", duration: Number(w.len) || 1, target: Number(w.g) || 0 });
   const seesAll = (c) => c.st.perms.has("shift_manage"), mayShift = (c) => { if (!seesAll(c) && !c.st.perms.has("shift_create_own")) c.need("submission_review"); };
   const who = async (c, name) => { if (!name || low(name) === low(c.name) || low(name) === low(playerName(c.name))) return { uid: c.uid, name: playerName(c.name) }; c.need("shift_manage"); const u = await findUser(c, name); if (!u.uid) throw bad(u.name + " needs an account to have shifts.", 409); return { uid: u.uid, name: u.name }; };
   const num = (v, a, b, what) => { const n = Math.ceil(Number(v)); if (!(n >= a && n <= b)) throw bad("The " + what + " has to be between " + a + " and " + b + "."); return n; };
   Object.assign(ACT, {
     async adGetShifts(c) {
-      mayShift(c); const [sd0, dd] = await Promise.all([fsGet(c.sa, "staff/shifts"), fsGet(c.sa, "staff/decisions")]), sd = await catchUp(c, sd0 || {}), dec = (dd || {}).d || {};
-      return { shifts: Object.keys(sd.s || {}).filter((id) => seesAll(c) || sd.s[id].u === c.uid).map((id) => shiftOut(id, sd.s[id], dec)).sort((a, b) => b.start - a.start), recurring: Object.keys(sd.w || {}).map((id) => weekly(id, sd.w[id])) };
+      mayShift(c); const [sd0, dd] = await Promise.all([fsGet(c.sa, "staff/shifts"), fsGet(c.sa, "staff/decisions")]), sd = await catchUp(c, sd0 || {}), dec = (dd || {}).d || {}, name = await namer(c, [...Object.values(sd.s || {}), ...Object.values(sd.w || {})].map((x) => [x.u, x.n]));
+      return { shifts: Object.keys(sd.s || {}).filter((id) => seesAll(c) || sd.s[id].u === c.uid).map((id) => shiftOut(id, sd.s[id], dec, name)).sort((a, b) => b.start - a.start), recurring: Object.keys(sd.w || {}).map((id) => weekly(id, sd.w[id], name)) };
     },
     async adShiftStart(c) { // "Start shift": { user?, length (hours), target }
       mayShift(c); slow(c, "shift", 20); const u = await who(c, c.body.user), len = num(c.body.length, 1, 23, "length"), g = num(c.body.target, 1, 1000, "target count"), now = Date.now(), hour = 3600000;
@@ -625,9 +639,14 @@ export function staffActions(H) {
     async adGetStats(c) {
       const all = c.st.perms.has("submission_see_other_reviewer_statistics"); if (!all) c.need("submission_see_statistics");
       const [M, dd, qd, pend, done, rl] = await Promise.all([model(c), fsGet(c.sa, "staff/decisions"), queueDoc(c), allPending(c), all ? fsList(c.sa, "recuser", 1800) : [], rolesOf(c)]);
-      const who = [], at = new Map(), rolesFor = (u, n) => rl.filter((r) => r.users.some((x) => (x.uid ? x.uid === u : low(x.name) === low(n)))), idx = (u, n) => { let i = at.get(u); if (i === undefined) { const nm = playerName(n || ""), rs = rolesFor(u, nm); i = who.push({ uid: u, name: nm, ...(n && nm !== n ? { username: n } : {}), staff: rs.some((r) => r.fixed || r.perms.length || r.inherits), roles: rs.map((r) => ({ id: r.id, name: r.name })), last: 0 }) - 1; at.set(u, i); } return i; };
-      idx(c.uid, c.name);
-      const d = ((dd || {}).d) || {}, rows = []; for (const k in d) { const x = d[k]; if (!x || !x.t || (!all && x.u !== c.uid)) continue; const i = idx(x.u, x.n); if (x.t > who[i].last) who[i].last = x.t; rows.push([x.t, i, x.s === "accepted" ? 0 : x.s === "consider" ? 2 : 1, Number(x.l) || 0, x.q === 1 ? 1 : x.q === 0 ? 0 : null]); }
+      const d = ((dd || {}).d) || {}, name = await namer(c, [[c.uid, c.name], ...Object.values(d).map((x) => [(x || {}).u, (x || {}).n])]), who = [], at = new Map(), seen = new Map();
+      const idx = (u, n) => {
+        const was = u + " " + n; if (seen.has(was)) return seen.get(was); const p = name(u, n) || { name: "Unknown" }, k = low(p.name); let i = at.get(k);
+        if (i === undefined) { const rs = rl.filter((r) => r.users.some((x) => (x.uid && x.uid === p.uid) || low(x.name) === k)); i = who.push({ uid: p.uid || u, name: p.name, ...(p.username ? { username: p.username } : {}), staff: rs.some((r) => r.fixed || r.perms.length || r.inherits), roles: rs.map((r) => ({ id: r.id, name: r.name })), last: 0 }) - 1; at.set(k, i); }
+        seen.set(was, i); return i;
+      };
+      idx(c.uid, c.name); const mine = low((name(c.uid, c.name) || {}).name);
+      const rows = []; for (const k in d) { const x = d[k]; if (!x || !x.t || (!all && low((name(x.u, x.n) || {}).name) !== mine)) continue; const i = idx(x.u, x.n); if (x.t > who[i].last) who[i].last = x.t; rows.push([x.t, i, x.s === "accepted" ? 0 : x.s === "consider" ? 2 : 1, Number(x.l) || 0, x.q === 1 ? 1 : x.q === 0 ? 0 : null]); }
       const subs = pend.map((p) => [Number(p.ts) || 0, Number(p.lvl) || 0]); for (const u of done) for (const k in u.d || {}) { const r = u.d[k]; if (r && Number(r.sts)) subs.push([Number(r.sts), Number(r.lvl) || 0]); }
       const count = (l) => { const m = new Map(); for (const x of l) m.set(x, (m.get(x) || 0) + 1); return [...m]; };
       return { all, me: c.uid, who, rows: rows.sort((a, b) => b[0] - a[0]), subs, queue: count(pend.filter((p) => { const st = (qd[p._id] || {}).s || "pending"; return st === "pending" || st === "review"; }).map((p) => Number(p.lvl))), records: count((M.ALL || M.BASE).filter((r) => lvOf(M, r.lvl)).map((r) => Number(r.lvl))) };
@@ -645,7 +664,7 @@ export function staffActions(H) {
       if (!E2.length) return listSet(sw, list);
       E2.push([["cl", list, "bn"], c.name], [["by"], c.uid], [["bn"], c.name], [["at"], now]); await fsSet(c.sa, "staff/switch", E2); await c.defer(modLog(c.sa, c.name, "subSettings", "Submission settings", "", { list, diff })); return {};
     },
-    async adGetLog(c) { c.need("view_audit_log"); const e = ((await fsGet(c.sa, "modlog/main")) || {}).e || {}; return { log: Object.keys(e).sort().reverse().map((k) => Object.assign({ id: k }, e[k])) }; },
+    async adGetLog(c) { c.need("view_audit_log"); const e = ((await fsGet(c.sa, "modlog/main")) || {}).e || {}, who = await namer(c, Object.values(e).map((x) => ["", x.by])); return { log: Object.keys(e).sort().reverse().map((k) => Object.assign({ id: k }, e[k], { by: (who("", e[k].by) || {}).name || "" })) }; },
     async adCleanup(c) {
       c.need("maintenance_run"); slow(c, "maint", 6); const now = Date.now(), old = now - 30 * DAY, W = []; let notes = 0;
       for (const coll of ["bellnote", "clannote"]) for (const d of await fsList(c.sa, coll, 1800)) { const dead = Object.keys(d.e || {}).filter((k) => Number((d.e[k] || {}).ts) < old); if (dead.length) { W.push([coll + "/" + d._id, dead.map((k) => [["e", k], undefined])]); notes += dead.length; } }
