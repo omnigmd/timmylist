@@ -27,7 +27,7 @@ const Diff = lazy(() => import("virtual-react-json-diff").then((m) => ({ default
 
 function Admin() {
   const { hasScope } = useScope(), maint = hasScope("maintenance_run"), subs = hasScope("submission_status_manage"), logs = hasScope("view_audit_log");
-  const tabs = [...(maint ? [{ value: "maintenance", label: "Maintenance" }] : []), ...(subs ? [{ value: "submissions", label: "Submission Settings" }] : []), ...(logs ? [{ value: "logs", label: "Audit Logs" }] : [])], [want, setTab] = useUrl<string>("tab", tabs[0]?.value || "logs", oneOf("maintenance", "submissions", "logs"));
+  const tabs = [...(maint ? [{ value: "maintenance", label: "Maintenance" }] : []), ...(subs ? [{ value: "submissions", label: "Submission Settings" }] : []), ...(logs ? [{ value: "logs", label: "Audit Logs" }] : [])], [want, setTab] = useUrl<string>("tab", "logs", oneOf("maintenance", "submissions", "logs"));
   const tab = tabs.some((t) => t.value === want) ? want : tabs[0]?.value || "logs";
   return (
     <main className="h-full flex justify-center">
@@ -72,7 +72,7 @@ function SubmissionSettings() {
   const [list, setList] = useList(), q = useStaff<Record<Mode, Setting>>("adGetSettings"), v = q.data?.[list];
   return (
     <div className="flex flex-col gap-4 py-4 items-center w-full">
-      <ListTabs value={list} onChange={setList} />
+      <ListTabs plain value={list} onChange={setList} />
       {v ? <SettingsForm key={list + JSON.stringify(v)} list={list} v={v} /> : <div className="p-12">{q.isError ? <ApiError error={q.error} /> : <Load />}</div>}
     </div>
   );

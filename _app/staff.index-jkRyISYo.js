@@ -1,1 +1,0 @@
-import{$n as e,Ki as t,Mi as n,S as r,Ui as i,Vi as a}from"./index-ChFD7yxq.js";import{t as o}from"./nav-51a_0Alt.js";var s=t(i()),c=a();function l(){let{hasScope:t}=r(),i=n(),a=o.find(e=>e!==`line`&&e.need.some(t));return s.useEffect(()=>{i({to:a?.to||`/`,replace:!0})},[a?.to]),c.jsx(e,{})}export{l as component};

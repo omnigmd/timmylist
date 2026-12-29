@@ -1,0 +1,1 @@
+import{Hi as e,gi as t}from"./index-C-HHarxh.js";var n=e(),r=()=>n.jsx(t,{text:`User not found.`});export{r as notFoundComponent};

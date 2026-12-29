@@ -3,7 +3,6 @@
 // Art: /a/bdg/ g<row>_<tier> (global), t<tag>_<tier> (tags), s<n> (single) - AREDL's badge art, used with permission.
 const low = (s) => String(s == null ? "" : s).trim().toLowerCase();
 const p2 = (n) => ("0" + n).slice(-2);
-var VERSION = ["2.2", "2.0", "1.9", "1.9ps"], LENGTH = ["tiny", "short", "medium", "long", "xl", "xxl", "xxl+"];
 var SINGLE=[
     {k:'tagged',n:'Tagged Out',d:'Complete at least one level for every classic tag (excluding version and length tags).',ic:'tag',c:['#ff7a45','#a8320d']},
     {k:'alpha',n:'Alphabetical',d:'Complete at least one level starting with every letter of the alphabet.',ic:'az',c:['#3fd6c6','#0d6b73']},
@@ -110,19 +109,19 @@ export function common({ levels, records, packs, board, team, grants, bounties, 
   records.forEach((r) => { const l = lvl(r.lvl), u = low(r.user); if (!l || u === low(l.verifier)) return; const at = +r.at || +r.ts || 0, f = first[r.lvl];
     if (!f || (at && f.at && at < f.at)) first[r.lvl] = { at, who: new Set([u]) }; else if (at && at === f.at) f.who.add(u); });
   const rank = {}; (board || []).forEach((b) => { if (b.rank) rank[low(b.name)] = b.rank; });
-  const allTags = {}; cl.forEach((l) => { (Array.isArray(l.tags) ? l.tags : String(l.tags || "").split(",")).forEach((t) => { t = low(t); if (t && VERSION.indexOf(t) < 0 && LENGTH.indexOf(t) < 0) allTags[t] = 1; }); });
-  // "Equilibrium": every NLW tier the list uses (at least 5, so one rated level is not enough)
-  const tiers = [...new Set(L.map((l) => low(l.nlw)).filter(Boolean))];
   // "World Record": the fastest verified time on each platformer level, shared when it is the same
   const wr = {}; records.forEach((r) => { const l = lvl(r.lvl), t = +r.ct || 0; if (!l || l.mode !== "plat" || t <= 0 || r.cv === false) return; const b = wr[r.lvl], u = low(r.user), at = +r.at || 0; if (!b || t < b.t) wr[r.lvl] = { t, who: new Map([[u, at]]) }; else if (t === b.t) b.who.set(u, at); });
   const adm = {}; ["zzephyrgmd", "omni"].forEach((n) => { adm[n] = 1; });
   (team || []).forEach((t) => { if (t && /owner|admin|mod/i.test(t.role || "")) (t.names || []).forEach((n) => { adm[low(n)] = 1; }); });
   const P = (packs || []).map((k) => ({ name: k.name || "Pack", tier: PACKTIER.indexOf(k.tier) >= 0 ? k.tier : "iron", levels: (k.levels || []).filter((i) => !!lvl(i)) })).filter((k) => k.levels.length);
   const enjoy = (id) => { const l = lvl(id), e = l ? l.edel : null; return e === "" || e == null || !isFinite(+e) ? null : +e; }; // the level's EDEL rating
-  return { L, R: records, lvl, cr, pr, first, rank, allTags: Object.keys(allTags), tiers, wr, P, adm, grants: grants || {}, bounties: bounties || [], enjoy, posAt: posAt || (() => 0) };
+  return { L, R: records, lvl, cr, pr, first, rank, wr, P, adm, grants: grants || {}, bounties: bounties || [], enjoy, posAt: posAt || (() => 0) };
 }
 
 // Every badge for one player: { key: { tiers: [{ ok, at, x }] } }
+// AREDL's own lists: "Tagged Out" needs a level of each of these 26 tags, "Equilibrium" one of each of these 15 NLW tiers
+const ALL_TAGS = ["2p", "circles", "clicksync", "fast-paced", "timings", "chokepoints", "learny", "memory", "high cps", "gimmicky", "flow", "slow-paced", "bossfight", "mirror", "nerve control", "cube", "ship", "ball", "ufo", "wave", "robot", "spider", "old swing", "new swing", "duals", "overall"];
+const ALL_TIERS = ["fuck", "beginner", "easy", "medium", "hard", "very hard", "insane", "extreme", "remorseless", "relentless", "terrifying", "catastrophic", "inexorable", "excruciating", "merciless"];
 export function compute(g, name) {
   const u = low(name), comp = {}, lvl = g.lvl;
   g.R.forEach((r) => { if (low(r.user) !== u || !lvl(r.lvl)) return; const at = +r.at || +r.ts || 0; if (!(r.lvl in comp) || (at && (!comp[r.lvl] || at < comp[r.lvl]))) comp[r.lvl] = at; });
@@ -132,16 +131,16 @@ export function compute(g, name) {
   // v/n: how much the player has and how much the tier needs (AREDL's progress bar, e.g. 3/5)
   const counted = (arr, nums) => nums.map((n) => ({ ok: arr.length >= n, at: arr.length >= n ? nth(arr, n) : 0, v: Math.min(arr.length, n), n }));
   const out = {};
-  const tagged = g.allTags.length > 0 && g.allTags.every((t) => list.some((x) => tagsOf(x.l).indexOf(t) >= 0));
+  const mine = ALL_TAGS.filter((t) => list.some((x) => tagsOf(x.l).indexOf(t) >= 0)).length;
   const letters = {}; list.forEach((x) => { const c = /[a-z]/i.exec(String(x.l.name || "")); if (c) letters[c[0].toUpperCase()] = 1; }); // the first letter in the name
   const fv = g.L.filter((l) => g.first[l.id] && g.first[l.id].who.has(u));
   const cre = g.L.filter((l) => low(l.publisher) === u || creatorsOf(l).some((c) => low(c) === u));
   const ver = g.L.filter((l) => low(l.verifier) === u);
-  const eqN = Math.max(5, g.tiers.length), eqV = g.tiers.filter((t) => list.some((x) => low(x.l.nlw) === t)).length;
+  const eqN = ALL_TIERS.length, eqV = ALL_TIERS.filter((t) => list.some((x) => low(x.l.nlw) === t)).length;
   const best = Object.values(g.wr).filter((w) => w.who.has(u)).map((w) => ({ at: w.who.get(u) })).sort((a, b) => a.at - b.at);
   const hi = list.filter((x) => { const e = g.enjoy(x.id); return e !== null && e >= 90; }), lo = list.filter((x) => { const e = g.enjoy(x.id); return e !== null && e <= 40; });
   const one = (ok, at, x, v, n) => ({ tiers: [{ ok: !!ok, at: ok ? at || 0 : 0, x: ok ? x || "" : "", v: ok ? n || 1 : Math.min(v || 0, (n || 1)), n: n || 1 }] });
-  out.tagged = one(tagged, 0, "", g.allTags.filter((t) => list.some((x) => tagsOf(x.l).indexOf(t) >= 0)).length, g.allTags.length);
+  out.tagged = one(mine === ALL_TAGS.length, 0, "", mine, ALL_TAGS.length);
   out.alpha = one(Object.keys(letters).length === 26, 0, "", Object.keys(letters).length, 26);
   out.firstvic = one(fv.length, fv.reduce((m, l) => { const a = g.first[l.id].at; return a && (!m || a < m) ? a : m; }, 0), "Awarded for being the first Timmylist victor of " + fv.map((l) => l.name).join(", ") + ".");
   out.creator = one(cre.length, 0, "Awarded for creating/publishing " + cre.map((l) => l.name).join(", ") + ".");

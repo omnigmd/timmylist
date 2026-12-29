@@ -29,7 +29,7 @@ function SubmissionsLayout() {
               <Link to="/staff/submissions" search={listParam(list)}><h1 className="text-secondary-foreground hover:text-secondary-light transition-colors">Submissions Review</h1></Link>
               <Tip text={listName(list) + " submissions are currently " + (open ? "opened" : "closed") + "."}>{open ? <LockOpen className="w-10 h-10 p-1" color="green" /> : <Lock className="w-10 h-10 p-1" color="red" />}</Tip>
             </div>
-            <ListTabs value={list} onChange={(m) => nav({ to: "/staff/submissions", search: listParam(m) })} />
+            <ListTabs plain value={list} onChange={(m) => nav({ to: "/staff/submissions", search: listParam(m) })} />
           </div>
           <Button disabled={claim.isPending} onClick={() => claim.mutate({ list })}><LogOut /> Claim a submission</Button>
         </div>

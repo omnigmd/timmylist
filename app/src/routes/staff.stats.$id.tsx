@@ -27,7 +27,7 @@ function UserStats() {
   return (
     <Panel>
       <ScrollArea className="w-full p-4 lg:h-[calc(100vh-150px)]">
-        <div className="flex max-sm:flex-col gap-2"><h1 className="text-secondary-foreground">User statistics</h1><ListTabs value={list} onChange={setList} /></div>
+        <div className="flex max-sm:flex-col gap-2"><h1 className="text-secondary-foreground">User statistics</h1><ListTabs plain value={list} onChange={setList} /></div>
         {!data ? (q.isError ? <ApiError error={q.error} /> : <div className="p-24"><Load /></div>) : !u ? <NotFoundInline text="This user hasn't reviewed any submissions yet." /> : (
           <>
             <div className="border rounded-xl p-4 px-8 gap-4 flex my-2">

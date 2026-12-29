@@ -76,7 +76,7 @@ function Review({ data }: { data: Answer }) {
       )}
       {own && <Notice bad>You cannot edit your own submission.</Notice>}
       {s.level.gone && <Notice bad>This level is no longer on the list, so this submission can only be denied.</Notice>}
-      {data.queue && <Notice>This submission is currently {data.queue.position} in the {data.queue.priority ? "priority" : ""} queue.</Notice>}
+      {data.queue && <Notice>This submission is currently{" "}{data.queue.position}{" "}in the {data.queue.priority ? "priority" : ""} queue.</Notice>}
       {data.dupes.length > 0 && (
         <Notice bad>
           The same video URL was also used by {data.dupes.length === 1 ? "another user on the following submission" : "(an)other user(s) on the following submissions"}, this might be a duplicated account or impersonator:

@@ -13,7 +13,7 @@ function RecordsLayout() {
         <div className="flex flex-col xl:flex-row xl:justify-between items-center my-2 gap-2">
           <div className="flex flex-col xl:flex-row items-center gap-2">
             <div className="flex items-center gap-2"><Link to="/staff/records" search={listParam(list)}><h1 className="text-secondary-foreground hover:text-secondary-light transition-colors">Records</h1></Link></div>
-            <ListTabs value={list} onChange={(m) => nav({ to: "/staff/records", search: listParam(m) })} />
+            <ListTabs plain value={list} onChange={(m) => nav({ to: "/staff/records", search: listParam(m) })} />
           </div>
         </div>
         <Outlet />

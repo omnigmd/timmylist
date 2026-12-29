@@ -40,7 +40,7 @@ function StatsPage() {
     <Panel>
       <ScrollArea className="w-full p-4 lg:h-[calc(100vh-150px)]">
         <div className="flex w-full flex-col 2xl:flex-row 2xl:justify-between">
-          <div className="flex flex-col lg:flex-row"><h1 className="text-secondary-foreground">Statistics</h1><ListTabs value={list} onChange={setList} /></div>
+          <div className="flex flex-col lg:flex-row"><h1 className="text-secondary-foreground">Statistics</h1><ListTabs plain value={list} onChange={setList} /></div>
           <div className="flex flex-col">
             <Tabs size="md" className="max-sm:[&>[role=tablist]]:grid max-sm:[&>[role=tablist]]:grid-cols-2 max-sm:[&>[role=tablist]]:gap-y-0" value={tab} onChange={setTab} tabs={[{ value: "submissions", label: "Current Queue" }, { value: "records", label: "All records" }, { value: "daily", label: "Per-day stats" }, { value: "leaderboard", label: "Mod Leaderboard" }]} />
           </div>

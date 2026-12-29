@@ -1,1 +1,0 @@
-import{Vi as e,hi as t}from"./index-ChFD7yxq.js";var n=e(),r=()=>n.jsx(t,{text:`Level not found`});export{r as notFoundComponent};

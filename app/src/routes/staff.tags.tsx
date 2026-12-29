@@ -25,7 +25,7 @@ function TagsPage() {
     <main className="h-full flex justify-center">
       <div className="flex flex-col p-4 gap-4 size-full bg-background-dark rounded-2xl">
         <ScrollArea className="w-full lg:h-[calc(100vh-150px)]">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center"><h1 className="text-secondary-foreground">Tags</h1><ListTabs value={list} onChange={setList} /></div>
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center"><h1 className="text-secondary-foreground">Tags</h1><ListTabs plain value={list} onChange={setList} /></div>
           <Tags key={list} list={list} />
         </ScrollArea>
       </div>

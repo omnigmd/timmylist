@@ -1,0 +1,1 @@
+import{$n as e,Hi as t,Ki as n,Ni as r,Yi as i,x as a}from"./index-C-HHarxh.js";import{t as o}from"./nav-ep-wMe7a.js";var s=i(n()),c=t();function l(){let{hasScope:t}=a(),n=r(),i=o.find(e=>e!==`line`&&e.need.some(t));return s.useEffect(()=>{n({to:i?.to||`/`,replace:!0})},[i?.to]),c.jsx(e,{})}export{l as component};
