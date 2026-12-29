@@ -57,14 +57,15 @@ function Layout() {
   // header and footer are drawn once more after start-up; then the link to the page you're on is marked "active" like on AREDL.
   const [live, setLive] = useState(false);
   useEffect(() => setLive(true), []);
-  // A tab left open through several updates can ask for a page file that no longer exists: load the new version once.
+  // A tab left open through several updates can ask for a page file that no longer exists, and right after an update a new file can take
+  // a few seconds to be everywhere: the page loads again, waiting a little longer each time, up to five times in a minute.
   useEffect(() => {
     const f = (e: Event) => {
-      let last = 0; try { last = Number(sessionStorage.getItem("tml-reload") || 0); } catch { return; }
-      if (Date.now() - last < 60_000) return;
+      let tries: number[]; try { const v = JSON.parse(sessionStorage.getItem("tml-reload") || "[]"); tries = Array.isArray(v) ? v.filter((x) => Date.now() - x < 60_000) : []; } catch { return; }
+      if (tries.length >= 5) return;
       e.preventDefault();
-      try { sessionStorage.setItem("tml-reload", String(Date.now())); } catch { return; }
-      location.reload();
+      try { sessionStorage.setItem("tml-reload", JSON.stringify([...tries, Date.now()])); } catch { return; }
+      setTimeout(() => location.reload(), tries.length * 1500);
     };
     window.addEventListener("vite:preloadError", f);
     return () => window.removeEventListener("vite:preloadError", f);

@@ -1,0 +1,1 @@
+import{Hi as e,_i as t}from"./index-CJAYk50-.js";var n=e(),r=()=>n.jsx(`div`,{className:`m-auto`,children:n.jsx(t,{text:`No packs found.`})});export{r as component};

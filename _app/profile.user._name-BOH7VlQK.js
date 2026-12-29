@@ -1,1 +1,0 @@
-import{Vi as e,hi as t}from"./index-71LS5DpC.js";var n=e(),r=()=>n.jsx(t,{text:`User not found.`});export{r as notFoundComponent};
