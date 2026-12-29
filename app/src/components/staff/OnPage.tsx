@@ -107,7 +107,7 @@ export function ClanTool({ tag }: { tag: string }) {
   return (
     <>
       <Tool icon={Pencil} label="Edit clan" className="size-7 text-secondary-foreground hover:text-secondary-light cursor-pointer transition-colors" onNear={near} onOpen={() => { near(); setOpen(true); }} />
-      <EditClan onPage clan={clan} open={open && !!clan} onOpenChange={setOpen} onSaved={(now) => { if (now !== tag) nav({ to: "/profile/clan/$tag", params: { tag: now }, search: true, replace: true } as never); }} onDeleted={() => nav({ to: "/staff/clans" })} />
+      <EditClan clan={clan} open={open && !!clan} onOpenChange={setOpen} onSaved={(now) => { if (now !== tag) nav({ to: "/profile/clan/$tag", params: { tag: now }, search: true, replace: true } as never); }} onDeleted={() => nav({ to: "/staff/clans" })} />
     </>
   );
 }
@@ -120,7 +120,7 @@ export function MemberWindow({ tag, name, onClose }: { tag: string; /** whose wi
   const last = useRef(name || ""), clan = useStaff<{ clans: Clan[] }>("adGetClans").data?.clans.find((c) => c.tag.toLowerCase() === tag.toLowerCase());
   if (name) last.current = name;
   const member = clan?.members.find((m) => m.name.toLowerCase() === last.current.toLowerCase());
-  return clan && member ? <EditMember onPage key={member.name} open={!!name} onOpenChange={(o) => { if (!o) onClose(); }} clan={clan} member={member} /> : null;
+  return clan && member ? <EditMember key={member.name} open={!!name} onOpenChange={(o) => { if (!o) onClose(); }} clan={clan} member={member} /> : null;
 }
 export function AddMemberTool({ tag }: { tag: string }) {
   const [open, setOpen] = useState(false), [clan, near] = useClan(tag);
@@ -129,7 +129,7 @@ export function AddMemberTool({ tag }: { tag: string }) {
       <button type="button" onPointerEnter={near} onClick={() => { near(); setOpen(true); }} className="self-center w-fit p-2 rounded-md my-1 mb-4 flex gap-x-2 items-center transition-colors cursor-pointer bg-background-lighttransparent hover:bg-secondary-light outline-dotted outline-neutral-700">
         <Plus className="self-center" /><p className="text-start">Add member...</p>
       </button>
-      {clan && <AddMember onPage open={open} onOpenChange={setOpen} clan={clan} />}
+      {clan && <AddMember open={open} onOpenChange={setOpen} clan={clan} />}
     </>
   );
 }
@@ -144,7 +144,7 @@ export function UserTools({ name }: { name: string }) {
       {may("user_ban") && <Tip text="Ban user"><Tool icon={Gavel} label="Ban user" className={icon} onOpen={() => setOpen("bans")} /></Tip>}
       {stats && <Tip text="Reviewer statistics"><Link to="/staff/stats/$id" params={{ id: name }} search={keepList} aria-label="Reviewer statistics"><ChartColumn className={icon} /></Link></Tip>}
       {open === "info" && <Information name={name} onClose={() => setOpen("")} />}
-      <EditUser onPage name={open === "edit" ? name : null} onClose={() => setOpen("")} onRenamed={(now) => nav({ to: "/profile/user/$name", params: { name: now }, search: true, replace: true } as never)} />
+      <EditUser name={open === "edit" ? name : null} onClose={() => setOpen("")} onRenamed={(now) => nav({ to: "/profile/user/$name", params: { name: now }, search: true, replace: true } as never)} />
       {open === "bans" && <Bans name={name} onClose={() => setOpen("")} />}
     </div>
   );

@@ -1,1 +1,0 @@
-import{Vi as e,gi as t}from"./index-DzMm9wit.js";var n=e(),r=()=>n.jsx(`div`,{className:`m-auto`,children:n.jsx(t,{text:`No packs found.`})});export{r as component};

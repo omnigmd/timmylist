@@ -1225,7 +1225,7 @@ export async function onRequestPost(context) {
       const d = (await fsGet(sa, "profx/" + pu)) || {};
       let pin = null;
       if (okClip(d.pin)) { const c = await fsGet(sa, "clips/" + d.pin); if (c && c.st === "ok" && c.o === pu) pin = { id: d.pin, by: String(c.on || ""), ts: c.ts || 0, dur: c.dur || 0, lv: String(c.lv || ""), p: c.p || "", likes: clipLikes(c), cn: c.cn || 0 }; }
-      return json({ ok: true, bio: String(d.bio || ""), pin, badge: String(d.badge || ""), bglv: String(d.bglv || "") });
+      return json({ ok: true, ...(body.named ? { name: await userName(sa, pu) } : {}), bio: String(d.bio || ""), pin, badge: String(d.badge || ""), bglv: String(d.bglv || "") });
     }
     // ---------- profile badges everyone picked (public) ----------
     if (a === "badgeAll") {

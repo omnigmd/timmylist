@@ -1,6 +1,6 @@
 // AREDL's form kit with the fields only its staff pages use: players, clans, roles, permissions, statuses, dates, time zones,
 // sliders, tick boxes and colours. The other fields (text, links, levels ...) are the ones every form of the site has.
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createFormHook } from "@tanstack/react-form";
 import { Slider } from "radix-ui";
 import { cn } from "../../lib/cn";
@@ -17,7 +17,9 @@ import { ClanSelector, LevelTagSelector, PermissionSelector, RoleSelector, UserS
 import { levelPrefix } from "../../lib/api";
 
 function CheckboxField({ switchLabel, disabled: off, ...wrapper }: WrapperProps & { switchLabel?: ReactNode; disabled?: boolean }) {
-  const field = useFieldContext<boolean | null>(), disabled = useFieldsDisabled() || off;
+  const field = useFieldContext<boolean | null>(), disabled = useFieldsDisabled() || off, value = field.state.value;
+  // like on AREDL an empty box becomes "off" by itself, which also has the form checked at once (its button stays grey until everything is filled in)
+  useEffect(() => { if (value == null) field.handleChange(false); }, [field, value]);
   return (
     <FieldWrapper {...wrapper}>
       <div className="flex gap-2 py-2 items-center">

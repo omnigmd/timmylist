@@ -1,0 +1,1 @@
+import{Ai as e}from"./index-BWWy8qJp.js";var t=e;export{t as component};

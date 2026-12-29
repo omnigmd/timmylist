@@ -72,8 +72,8 @@ function PanelSearch() {
   const hits: Hit[] = !t ? [] : [
     ...NAV.flatMap((n) => (n !== "line" && n.need.some(hasScope) && n.label.toLowerCase().includes(t) ? [{ key: n.to, label: n.label, sub: "Page", to: { to: n.to } as LinkProps }] : [])),
     ...(may("/staff/levels") ? levels.filter((l) => !l.upcoming && (l.name.toLowerCase().includes(t) || "#" + l.position === t || String(l.id) === t)).slice(0, 6).map((l) => ({ key: "l" + l.id, label: levelPrefix(l) + l.name, sub: "Level", img: l.thumbnail || undefined, to: { to: "/staff/levels", search: { ...(l.platformer ? { list: "platformer" } : {}), edit: l.id } } as unknown as LinkProps })) : []),
-    ...users.filter((u) => u.name.toLowerCase().includes(t) || (u.username || "").toLowerCase().includes(t)).slice(0, 6).map((u) => ({ key: "u" + u.name, label: u.name, sub: "User", img: avatarUrl(u.name), to: { to: "/staff/users", search: { edit: u.name } } as unknown as LinkProps })),
-    ...clans.filter((c) => (c.tag + " " + c.name).toLowerCase().includes(t)).slice(0, 4).map((c) => ({ key: "c" + c.id, label: "[" + c.tag + "] " + c.name, sub: "Clan", to: { to: "/staff/clans", search: { edit: c.id } } as unknown as LinkProps })),
+    ...users.filter((u) => u.name.toLowerCase().includes(t) || (u.username || "").toLowerCase().includes(t)).slice(0, 6).map((u) => ({ key: "u" + u.name, label: u.name, sub: "User", img: avatarUrl(u.name), to: { to: "/profile/user/$name", params: { name: u.name } } as unknown as LinkProps })),
+    ...clans.filter((c) => (c.tag + " " + c.name).toLowerCase().includes(t)).slice(0, 4).map((c) => ({ key: "c" + c.id, label: "[" + c.tag + "] " + c.name, sub: "Clan", to: { to: "/profile/clan/$tag", params: { tag: c.tag } } as unknown as LinkProps })),
   ];
   const go = (h: Hit) => { setOpen(false); setQ(""); nav(h.to as never); };
   useEffect(() => { setAt(0); }, [t]);

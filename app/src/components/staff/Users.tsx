@@ -31,20 +31,20 @@ const square = (file: File) => new Promise<string>((ok, no) => {
   im.src = url;
 });
 
-/** `onPage`: opened from the player's own page, where the window stays open after saving, as on AREDL. `onRenamed`: where to go when the player has another name now */
-export function EditUser({ name, onClose, onPage, onRenamed }: { name: string | null; onClose: () => void; onPage?: boolean; onRenamed?: (to: string) => void }) {
+/** AREDL's "Edit User", from the player's own page; it stays open after saving. `onRenamed`: where to go when the player has another name now */
+export function EditUser({ name, onClose, onRenamed }: { name: string | null; onClose: () => void; onRenamed?: (to: string) => void }) {
   const last = useRef(name || ""); if (name) last.current = name;
   const q = useStaff<Full>("adGetUser", { name: last.current }, !!name), d = q.data;
   return (
     <Sheet open={!!name} onOpenChange={(v) => { if (!v) onClose(); }} title="Edit User" sub="Change profile details and permissions." className="overflow-y-scroll">
-      {d && d.user.name.toLowerCase() === last.current.toLowerCase() ? <EditForm key={d.user.name} data={d} onClose={onClose} onSaved={onPage ? () => {} : onClose} onRenamed={onRenamed} /> : q.isError ? <div className="p-6"><ApiError error={q.error} /></div> : <div className="p-12"><Load /></div>}
+      {d && d.user.name.toLowerCase() === last.current.toLowerCase() ? <EditForm key={d.user.name} data={d} onClose={onClose} onRenamed={onRenamed} /> : q.isError ? <div className="p-6"><ApiError error={q.error} /></div> : <div className="p-12"><Load /></div>}
     </Sheet>
   );
 }
-function EditForm({ data: d, onClose, onSaved, onRenamed }: { data: Full; onClose: () => void; onSaved: () => void; onRenamed?: (to: string) => void }) {
+function EditForm({ data: d, onClose, onRenamed }: { data: Full; onClose: () => void; onRenamed?: (to: string) => void }) {
   const A = useAuth(), { hasScope } = useScope(), u = d.user, router = useRouter(), qc = useQueryClient(), [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), file = useRef<HTMLInputElement>(null);
   const values = { global_name: u.name as string | null, description: (d.description || null) as string | null, country: u.country as string | null, roles: d.roles as Role[] | null, picture: null as string | null };
-  const save = useStaffSave<Record<string, unknown>>("adUserSave", { loading: "Updating user...", success: "User updated successfully!", error: "Failed to update user: " }, () => onSaved());
+  const save = useStaffSave<Record<string, unknown>>("adUserSave", { loading: "Updating user...", success: "User updated successfully!", error: "Failed to update user: " });
   const del = useStaffSave<{ name: string }, { kept: number }>("adUserDel", { loading: "Deleting user...", success: (r) => (r.kept ? "User deleted, their verifications were kept" : "User deleted successfully!"), error: "Failed to delete user: " }, () => onClose());
   const form = useStaffForm({
     formId: "edit-user-staff", defaultValues: values,
@@ -59,7 +59,6 @@ function EditForm({ data: d, onClose, onSaved, onRenamed }: { data: Full; onClos
           if (r.ok === false) return; now = r.to || next; if (r.me && !rest) { location.reload(); return; }
         }
         if (rest) await save.mutateAsync({ name: now, description: v.description || "", country: v.country || "", ...(hasScope("role_assign") ? { roles: v.roles?.map((r) => r.id) } : {}), ...(v.picture !== null ? { picture: v.picture } : {}) }).catch(() => {});
-        else onSaved();
         if (now !== u.name) { onRenamed?.(now); router.invalidate(); qc.invalidateQueries({ queryKey: ["staff"] }); }
       } finally { setBusy(false); }
     },
@@ -107,11 +106,11 @@ export function Information({ name, onClose }: { name: string; onClose: () => vo
     </div>
   );
   return (
-    <Dialog title="User information" className="w-2xl" onClose={onClose}>
+    <Dialog bare title="User information" className="w-2xl" onClose={onClose}>
       {!u ? <div className="p-8"><Load /></div> : (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap gap-8"><Row label="Global Name" value={u.name} /><Row label="Username" value={u.username || u.name} /></div>
-          {u.uid && <Row label="Account ID" value={u.uid} />}
+          {u.uid && <Row label="TML UUID" value={u.uid} />}
           {!!u.created_at && <Row label="Account creation date" value={dayTime(u.created_at)} />}
           {u.placeholder ? (
             <p className=" text-secondary-foreground bg-pending-transparent border-pending border rounded-md p-2"><Info className="inline h-4 w-4" /> This user is a placeholder account and is not associated with a real discord user.</p>

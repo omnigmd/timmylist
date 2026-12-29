@@ -67,7 +67,7 @@ function TagSheet({ open, onOpenChange, list, tag: t, categories }: SheetState &
     onSubmit: ({ value: v }) => save.mutateAsync({ list, ...(t ? { was: t.name } : {}), name: v.name, category: v.category, description: v.description || "" }).catch(() => {}),
   });
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={t ? "Edit tag" : "New tag"} sub={(t ? "Update this tag" : "Create a tag") + " for the " + list + " list."}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={t ? "Edit tag" : "New tag"} sub={<>{t ? "Update this tag" : "Create a tag"}{" "}for the{" "}{list}{" "}list.</>}>
       <FieldsDisabledProvider value={save.isPending}>
         <form id={t ? "edit-tag-staff" : "new-tag-staff"} onSubmit={submits(form)}>
           <div className="flex flex-col gap-4 p-6">

@@ -111,11 +111,12 @@ export function UserChips({ names, className }: { names: string[]; className?: s
 }
 export const UserChip = ({ name, className }: { name: string; className?: string }) => <UserChips names={[name]} className={className} />;
 
-export function Flag({ cc, size = "sm", keep }: { cc: string; size?: "sm" | "lg"; keep?: boolean }) {
-  const c = (cc || "us").toLowerCase();
+export function Flag({ cc, size = "sm", keep, plain }: { cc: string; size?: "sm" | "lg"; keep?: boolean; /** only the picture, no link to the country */ plain?: boolean }) {
+  const c = (cc || "us").toLowerCase(), img = <img className={size === "lg" ? "object-contain min-w-10 min-h-9 max-w-10 max-h-9" : "min-w-8 min-h-8 max-w-8 max-h-8 object-contain"} src={"/assets/flags/" + c + ".svg"} alt={c.toUpperCase()} />;
+  if (plain) return img;
   return (
     <Link to="/profile/country/$cc" params={{ cc: c }} {...(keep ? { search: keepList } : {})} className={cn("transition-transform hover:scale-110 block w-max", size === "lg" && "focus:scale-100")}>
-      <img className={size === "lg" ? "object-contain min-w-10 min-h-9 max-w-10 max-h-9" : "min-w-8 min-h-8 max-w-8 max-h-8 object-contain"} src={"/assets/flags/" + c + ".svg"} alt={c.toUpperCase()} />
+      {img}
     </Link>
   );
 }

@@ -40,7 +40,7 @@ export function PackSheet({ open, onOpenChange, pack: p, tiers, tier: own, list:
           <SheetFields>
             {own ? <TierTag tier={own} /> : <form.Subscribe selector={(s) => [s.values.name, s.values.tier, s.values.color, s.values.list] as const}>{([name, tier, color, list]) => name && <PackTag tiers={of(list)} pack={{ name, tier: tier || "", color: color || "" }} />}</form.Subscribe>}
             <form.AppField name="name">{(x) => <x.TextField label="Name" required placeholder={p ? "Name of the pack" : "Name of the new pack"} />}</form.AppField>
-            <form.AppField name="description">{(x) => <x.TextAreaField label="Description" classname="w-xl max-w-full" placeholder={p ? "Description of the pack" : "Description of the new pack"} />}</form.AppField>
+            <form.AppField name="description">{(x) => <x.TextAreaField label="Description" classname="w-xl" placeholder={p ? "Description of the pack" : "Description of the new pack"} />}</form.AppField>
             {!own && (
               <>
                 <form.AppField name="list" listeners={{ onChange: ({ value }) => { form.setFieldValue("levels", []); if (!of(value).some((t) => t.id === form.state.values.tier)) form.setFieldValue("tier", null); } }}>{(x) => <x.ListField label="List" required />}</form.AppField>
@@ -90,7 +90,7 @@ export function EditTier({ open, onOpenChange, tier: t, list, tiers }: SheetStat
               <form.AppField name="color">{(x) => <x.ColorField label="Color" required placeholder={LABELS.color} />}</form.AppField>
               <form.AppField name="placement">{(x) => <x.NumberField label="Placement order" required placeholder={LABELS.placement} />}</form.AppField>
             </SheetFields>
-            <SheetFooter className="justify-center">
+            <SheetFooter className="justify-center sm:justify-end">
               <div className="flex flex-col w-full gap-2">
                 <form.AppForm><form.SubscribeButton label="Edit pack tier" /></form.AppForm>
                 <div className="flex w-full gap-1">
@@ -128,10 +128,10 @@ export function NewTier({ open, onOpenChange, list }: SheetState & { list: Mode 
           <p className="text-sm text-secondary-light ml-4 mt-1">This will add a new pack within this tier after it has been created.</p>
           <SheetFields>
             <form.AppField name="pack.name">{(x) => <x.TextField label="Name" required placeholder="Name of the new pack" />}</form.AppField>
-            <form.AppField name="pack.description">{(x) => <x.TextAreaField label="Description" classname="w-xl max-w-full" placeholder="Description of the new pack" />}</form.AppField>
+            <form.AppField name="pack.description">{(x) => <x.TextAreaField label="Description" classname="w-xl" placeholder="Description of the new pack" />}</form.AppField>
             <form.AppField name="pack.levels">{(x) => <x.LevelsField levels={levels} label="Levels" required />}</form.AppField>
           </SheetFields>
-          <SheetFooter className="justify-center"><div className="flex flex-col w-full gap-2"><form.AppForm><form.SubscribeButton label="Create pack tier" /></form.AppForm></div></SheetFooter>
+          <SheetFooter className="justify-center sm:justify-end"><div className="flex flex-col w-full gap-2"><form.AppForm><form.SubscribeButton label="Create pack tier" /></form.AppForm></div></SheetFooter>
         </form>
       </FieldsDisabledProvider>
     </Sheet>

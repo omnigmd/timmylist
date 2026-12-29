@@ -1,0 +1,1 @@
+import{Hi as e,Pi as t,fn as n,gi as r}from"./index-BWWy8qJp.js";import{h as i}from"./onPage-Bn6BnOaE.js";var a=e();function o(){let{id:e=``}=t({strict:!1}),o=n();return/^r-?\d+$/.test(e)&&o(`level_modify`)?a.jsx(i,{id:e},e):a.jsx(r,{text:`Level not found`})}export{o as notFoundComponent};

@@ -50,7 +50,7 @@ function Submissions() {
           { head: "Level", cell: (r) => <LevelTags showPosition highContrast items={[r.level]} /> },
           { head: "Submitter", cell: (r) => <UserTags showFullName highContrast items={r.user ? [r.user] : []} /> },
           { head: "Reviewer", cell: (r) => <UserTags highContrast items={r.reviewer ? [r.reviewer] : []} /> },
-          ...(list === "platformer" ? [{ head: "Completion Time", cell: (r: SubRow) => (r.ct ? <span>{fmtTime(r.ct)}</span> : null) }] : []),
+          { head: list === "platformer" ? "Completion Time" : "", cell: (r) => (r.ct ? <span>{fmtTime(r.ct)}</span> : null) },
           { head: "Mobile", cell: (r) => <Box disabled={del.isPending} on={r.mobile} label="Mobile" /> },
           { head: "", cell: (r) => (
             <div className="flex items-center gap-1">
@@ -123,7 +123,7 @@ function NewSubmission({ open, onOpenChange, list, levels }: SheetState & { list
   const add = useStaffSave<Record<string, unknown>>("adSubAdd", { loading: "Creating submission...", success: "Submission created successfully!", error: "Failed to create submission: " }, () => { onOpenChange(false); form.reset(); });
   const form = useStaffForm({
     formId: "new-submission-staff",
-    defaultValues: { submitted_by: null as StaffUser | null, level: null as Level | null, video_url: null as string | null, mobile: null as boolean | null, mod_menu: null as string | null, completion_time: null as number | null, custom_copy_id: null as number | null, raw_url: null as string | null, status: "Pending" as SubStatus | null, reviewer_notes: null as string | null, locked: false },
+    defaultValues: { submitted_by: null as StaffUser | null, level: null as Level | null, video_url: null as string | null, mobile: null as boolean | null, mod_menu: null as string | null, completion_time: null as number | null, custom_copy_id: null as number | null, raw_url: null as string | null, status: "Pending" as SubStatus | null, reviewer_notes: null as string | null, locked: null as boolean | null },
     validators: { onChangeAsyncDebounceMs: 500, onChange: subSchema(list) as never },
     onSubmit: ({ value: v }) => add.mutateAsync({ user: v.submitted_by!.name, lvl: v.level!.id, video: v.video_url, mobile: v.mobile, mod: v.mod_menu, ct: v.completion_time, cid: v.custom_copy_id, raw: v.raw_url, status: v.status, reviewer_notes: v.reviewer_notes, locked: v.locked }).catch(() => {}),
   });

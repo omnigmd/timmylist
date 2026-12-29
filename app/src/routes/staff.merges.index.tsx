@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Check, Flag, X } from "lucide-react";
+import { Check, Minus, X } from "lucide-react";
 import { cn } from "../lib/cn";
 import { day, useScope, useStaff, useStaffSave, type StaffUser, type SubStatus } from "../lib/staff";
 import { Pager } from "../components/Picker";
@@ -47,7 +47,7 @@ function Merges() {
             <div className="flex items-center gap-1">
               {r.status !== "Accepted" && act("Accept merge request", Check, "bg-confirm", () => setAsk({ what: "accept", id: r.id }))}
               {r.status !== "Accepted" && r.status !== "Denied" && act("Reject merge request", X, "bg-destructive", () => setAsk({ what: "reject", id: r.id }))}
-              {r.status === "Claimed" && act("Unclaim merge request", Flag, "bg-pending", () => unclaim.mutate({ id: r.id }))}
+              {r.status === "Claimed" && act("Unclaim merge request", Minus, "bg-pending", () => unclaim.mutate({ id: r.id }))}
               <NewTabButton to={{ to: "/staff/merges/$id", params: { id: r.id } }} />
             </div>
           ) },

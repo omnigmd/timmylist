@@ -298,7 +298,7 @@ function SubscribeButton({ label, classname }: { label: string; classname?: stri
 /** a day and time: the box shows and takes your own time, the form keeps milliseconds */
 function DateTimeField({ placeholder, classname, forceDisabled, ...wrapper }: InputProps & { forceDisabled?: boolean }) {
   const field = useFieldContext<number | null>(), disabled = useFieldsDisabled() || forceDisabled, t = field.state.value;
-  const local = t ? new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
+  const local = t ? new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 19) : "";
   return (
     <FieldWrapper {...wrapper}>
       <Input className={cn("w-fit field-sizing-content max-w-lg", disabled ? "cursor-not-allowed" : "cursor-text", classname)} id={field.name} placeholder={placeholder} required={wrapper.required} type="datetime-local" value={local} onChange={(e) => field.handleChange(e.target.value ? new Date(e.target.value).getTime() || null : null)} disabled={disabled} />

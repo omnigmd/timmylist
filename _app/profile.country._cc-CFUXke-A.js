@@ -1,1 +1,0 @@
-import{Vi as e,gi as t}from"./index-DzMm9wit.js";var n=e(),r=()=>n.jsx(t,{text:`Country not found`});export{r as notFoundComponent};

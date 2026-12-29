@@ -50,7 +50,7 @@ function Records() {
           { head: "Achieved on", cell: (r) => day(r.achieved) },
           { head: "Level", cell: (r) => <LevelTags showPosition highContrast items={[r.level]} /> },
           { head: "Submitter", cell: (r) => <UserTags highContrast showFullName items={[r.user]} /> },
-          ...(list === "platformer" ? [{ head: "Completion Time", cell: (r: RecRow) => (r.ct ? <span>{fmtTime(r.ct)}</span> : null) }] : []),
+          { head: list === "platformer" ? "Completion Time" : "", cell: (r) => (r.ct ? <span>{fmtTime(r.ct)}</span> : null) },
           { head: "Mobile", cell: (r) => <Box disabled={del.isPending} on={r.mobile} label="Mobile" /> },
           { head: "Verification", cell: (r) => <Box disabled={del.isPending} on={r.verification} label="Verification" /> },
           { head: "", cell: (r) => (
@@ -116,7 +116,7 @@ function NewRecord({ open, onOpenChange, list, levels }: SheetState & { list: Mo
   const add = useStaffSave<Record<string, unknown>>("adRecSave", { loading: "Creating record...", success: "Record created successfully!", error: "Failed to create record: " }, () => { onOpenChange(false); form.reset(); });
   const form = useStaffForm({
     formId: "new-record-staff",
-    defaultValues: { submitted_by: null as StaffUser | null, level: null as Level | null, video_url: null as string | null, mobile: false as boolean | null, completion_time: null as number | null, is_verification: false, hide_video: false, completion_time_verified: true, achieved_at: null as number | null },
+    defaultValues: { submitted_by: null as StaffUser | null, level: null as Level | null, video_url: null as string | null, mobile: null as boolean | null, completion_time: null as number | null, is_verification: null as boolean | null, hide_video: null as boolean | null, completion_time_verified: true, achieved_at: null as number | null },
     validators: { onChangeAsyncDebounceMs: 500, onChange: recSchema(list, false) as never },
     onSubmit: ({ value: v }) => add.mutateAsync({ user: v.submitted_by!.name, lvl: v.level!.id, video: v.video_url || "", mobile: v.mobile, ct: v.completion_time, ...(v.is_verification ? { verification: true } : {}), hidden: v.hide_video, ...(list === "platformer" ? { ct_verified: v.completion_time_verified } : {}), achieved: v.achieved_at }).catch(() => {}),
   });

@@ -398,12 +398,18 @@ async function answer(ctx) {
     case "users": {
       if (!parts[1]) return err(400, "Add a player name, e.g. /api/v2/users/omni");
       const k = lower(decodeURIComponent(parts[1])).trim(), s = X.stats.get(k);
-      const B = await badges(X, ctx.env, url.origin);
-      if (parts[2] === "badges") { if (!s && !M.LEVELS.some((l) => lower(l.verifier) === k)) return err(404, "Player not found."); return json(Object.assign({ name: s ? s.name : decodeURIComponent(parts[1]), featured_badge: B.featured(k) }, B.all(k))); }
-      if (!s) {
-        // nothing beaten on this list, but on the other one, made or verified a level, is in a clan, or has settings: an empty profile, like AREDL
+      const B = await badges(X, ctx.env, url.origin), raw = decodeURIComponent(parts[1]).trim();
+      // the name of somebody who has nothing on this list: named anywhere else on the Timmylist, or somebody with an account who hasn't done anything yet. All of them have a (still empty) page, like on AREDL
+      const empty = async () => {
         const said = [...M.BASE.map((r) => r.user), ...M.LEVELS.flatMap((l) => [l.verifier, l.publisher, ...list(l.creators).map(nameOf)]), ...((X.clanOf(k) || {}).members || []).map(nameIn), ...Object.values(M.people || {}).map((p) => p.n)].find((n) => lower(n) === k);
-        const known = !!said || !!M.players[k] || !!M.bans[k]; if (!known && !mine) return err(404, "Player not found."); return json({ ...extra, name: said || (M.bans[k] || {}).name || decodeURIComponent(parts[1]), account_status: X.status(k), discord_avatar_decoration: decoOf(M, k), rank: null, total_points: 0, level_points: 0, pack_points: 0, extremes: 0, verifications: 0, hardest: null, clan: ((c) => (c ? { tag: c.tag || null, name: c.name || null } : null))(X.clanOf(k)), ranks: null, records: [], packs: [], created: createdBy(X, k), country: X.cc(k), country_name: countryName(M, X.cc(k)), featured_badge: B.featured(k) }, 200, mine ? priv : {}); }
+        if (said || M.players[k] || M.bans[k] || mine) return said || (M.bans[k] || {}).name || raw;
+        const a = await social({ request: new Request(url.origin + "/api/social", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": req.headers.get("cf-connecting-ip") || "" }, body: JSON.stringify({ a: "profGet", u: k, named: 1 }) }), env: ctx.env }).then((x) => x.json()).catch(() => null);
+        return a && a.ok && !a.ph && lower(a.name) === k ? a.name : null;
+      };
+      const name = s ? s.name : await empty(); if (!name) return err(404, "Player not found.");
+      if (parts[2] === "badges") return json(Object.assign({ name, featured_badge: B.featured(k) }, B.all(k)));
+      if (!s) {
+        return json({ ...extra, name, account_status: X.status(k), discord_avatar_decoration: decoOf(M, k), rank: null, total_points: 0, level_points: 0, pack_points: 0, extremes: 0, verifications: 0, hardest: null, clan: ((c) => (c ? { tag: c.tag || null, name: c.name || null } : null))(X.clanOf(k)), ranks: null, records: [], packs: [], created: createdBy(X, k), country: X.cc(k), country_name: countryName(M, X.cc(k)), featured_badge: B.featured(k) }, 200, mine ? priv : {}); }
       return json(Object.assign(userOut(X, s, true), { featured_badge: B.featured(s.name) }, extra), 200, mine ? priv : {});
     }
     case "countries": {

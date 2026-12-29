@@ -299,7 +299,7 @@ function Tools({ url, onClose }: { url: string; onClose: () => void }) {
     },
   });
   return (
-    <Dialog title="Tools" sub="Reviewer tools for submissions." onClose={onClose}>
+    <Dialog bare title="Tools" sub="Reviewer tools for submissions." onClose={onClose}>
       <Tabs tabs={[{ value: "exif", label: "Exif Checker" }]} value="exif" onChange={() => {}}>
         <div>
           <FieldsDisabledProvider value={busy}>
