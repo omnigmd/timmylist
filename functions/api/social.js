@@ -6,6 +6,7 @@ import { shared, share } from "../_lib/store.js";
 import { mergeSummary, planMerge } from "../_lib/merge.js";
 import { makeKey, readKey, MAX_MINUTES } from "../_lib/apikey.js";
 import { COMMAND_DEFS as BOT_COMMANDS } from "../_lib/botcommands.js";
+import { staffActions } from "../_lib/staff.js";
 // shared with the Discord bot (/api/discord)
 export { fsGet, fsSet, fsList, isAdmin, isOwnerUid, playerOf };
 // Likes/dislikes, chat and voice-call signalling for The Timmylist (Cloudflare Pages Function, /api/social).
@@ -213,6 +214,36 @@ async function fsSaveAll(sa, writes) {
   const r = await fetch(base(sa).replace(/\/+$/, "") + ":commit", { method: "POST", headers: await authz(sa), body: JSON.stringify({ writes: out }) });
   if (!r.ok) throw await fsFail(r);
 }
+// Read a document, change it, save it: `fn(fields or null)` gives fsSet's entries, or null to change nothing. Somebody else saving the same
+// document in between starts it again with what they saved. `also` adds other documents to the same save: () => fsSaveAll's writes
+/** writes whole documents (what they had is gone), or removes them: [[path, { ... } | null], ...] */
+async function fsReplace(sa, docs) {
+  const writes = docs.map(([path, v]) => { if (v === null) return { delete: root(sa) + "/" + path }; const f = {}; for (const k of Object.keys(v)) f[k] = toFS(v[k]); return { update: { name: root(sa) + "/" + path, fields: f } }; });
+  const r = await fetch(base(sa).replace(/\/+$/, "") + ":commit", { method: "POST", headers: await authz(sa), body: JSON.stringify({ writes }) }); if (!r.ok) throw await fsFail(r);
+}
+/** one page of a collection with only these fields: { docs: { id: data }, next } */
+async function fsPage(sa, coll, mask, token) {
+  const r = await fetch(base(sa) + enp(coll) + "?pageSize=300&" + mask.map((f) => "mask.fieldPaths=" + f).join("&") + (token ? "&pageToken=" + encodeURIComponent(token) : ""), { headers: await authz(sa) }); if (!r.ok) throw await fsFail(r);
+  const j = await r.json(), docs = {}; for (const d of j.documents || []) docs[docId(d)] = fields(d); return { docs, next: j.nextPageToken || "" };
+}
+async function fsEdit(sa, path, fn, also) {
+  for (let i = 0; i < 6; i++) {
+    const g = await fetch(base(sa) + enp(path), { headers: await authz(sa) });
+    if (!g.ok && g.status !== 404) throw await fsFail(g);
+    const d = g.ok ? await g.json() : null, entries = await fn(d ? fields(d) : null); if (!entries) return false;
+    const one = ([pt, ents], pre) => {
+      if (ents === null) return { delete: root(sa) + "/" + pt };
+      const f = {}, mask = [];
+      for (const [parts, val] of ents) { mask.push(parts.map(q1).join(".")); if (val === undefined) continue; let cur = f; for (const k of parts.slice(0, -1)) { if (!cur[k]) cur[k] = { mapValue: { fields: {} } }; cur = cur[k].mapValue.fields; } cur[parts[parts.length - 1]] = toFS(val); }
+      return { update: { name: root(sa) + "/" + pt, fields: f }, updateMask: { fieldPaths: mask }, ...(pre ? { currentDocument: pre } : {}) };
+    };
+    const r = await fetch(base(sa).replace(/\/+$/, "") + ":commit", { method: "POST", headers: await authz(sa), body: JSON.stringify({ writes: [one([path, entries], d ? (d.updateTime ? { updateTime: d.updateTime } : null) : { exists: false }), ...(also ? also() : []).map((w) => one(w))] }) });
+    if (r.ok) return true;
+    const e = await fsFail(r); if (!/FAILED_PRECONDITION|ABORTED|ALREADY_EXISTS| 409| 412/.test(String(e.message))) throw e;
+    await new Promise((ok) => setTimeout(ok, 40 + Math.random() * 120));
+  }
+  throw fail(409, "busy", "Someone else is saving the same thing right now. Try again.");
+}
 async function fsDelete(sa, path) {
   await fetch(base(sa) + enp(path), { method: "DELETE", headers: await authz(sa) });
 }
@@ -368,7 +399,7 @@ function raidWait(uid, key) {
 }
 function luLine(act, w, n) {
   if (act === "recAccept" || act === "recAdd") return w + " beat " + n;
-  if (act === "lvlAdd") return w + " was placed at " + n;
+  if (act === "lvlAdd") return w + (/^#/.test(String(n || "")) ? " was placed at " + n : n ? " was added to " + n : " was added to the list");
   if (act === "lvlMove") return w + " moved " + (/^#\d+ to #\d+$/.test(String(n || "")) ? "from " + n : n);
   return w + " was removed from the list";
 }
@@ -445,7 +476,7 @@ async function discordPost(env, act, who, note) {
     const w = dcEsc(who), n = dcEsc(note);
     let title, text;
     if (act === "recAccept" || act === "recAdd") { title = "New record"; text = "**" + w + "** beat **" + n + "**."; }
-    else if (act === "lvlAdd") { title = "Level placed"; text = "**" + w + "** was placed at **" + n + "** on the list."; }
+    else if (act === "lvlAdd") { const at = /^#/.test(String(note || "")); title = at ? "Level placed" : "Level added"; text = "**" + w + "** was " + (at ? "placed at **" + n + "** on the list." : "added to " + (n || "the list") + "."); }
     else if (act === "lvlMove") { title = "Level moved"; text = "**" + w + "** moved " + (/^#\d+ to #\d+$/.test(String(note || "")) ? "from " + n : n) + "."; }
     else { title = "Level removed"; text = "**" + w + "** was removed from the list."; }
     await fetch(hook, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username: "The Timmylist", allowed_mentions: { parse: [] }, embeds: [{ title, description: text, color: 0x3b86ff, url: "https://www.timmylist.org/", footer: { text: "timmylist.org" } }] }) });
@@ -461,10 +492,18 @@ async function banLog(sa, key) {
   if (b && !l.some((x) => !x.end)) l.unshift({ t: Number(b.t) || 0, why: String(b.why || ""), until: Number(b.until) || 0, by: String(b.by || ""), end: 0 });
   return l.map((x) => ({ t: Number(x.t) || 0, why: String(x.why || ""), until: Number(x.until) || 0, by: String(x.by || ""), end: Number(x.end) || (Number(x.until) > 0 && Number(x.until) < now ? Number(x.until) : 0) }));
 }
-async function modLog(sa, admin, act, who, note) {
+/** the changes of one log entry as short JSON: long texts and lists are cut, and what doesn't fit is left out */
+function packDiff(diff) {
+  const cut = (v) => (typeof v === "string" ? (v.length > 300 ? v.slice(0, 300) + "..." : v) : Array.isArray(v) && v.length > 25 ? [...v.slice(0, 25), "... " + (v.length - 25) + " more"] : v === undefined ? null : v), o = {}; let n = 2;
+  for (const k of Object.keys(diff)) { let v = arrOf(diff[k]).map(cut), t = JSON.stringify(v); if (t.length > 1200) { v = [v[0] === null ? null : "(long)", v[1] === null ? null : "(long, changed)"]; t = JSON.stringify(v); } if (n + k.length + t.length > 2400) { o.more = [null, "There are more changes than fit here"]; break; } o[k] = v; n += k.length + t.length + 4; }
+  return JSON.stringify(o);
+}
+const arrOf = (v) => (Array.isArray(v) ? v : [null, v]);
+// more: { list, diff: { field: [before, after] } } for the "Show Diff" window of the audit log
+async function modLog(sa, admin, act, who, note, more) {
   try {
     const doc = (await fsGet(sa, "modlog/main")) || {}, e = doc.e || {}, id = String(Date.now()).padStart(13, "0") + "-" + String(MODLOG_SEQ++ % 1000).padStart(3, "0") + Math.random().toString(36).slice(2, 4);
-    const ents = [[["e", id], { t: Date.now(), by: String(admin || "").slice(0, 30), act, w: String(who || "").slice(0, 30), n: String(note || "").slice(0, 80) }]];
+    const ents = [[["e", id], { t: Date.now(), by: String(admin || "").slice(0, 30), act, w: String(who || "").slice(0, 60), n: String(note || "").slice(0, 80), ...(more && more.list === "platformer" ? { l: "p" } : {}), ...(more && more.diff ? { d: packDiff(more.diff) } : {}) }]];
     const old = Object.keys(e).sort();
     for (const k of old.slice(0, Math.max(0, old.length + 1 - MODLOG_KEEP))) ents.push([["e", k], undefined]);
     await fsSet(sa, "modlog/main", ents);
@@ -904,19 +943,9 @@ async function gdIds(env, origin, sa) {
 //   staff/decisions  { d: { <pending id>: { u, n, s, t, l } } }
 //   staff/shifts     { s: { <sid>: { u, n, a, b } }, w: { <wid>: { u, n, d, h, m, len } } }   times in ms (UTC); recurring: weekday d (0 = Sunday, UTC), h:m start, len hours
 //   levelinfo/<lvl>  { u: { <id>: { t, d, x, bn, at } }, n: { <id>: { k, x, bn, at } } }
-const STAFF_PERMS = [
-  ["submission_review", "Review submissions: claim, notes, accept and deny"],
-  ["submission_edit_non_self_claimed", "Act on submissions someone else has claimed"],
-  ["submission_status_manage", "Open and close submissions"],
-  ["submission_see_statistics", "See reviewer statistics"],
-  ["submission_see_other_reviewer_statistics", "See other reviewers' statistics"],
-  ["level_updates_modify", "Edit level updates (buffs, nerfs, balances, bug fixes)"],
-  ["level_notes_modify", "Edit public and reviewer notes on levels"],
-  ["shift_manage", "Create and edit everyone's shifts"],
-  ["shift_create_own", "Create your own recurring shifts"],
-  ["role_assign", "Give and take roles ranked below your own"],
-  ["role_modify", "Create and edit roles ranked below your own"],
-];
+// AREDL's permissions (its explanations are in app/src/lib/staff.ts). Admins have all of them, a role gives the ones it is made with
+const STAFF_PERMS = ["level_modify", "level_custom_copies_modify", "level_updates_modify", "level_notes_modify", "level_tags_modify", "tag_modify", "record_modify", "pack_modify", "placeholder_create", "user_modify", "user_ban", "role_assign", "role_modify", "merge_review", "direct_merge", "clan_modify",
+  "submission_review", "submission_edit_non_self_claimed", "submission_edit_with_raw_footage", "submission_see_statistics", "submission_see_other_reviewer_statistics", "shift_manage", "shift_create_own", "submission_status_manage", "maintenance_run", "view_audit_log"].map((p) => [p, p]);
 const STAFF_PERM_IDS = STAFF_PERMS.map((p) => p[0]);
 const UPD_TYPES = ["buff", "nerf", "balance", "bugfix", "other"], NOTE_KINDS = ["public", "reviewer", "other"];
 let ROLES = { t: 0, v: null };
@@ -933,20 +962,22 @@ async function staffOf(sa, uid, admin) {
   const owner = admin ? await isOwnerUid(sa, uid) : false, rd = await rolesDoc(sa), mine = Object.keys(rd.m[uid] || {}).filter((id) => rd.r[id]);
   const roles = mine.map((id) => ({ id, n: rd.r[id].n || "", c: rd.r[id].c || "", k: Number(rd.r[id].k) || 1 }));
   const perms = new Set(admin ? STAFF_PERM_IDS : []);
-  for (const id of mine) for (const p of rd.r[id].p || []) if (STAFF_PERM_IDS.includes(p)) perms.add(p);
+  // a role gives its own permissions and those of the role it inherits from
+  const give = (id, n) => { const r = rd.r[id]; if (!r || n > 8) return; for (const p of r.p || []) if (STAFF_PERM_IDS.includes(p)) perms.add(p); if (r.inh) give(r.inh, n + 1); };
+  for (const id of mine) give(id, 0);
   const rank = admin ? (owner ? 1000 : 100) : roles.reduce((m, r) => Math.max(m, r.k), 0);
   return { admin, owner, rank, perms, roles };
 }
 const sid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 function needPerm(st, p) { if (!st.perms.has(p)) throw fail(403, "perm", "You don't have permission to do that."); }
 // one decided submission, kept for reviewer statistics (the newest 3000)
-async function logDecision(sa, id, uid, name, dec, lvl) {
-  const doc = (await fsGet(sa, "staff/decisions")) || {}, d = doc.d || {}, ents = [[["d", id], { u: uid, n: name, s: dec, t: Date.now(), l: Number(lvl) || 0 }]];
+async function logDecision(sa, id, uid, name, dec, lvl, own) {
+  const doc = (await fsGet(sa, "staff/decisions")) || {}, d = doc.d || {}, ents = [[["d", id], { u: uid, n: name, s: dec, t: Date.now(), l: Number(lvl) || 0, ...(own ? { q: own.q ? 1 : 0 } : {}) }]];
   const keys = Object.keys(d).filter((k) => k !== id);
   if (keys.length >= 3000) keys.sort((x, y) => (d[x].t || 0) - (d[y].t || 0)).slice(0, keys.length - 2999).forEach((k) => ents.push([["d", k], undefined]));
   await fsSet(sa, "staff/decisions", ents);
-  let q = null; try { q = (((await fsGet(sa, "staff/queue")) || {}).q || {})[id] || null; } catch (e) {}
-  try { await fsSet(sa, "staff/queue", [[["q", id], undefined]]); } catch (e) {}
+  let q = null; if (own) q = { pn: own.pn }; else { try { q = (((await fsGet(sa, "staff/queue")) || {}).q || {})[id] || null; } catch (e) {}
+  try { await fsSet(sa, "staff/queue", [[["q", id], undefined]]); } catch (e) {} }
   return { was: (d[id] || {}).s || "", pn: (q && q.pn) || "" }; // the decision before this one, and the private reviewer notes
 }
 // the shared part of accepting or declining a submission: the player's record status, their alert, and the stats log
@@ -986,24 +1017,26 @@ async function supporters(sa) {
   return v;
 }
 const inPrio = (sup, p) => sup.has(String(p.by || p.user || "").toLowerCase()) || sup.has(String(p.user || "").toLowerCase());
-async function recDecideCore(sa, body, uid, name, defer, bot) {
+// own (from the admin panel, functions/_lib/staff.js): { src: the submission as it was just saved, pn: private notes, tuid: whose submission list it is in }
+async function recDecideCore(sa, body, uid, name, defer, bot, own) {
   const token = bot && bot.token;
   if (!okPid(body.id)) throw fail(400, "bad request");
   const dec = body.decision === "accepted" ? "accepted" : body.decision === "declined" ? "declined" : "";
   if (!dec) throw fail(400, "bad request");
-  const pend = await fsGet(sa, "pending/" + body.id), src = pend || {};
+  const pend = own ? own.src : await fsGet(sa, "pending/" + body.id), src = pend || {};
   const lvl = Number(src.lvl != null ? src.lvl : body.lvl);
-  let log = null; try { log = await logDecision(sa, body.id, uid, name, dec, lvl); } catch (e) {}
+  let log = null; try { log = await logDecision(sa, body.id, uid, name, dec, lvl, own); } catch (e) {}
   let tuid = okUid(src.uid) ? String(src.uid) : okUid(body.uid) ? String(body.uid) : "";
   const by = String(src.by || body.by || "");
   if (!tuid && by) tuid = (await uidOf(sa, by)) || "";
+  const acc = tuid; if (!tuid && own) tuid = own.tuid; // a player without an account: the submission is kept for the staff
   if (log && log.was !== dec && Number.isFinite(lvl)) { // one post per decision
     const post = { s: dec, lvl, ln: oneLine(body.ln, 80), player: oneLine(src.user != null ? src.user : body.user, 30), by: name, dev: oneLine(src.dev, 30), cid: String(src.cid || "").replace(/\D/g, "").slice(0, 12), video: String(src.video != null ? src.video : body.video || "").slice(0, 500), raw: String(src.raw || "").slice(0, 500), mod: oneLine(src.mod, 40), userNotes: oneLine(src.notes, 300), notes: oneLine(body.reason, 200), privateNotes: log.pn, ts: Date.now() };
     try { await defer(postDecision(sa, bot, post, tuid, uid)); } catch (e) {}
   }
   if (!tuid) return { ok: true, skipped: "no account" };
   if (!Number.isFinite(lvl)) throw fail(400, "bad request");
-  const rec = { lvl, ln: oneLine(body.ln, 80), u: oneLine(src.user != null ? src.user : body.user, 30), v: okVideo(src.video != null ? src.video : body.video), s: dec, r: dec === "declined" ? oneLine(body.reason, 200) : "", ts: Date.now(), by: name, sts: Number(src.ts) || 0, dev: oneLine(src.dev, 30), mod: oneLine(src.mod, 40), cid: String(src.cid || "").replace(/\D/g, "").slice(0, 12), raw: /^https?:\/\//.test(String(src.raw || "")) ? String(src.raw).slice(0, 300) : "", n: oneLine(src.notes, 300) };
+  const rec = { lvl, ln: oneLine(body.ln, 80), u: oneLine(src.user != null ? src.user : body.user, 30), v: okVideo(src.video != null ? src.video : body.video), s: dec, r: dec === "declined" || own ? oneLine(body.reason, 200) : "", ts: Date.now(), by: name, sts: Number(src.ts) || 0, dev: oneLine(src.dev, 30), mod: oneLine(src.mod, 40), cid: String(src.cid || "").replace(/\D/g, "").slice(0, 12), raw: /^https?:\/\//.test(String(src.raw || "")) ? String(src.raw).slice(0, 300) : "", n: oneLine(src.notes, 300) };
   if (okTime(src.ct)) rec.ct = okTime(src.ct);
   const ru = (await fsGet(sa, "recuser/" + tuid)) || {}, ents = [[["d", body.id], rec]];
   const old = Object.keys(ru.d || {}).filter((k) => k !== body.id).sort((x, y) => ((ru.d[y] || {}).ts || 0) - ((ru.d[x] || {}).ts || 0));
@@ -1013,6 +1046,7 @@ async function recDecideCore(sa, body, uid, name, defer, bot) {
     const cm = /#\/clip\/(c[a-z0-9]{11})(?![a-z0-9])/.exec(String(src.video != null ? src.video : body.video || ""));
     if (cm) { try { const cc = await fsGet(sa, "clips/" + cm[1]); if (cc && cc.o === tuid) await clipWipe(sa, cm[1], cc, cc.o); } catch (e) {} }
   }
+  if (own && !acc) return { ok: true, skipped: "no account" };
   if (dec === "accepted") { try { await defer(clanNotify(sa, rec, tuid)); } catch (e) {} }
   const was = ru.d && ru.d[body.id];
   if (!was || was.s !== dec) { try { await defer(dmDecision(sa, token, tuid, body.id, rec)); } catch (e) {} } // one DM per decision
@@ -1049,6 +1083,19 @@ function lvlInfoPub(d, staffView) {
   if (!staffView) { u.forEach((x) => { delete x.bn; }); n.forEach((x) => { delete x.bn; }); }
   return { updates: u, notes: n };
 }
+
+// a change to the list: written to the activity log, posted on Discord and in the site's news
+async function auditPost(c, act, w, n, more) {
+  await modLog(c.sa, c.name, act, w, n, more);
+  if (!DC_POST[act]) return;
+  await discordPost(c.env, act, tidy(w, 30), tidy(n, 80));
+  try {
+    const ts = Date.now(), line = luLine(act, tidy(w, 30), tidy(n, 80));
+    await fsSet(c.sa, "chat/main/m/" + mkId(), [[["k"], "lu"], [["act"], act], [["w"], tidy(w, 30)], [["n"], tidy(n, 80)], [["text"], line], [["from"], "list"], [["name"], "The Timmylist"], [["ts"], ts]]);
+    await fsSet(c.sa, "chatmeta/main", [[["ts"], ts], [["last"], line.slice(0, 60)], [["name"], "The Timmylist"], [["from"], "list"]]);
+  } catch (e) {}
+}
+const STAFF_ACT = staffActions({ fail, fsReplace, fsPage, fsGet, fsSet, fsList, fsDelete, fsSaveAll, fsEdit, oneLine, okVideo, okTime, okUid, okPid, uidOf, userName, isAdmin, isOwnerUid, ownerUid, rolesDoc, rolesChanged: () => { ROLES.t = 0; }, modLog, auditPost, banLog, recDecideCore, bellAdd, discordIdOf, supporters, inPrio, mkId, sid, rate, slugOf, lvlInfoPub, LINKS, PERMS: STAFF_PERM_IDS, clansChanged: () => { CL.t = 0; CL.v = null; }, adminsChanged: (u) => ADM.delete(u), namesChanged: (u) => NAMES.delete(u), readUnranked, unrankedChanged, MODLOG_KEEP });
 
 const REMOVED = new Set(("dcSay presence online clipGet lvcList progLevel progGet chalGet pollGet sugGet clipList vote inbox msgs send quiet disSet schedSet schedRun wpSet wpGet react img del edit pin search report block notes "
   + "progDel chalPost chalDel pollVote pollEnd sugAdd sugVote sugPromote sugDel frFeed frHide frOnline frList frRemove frReq frAccept frDecline frCancel clipNew clipPut clipDone clipMine clipDel clipLike clipCm clipCmDel lvcDel clipReport "
@@ -1174,7 +1221,7 @@ export async function onRequestPost(context) {
       const ip = request.headers.get("cf-connecting-ip") || "local";
       if (!rate(ip, "profget", 120, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
       const pu = await uidOf(sa, oneLine(body.u, 20));
-      if (!pu) return json({ ok: true, bio: "", pin: null, ph: 1 }); // nobody has claimed this name yet
+      if (!pu) return json({ ok: true, bio: String((((await loadModel(env, new URL(request.url).origin).catch(() => null)) || {}).people || {})[String(body.u || "").trim().toLowerCase()]?.bio || ""), pin: null, ph: 1 }); // nobody has claimed this name yet
       const d = (await fsGet(sa, "profx/" + pu)) || {};
       let pin = null;
       if (okClip(d.pin)) { const c = await fsGet(sa, "clips/" + d.pin); if (c && c.st === "ok" && c.o === pu) pin = { id: d.pin, by: String(c.on || ""), ts: c.ts || 0, dur: c.dur || 0, lv: String(c.lv || ""), p: c.p || "", likes: clipLikes(c), cn: c.cn || 0 }; }
@@ -1309,8 +1356,8 @@ export async function onRequestPost(context) {
     }
     // ---------- v455: are submissions open? and a level's updates + notes (anyone can look) ----------
     if (a === "subOpen") {
-      const sw = (await fsGet(sa, "staff/switch")) || {};
-      return json({ ok: true, open: sw.open !== false, why: sw.open === false ? String(sw.why || "") : "" });
+      const sw = (await fsGet(sa, "staff/switch")) || {}, open = (k) => (sw[k] === undefined ? sw.open : sw[k]) !== false, on = open(body.list === "platformer" ? "op" : "oc");
+      return json({ ok: true, open: on, classic: open("oc"), platformer: open("op"), why: on ? "" : String(sw.why || "") });
     }
     if (a === "lvlInfo") {
       const lv = String(body.lv == null ? "" : body.lv);
@@ -1352,7 +1399,13 @@ export async function onRequestPost(context) {
       OWNSYNC.add(uid);
       try { if (!(await fsGet(sa, "admins/" + uid))) await fsSet(sa, "admins/" + uid, [[["n"], name], [["t"], Date.now()], [["owner"], true]]); } catch (e) { OWNSYNC.delete(uid); }
     }
-    if (a === "adminCheck") return json({ ok: true, admin, owner: await isOwnerUid(sa, uid) });
+    // ---------- the admin panel (functions/_lib/staff.js) ----------
+    if (/^ad[A-Z]/.test(String(a || "")) && Object.prototype.hasOwnProperty.call(STAFF_ACT, a)) {
+      const st = await staffOf(sa, uid, admin); if (!admin && !st.perms.size) return json({ error: "forbidden", message: "You don't have permission to do that." }, 403);
+      const c = { sa, env, origin: new URL(request.url).origin, uid, name, admin, st, body, defer, need: (p) => needPerm(st, p) }; c.bot = { token: env.DISCORD_BOT_TOKEN, env, origin: c.origin };
+      return json(Object.assign({ ok: true }, await STAFF_ACT[a](c)));
+    }
+    if (a === "adminCheck") return json({ ok: true, admin, owner: await isOwnerUid(sa, uid), perms: admin ? [] : [...(await staffOf(sa, uid, false)).perms] });
     // v503: player flags from the admin panel are saved here (server side), so they stick no matter what the browser's database rules allow
     if (a === "flagsSet") {
       if (!admin) return json({ error: "forbidden", message: "Only admins can change flags." }, 403);
@@ -1533,7 +1586,7 @@ export async function onRequestPost(context) {
       if (a === "subSet") {
         needPerm(st, "submission_status_manage");
         const open = !!body.open, why = open ? "" : lim(body.why, 200), t = Date.now();
-        await fsSet(sa, "staff/switch", [[["open"], open], [["why"], why], [["by"], uid], [["bn"], name], [["at"], t], [["log", String(t)], { o: open, bn: name, w: why, t }]]);
+        await fsSet(sa, "staff/switch", [[["open"], open], [["oc"], open], [["op"], open], [["why"], why], [["by"], uid], [["bn"], name], [["at"], t], [["log", String(t)], { o: open, bn: name, w: why, t }]]);
         return json({ ok: true, open, why });
       }
 
@@ -2792,7 +2845,7 @@ export async function onRequestPost(context) {
       const sup = body.lite ? new Set() : await supporters(sa), pri = allPend.filter((p) => inPrio(sup, p)), reg = allPend.filter((p) => !inPrio(sup, p));
       const queue = { total: reg.length, raw: reg.filter(hasRaw).length, priority: pri.length, praw: pri.filter(hasRaw).length };
       const posOf = {}; for (const l of [pri, reg]) l.forEach((p, i) => { posOf[p._id] = i + 1; });
-      const waiting = allPend.filter((p) => p.uid === uid && !(ru.d && ru.d[p._id])).map((p) => ({ id: p._id, lvl: Number(p.lvl), ln: "", u: String(p.user || "").slice(0, 30), v: okVideo(p.video), s: "pending", qs: ["claimed", "consider", "review"].includes((qq[p._id] || {}).s) ? qq[p._id].s : "", r: "", ts: Number(p.ts) || 0, dev: oneLine(p.dev, 30), mod: oneLine(p.mod, 40), cid: String(p.cid || "").replace(/\D/g, "").slice(0, 12), raw: /^https?:\/\//.test(String(p.raw || "")) ? String(p.raw).slice(0, 300) : "", n: oneLine(p.notes, 300), ps: String(p.prevS || ""), pr: oneLine(p.prevR, 200), pt: Number(p.prevT) || 0, pst: Number(p.prevSt) || 0, pn: oneLine(p.prevN, 300), ed: Number(p.ed) || 0, qp: posOf[p._id] || 0, pq: inPrio(sup, p) ? 1 : 0, ct: okTime(p.ct), lk: p.lk ? 1 : 0 }));
+      const waiting = allPend.filter((p) => p.uid === uid && !(ru.d && ru.d[p._id])).map((p) => ({ id: p._id, lvl: Number(p.lvl), ln: "", u: String(p.user || "").slice(0, 30), v: okVideo(p.video), s: "pending", qs: ["claimed", "consider", "review", "copy"].includes((qq[p._id] || {}).s) ? qq[p._id].s : "", r: oneLine((qq[p._id] || {}).rn, 200), qt: Number((qq[p._id] || {}).at) || 0, ts: Number(p.ts) || 0, dev: oneLine(p.dev, 30), mod: oneLine(p.mod, 40), cid: String(p.cid || "").replace(/\D/g, "").slice(0, 12), raw: /^https?:\/\//.test(String(p.raw || "")) ? String(p.raw).slice(0, 300) : "", n: oneLine(p.notes, 300), ps: String(p.prevS || ""), pr: oneLine(p.prevR, 200), pt: Number(p.prevT) || 0, pst: Number(p.prevSt) || 0, pn: oneLine(p.prevN, 300), ed: Number(p.ed) || 0, qp: posOf[p._id] || 0, pq: inPrio(sup, p) ? 1 : 0, ct: okTime(p.ct), lk: p.lk ? 1 : 0 }));
       const unseen = done.filter((i) => (i.ts || 0) > seen).length;
       if (body.mark) await fsSet(sa, "recuser/" + uid, [[["seen"], Date.now()]]);
       const items = done.concat(waiting).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, REC_KEEP);
@@ -2893,7 +2946,7 @@ export async function onRequestPost(context) {
       return json({ ok: true, names: [...out.values()].sort((p, q) => p.n.toLowerCase().localeCompare(q.n.toLowerCase())) });
     }
     if (a === "nameSet") {
-      if (!admin) return json({ error: "forbidden", message: "Admins only." }, 403);
+      if (!admin && !(await staffOf(sa, uid, admin)).perms.has("user_modify")) return json({ error: "forbidden", message: "Admins only." }, 403);
       if (!rate(uid, "nameset", 10, 60000)) return json({ error: "slow", message: "Slow down a little." }, 429);
       const from0 = oneLine(body.from, 40).trim(), to = String(body.to || "").trim(), f = from0.toLowerCase(), t = to.toLowerCase(), bad = (message, code = 400) => json({ error: "name", message }, code);
       if (!from0 || !to) return bad("Pick a player and enter a new name.");

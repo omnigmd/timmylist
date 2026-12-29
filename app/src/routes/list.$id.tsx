@@ -4,7 +4,7 @@ import { NotFound } from "../components/NotFound";
 import { ScrollArea } from "../components/ui/scroll";
 import { VideoPlayer } from "../components/VideoPlayer";
 import { PartnerDialog } from "../components/PartnerDialog";
-import { tagDescription } from "../lib/tags";
+import { tagDescription, useTags } from "../lib/tags";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { keepList, pageNo, text, useUrl } from "../lib/url";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -89,7 +89,9 @@ function Copies({ copies, onClose }: { copies: NonNullable<LevelDetails["custom_
           <button key={String(c.id)} type="button" onClick={() => { if (!banned(c)) copy(String(c.id)); }} className={cn("max-w-xs w-full rounded-xl border p-2 transition-colors bg-background-light", !banned(c) && "hover:bg-background-darker cursor-pointer")}>
             <div className="flex justify-between items-center mb-2 gap-2">
               <div className="flex items-center gap-2">
-                <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className={cn("group rounded-sm px-2 py-1 font-medium uppercase", COPY_TAG[(c.type || "").replace(/\W/g, "").toLowerCase()] ?? "bg-gray-500/20 text-gray-500 border-gray-500")}><p>{(c.type || "Unknown").replace(/([a-z])([A-Z])/g, "$1 $2")}</p></div></div>
+                {(c.type || "Unknown").split(/\s*[,/]\s*/).filter(Boolean).map((t) => (
+                  <div key={t} className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]"><div className={cn("group rounded-sm px-2 py-1 font-medium uppercase", COPY_TAG[t.replace(/\W/g, "").toLowerCase()] ?? "bg-gray-500/20 text-gray-500 border-gray-500")}><p>{t.replace(/([a-z])([A-Z])/g, "$1 $2")}</p></div></div>
+                ))}
               </div>
             </div>
             <div className="flex justify-between items-center">
@@ -271,6 +273,7 @@ function Records({ level }: { level: LevelDetails }) {
 function LevelPage() {
   const { level, changes, all } = Route.useLoaderData();
   usePageBackground(level.thumbnail);
+  const allTags = useTags(!!level.platformer);
   const copies = level.custom_copies || [], listed = copies.filter((c) => c.published !== false), allowed = listed.filter((c) => c.status !== "Banned").length;
   const idl = useIdl(!!level.legacy && !level.platformer).find((l) => l.name === level.name), idlPos = idl ? (level.legacy ? idl.position : idl.formerRank) ?? -1 : -1;
   // AREDL: a level without an NLW tier shows its estimated placement while it is pending, and no box at all once it is placed
@@ -316,7 +319,7 @@ function LevelPage() {
                     {level.tags.length > 0 && (
                       <div className="inline-flex flex-row flex-wrap items-center gap-2 clamp-[text-xs-base-clamp]">
                         {level.tags.map((t) => (
-                          <TagTip key={t} text={tagDescription(t, !!level.platformer)}>
+                          <TagTip key={t} text={tagDescription(allTags, t)}>
                             <div role="button" tabIndex={0} onClick={() => tagFilter(t)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tagFilter(t); } }} className="group bg-background-light cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors border border-secondary-light text-secondary-foreground clamp-[text-sm-lg-clamp] lg:text-md rounded-lg px-2 py-0.5">
                               <p>{t}</p>
                             </div>

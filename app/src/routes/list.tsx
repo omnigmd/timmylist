@@ -1,6 +1,6 @@
 import { TagsSelector } from "../components/TagsSelector";
 import { Separator } from "../components/ui/separator";
-import { tagsFor } from "../lib/tags";
+import { useTags } from "../lib/tags";
 import { NumberInput } from "../components/ui/input";
 import { ScrollArea } from "../components/ui/scroll";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -68,7 +68,7 @@ function ListSettings({ value, view, platformer, onApply, onReset, onClose }: { 
   const [v, setV] = useState<View>(view);
   const f = o.filters, set = (p: Partial<Search["filters"]>) => setO({ ...o, filters: { ...f, ...p } });
   const put = (k: (typeof RANGES)[number], side: "min" | "max", n: number | null) => set({ ranges: { ...f.ranges, [k]: { ...f.ranges[k], [side]: n ?? undefined } } });
-  const H = "clamp-[text-lg-xl-clamp] font-semibold mb-2";
+  const H = "clamp-[text-lg-xl-clamp] font-semibold mb-2", tags = useTags(platformer);
   return (
     <Dialog title="List Search Settings" sub="Sort, filter, and display options for levels shown on the list." onClose={onClose} footerClass="mb-1"
       footer={<>
@@ -124,7 +124,7 @@ function ListSettings({ value, view, platformer, onApply, onReset, onClose }: { 
         </div>
         <div className="md:col-span-2">
           <h3 className={H}>Tags</h3>
-          <TagsSelector tags={tagsFor(platformer)} states={f.tags} onChange={(tags) => set({ tags })} />
+          <TagsSelector tags={tags} states={f.tags} onChange={(t) => set({ tags: t })} />
         </div>
       </div>
     </Dialog>

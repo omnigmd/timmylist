@@ -45,7 +45,7 @@ export function planMerge({ M, docs, from, to, by, now, newId, rename }) {
   for (const r of (M.ALL || M.BASE).filter((x) => low(x.user) === f)) {
     const have = mine.get(r.lvl);
     if (!have || (!okV(have.video) && okV(r.video))) {
-      const e = [[["lvl"], r.lvl], [["user"], to], [["video"], okV(r.video) ? r.video : ""], [["ts"], now + 1], [["by"], by], [["mg"], from]];
+      const e = [[["lvl"], r.lvl], [["user"], to], [["video"], okV(r.video) ? r.video : ""], [["ts"], now + 1], [["by"], by], [["mg"], from], ...(r.dev === "Mobile" ? [[["dev"], "Mobile"]] : []), ...(+r.ct > 0 ? [[["ct"], +r.ct]] : []), ...(r.hv ? [[["hv"], true]] : [])];
       if (!have) e.push(+r.at > 0 ? [["at"], +r.at] : [["nd"], true]); // nd: the date isn't known, don't use today's
       W.push(["approved/" + newId(), e]); mine.set(r.lvl, r);
     }
@@ -67,6 +67,8 @@ export function planMerge({ M, docs, from, to, by, now, newId, rename }) {
     for (const x of Object.keys(p)) L.push([[at, k, x], p[x]]);
   }
   if (L.length) W.push(["approved/cfg_levels", [[["cfg"], "levels"], ...L, [["ts"], now]]]);
+  // a placeholder made by the staff: the new name keeps it, a merge ends it
+  if (M.people && M.people[f]) W.push(["approved/cfg_people", [...(rename ? [[["names", t], Object.assign({}, M.people[f], { n: to })]] : []), ...(same ? [] : [[["names", f], undefined]]), [["ts"], now]]]);
   // upcoming levels
   const soon = arr(docs.soon && docs.soon.soon);
   if (soon.some((x) => x && low(x.by) === f)) W.push(["approved/cfg_soon", [[["soon"], soon.map((x) => (x && low(x.by) === f ? Object.assign({}, x, { by: to }) : x))], [["ts"], now]]]);

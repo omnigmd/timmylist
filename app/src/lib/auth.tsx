@@ -15,6 +15,10 @@ export type AuthState = {
   user: User | null;
   profile: Prof | null;
   isAdmin: boolean;
+  /** what your staff roles let you do; admins can do everything */
+  perms: string[];
+  /** opens the admin panel: an admin, or someone with a staff role */
+  isStaff: boolean;
   needsName: boolean;
   error: string;
   db: Firestore | null;
@@ -41,7 +45,7 @@ const BUFFER_BEFORE_REFRESH = 20_000;
 const Ctx = createContext<AuthState | null>(null);
 // The account you were last logged in with. The login itself is kept by Firebase; this only means the header can show you
 // straight away, and a profile that fails to load never makes you look logged out.
-type Me = { uid: string; prof: Prof; admin: boolean };
+type Me = { uid: string; prof: Prof; admin: boolean; perms?: string[] };
 const ME = "tml-me";
 const readMe = (): Me | null => { try { const m = JSON.parse(localStorage.getItem(ME) || "null"); return m && m.uid && m.prof?.username ? m : null; } catch { return null; } };
 const keepMe = (m: Me | null) => { try { if (m) localStorage.setItem(ME, JSON.stringify(m)); else localStorage.removeItem(ME); } catch { /* ignore */ } };
@@ -96,6 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Prof | null>(null);
   const [isAdmin, setAdmin] = useState(false);
+  const [perms, setPerms] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
 
@@ -114,7 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadUser = (u: User, db: Firestore): Promise<void> => {
     if (inflight.current?.uid === u.uid) return inflight.current.p;
     const p = (async () => {
-      let prof: Prof | null = null, adm = false, read = false;
+      let prof: Prof | null = null, adm = false, may: string[] = [], read = false;
       try {
         const F = await import("firebase/firestore");
         const d = await F.getDoc(F.doc(db, "users/" + u.uid));
@@ -127,13 +132,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!adm && prof) {
           const t = await u.getIdToken();
           const j = await fetch("/api/social", { method: "POST", headers: { "content-type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ a: "adminCheck" }) }).then((r) => r.json()).catch(() => ({}));
-          adm = !!j?.admin;
+          adm = !!j?.admin; may = Array.isArray(j?.perms) ? j.perms : [];
         }
       } finally {
         inflight.current = null;
         const exp = await u.getIdTokenResult().then((r) => new Date(r.expirationTime).getTime()).catch(() => 0);
         const old = readMe();
-        if (!read && old?.uid === u.uid) { prof = old.prof; adm = old.admin; }
+        if (!read && old?.uid === u.uid) { prof = old.prof; adm = old.admin; may = old.perms || []; }
         if (!prof && claimed.current?.uid === u.uid) prof = claimed.current.prof;
         if (read && prof) {
           const g = u.providerData.find((x) => x.providerId === "google.com"), last = readLast();
@@ -144,8 +149,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (want && want !== u.uid) { const n = prof.username; import("../components/Toaster").then(({ toast }) => toast("You are logged in as " + n + ", as that is the account you used on " + site + ". Switch accounts on " + site + " to login with another one.", "info")); }
           expect(""); how.current = null;
         }
-        if (read) keepMe(prof ? { uid: u.uid, prof, admin: adm } : null);
-        setUser(u); setProfile(prof); setNoName(read && !prof && !creating.current); setAdmin(adm); setExpires(exp);
+        if (read) keepMe(prof ? { uid: u.uid, prof, admin: adm, perms: may } : null);
+        setUser(u); setProfile(prof); setNoName(read && !prof && !creating.current); setAdmin(adm); setPerms(may); setExpires(exp);
       }
     })();
     inflight.current = { uid: u.uid, p };
@@ -179,7 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setFb({ app, auth, db });
       off = A.onAuthStateChanged(auth, async (u) => {
         clearTimeout(again);
-        if (!u) { keepMe(null); setRemembered(null); setNoName(false); setUser(null); setProfile(null); setAdmin(false); setExpires(0); setReady(true); return; }
+        if (!u) { keepMe(null); setRemembered(null); setNoName(false); setUser(null); setProfile(null); setAdmin(false); setPerms([]); setExpires(0); setReady(true); return; }
         // couldn't read the profile (offline, or the site is just updating): stay logged in and try again
         const load = () => loadUser(u, db).catch(() => { if (!gone && auth.currentUser?.uid === u.uid) again = window.setTimeout(load, 10_000); });
         await load();
@@ -218,7 +223,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     const token = async () => (user ? user.getIdToken() : "");
     return {
-      ready, user, profile, isAdmin, error, db: fb?.db ?? null,
+      ready, user, profile, isAdmin, perms, isStaff: isAdmin || perms.length > 0, error, db: fb?.db ?? null,
       remembered,
       needsName: !!user && ready && noName && !profile,
       google: () => { expect(""); return google(); },
@@ -312,12 +317,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!r.ok && j) j.ok = false; // refusals come as { error, message }: never mistake one for a success
         // only something that was saved makes the cached pages out of date; plain reads must not touch them
         const o = body as Record<string, unknown>;
-        const reads = /^(profGet|myRecords|mine|unranked|mergeMine|mySet|lvlInfo|notifs?|queueCount|subOpen)$/.test(a) || (a === "bell" && !o.clear) || (a === "clanLead" && o.op === "mine");
+        const reads = /^(profGet|myRecords|mine|unranked|mergeMine|mySet|lvlInfo|notifs?|queueCount|subOpen|adGet[A-Z]\w*)$/.test(a) || (a === "bell" && !o.clear) || (a === "clanLead" && o.op === "mine");
         if (j && j.ok && !reads) clearReads();
         return j;
       },
     };
-  }, [ready, user, profile, isAdmin, error, fb, remembered, noName, version]);
+  }, [ready, user, profile, isAdmin, perms, error, fb, remembered, noName, version]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

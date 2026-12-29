@@ -1,6 +1,6 @@
 import { TagsSelector } from "../components/TagsSelector";
 import { Button } from "../components/ui/button";
-import { tagsFor, type Tag } from "../lib/tags";
+import { useTags, type Tag } from "../lib/tags";
 import { NumberInput } from "../components/ui/input";
 import { ScrollArea } from "../components/ui/scroll";
 import { Box, CloseButton, Dialog, Radios, SortArrow } from "../components/SettingsDialog";
@@ -170,7 +170,7 @@ function Wheel() {
     }
     setKept(search);
   }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [filter, setFilter] = useState(false);
+  const [filter, setFilter] = useState(false), tags = useTags();
   const [spinning, setSpinning] = useState(false);
   const [round, setRound] = useState(false); // from the spin until the result window closes; the list is locked meanwhile
   const [winner, setWinner] = useState<Level | null>(null);
@@ -256,7 +256,7 @@ function Wheel() {
                 <div className="flex items-center gap-3">
                   <SearchBar value={search.search} onChange={(v) => { go(() => ({ search: v })); setPage(1); }} />
                   <button type="button" className="contents" aria-label="Filters" onClick={() => setFilter(true)}><Funnel className={"w-8 h-8 text-secondary-light hover:text-secondary-foreground cursor-pointer transition-colors"} /></button>
-                  {filter && <WheelSettings value={search} tags={tagsFor(false)} onApply={(o) => { go(() => o); setPage(1); }} onClose={() => setFilter(false)} />}
+                  {filter && <WheelSettings value={search} tags={tags} onApply={(o) => { go(() => o); setPage(1); }} onClose={() => setFilter(false)} />}
                 </div>
                 <div className="flex w-full items-center justify-end gap-3">
                   <Button type="button" size="sm" className="text-xs px-4 py-2" onClick={() => setSel((s) => shuffle([...s, ...shown.filter((l) => !s.some((x) => x.level === String(l.id))).map((l) => ({ level: String(l.id), weight: 1 }))]))}>Select All</Button>

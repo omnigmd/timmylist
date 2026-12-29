@@ -4,6 +4,7 @@
 import { readDb, shared, docObj, timed } from "./store.js";
 import { SNAPSHOT } from "./snapshot.js";
 import { COUNTRIES, OTHERS } from "./countries.js";
+import { TAGS } from "./tags.js";
 export const SITE = "https://www.timmylist.org";
 export const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const lower = (s) => String(s == null ? "" : s).toLowerCase();
@@ -104,20 +105,26 @@ function build(pg, docs, aredl) {
   let changelog = Array.isArray(st.changelog) ? st.changelog.slice() : [], team = Array.isArray(st.team) ? st.team : [], avatars = Object.assign({}, st.avatars || {}), grants = {}, bounties = [];
   let soon = Array.isArray(st.soon) ? st.soon : [];
   let packs = Array.isArray(st.packs) ? st.packs : null, clans = Array.isArray(st.clans) ? st.clans : null, players = st.players || {};
+  let tags = TAGS, addedKeys = new Set(), people = {}, removed = [], levelsTs = 0;
+  const IDMAP = {}; // IDs levels had before
   let online = false, teamTs = 0, bans = {}, until = Date.now() + 3600e3;
   const decos = {};
   if (docs) {
     const ds = Object.values(docs.approved).map((o) => Object.assign({}, o)).sort((a, b) => (a.ts || 0) - (b.ts || 0));
     const cfg = {}; for (const o of ds) if (o.cfg && o.cfg !== "img") cfg[o.cfg] = JSON.parse(JSON.stringify(o).replace(/"Omnicost"/g, '"omni"')); // v482: Omnicost is now omni
-    const IDMAP = {}, mapId = (x) => (Object.prototype.hasOwnProperty.call(IDMAP, x) ? IDMAP[x] : x);
+    const mapId = (x) => (Object.prototype.hasOwnProperty.call(IDMAP, x) ? IDMAP[x] : x);
     const byKey = (k) => LEVELS.find((l) => String(l._k) === String(k)) || null;
     const lv = (id) => LEVELS.find((l) => l.id === id) || null;
     if (cfg.levels) {
-      const c = cfg.levels, gone = [];
-      for (const k of c.removed || []) { const l = byKey(k); if (l) { gone.push(l.id); LEVELS.splice(LEVELS.indexOf(l), 1); } }
+      const c = cfg.levels, gone = [], info = c.gone || {}, idNow = (k) => (c.idmap || {})[k] || +k; addedKeys = new Set(Object.keys(c.added || {}).map(String)); levelsTs = +c.ts || 0;
+      for (const k of c.removed || []) { const l = byKey(k); if (l) { gone.push(l.id); LEVELS.splice(LEVELS.indexOf(l), 1); removed.push(Object.assign({}, l, (c.patch || {})[k], { _k: +k, id: idNow(k) })); } }
+      for (const k of Object.keys(info)) if (info[k] && info[k].lv) removed.push(Object.assign({}, info[k].lv, { _k: +k, id: idNow(k) })); // removed by staff, kept so they can be put back
+      removed = removed.map((l) => Object.assign(l, { goneAt: +(info[l._k] || {}).at || 0, goneBy: String((info[l._k] || {}).by || "") }));
       for (const k of Object.keys(c.added || {})) { if (byKey(k)) continue; const o = Object.assign({}, c.added[k]); o._k = +k; o.id = +k; o.creators = o.creators || []; LEVELS.push(o); }
       for (const k of Object.keys(c.patch || {})) { const l = byKey(k); if (l) for (const f of Object.keys(c.patch[k])) l[f] = c.patch[k][f]; }
       for (const k of Object.keys(c.idmap || {})) { const l = byKey(k); if (!l) continue; IDMAP[k] = c.idmap[k]; const old = l.id; if (old !== c.idmap[k]) { l.id = c.idmap[k]; for (const r of BASE) if (r.lvl === old) r.lvl = l.id; } }
+      // an ID the level had in between (its ID was changed more than once): records saved with that one still belong to it
+      for (const o of Object.keys(c.oldids || {})) { const l = byKey(c.oldids[o]); if (l && l.id !== +o && !lv(+o)) IDMAP[o] = l.id; }
       if (gone.length) BASE = BASE.filter((r) => gone.indexOf(r.lvl) < 0);
       // tags staff saved in the level editor (a comma string, like the classic site)
       for (const l of LEVELS) if (typeof l.tagstr === "string") l.tags = l.tagstr.split(/\s*,\s*/).filter(Boolean).slice(0, 12);
@@ -132,9 +139,11 @@ function build(pg, docs, aredl) {
     if (cfg.bans && cfg.bans.names && typeof cfg.bans.names === "object") {
       // Players staff banned (Staff > Players). Someone who was put on the list team after their ban is back, so that ban is over.
       const back = new Set(team.flatMap((t) => (t && t.names) || []).map((n) => lower(n).trim()));
-      for (const k of Object.keys(cfg.bans.names)) { const b = cfg.bans.names[k] || {}; if (+b.until > Date.now()) until = Math.min(until, +b.until); if (!(back.has(lower(k)) && +(cfg.team || {}).ts > +b.t) && !(+b.until > 0 && +b.until < Date.now())) bans[lower(k)] = { name: String(b.n || k), t: +b.t || 0 }; }
+      for (const k of Object.keys(cfg.bans.names)) { const b = cfg.bans.names[k] || {}; if (+b.until > Date.now()) until = Math.min(until, +b.until); if (!(back.has(lower(k)) && !b.hold && +(cfg.team || {}).ts > +b.t) && !(+b.until > 0 && +b.until < Date.now())) bans[lower(k)] = { name: String(b.n || k), t: +b.t || 0 }; }
     }
+    if (cfg.people && cfg.people.names && typeof cfg.people.names === "object") people = cfg.people.names; // placeholder players staff made
     if (cfg.avatars && cfg.avatars.avatars) Object.assign(avatars, cfg.avatars.avatars);
+    if (cfg.tags && Array.isArray(cfg.tags.classic) && Array.isArray(cfg.tags.platformer)) tags = { classic: cfg.tags.classic, platformer: cfg.tags.platformer };
     if (cfg.badges && cfg.badges.grants && typeof cfg.badges.grants === "object") grants = cfg.badges.grants;
     if (cfg.bounties && Array.isArray(cfg.bounties.list)) bounties = cfg.bounties.list;
     if (cfg.soon && Array.isArray(cfg.soon.soon)) soon = cfg.soon.soon;
@@ -156,10 +165,13 @@ function build(pg, docs, aredl) {
       if (o.user === "__unverified") { const L = lv(o.lvl); if (L && !cfg.levels) L.unverified = !o.rm; continue; }
       if (!lv(o.lvl) || !o.user) continue;
       const u = lower(o.user), has = BASE.some((r) => r.lvl === o.lvl && lower(r.user) === u);
-      if (o.dt) { if (has && +o.at > 0) for (const r of BASE) if (r.lvl === o.lvl && lower(r.user) === u) r.at = +o.at; continue; }
+      if (o.dt) { if (has && +o.at > 0) for (const r of BASE) if (r.lvl === o.lvl && lower(r.user) === u) { r.at = +o.at; r.up = +o.ts || 0; } continue; }
       if (o.rm) { if (has) BASE = BASE.filter((r) => !(r.lvl === o.lvl && lower(r.user) === u)); }
-      else if (!has) BASE.push({ lvl: o.lvl, user: String(o.user).slice(0, 30), video: /^https?:\/\//.test(o.video || "") ? o.video : "", at: o.nd ? 0 : +(o.at || o.ts) || 0, dev: o.dev === "Mobile" ? "Mobile" : "", ct: +o.ct > 0 ? Math.round(+o.ct) : 0 });
+      else if (!has) BASE.push({ lvl: o.lvl, user: String(o.user).slice(0, 30), video: /^https?:\/\//.test(o.video || "") ? o.video : "", at: o.nd ? 0 : +(o.at || o.ts) || 0, dev: o.dev === "Mobile" ? "Mobile" : "", ct: +o.ct > 0 ? Math.round(+o.ct) : 0, cr: +o.ts || 0, up: +o.ts || 0, ...(o.hv ? { hv: true } : {}) });
       else for (const r of BASE) if (r.lvl === o.lvl && lower(r.user) === u) {
+        r.up = +o.ts || 0;
+        if (o.nv) r.video = ""; // staff took the video out
+        if (o.hv !== undefined) r.hv = !!o.hv;
         if (/^https?:\/\//.test(o.video || "")) r.video = o.video;
         if (o.dev) r.dev = o.dev === "Mobile" ? "Mobile" : "";
         if (+o.ct > 0) r.ct = Math.round(+o.ct); // a platformer time that was beaten
@@ -167,12 +179,14 @@ function build(pg, docs, aredl) {
     }
     // AREDL hides a banned player's records everywhere. A level they verified keeps its verification video. ALL still has them, for staff who rename or merge that player.
     ALL = BASE;
+    if (ALL.some((r) => r.hv)) BASE = ALL.map((r) => (r.hv ? Object.assign({}, r, { video: "" }) : r)); // "Hide Video": only the staff see it
     if (Object.keys(bans).length) BASE = BASE.filter((r) => !bans[lower(r.user)] || lower((lv(r.lvl) || {}).verifier) === lower(r.user));
   }
   // positions: the classic and the platformer list count on their own; legacy and pending (unverified) levels have none
   let n = 0, np = 0;
   LEVELS.forEach((l) => { l.rank = l.unverified || l.legacy ? 0 : isPlat(l) ? ++np : ++n; });
-  const lvById = new Map(LEVELS.map((l) => [l.id, l]));
+  const lvById = new Map(LEVELS.map((l) => [l.id, l])), byId = lvById.get.bind(lvById), hasId = lvById.has.bind(lvById);
+  lvById.get = (id) => byId(id) || (id in IDMAP ? byId(IDMAP[id]) : undefined); lvById.has = (id) => hasId(id) || (id in IDMAP && hasId(IDMAP[id])); // an ID it had before finds it too
   // Pending levels staff add under "Soon" (not finished yet, so no level ID). They are only shown in the Pending list:
   // kept apart from LEVELS so they never count for badges, verifications or the leaderboard.
   const names = new Set(LEVELS.map((l) => lower(l.name).trim())), SOON = [];
@@ -181,7 +195,7 @@ function build(pg, docs, aredl) {
     let h = 7; for (const ch of k) h = (h * 31 + ch.codePointAt(0)) % 900000000;
     SOON.push({ id: -(100000000 + h), name, verifier: String(x.by || "").trim().slice(0, 40), publisher: "", creators: [], tags: [], desc: String(x.note || "").trim().slice(0, 300), nlwe: x.est || "", unverified: true, upcoming: true, rank: 0 });
   }
-  const m = { bans, teamTs, decos, SOON, LEVELS, BASE, ALL: ALL || BASE, packs: (packs || DEFAULT_PACKS).map((k) => ({ name: k.name, tier: k.tier || "iron", color: /^#[0-9a-f]{6}$/i.test(k.color || "") ? k.color : null, desc: String(k.desc || "").slice(0, 300), levels: (k.levels || []).filter((i) => lvById.has(i)) })).filter((k) => k.name && k.levels.length), clans: (clans || DEFAULT_CLANS), players, pg, online, lvById, changelog, team, avatars, grants, bounties };
+  const m = { bans, teamTs, decos, SOON, LEVELS, BASE, ALL: ALL || BASE, packs: (packs || DEFAULT_PACKS).map((k) => ({ name: k.name, tier: k.tier || "iron", color: /^#[0-9a-f]{6}$/i.test(k.color || "") ? k.color : null, desc: String(k.desc || "").slice(0, 300), levels: [...new Set((k.levels || []).filter((i) => lvById.has(i)).map((i) => lvById.get(i).id))] })).filter((k) => k.name && k.levels.length), clans: (clans || DEFAULT_CLANS), players, pg, online, lvById, changelog, team, avatars, grants, bounties, tags, addedKeys, people, removed, levelsTs, packsRaw: packs || DEFAULT_PACKS, soonRaw: soon };
   return { v: m, until };
 }
 

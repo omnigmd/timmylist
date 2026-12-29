@@ -2,7 +2,7 @@
 // with AREDL's exact classes. Opens on click, closes on outside click / Escape / choosing an item.
 import { useState, type ReactNode } from "react";
 import { DropdownMenu } from "radix-ui";
-import { Circle } from "lucide-react";
+import { Check, Circle } from "lucide-react";
 import { cn } from "../lib/cn";
 
 export const MENU_CONTENT =
@@ -43,15 +43,29 @@ export function MenuLabel({ children }: { children: ReactNode }) {
   return <DropdownMenu.Label className="px-2 py-1.5 text-sm font-semibold">{children}</DropdownMenu.Label>;
 }
 // AREDL's radio items with a dot on the chosen one
-export function MenuRadios({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
+export function MenuRadios({ value, onChange, options, className = MENU_RADIO }: { value: string; onChange: (v: string) => void; options: { value: string; label: ReactNode }[]; className?: string }) {
   return (
     <DropdownMenu.RadioGroup value={value} onValueChange={onChange}>
       {options.map((o) => (
-        <DropdownMenu.RadioItem key={o.value} value={o.value} className={MENU_RADIO}>
+        <DropdownMenu.RadioItem key={o.value} value={o.value} className={className}>
           <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center"><DropdownMenu.ItemIndicator><Circle className="h-2 w-2 fill-current" /></DropdownMenu.ItemIndicator></span>
           {o.label}
         </DropdownMenu.RadioItem>
       ))}
     </DropdownMenu.RadioGroup>
+  );
+}
+
+/** items that can be ticked on and off; the menu stays open */
+export function MenuChecks({ value, onChange, options }: { value: string[]; onChange: (v: string[]) => void; options: { value: string; label: ReactNode }[] }) {
+  return (
+    <>
+      {options.map((o) => (
+        <DropdownMenu.CheckboxItem key={o.value} checked={value.includes(o.value)} onSelect={(e) => e.preventDefault()} onCheckedChange={() => onChange(value.includes(o.value) ? value.filter((v) => v !== o.value) : [...value, o.value])} className={MENU_RADIO}>
+          <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center"><DropdownMenu.ItemIndicator><Check className="h-4 w-4" /></DropdownMenu.ItemIndicator></span>
+          {o.label}
+        </DropdownMenu.CheckboxItem>
+      ))}
+    </>
   );
 }

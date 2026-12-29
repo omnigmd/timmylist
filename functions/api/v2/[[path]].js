@@ -384,7 +384,7 @@ export async function onRequest(ctx) {
       if (parts[2] === "badges") { if (!s && !M.LEVELS.some((l) => lower(l.verifier) === k)) return err(404, "Player not found."); return json(Object.assign({ name: s ? s.name : decodeURIComponent(parts[1]), featured_badge: B.featured(k) }, B.all(k))); }
       if (!s) {
         // nothing beaten on this list, but on the other one, made or verified a level, is in a clan, or has settings: an empty profile, like AREDL
-        const said = [...M.BASE.map((r) => r.user), ...M.LEVELS.flatMap((l) => [l.verifier, l.publisher, ...list(l.creators).map(nameOf)]), ...((X.clanOf(k) || {}).members || []).map(nameIn)].find((n) => lower(n) === k);
+        const said = [...M.BASE.map((r) => r.user), ...M.LEVELS.flatMap((l) => [l.verifier, l.publisher, ...list(l.creators).map(nameOf)]), ...((X.clanOf(k) || {}).members || []).map(nameIn), ...Object.values(M.people || {}).map((p) => p.n)].find((n) => lower(n) === k);
         const known = !!said || !!M.players[k] || !!M.bans[k]; if (!known && !mine) return err(404, "Player not found."); return json({ ...extra, name: said || (M.bans[k] || {}).name || decodeURIComponent(parts[1]), account_status: X.status(k), discord_avatar_decoration: decoOf(M, k), rank: null, total_points: 0, level_points: 0, pack_points: 0, extremes: 0, verifications: 0, hardest: null, clan: ((c) => (c ? { tag: c.tag || null, name: c.name || null } : null))(X.clanOf(k)), ranks: null, records: [], packs: [], created: createdBy(X, k), country: X.cc(k), country_name: countryName(M, X.cc(k)), featured_badge: B.featured(k) }, 200, mine ? priv : {}); }
       return json(Object.assign(userOut(X, s, true), { featured_badge: B.featured(s.name) }, extra), 200, mine ? priv : {});
     }
@@ -409,8 +409,8 @@ export async function onRequest(ctx) {
     case "tags": {
       // AREDL's level tags for one list (?list=classic or platformer): name, description and category, in AREDL's order
       const pl = String(url.searchParams.get("list") || parts[1] || "").toLowerCase() === "platformer";
-      const out = (pl ? TAGS.platformer : TAGS.classic).map((t) => ({ id: t.name, list_id: pl ? "platformer" : "classic", name: t.name, description: t.description, category: t.category }));
-      return new Response(JSON.stringify(out), { headers: { "content-type": "application/json", "cache-control": "public, max-age=3600", "access-control-allow-origin": "*" } });
+      const own = M.tags !== TAGS, out = (pl ? M.tags.platformer : M.tags.classic).map((t) => ({ id: t.name, list_id: pl ? "platformer" : "classic", name: t.name, description: t.description, category: t.category }));
+      return new Response(JSON.stringify(out), { headers: { "content-type": "application/json", "cache-control": "public, max-age=" + (own ? 60 : 3600), "access-control-allow-origin": "*" } });
     }
     case "decorations":
       // Discord avatar decorations of players who linked Discord: { player name (lowercase): picture URL }

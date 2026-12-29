@@ -201,7 +201,7 @@ export function Header() {
   const path = mounted ? loc : "/";
   // AREDL: a link is lit when the page is in its part of the site
   const isActive = (to: LinkProps) => String(to.to).split("/")[1] === path.split("/")[1];
-  const nav = NAV.filter((n) => n.type === "group" || !n.staff || A.isAdmin);
+  const nav = NAV.filter((n) => n.type === "group" || !n.staff || A.isStaff);
   // LOGIN opens the login page, which comes back to the page you were on
   const login = { to: "/login", search: path === "/login" ? true : path === "/" ? {} : { redirectTo: href } } as LinkProps;
   const account: Leaf[] = me ? [

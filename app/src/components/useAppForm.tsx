@@ -14,18 +14,18 @@ import { CloseButton, Dialog, Toggle } from "./SettingsDialog";
 import { Button } from "./ui/button";
 import { Input, NumberInput, Textarea } from "./ui/input";
 
-const { fieldContext, formContext, useFieldContext, useFormContext } = createFormHookContexts();
+export const { fieldContext, formContext, useFieldContext, useFormContext } = createFormHookContexts();
 
 const FieldsDisabled = createContext(false);
 /** greys out every field, and the button, inside it */
 export const FieldsDisabledProvider = FieldsDisabled.Provider;
-const useFieldsDisabled = () => useContext(FieldsDisabled);
+export const useFieldsDisabled = () => useContext(FieldsDisabled);
 
-const DISABLED = "opacity-50 cursor-not-allowed";
+export const DISABLED = "opacity-50 cursor-not-allowed";
 
-type WrapperProps = { label?: ReactNode; labelNotes?: ReactNode; required?: boolean; showErrorsEvenIfUntouched?: boolean; hideLabelAndErrors?: boolean; wrapperClassname?: string };
+export type WrapperProps = { label?: ReactNode; labelNotes?: ReactNode; required?: boolean; showErrorsEvenIfUntouched?: boolean; hideLabelAndErrors?: boolean; wrapperClassname?: string };
 /** a field with its label above it. Once you have changed the field and something is wrong with it, the label turns red with a question mark that tells what. */
-function FieldWrapper({ label, labelNotes, required, children, showErrorsEvenIfUntouched = false, hideLabelAndErrors = false, wrapperClassname }: WrapperProps & { children: ReactNode }) {
+export function FieldWrapper({ label, labelNotes, required, children, showErrorsEvenIfUntouched = false, hideLabelAndErrors = false, wrapperClassname }: WrapperProps & { children: ReactNode }) {
   const field = useFieldContext(), meta = useStore(field.store, (s) => s.meta);
   const errors = !hideLabelAndErrors && (showErrorsEvenIfUntouched || meta.isTouched) && !meta.isValid ? (meta.errors as (string | { message?: string } | undefined)[]) : null;
   // a form can check on change and on submit; the same message from both is listed once
@@ -57,7 +57,7 @@ function FieldWrapper({ label, labelNotes, required, children, showErrorsEvenIfU
 }
 
 /** the box of a field that opens a menu or a window, with an arrow that turns while it is open */
-const InteractableDataWrapper = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement> & { open?: boolean; disabled?: boolean }>(({ children, open, disabled, className, ...props }, ref) => (
+export const InteractableDataWrapper = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement> & { open?: boolean; disabled?: boolean }>(({ children, open, disabled, className, ...props }, ref) => (
   <div
     ref={ref}
     aria-disabled={disabled || undefined}
@@ -70,9 +70,9 @@ const InteractableDataWrapper = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDi
 ));
 InteractableDataWrapper.displayName = "InteractableDataWrapper";
 /** lets the keyboard open what a click opens */
-const press = (open: () => void) => ({ role: "button", tabIndex: 0, onClick: open, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } });
+export const press = (open: () => void) => ({ role: "button", tabIndex: 0, onClick: open, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } });
 
-type InputProps = WrapperProps & { placeholder?: string; classname?: string };
+export type InputProps = WrapperProps & { placeholder?: string; classname?: string };
 
 function TextField({ placeholder, classname, autoComplete, ...wrapper }: InputProps & { autoComplete?: string }) {
   const field = useFieldContext<string | null>(), disabled = useFieldsDisabled();
@@ -140,7 +140,7 @@ function SearchField({ searchClassName, searchInputClassName, ...wrapper }: Wrap
   );
 }
 
-type DropdownProps = WrapperProps & { placeholder: string; classname?: string; allowNull?: boolean; dropdownOpen?: boolean; setDropdownOpen?: (open: boolean) => void; preventCloseAutoFocus?: boolean };
+export type DropdownProps = WrapperProps & { placeholder: string; classname?: string; allowNull?: boolean; dropdownOpen?: boolean; setDropdownOpen?: (open: boolean) => void; preventCloseAutoFocus?: boolean };
 /** what DropdownField and DropdownBooleanField share: the box with the chosen name, and the menu under it */
 function FieldMenu({ text, chosen, value, options, onChange, classname, dropdownOpen, setDropdownOpen, preventCloseAutoFocus }: Pick<DropdownProps, "classname" | "dropdownOpen" | "setDropdownOpen" | "preventCloseAutoFocus"> & { text: string; chosen: boolean; value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }) {
   const field = useFieldContext(), disabled = useFieldsDisabled();
@@ -154,12 +154,12 @@ function FieldMenu({ text, chosen, value, options, onChange, classname, dropdown
     </Dropdown>
   );
 }
-function DropdownField({ options, optionsDisplay, placeholder, classname, allowNull = false, dropdownOpen, setDropdownOpen, preventCloseAutoFocus, ...wrapper }: DropdownProps & { options: string[]; optionsDisplay?: string[] }) {
-  const field = useFieldContext<string | null>(), names = optionsDisplay ?? options, at = options.indexOf(field.state.value ?? "");
+function DropdownField({ options, optionsDisplay, placeholder, classname, allowNull = false, dropdownOpen, setDropdownOpen, preventCloseAutoFocus, ...wrapper }: DropdownProps & { options: (string | number)[]; optionsDisplay?: string[] }) {
+  const field = useFieldContext<string | number | null>(), names = optionsDisplay ?? options.map(String), at = options.indexOf(field.state.value ?? "");
   return (
     <FieldWrapper {...wrapper}>
-      <FieldMenu text={at >= 0 ? names[at] : placeholder} chosen={!!field.state.value} value={field.state.value ?? ""} onChange={(v) => field.handleChange(v || null)}
-        options={[...(allowNull ? [{ value: "", label: placeholder }] : []), ...options.map((value, i) => ({ value, label: names[i] }))]} {...{ classname, dropdownOpen, setDropdownOpen, preventCloseAutoFocus }} />
+      <FieldMenu text={at >= 0 ? names[at] : placeholder} chosen={!!field.state.value} value={String(field.state.value ?? "")} onChange={(v) => field.handleChange(options.find((o) => String(o) === v) ?? null)}
+        options={[...(allowNull ? [{ value: "", label: placeholder }] : []), ...options.map((value, i) => ({ value: String(value), label: names[i] }))]} {...{ classname, dropdownOpen, setDropdownOpen, preventCloseAutoFocus }} />
     </FieldWrapper>
   );
 }
@@ -294,12 +294,9 @@ function SubscribeButton({ label, classname }: { label: string; classname?: stri
   );
 }
 
-export const { useAppForm } = createFormHook({
-  fieldContext,
-  formContext,
-  fieldComponents: { TextField, URLField, EmailField, PasswordField, TextAreaField, NumberField, SearchField, DropdownField, DropdownBooleanField, SwitchField, SegmentedRadioField, LevelField, LevelThumbnailField, CountryField, CompletionTimeField },
-  formComponents: { SubscribeButton },
-});
+export const FIELDS = { TextField, URLField, EmailField, PasswordField, TextAreaField, NumberField, SearchField, DropdownField, DropdownBooleanField, SwitchField, SegmentedRadioField, LevelField, LevelThumbnailField, CountryField, CompletionTimeField };
+export const { useAppForm } = createFormHook({ fieldContext, formContext, fieldComponents: FIELDS, formComponents: { SubscribeButton } });
+export { SubscribeButton };
 export { formOptions };
 
 /** what a form does when it is sent */

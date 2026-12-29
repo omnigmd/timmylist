@@ -7,11 +7,13 @@
 const CHECK = 60e3, RETRY = 20e3, FULL = 6 * 3600e3, BLIND = 10 * 60e3, MARGIN = 10 * 60e3;
 const COLS = [
   // every saved list edit and record, without the uploaded pictures (/thumbs hands those out)
-  { id: "approved", mask: ["cfg", "lvl", "user", "video", "ts", "at", "rm", "dt", "nd", "order", "patch", "added", "removed", "idmap", "packs", "soon", "clans", "players", "k", "cl", "team", "avatars", "grants", "list", "dev", "ct", "names"] },
+  { id: "approved", mask: ["cfg", "lvl", "user", "video", "ts", "at", "rm", "dt", "nd", "order", "patch", "added", "removed", "idmap", "packs", "soon", "clans", "players", "k", "cl", "team", "avatars", "grants", "list", "dev", "ct", "names", "nv", "hv", "oldids", "gone", "classic", "platformer"] },
   { id: "profiles", mask: ["avatar", "cc", "ts", "uid"] },
   { id: "discord", mask: ["deco", "id", "ts"] },
 ];
 
+/** the fields of a saved list edit or record, without the uploaded pictures */
+export const LIST_FIELDS = COLS[0].mask;
 export function fromFs(v) {
   if (!v || typeof v !== "object") return null;
   if ("stringValue" in v) return v.stringValue;

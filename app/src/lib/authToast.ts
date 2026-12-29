@@ -39,7 +39,7 @@ export function useRequireAuth(staff = false): boolean {
   const A = useAuth();
   const nav = useNavigate();
   const out = A.ready && (!A.user || !A.profile);
-  const denied = A.ready && !out && staff && !A.isAdmin;
+  const denied = A.ready && !out && staff && !A.isStaff;
   useEffect(() => {
     if (out) nav({ to: "/", search: { showToast: "authRequired" } } as never);
     else if (denied) nav({ to: "/", search: { showToast: "insufficientPermissions" } } as never);

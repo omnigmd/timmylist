@@ -86,6 +86,8 @@ export function info(k, i) {
   const o = d.g || d.t, tr = o.t[i]; if (!tr) return null;
   return { code: k + ":" + i, tier: i, tiers: o.t.length, title: tr[0], description: o.d(tr[1]), icon: d.g ? gArt(d.g, i) : tArt(d.t, i), section: d.g ? "global" : "tags" };
 }
+/** every badge with all its tiers, for the admin panel */
+export const catalog = () => Object.keys(DEF).map((k) => { const d = DEF[k], n = d.sec === "s" ? 1 : (d.g || d.t).t.length; return { code: k, section: info(k, 0).section, tiers: Array.from({ length: n }, (_, i) => { const x = info(k, i); return { title: x.title, description: x.description, icon: x.icon }; }) }; });
 function tagsOf(l) {
   const out = []; if (!l) return out;
   (Array.isArray(l.tags) ? l.tags : String(l.tags || "").split(",")).forEach((t) => { t = low(t); if (t) out.push(t); });

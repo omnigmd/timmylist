@@ -37,7 +37,7 @@ const MODS = ["None", "Mega Hack v9", "Mega Hack v8", "Mega Hack v7", "Mega Hack
 const STATUSES = ["Pending", "Claimed", "UnderConsideration", "UnderReview", "CopyReview", "Denied", "Accepted"];
 /** "UnderReview" -> "Under Review" */
 const camel = (x: string) => x.replace(/([a-z])([A-Z])/g, "$1 $2");
-const statusOf = (i: { s: string; qs?: string }) => i.s === "declined" ? "Denied" : i.s === "accepted" ? "Accepted" : i.qs === "claimed" ? "Claimed" : i.qs === "consider" ? "UnderConsideration" : i.qs === "review" ? "UnderReview" : "Pending";
+const statusOf = (i: { s: string; qs?: string }) => i.s === "declined" ? "Denied" : i.s === "accepted" ? "Accepted" : i.qs === "claimed" ? "Claimed" : i.qs === "consider" ? "UnderConsideration" : i.qs === "review" ? "UnderReview" : i.qs === "copy" ? "CopyReview" : "Pending";
 
 // AREDL's status colours (its row label uses bg-X-transparent border-X)
 const ROW_STATUS: Record<string, string> = { Pending: "bg-pending-transparent border-pending", Claimed: "bg-claimed-transparent border-claimed", UnderConsideration: "bg-claimed-transparent border-claimed", UnderReview: "bg-purple-transparent border-purple", CopyReview: "bg-cyan-transparent border-cyan", Denied: "bg-destructive-transparent border-destructive", Accepted: "bg-confirm-transparent border-confirm" };
@@ -71,7 +71,7 @@ const details = (v: Values) => ({
 });
 
 type Queue = { total: number; raw: number; priority: number; praw?: number };
-type Item = { qp?: number; pq?: number; ct?: number; id: string; lvl: number; ln?: string; v?: string; s: string; qs?: string; r?: string; ts?: number; n?: string; dev?: string; mod?: string; cid?: string; raw?: string; sts?: number; ps?: string; pr?: string; pt?: number; pst?: number; pn?: string; ed?: number; lk?: number };
+type Item = { qt?: number; qp?: number; pq?: number; ct?: number; id: string; lvl: number; ln?: string; v?: string; s: string; qs?: string; r?: string; ts?: number; n?: string; dev?: string; mod?: string; cid?: string; raw?: string; sts?: number; ps?: string; pr?: string; pt?: number; pst?: number; pn?: string; ed?: number; lk?: number };
 
 const Closed = ({ list }: { list: "classic" | "platformer" }) => (
   <div className="m-7 p-4 bg-red-900/30 rounded-lg text-center">
@@ -109,6 +109,7 @@ function history(it: Item) {
   const you = (n?: string) => (n ? "You: " + n : ""), rev = (n?: string) => (n ? "Reviewer: " + n : "");
   const h: { s: string; n: string; t?: number }[] = [];
   if (it.s === "pending") {
+    if (it.qs) h.push({ s: statusOf(it), n: rev(it.r), t: it.qt || it.ts });
     h.push({ s: "Pending", n: you(it.n), t: it.ed || it.ts });
     if (it.ps) { const d = it.ps === "declined"; h.push({ s: d ? "Denied" : "Accepted", n: rev(it.pr), t: it.pt }); if (it.pst) h.push({ s: "Pending", n: you(it.pn), t: it.pst }); }
   } else {
@@ -335,8 +336,10 @@ function Submissions() {
   const [mine, setMine] = useState<Item[] | null>(null);
   const [q, setQ] = useState<Queue | null>(null);
   useEffect(() => {
-    fetch("/api/social", { method: "POST", body: JSON.stringify({ a: "subOpen" }) }).then((r) => r.json()).then((j) => j?.ok && setOpen(j.open !== false)).catch(() => {});
-  }, []);
+    let on = true;
+    fetch("/api/social", { method: "POST", body: JSON.stringify({ a: "subOpen", list: mode }) }).then((r) => r.json()).then((j) => on && j?.ok && setOpen(j.open !== false)).catch(() => {});
+    return () => { on = false; };
+  }, [mode]);
   // AREDL: each list has its own queue
   useEffect(() => { let on = true; fetch("/api/social", { method: "POST", body: JSON.stringify({ a: "queueCount", list: mode }) }).then((r) => r.json()).then((j) => on && j?.ok && setQueue(j.n)).catch(() => {}); return () => { on = false; }; }, [mode]);
   const loadMine = () => { if (A.ready && !A.user) { setMine([]); return; } if (A.user && A.profile) A.call<{ items: Item[]; queue?: Queue }>("myRecords", {}).then((j) => { setMine(j.items || []); setQ(j.queue || null); }, () => setMine([])); };

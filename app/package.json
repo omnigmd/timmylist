@@ -21,9 +21,12 @@
     "radix-ui": "^1.10.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-json-tree": "^0.20.1",
     "react-markdown": "^10.1.0",
     "react-toastify": "^11.2.0",
+    "recharts": "^3.11.3",
     "tailwind-merge": "^3.7.3",
+    "virtual-react-json-diff": "^1.0.20",
     "zod": "^4.6.7"
   },
   "devDependencies": {
