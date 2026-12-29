@@ -1,1 +1,0 @@
-import{Ir as e,ii as t}from"./index-WX_xiXi_.js";var n=t(),r=()=>n.jsx(e,{text:`User not found.`});export{r as notFoundComponent};

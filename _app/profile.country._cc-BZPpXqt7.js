@@ -1,0 +1,1 @@
+import{Hi as e,_i as t}from"./index-D7YsSDaw.js";var n=e(),r=()=>n.jsx(t,{text:`Country not found`});export{r as notFoundComponent};

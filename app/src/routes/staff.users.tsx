@@ -36,7 +36,7 @@ function Users() {
   const q = useUsers(), f = useFilters("users-filters", DEF), F = f.filters, { hasScope } = useScope(), [creating, setCreating] = useState(false);
   const [edit, setEdit] = useUrl<string | null>("edit", null, text(40)), [ban, setBan] = useUrl<string | null>("bans", null, text(40)), [info, setInfo] = useState<string | null>(null);
   const found = useMemo(() => (q.data?.users || []).filter((u) => (!F.name_filter || (u.name + " " + (u.username || "")).toLowerCase().includes(String(F.name_filter).toLowerCase())) && (F.placeholder_filter == null || u.placeholder === F.placeholder_filter) && (F.account_status_filter == null || u.status === Number(F.account_status_filter))), [q.data, JSON.stringify(F)]); // eslint-disable-line react-hooks/exhaustive-deps
-  const p = paged(found, f.page, 20), pager = <Pager page={p.page} pages={p.pages} setPage={f.setPage} />, open = (u: UserRow) => (hasScope("user_modify") ? setEdit(u.name) : setBan(u.name));
+  const p = paged(found, f.page, 20), pager = <Pager page={p.page} pages={p.pages} setPage={f.setPage} />;
   const form = useStaffForm({ defaultValues: F, listeners: { onChange: ({ formApi }) => f.set(formApi.state.values), onChangeDebounceMs: 500 } });
   return (
     <>
@@ -49,7 +49,7 @@ function Users() {
         {(hasScope("user_modify") || hasScope("placeholder_create")) && <Button onClick={() => setCreating(true)}><Plus className="w-4 h-4 mr-2" /> Create user</Button>}
         {pager}
       </div>
-      <DataTable isLoading={q.isPending} rows={p.rows} id={(u) => u.name} onRow={open} noHeadOnMobile
+      <DataTable isLoading={q.isPending} rows={p.rows} id={(u) => u.name} link={(u) => ({ to: "/profile/user/$name", params: { name: u.name } })} noHeadOnMobile
         columns={[
           { head: "User", cell: (u) => (
             <div className="flex gap-2">

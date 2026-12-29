@@ -201,7 +201,7 @@ function LevelsField({ levels, placeholder, forceDisabled, ...wrapper }: Wrapper
   return (
     <FieldWrapper {...wrapper}>
       <LevelTags items={list.map((l) => ({ ...l, id: Number(l.id) }))} editable={!disabled} onEdit={() => setOpen(true)} highContrast placeholder={placeholder} onRemove={disabled ? undefined : (l) => field.handleChange(list.filter((x) => Number(x.id) !== l.id))} />
-      {open && <Picker kind="level" multi value={list.map((l) => l.id).join(",")} items={levels.map((l) => ({ key: String(l.id), label: l.name, prefix: levelPrefix(l) }))} onClose={() => setOpen(false)} onSave={(v) => field.handleChange(v.split(",").flatMap((k) => levels.find((l) => String(l.id) === k) ?? []))} />}
+      {open && <Picker kind="level" multi value={list.map((l) => l.id).join(",")} items={levels.filter((l) => !l.legacy).map((l) => ({ key: String(l.id), label: l.name, prefix: levelPrefix(l) }))} onClose={() => setOpen(false)} onSave={(v) => field.handleChange(v.split(",").flatMap((k) => levels.find((l) => String(l.id) === k) ?? []))} />}
     </FieldWrapper>
   );
 }

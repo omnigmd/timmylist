@@ -1,0 +1,1 @@
+import{Hi as e,gi as t}from"./index-D7YsSDaw.js";var n=e(),r=()=>n.jsx(t,{text:`Pack not found.`});export{r as notFoundComponent};

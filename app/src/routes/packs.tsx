@@ -96,7 +96,7 @@ function PackSettings({ platformer, value, onApply, onClose }: { platformer: boo
                   </button>
                 ))}
                 <SquarePlus size={24} role="button" aria-label="Add levels" className="transition-colors text-secondary-light hover:text-secondary-foreground cursor-pointer" onClick={() => setAdding(true)} />
-                {adding && <Picker kind="level" multi value="" items={levels.map((l) => ({ key: String(l.id), label: l.name, prefix: levelPrefix(l) }))} onClose={() => setAdding(false)} onSave={(v) => setStates({ ...states, ...Object.fromEntries(v.split(",").filter(Boolean).map((id) => [id, true])) })} />}
+                {adding && <Picker kind="level" multi value="" items={levels.filter((l) => !l.legacy).map((l) => ({ key: String(l.id), label: l.name, prefix: levelPrefix(l) }))} onClose={() => setAdding(false)} onSave={(v) => setStates({ ...states, ...Object.fromEntries(v.split(",").filter(Boolean).map((id) => [id, true])) })} />}
               </div>
             </ScrollArea>
           </div>
@@ -150,7 +150,7 @@ function TierBox({ tier: t, packs: ps, list, done, open, search, tools }: { tier
                                   {[...p.levels].sort((a, b) => (a.position || 1e9) - (b.position || 1e9)).map((l) => (
                                     <li key={l.id} className={cn("group bg-background-dark hover:bg-primary hover:text-primary-foreground transition-all p-2 rounded-lg pointer-cursor", beat(l) && "bg-confirm/30 hover:bg-confirm/80")}>
                                       <Link className="flex gap-2 items-center justify-center " to="/list/$id" params={{ id: String(l.id) }}>
-                                        <span className={cn(beat(l) ? "text-secondary-foreground" : "text-secondary-light", "group-hover:text-secondary-foreground transition-colors")}>{l.position ? "#" + l.position : "-"}</span>
+                                        <span className={cn(beat(l) ? "text-secondary-foreground" : "text-secondary-light", "group-hover:text-secondary-foreground transition-colors")}>{l.position ? <>#{l.position}</> : "-"}</span>
                                         <p className="grow">{l.name}</p>
                                       </Link>
                                     </li>

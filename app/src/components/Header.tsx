@@ -6,7 +6,7 @@ import { Link, useNavigate, useRouterState, type LinkProps } from "@tanstack/rea
 import { ChevronDown, Menu } from "lucide-react";
 import { cn } from "../lib/cn";
 import { Collapsible, NavigationMenu } from "radix-ui";
-import { Dropdown, MenuItem, MenuSep, NAV_CONTENT } from "./Menu";
+import { Dropdown, MenuItem, NAV_CONTENT } from "./Menu";
 import { DiscordIcon } from "./icons";
 import { useAuth } from "../lib/auth";
 import { Logo } from "./Logo";
@@ -110,7 +110,7 @@ function UserMenu({ name }: { name: string }) {
             <Toggle id="staff-mode" checked={staffMode} onChange={setStaffMode} />
             <label htmlFor="staff-mode" className="text-secondary-light">{staffMode ? "STAFF MODE" : "USER MODE"}</label>
           </div>
-          <MenuSep />
+          <Separator />
         </>
       )}
       <MenuItem asChild><Link to="/profile/user/$name" params={{ name }}>PROFILE</Link></MenuItem>

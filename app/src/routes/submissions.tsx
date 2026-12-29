@@ -52,11 +52,12 @@ const top400 = (l: Values["level"]) => l?.position != null && l.position <= 400;
 const needsRaw = (level: Values["level"], list: Mode) => list === "platformer" || top400(level) || (level?.position == null && !!level?.requires_raw_footage);
 const submissionSchema = z.object({
   list: z.enum(["classic", "platformer"]),
-  level: z.custom<Values["level"]>((l) => !!l, "No level selected."),
-  video_url: z.string({ error: "No completion video URL provided." }).pipe(z.url()),
+  // every message shows next to its field at once: an empty field must not keep the raw footage rule below from being checked
+  level: z.any().refine((l) => !!l, "No level selected."),
+  video_url: z.url().nullable().refine((v) => !!v, "No completion video URL provided."),
   completion_time: z.number().min(0).nullable(),
-  mobile: z.boolean({ error: "No device selected." }).nullable().refine((m) => m !== null, "No device selected."),
-  mod_menu: z.string({ error: "No valid mod menu selected." }).refine((m) => MODS.includes(m), "No valid mod menu selected."),
+  mobile: z.boolean().nullable().refine((m) => m !== null, "No device selected."),
+  mod_menu: z.string().nullable().refine((m) => !!m && MODS.includes(m), "No valid mod menu selected."),
   custom_copy_id: z.number().nullable(),
   raw_url: z.url().nullable(),
   user_notes: z.string().max(300).nullable(),
@@ -274,7 +275,7 @@ function NewSubmission({ list, levels, onSent }: { list: Mode; levels: Level[]; 
         </form.Subscribe>
         <form.AppField name="user_notes">{(field) => <field.TextField label="Additional Notes" placeholder="Anything you'd like the staff to know" />}</form.AppField>
       </div>
-      <p className="text-center text-secondary-foreground">By submitting this record, you acknowledge that it follows the <Link to="/guidelines" search={keepList} className="text-primary font-bold hover:underline transition-colors">submission guidelines</Link>.</p>
+      <p className="text-center text-secondary-foreground">By submitting this record, you acknowledge that it follows the{" "}<Link to="/guidelines" search={keepList} className="text-primary font-bold hover:underline transition-colors">submission guidelines</Link>.</p>
       <form.AppForm><form.SubscribeButton label="Submit Record" classname="clamp-[text-sm-2xl-clamp] p-6 w-1/2" /></form.AppForm>
     </form>
   );
@@ -351,10 +352,10 @@ function Submissions() {
         <ScrollArea className="h-full" viewportRef={setScroller}>
           <div className="h-full items-center flex flex-col mx-3 clamp-[pt-4-14-clamp]">
             <h1 className="text-3xl font-bold text-secondary-foreground">RECORD SUBMISSION</h1>
-            <p className="text-center text-secondary-light py-2">{queue == null ? "\u00a0" : "There are currently " + queue + " submissions in the queue."}</p>
+            <p className="text-center text-secondary-light py-2">{queue == null ? "\u00a0" : <>There are currently{" "}{queue}{" "}submissions in the queue.</>}</p>
             {!A.ready || A.user ? (
               <>
-                <ListTabs className="my-2 w-5/6" size="lg" value={mode} onChange={(m) => setMode(m, { page: undefined, level: undefined, status: undefined, mobile: undefined })} />
+                <ListTabs plain className="my-2 w-5/6" size="lg" value={mode} onChange={(m) => setMode(m, { page: undefined, level: undefined, status: undefined, mobile: undefined })} />
                 {/* AREDL: while submissions are closed this box stands where the form is */}
                 {open ? <NewSubmission list={mode} levels={levels.filter((l) => !l.upcoming && !!l.platformer === (mode === "platformer"))} onSent={loadMine} /> : <Closed list={mode} />}
                 <h2>Previous Submissions</h2>

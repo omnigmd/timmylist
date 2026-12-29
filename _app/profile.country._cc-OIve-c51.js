@@ -1,1 +1,0 @@
-import{Lr as e,ii as t}from"./index-WX_xiXi_.js";var n=t(),r=()=>n.jsx(e,{text:`Country not found`});export{r as notFoundComponent};

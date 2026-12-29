@@ -1,1 +1,0 @@
-import{Lr as e,ii as t}from"./index-WX_xiXi_.js";var n=t(),r=()=>n.jsx(`div`,{className:`m-auto`,children:n.jsx(e,{text:`No packs found.`})});export{r as component};

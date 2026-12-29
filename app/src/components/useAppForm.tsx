@@ -208,7 +208,8 @@ function LevelField({ levels, placeholder, className, forceDisabled, ...wrapper 
       <InteractableDataWrapper id={field.name} disabled={disabled} open={open} className={cn(level ? "text-secondary-foreground" : "text-secondary-light", className, disabled && "opacity-50")} {...(disabled ? {} : press(() => setOpen(true)))}>
         <p className="text-ellipsis text-nowrap overflow-clip w-11/12">{level?.name || placeholder}</p>
       </InteractableDataWrapper>
-      {open && <Picker kind="level" value={level ? String(level.id) : ""} items={pickable(levels)} onClose={() => setOpen(false)} onSave={(v) => field.handleChange(levels.find((l) => String(l.id) === v) ?? null)} />}
+      {/* like on AREDL, levels of the legacy list are not offered */}
+      {open && <Picker kind="level" value={level ? String(level.id) : ""} items={pickable(levels.filter((l) => !l.legacy))} onClose={() => setOpen(false)} onSave={(v) => field.handleChange(levels.find((l) => String(l.id) === v) ?? null)} />}
     </FieldWrapper>
   );
 }
@@ -239,7 +240,7 @@ function CountryField({ placeholder, classname, forceDisabled, ...wrapper }: Inp
   return (
     <FieldWrapper {...wrapper}>
       <Button variant="outline" className={cn("w-fit", classname, disabled && DISABLED)} type="button" id={field.name} disabled={disabled} onClick={() => setOpen(true)}>
-        <span className="text-secondary-foreground flex gap-2 items-center">{code ? <><img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain" src={"/assets/flags/" + code + ".svg"} alt="" />{COUNTRIES.find(([c]) => c === code)?.[1] || placeholder}</> : "None"}</span>
+        <span className="text-secondary-foreground flex gap-2 items-center">{code ? <><img className="min-w-8 min-h-8 max-w-8 max-h-8 object-contain" src={"/assets/flags/" + code + ".svg"} alt={code.toUpperCase()} />{COUNTRIES.find(([c]) => c === code)?.[1] || placeholder}</> : "None"}</span>
       </Button>
       {open && <Picker kind="country" value={code ?? ""} items={COUNTRIES.map(([c, n]) => ({ key: c, label: n, img: "/assets/flags/" + c + ".svg" }))} onClose={() => setOpen(false)} onSave={(v) => field.handleChange(v || null)} />}
     </FieldWrapper>

@@ -1,3 +1,4 @@
+import { Separator } from "../components/ui/separator";
 import { PagePending } from "../components/Load";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -38,7 +39,7 @@ function Section({ title, children, className, danger }: { title: string; childr
   return (
     <section className={cn(SECTION, danger ? "border-destructive" : "border-border", className ?? "wrap-break-word")}>
       <h2 className={cn("text-xl sm:text-2xl font-semibold", danger ? "text-destructive" : "text-secondary-foreground")}>{title}</h2>
-      <div role="none" className={cn("shrink-0 h-0.5 w-12 sm:w-16", danger ? "bg-destructive" : "bg-secondary-foreground")} />
+      <Separator className={cn("w-12 sm:w-16", danger ? "bg-destructive" : "bg-secondary-foreground")} />
       {children}
     </section>
   );
@@ -50,7 +51,7 @@ function ConnectedAccount({ icon, name, who, onConnect, onEdit, children }: { ic
       <div className="flex gap-4">
         {icon}
         <div className="flex gap-2 ml-4 w-2xs items-center">
-          <div className="flex flex-col justify-center min-w-0">
+          <div className="flex flex-col justify-center">
             <h3 className="text-lg font-semibold">{name}</h3>
             {who || <Button type="button" className="w-fit" onClick={onConnect}><Plus />Connect</Button>}
           </div>
@@ -102,6 +103,7 @@ type Me = {
   banned: boolean; bans: Ban[]; unranked: boolean; full: boolean;
   /** your saved profile; null when it couldn't be read, so saving can't wipe what it couldn't see */
   profile: { avatar: string; banner: string; cc: string; st: string } | null;
+  /** your country: the one you chose, or the one the staff gave you */ country: string;
   discord: { name: string; at: number } | null;
   /** the levels you have beaten, the hardest first */
   beaten: Level[]; badge: Profile["featured_badge"];
@@ -126,6 +128,8 @@ async function loadMe(A: AuthState): Promise<Me> {
     bio: prof.bio || "", bglv: prof.bglv || "", cn: String(Number(mine.cn) || 0), delAt: Number(mine.delReq) || 0, banned: !!mine.banned, bans: mine.bans || [],
     unranked: lower(off.names).includes(me), full: !lower(off.part).includes(me),
     profile: saved && { avatar: text(saved.avatar), banner: text(saved.banner), cc: text(saved.cc), st: text(saved.st) },
+    // everybody who never got a country is counted for the US, so that one doesn't mean it was set
+    country: text(saved?.cc) || (user && user.country !== "us" ? user.country : ""),
     discord: Object.keys(dc).length ? { name: text(dc.name || dc.username || dc.n), at: Number(dc.at || dc.ts) || 0 } : null,
     beaten: levels.filter((l) => done.has(String(l.id))).sort((a, b) => order(a) - order(b)), badge: user?.featured_badge ?? null,
   };
@@ -154,9 +158,9 @@ const profileSchema = z.object({
 });
 function ProfileSettings({ me, change }: { me: Me; change: Change }) {
   const A = useAuth(), qc = useQueryClient(), name = A.profile!.username, { lower: id } = A.profile!, [busy, setBusy] = useState(false);
-  const store = async (p: NonNullable<Me["profile"]>, merge: boolean) => { const F = await import("firebase/firestore"); await F.setDoc(F.doc(A.db!, "profiles/" + id), { uid: A.user!.uid, ...p, ts: Date.now() }, { merge }); change({ profile: p }); clearReads(); };
+  const store = async (p: NonNullable<Me["profile"]>, merge: boolean) => { const F = await import("firebase/firestore"); await F.setDoc(F.doc(A.db!, "profiles/" + id), { uid: A.user!.uid, ...p, ts: Date.now() }, { merge }); change({ profile: p, country: p.cc || me.country }); clearReads(); };
   const form = useAppForm({
-    defaultValues: { global_name: name, description: me.bio || null, country: me.profile?.cc || null, background_level: me.bglv || null, unranked: me.unranked, full_unranked: me.full } as z.input<typeof profileSchema>,
+    defaultValues: { global_name: name, description: me.bio || null, country: me.country || null, background_level: me.bglv || null, unranked: me.unranked, full_unranked: me.full } as z.input<typeof profileSchema>,
     validators: { onChange: profileSchema },
     // AREDL's profile save (PATCH /users/@me): "Updating user..." then its result
     onSubmit: async ({ value: v }) => {
@@ -164,10 +168,10 @@ function ProfileSettings({ me, change }: { me: Me; change: Change }) {
       await act({ loading: "Updating user...", error: "Failed to update user: ", success: "User updated (Changes may take a few minutes to reflect)" }, async () => {
         const p = profileOf(me), bio = v.description ?? "", bglv = String(v.background_level ?? ""), cc = v.country ?? "", { unranked, full_unranked: full } = v;
         const text = { ...(bio !== me.bio ? { bio } : {}), ...(bglv !== me.bglv ? { bglv } : {}) }, status = unranked !== me.unranked || (unranked && full !== me.full);
-        if (!Object.keys(text).length && !status && cc === p.cc) throw new Error("No changes have been made.");
+        if (!Object.keys(text).length && !status && cc === me.country) throw new Error("No changes have been made.");
         if (status) { const r = await A.call("setUnranked", { on: unranked, full }); if (!r.ok) return r; change({ unranked, full }); }
         if (Object.keys(text).length) { const r = await A.call("profSet", text); if (!r.ok) return r; change(text); }
-        await store({ ...p, cc, st: cc === "us" ? p.st : "" }, false);
+        await store(cc === me.country ? p : { ...p, cc, st: cc === "us" ? p.st : "" }, false);
         return { ok: true };
       });
       setBusy(false);
@@ -207,8 +211,8 @@ function ProfileSettings({ me, change }: { me: Me; change: Change }) {
           </div>
         </div>
         <form.AppField name="country">{(field) => (
-          <field.CountryField label="Country:" forceDisabled={!!me.profile?.cc} placeholder="Unknown" classname="max-w-none " wrapperClassname="w-full"
-            labelNotes={me.profile?.cc ? "Note: You have already set your country. Please contact a staff member to be able to change it." : "Note: You can only set your country once. After it has been set, you will have to contact a staff member to change it again."} />
+          <field.CountryField label="Country:" forceDisabled={!!me.country} placeholder="Unknown" classname="max-w-none " wrapperClassname="w-full"
+            labelNotes={me.country ? "Note: You have already set your country. Please contact a staff member to be able to change it." : "Note: You can only set your country once. After it has been set, you will have to contact a staff member to change it again."} />
         )}</form.AppField>
         <div className="flex flex-col w-full gap-2">
           {me.banned ? <>Leaderboard status:<p className="text-secondary-light">You have been banned from the list.</p></> : (
@@ -291,7 +295,7 @@ function ConnectedAccounts({ me }: { me: Me }) {
       {own ? (
         <div className="flex flex-col lg:flex-row gap-4">
           <div className="flex gap-4">
-            <DiscordIcon size={64} className="text-[#7289da]" />
+            <DiscordIcon size={64} color="#7289da" />
             <div className="flex flex-col justify-center ml-4 w-2xs">
               <h3 className="text-lg font-semibold">Discord</h3>
               <p>{dc?.name || name}</p>
@@ -301,7 +305,7 @@ function ConnectedAccounts({ me }: { me: Me }) {
           <p className="text-secondary-light block flex-1 text-justify">This is the main account you use to log in. If you ever want to move your Timmylist account to another discord account, please contact a staff member.</p>
         </div>
       ) : (
-        <ConnectedAccount icon={<DiscordIcon size={64} className="text-[#7289da]" />} name="Discord" onConnect={linkDiscord} onEdit={linkDiscord} who={dc && <><p>{dc.name}</p>{!!dc.at && <p className="text-secondary-light">Added on {day(dc.at)}</p>}</>}>
+        <ConnectedAccount icon={<DiscordIcon size={64} color="#7289da" />} name="Discord" onConnect={linkDiscord} onEdit={linkDiscord} who={dc && <><p>{dc.name}</p>{!!dc.at && <p className="text-secondary-light">Added on {day(dc.at)}</p>}</>}>
           You can link your Discord account to your Timmylist account here. This is used to log in with it as well, and to show its avatar and decoration.
         </ConnectedAccount>
       )}
@@ -332,7 +336,7 @@ function DeveloperSettings() {
   const revoke = async () => { const r = await act({ loading: "Logging out all sessions...", error: "Failed to logout all sessions: ", success: "Logged out all sessions successfully" }, () => A.call("revokeAll")); if (r.ok) A.signOut(); };
   return (
     <div>
-      <p className={TEXT}>The <a className={A_LINK} href="/api/v2" target="_blank" rel="noopener">Timmylist REST API</a> is publicly available, and you can refer to the <a className={A_LINK} href="/api/v2/docs" target="_blank" rel="noopener">API documentation</a>. To use authenticated endpoints, you must provide your API Key in the header, as a bearer token authorization header (See the documentation for more information). You can create a new API key below:</p>
+      <p className={TEXT}>The{" "}<a className={A_LINK} href="/api/v2" target="_blank" rel="noopener">Timmylist REST API</a>{" "}is publicly available, and you can refer to the{" "}<a className={A_LINK} href="/api/v2/docs" target="_blank" rel="noopener">API documentation</a>. To use authenticated endpoints, you must provide your API Key in the header, as a bearer token authorization header (See the documentation for more information). You can create a new API key below:</p>
       <label htmlFor="api-key-lifetime">API Key lifetime (in minutes):</label>
       <Input id="api-key-lifetime" type="text" className="w-full h-fit whitespace-normal" placeholder="API Key lifetime (in minutes) (up to 1 year)" value={life} onChange={(e) => { const v = e.target.value; if (/^\d*$/.test(v)) setLife(v && Number(v) > 525600 ? "525600" : v); }} />
       <div className="flex flex-wrap flex-row gap-3 my-2">
@@ -435,7 +439,7 @@ function ThemeSection() {
   return (
     <section className={cn(SECTION, "border-border lg:w-[30%] min-w-0 self-stretch")}>
       <h2 className="text-xl sm:text-2xl font-semibold text-secondary-foreground">Website Theme</h2>
-      <div role="none" className="shrink-0 h-0.5 w-12 sm:w-16 bg-secondary-foreground" />
+      <Separator className="w-12 sm:w-16 bg-secondary-foreground" />
       <div className="flex flex-col w-fit gap-2">
         <div className="rcp-root rcp">
           <div className="rcp-interactive" onPointerDown={drag(sat.current, (x, y) => commit({ ...hsv, s: x, v: 1 - y }))}>

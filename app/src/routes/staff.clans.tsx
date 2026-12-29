@@ -34,7 +34,7 @@ function Clans() {
     <>
       <FilterBar onReset={() => { f.reset(); form.reset(DEF); }}><form.AppField name="name_filter">{(x) => <x.TextField label="Name" placeholder="Filter by name" />}</form.AppField></FilterBar>
       <div className="flex flex-col gap-2 lg:gap-0 lg:flex-row lg:justify-between py-2"><Button onClick={() => setCreating(true)}><Plus className="w-4 h-4 mr-2" /> Create clan</Button>{pager}</div>
-      <DataTable isLoading={q.isPending} rows={p.rows} id={(c) => c.id} onRow={(c) => setEdit(c.id)} noHeadOnMobile
+      <DataTable isLoading={q.isPending} rows={p.rows} id={(c) => c.id} link={(c) => ({ to: "/profile/clan/$tag", params: { tag: c.tag } })} noHeadOnMobile
         columns={[
           { head: "Tag", cell: (c) => "[" + c.tag + "]" },
           { head: "Name", cell: (c) => c.name },
